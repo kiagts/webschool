@@ -1,4 +1,3 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -58,9 +57,8 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
     super.dispose();
   }
 
-  /// Bottom sheet tersembunyi khusus Petugas Rekap / Admin / Principal
+  /// Bottom sheet khusus Petugas Level Rekap / Admin / Kepala Sekolah
   /// untuk mengatur mode status scan default (Otomatis vs Dispensasi Hadir Tepat / Telat / Cepat)
-  /// tanpa mengekspos bar tombol di layar utama scanner.
   void _showOfficerScanModeSheet() {
     if (!controller.canOverrideStatus.value) return;
 
@@ -129,23 +127,29 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Remix.shield_user_line,
-                          size: 17,
-                          color: _primarySoft,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          AppHelper.translate("officer_status_override_mode"),
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                            color: _textPrimary,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Remix.shield_user_line,
+                            size: 17,
+                            color: _primarySoft,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              AppHelper.translate("officer_status_override_mode"),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                                color: _textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     InkWell(
                       onTap: () => Navigator.pop(modalCtx),
@@ -237,7 +241,8 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
     );
   }
 
-  /// Bottom sheet untuk mengubah status 1 siswa tertentu saat baris riwayat diketuk oleh petugas berwenang
+  /// Bottom sheet untuk mengubah status 1 siswa tertentu saat baris riwayat diketuk
+  /// (Hanya aktif jika petugas memiliki level Rekap `canOverrideStatus.value == true`)
   void _showStatusChangeSheet(
     String studentId,
     String studentName,
@@ -656,14 +661,20 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                 color: _textPrimary,
               ),
             ),
-            Text(
-              isEvent ? "Scanner Kegiatan Sekolah" : "Scanner Kehadiran Harian",
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w400,
-                color: _textSecondary,
-              ),
-            ),
+            Obx(() {
+              final levelLbl = controller.officerAccessLevelLabel.value;
+              final baseSub = isEvent ? "Scanner Kegiatan Sekolah" : "Scanner Kehadiran Harian";
+              return Text(
+                levelLbl.isNotEmpty ? "$baseSub • $levelLbl" : baseSub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w400,
+                  color: _textSecondary,
+                ),
+              );
+            }),
           ],
         ),
         actions: [
@@ -719,7 +730,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
             );
           }),
 
-          // 2. Tombol Pengaturan Status Petugas (Discreet di AppBar, hanya bagi yang berwenang)
+          // 2. Tombol Pengaturan Status Petugas (Hanya tampil bagi Petugas Level Rekap, Admin, atau Kepala Sekolah)
           Obx(() {
             if (!controller.canOverrideStatus.value) {
               return const SizedBox.shrink();
@@ -1026,12 +1037,16 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
               color: isSelected ? activeColor : _textSecondary,
             ),
             const SizedBox(width: 7),
-            Text(
-              title,
-              style: TextStyle(
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected ? activeColor : _textSecondary,
-                fontSize: 12.5,
+            Flexible(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: isSelected ? activeColor : _textSecondary,
+                  fontSize: 12.5,
+                ),
               ),
             ),
           ],
@@ -1053,7 +1068,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          // Top Bar: Mode Kamera vs USB Scanner
+          // Top Bar: Mode Kamera vs USB Scanner (Responsif Mobile)
           Container(
             height: 46,
             padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -1063,50 +1078,56 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
             ),
             child: Row(
               children: [
-                Obx(() {
-                  final cam = controller.isCameraMode.value;
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        cam ? Remix.camera_lens_line : Remix.qr_scan_2_line,
-                        size: 15,
-                        color: _primarySoft,
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        cam ? "Kamera Perangkat" : "USB / Physical Scanner",
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12,
-                          color: _textPrimary,
+                Expanded(
+                  child: Obx(() {
+                    final cam = controller.isCameraMode.value;
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          cam ? Remix.camera_lens_line : Remix.qr_scan_2_line,
+                          size: 15,
+                          color: _primarySoft,
                         ),
-                      ),
-                    ],
-                  );
-                }),
-                if (overrideCount > 0 && widget.eventId == null) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _primarySoft.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text(
-                      '$overrideCount Jadwal Kelas',
-                      style: const TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w600,
-                        color: _primarySoft,
-                      ),
-                    ),
-                  ),
-                ],
-                const Spacer(),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            cam ? "Kamera Perangkat" : "USB / Physical Scanner",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                              color: _textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (overrideCount > 0 && widget.eventId == null) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _primarySoft.withOpacity(0.08),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              '$overrideCount Jadwal',
+                              style: const TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w600,
+                                color: _primarySoft,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    );
+                  }),
+                ),
+                const SizedBox(width: 8),
                 // Segmented Pill untuk ganti Kamera vs USB
                 Obx(() {
                   final cam = controller.isCameraMode.value;
@@ -1345,15 +1366,18 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                   color: _primarySoft,
                 ),
                 const SizedBox(width: 7),
-                Text(
-                  AppHelper.translate("history_label"),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: _textPrimary,
+                Expanded(
+                  child: Text(
+                    AppHelper.translate("history_label"),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: _textPrimary,
+                    ),
                   ),
                 ),
-                const Spacer(),
                 Obx(() {
                   final isOut = controller.supportsCheckOutRx.value && controller.isCheckOutMode.value;
                   final total = isOut ? controller.recentCheckOutScans.length : controller.recentCheckInScans.length;
@@ -1585,12 +1609,16 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                                       ),
                                       if (scheduleBadge != null) ...[
                                         const SizedBox(width: 6),
-                                        Text(
-                                          "• $scheduleBadge",
-                                          style: const TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w500,
-                                            color: _primarySoft,
+                                        Flexible(
+                                          child: Text(
+                                            "• $scheduleBadge",
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w500,
+                                              color: _primarySoft,
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -1600,7 +1628,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            // Minimalist Status Badge
+                            // Minimalist Status Badge (Dilengkapi ikon edit kecil jika punya hak ubah status)
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
@@ -1631,6 +1659,14 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                                       color: _textPrimary,
                                     ),
                                   ),
+                                  if (canOverride) ...[
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Remix.edit_2_line,
+                                      size: 10,
+                                      color: _textSecondary,
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

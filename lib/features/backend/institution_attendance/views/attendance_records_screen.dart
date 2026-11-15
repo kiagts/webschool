@@ -10,6 +10,7 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/institution_attendance/views/custom_attendance_recap_screen.dart';
 import 'package:skulhub/features/backend/institution_attendance/views/institution_attendance_recap_screen.dart';
+import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -20,7 +21,18 @@ import 'barcode_attendance_screen.dart';
 import 'dynamic_qr_attendance_screen.dart';
 
 class AttendanceRecordsScreen extends StatefulWidget {
-  const AttendanceRecordsScreen({super.key});
+  final bool isEventMode;
+  final CustomAttendanceSessionModel? initialSession;
+  final String? initialSessionId;
+  final DateTime? initialDate;
+
+  const AttendanceRecordsScreen({
+    super.key,
+    this.isEventMode = false,
+    this.initialSession,
+    this.initialSessionId,
+    this.initialDate,
+  });
 
   @override
   State<AttendanceRecordsScreen> createState() => _AttendanceRecordsScreenState();
@@ -49,7 +61,18 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
   @override
   void initState() {
     super.initState();
-    controller = Get.put(AttendanceRecordsController(context: context));
+    if (Get.isRegistered<AttendanceRecordsController>()) {
+      Get.delete<AttendanceRecordsController>();
+    }
+    controller = Get.put(
+      AttendanceRecordsController(
+        context: context,
+        isEventMode: widget.isEventMode,
+        initialSession: widget.initialSession,
+        initialSessionId: widget.initialSessionId,
+        initialDate: widget.initialDate,
+      ),
+    );
   }
 
   @override
@@ -67,7 +90,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
       context: context,
       initialDate: controller.selectedDate.value,
       firstDate: DateTime(now.year - 1, now.month, now.day),
-      lastDate: now.add(const Duration(days: 7)),
+      lastDate: now.add(const Duration(days: 60)),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -574,14 +597,17 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      isToday ? AppHelper.translate("select_attendance_method") : AppHelper.translate("only_available_today"),
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _textPrimary,
+                    Expanded(
+                      child: Text(
+                        isToday ? AppHelper.translate("select_attendance_method") : AppHelper.translate("only_available_today"),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: _textPrimary,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     InkWell(
                       onTap: () => Navigator.pop(ctx),
                       borderRadius: BorderRadius.circular(8),
@@ -764,15 +790,21 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
           icon: const Icon(Remix.arrow_left_s_line, size: 22),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(
-          AppHelper.translate("attendance_records_caps"),
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: _textSecondary,
-            letterSpacing: 1.2,
-          ),
-        ),
+        title: Obx(() {
+          final isEvent = controller.effectiveIsEventMode;
+          final customTitle = controller.selectedCustomSession?.title;
+          return Text(
+            isEvent && customTitle != null && customTitle.isNotEmpty ? customTitle.toUpperCase() : AppHelper.translate("attendance_records_caps"),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: _textSecondary,
+              letterSpacing: 1.2,
+            ),
+          );
+        }),
         actions: [
           Obx(() {
             if (!controller.canDeleteRecords || controller.totalRecordedCount == 0) {
@@ -804,7 +836,6 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
         ],
       ),
       floatingActionButton: Obx(() {
-        // Jika sedang dalam mode multi-select hapus siswa, tampilkan tombol Hapus Terpilih
         if (controller.isSelectionMode.value && controller.canDeleteRecords) {
           final selectedCount = controller.selectedStudentIdsForDelete.length;
           if (selectedCount == 0) return const SizedBox.shrink();
@@ -831,23 +862,15 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
           );
         }
 
-        final user = userController.userData.value;
-        final userId = user?.id;
-        final role = (user?.role ?? '').toLowerCase();
-        final isAdminOrPrincipal = role == 'admin' || role == 'principal';
-        final isOfficer = userController.isAttendanceOfficer;
+        if (controller.effectiveIsEventMode && controller.selectedCustomSession == null) {
+          return const SizedBox.shrink();
+        }
 
-        final currentSession = controller.availableSessions.firstWhereOrNull(
-          (s) => s.id == controller.selectedSessionId.value,
-        );
-        final isCurrentSessionHoliday = controller.isHolidayState.value && currentSession?.type == 'daily';
+        final isCurrentSessionHoliday = !controller.effectiveIsEventMode && controller.isHolidayState.value;
 
         if (isCurrentSessionHoliday) return const SizedBox.shrink();
 
-        final customSession = controller.selectedCustomSession;
-        final bool canScan = customSession != null ? customSession.canUserActAsOfficer(userId, role) : (isAdminOrPrincipal || isOfficer);
-
-        if (canScan) {
+        if (controller.canScanCurrentSession) {
           return FloatingActionButton.extended(
             onPressed: _showMethodsBottomSheet,
             backgroundColor: _primarySoft,
@@ -886,15 +909,14 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                   return const Center(child: LoadingAnimationWidget());
                 }
 
-                final currentSession = controller.availableSessions.firstWhereOrNull(
-                  (s) => s.id == controller.selectedSessionId.value,
-                );
-                final isCurrentSessionHoliday = controller.isHolidayState.value && currentSession?.type == 'daily';
+                final bool isEventMode = controller.effectiveIsEventMode;
+                final bool hasNoEventOnDate = isEventMode && controller.availableSessions.isEmpty;
+                final bool isCurrentSessionHoliday = !isEventMode && controller.isHolidayState.value;
 
                 return CustomScrollView(
                   physics: const BouncingScrollPhysics(),
                   slivers: [
-                    // --- SECTION 1: TOP BAR, SESSION CHIPS & CATCHY ANALYTICS GRAPH ---
+                    // --- SECTION 1: TOP BAR, SESSION CHIPS (ONLY IN EVENT MODE) & ANALYTICS GRAPH ---
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: EdgeInsets.fromLTRB(
@@ -906,219 +928,11 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Top Row: Date Picker + Admin Delete Button + Recap Shortcut
-                            Row(
-                              children: [
-                                InkWell(
-                                  onTap: () => _pickDate(context),
-                                  borderRadius: BorderRadius.circular(9),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 11,
-                                      vertical: 7.5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _scaffoldBg,
-                                      borderRadius: BorderRadius.circular(9),
-                                      border: Border.all(color: _borderColor),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Remix.calendar_event_line,
-                                          size: 14,
-                                          color: _primarySoft,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          DateFormat('dd MMM yyyy').format(
-                                            controller.selectedDate.value,
-                                          ),
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 11.5,
-                                            color: _textPrimary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const Spacer(),
-                                // Tombol Kelola Hapus Records (Khusus Admin jika ada record)
-                                Obx(() {
-                                  if (!controller.canDeleteRecords || controller.totalRecordedCount == 0) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  final inSelect = controller.isSelectionMode.value;
-                                  return Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: InkWell(
-                                      onTap: () => _showDeleteManagementBottomSheet(),
-                                      borderRadius: BorderRadius.circular(9),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 7.5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: inSelect ? _colorAbsent.withOpacity(0.14) : _colorAbsent.withOpacity(0.08),
-                                          borderRadius: BorderRadius.circular(9),
-                                          border: Border.all(
-                                            color: _colorAbsent.withOpacity(0.28),
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Remix.delete_bin_6_line,
-                                              size: 13.5,
-                                              color: _colorAbsent,
-                                            ),
-                                            const SizedBox(width: 5),
-                                            Text(
-                                              AppHelper.translate(
-                                                'delete_attendance',
-                                              ),
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 11,
-                                                color: _colorAbsent,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }),
-                                Obx(() {
-                                  final user = userController.userData.value;
-                                  final userId = user?.id;
-                                  final role = (user?.role ?? '').toLowerCase();
-                                  final isAdminOrPrincipal = role == 'admin' || role == 'principal';
-                                  final customSession = controller.selectedCustomSession;
+                            // Top Row: Date Picker + Compact Action Buttons (Zero Overflow on Mobile)
+                            _buildTopActionRow(context, isMobile),
 
-                                  // Ketika berada di tab Records Custom Attendance, tombol Recap mengarah ke CustomAttendanceRecapScreen
-                                  if (customSession != null) {
-                                    final canRecapCustom =
-                                        customSession.canUserOverrideOrRecap(
-                                          userId,
-                                          role,
-                                        ) ||
-                                        customSession.canUserActAsOfficer(
-                                          userId,
-                                          role,
-                                        );
-                                    if (!canRecapCustom) {
-                                      return const SizedBox.shrink();
-                                    }
-
-                                    return InkWell(
-                                      onTap: () =>
-                                          AppRoutes.pushGlobalScreen(
-                                            child: CustomAttendanceRecapScreen(
-                                              initialSession: customSession,
-                                              initialDate: controller.selectedDate.value,
-                                            ),
-                                          ).then(
-                                            (_) => controller.refreshAllData(),
-                                          ),
-                                      borderRadius: BorderRadius.circular(9),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 11,
-                                          vertical: 7.5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: _primarySoft.withOpacity(0.10),
-                                          borderRadius: BorderRadius.circular(9),
-                                          border: Border.all(
-                                            color: _primarySoft.withOpacity(0.3),
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Remix.file_list_3_line,
-                                              size: 14,
-                                              color: _primarySoft,
-                                            ),
-                                            const SizedBox(width: 5),
-                                            Text(
-                                              AppHelper.translate(
-                                                'custom_attendance_recap',
-                                              ),
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 11.5,
-                                                color: _primarySoft,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    );
-                                  }
-
-                                  final isOfficer = userController.isAttendanceOfficer;
-                                  final canRecap = userController.officerData.value?.canRecapAttendance == true;
-
-                                  if (isAdminOrPrincipal || (isOfficer && canRecap)) {
-                                    return InkWell(
-                                      onTap: () =>
-                                          AppRoutes.pushGlobalScreen(
-                                            child: const InstitutionAttendanceRecapScreen(),
-                                          ).then(
-                                            (_) => controller.refreshAllData(),
-                                          ),
-                                      borderRadius: BorderRadius.circular(9),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 11,
-                                          vertical: 7.5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: _primarySoft.withOpacity(0.10),
-                                          borderRadius: BorderRadius.circular(9),
-                                          border: Border.all(
-                                            color: _primarySoft.withOpacity(0.3),
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Remix.file_list_3_line,
-                                              size: 14,
-                                              color: _primarySoft,
-                                            ),
-                                            const SizedBox(width: 5),
-                                            Text(
-                                              AppHelper.translate(
-                                                "institution_recap",
-                                              ),
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 11.5,
-                                                color: _primarySoft,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                  return const SizedBox.shrink();
-                                }),
-                              ],
-                            ),
-
-                            // Session Selector (if multiple sessions)
-                            if (controller.availableSessions.length > 1) ...[
+                            // HANYA TAMPILKAN TAB EVENT JIKA BERADA DI EVENT MODE (TIDAK TAMPIL DI DAILY MODE)
+                            if (isEventMode && controller.availableSessions.isNotEmpty) ...[
                               const SizedBox(height: 12),
                               SizedBox(
                                 height: 32,
@@ -1187,7 +1001,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
 
                             const SizedBox(height: 14),
 
-                            if (isCurrentSessionHoliday) _buildHolidayBanner() else _buildCatchyAnalyticsAndFilterCard(isMobile),
+                            if (hasNoEventOnDate) _buildNoEventOnDateBanner() else if (isCurrentSessionHoliday) _buildHolidayBanner() else _buildCatchyAnalyticsAndFilterCard(isMobile),
 
                             // Banner Mode Pilih Siswa (Multi-Select Delete Bar)
                             Obx(() {
@@ -1343,11 +1157,12 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                     ),
 
                     // --- SECTION 2: STICKY SMART VIEW & SEARCH HEADER ---
-                    if (!isCurrentSessionHoliday)
+                    if (!isCurrentSessionHoliday && !hasNoEventOnDate)
                       SliverPersistentHeader(
                         pinned: true,
                         delegate: _StickyFilterDelegate(
                           height: 98,
+                          horizontalPadding: isMobile ? 16 : 24,
                           child: Container(
                             color: _cardBg,
                             child: Column(
@@ -1355,19 +1170,23 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    Obx(() {
-                                      final filteredCount = controller.filteredStudentRecords.length;
-                                      final totalCount = controller.totalStudents.value;
-                                      return Text(
-                                        filteredCount == totalCount ? "${AppHelper.translate("student_list")} ($totalCount)" : "${AppHelper.translate("student_list")} ($filteredCount / $totalCount)",
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 12.5,
-                                          color: _textPrimary,
-                                        ),
-                                      );
-                                    }),
-                                    const Spacer(),
+                                    Expanded(
+                                      child: Obx(() {
+                                        final filteredCount = controller.filteredStudentRecords.length;
+                                        final totalCount = controller.totalStudents.value;
+                                        return Text(
+                                          filteredCount == totalCount ? "${AppHelper.translate("student_list")} ($totalCount)" : "${AppHelper.translate("student_list")} ($filteredCount / $totalCount)",
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12.5,
+                                            color: _textPrimary,
+                                          ),
+                                        );
+                                      }),
+                                    ),
+                                    const SizedBox(width: 8),
                                     // Smart View Mode Toggle: Ringkas vs Per Kelas
                                     Obx(() {
                                       final isByClass = controller.smartViewMode.value == 'by_class';
@@ -1388,7 +1207,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                               onTap: () => controller.smartViewMode.value = 'compact',
                                             ),
                                             _buildViewModeChip(
-                                              label: "Per Kelas",
+                                              label: AppHelper.translate("smart_view_by_class"),
                                               icon: Remix.folders_line,
                                               active: isByClass,
                                               onTap: () => controller.smartViewMode.value = 'by_class',
@@ -1510,16 +1329,23 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                                 color: isFiltered ? _primarySoft : _textSecondary,
                                               ),
                                               const SizedBox(width: 5),
-                                              Text(
-                                                isFiltered
-                                                    ? controller.selectedClassFilter.value
-                                                    : AppHelper.translate(
-                                                        "class",
-                                                      ),
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: isFiltered ? _primarySoft : _textPrimary,
+                                              ConstrainedBox(
+                                                constraints: BoxConstraints(
+                                                  maxWidth: isMobile ? 95 : 160,
+                                                ),
+                                                child: Text(
+                                                  isFiltered
+                                                      ? controller.selectedClassFilter.value
+                                                      : AppHelper.translate(
+                                                          "class",
+                                                        ),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: isFiltered ? _primarySoft : _textPrimary,
+                                                  ),
                                                 ),
                                               ),
                                             ],
@@ -1536,7 +1362,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                       ),
 
                     // --- SECTION 3: SMART VIEW STUDENT LIST (COMPACT OR BY CLASS) ---
-                    if (!isCurrentSessionHoliday)
+                    if (!isCurrentSessionHoliday && !hasNoEventOnDate)
                       SliverPadding(
                         padding: EdgeInsets.symmetric(
                           horizontal: isMobile ? 16 : 24,
@@ -1592,6 +1418,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                                   return _buildClassGroupAccordion(
                                     clsName,
                                     clsRecords,
+                                    isMobile,
                                   );
                                 },
                                 childCount: classNames.length,
@@ -1604,7 +1431,10 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                             delegate: SliverChildBuilderDelegate(
                               (context, index) {
                                 final data = records[index];
-                                return _buildMinimalistStudentRow(data);
+                                return _buildMinimalistStudentRow(
+                                  data,
+                                  isMobile: isMobile,
+                                );
                               },
                               childCount: records.length,
                             ),
@@ -1621,6 +1451,195 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
         ),
       ),
     );
+  }
+
+  // ===========================================================================
+  // TOP ACTION ROW (DATE PICKER + DELETE + RECAP SHORTCUT - MOBILE FRIENDLY)
+  // ===========================================================================
+  Widget _buildTopActionRow(BuildContext context, bool isMobile) {
+    return Obx(() {
+      final bool showDeleteBtn = controller.canDeleteRecords && controller.totalRecordedCount > 0;
+      final bool inSelect = controller.isSelectionMode.value;
+      final customSession = controller.selectedCustomSession;
+      final bool canRecap = controller.canRecapCurrentSession;
+
+      final String recapFullLabel = controller.effectiveIsEventMode ? AppHelper.translate('custom_attendance_recap') : AppHelper.translate('institution_recap');
+      final String recapMobileLabel = AppHelper.translate('recap');
+
+      return Row(
+        children: [
+          // 1. Date Picker Button
+          InkWell(
+            onTap: () => _pickDate(context),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              height: 35,
+              padding: EdgeInsets.symmetric(
+                horizontal: isMobile ? 10 : 12,
+              ),
+              decoration: BoxDecoration(
+                color: _scaffoldBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _borderColor),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Remix.calendar_event_line,
+                    size: 14,
+                    color: _primarySoft,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    DateFormat('dd MMM yyyy').format(
+                      controller.selectedDate.value,
+                    ),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 11.5,
+                      color: _textPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 3),
+                  Icon(
+                    Remix.arrow_down_s_line,
+                    size: 13,
+                    color: _textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(width: 8),
+
+          // 2. Right Action Buttons (Delete + Recap) - Responsive & Overflow-Free
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (showDeleteBtn) ...[
+                  Flexible(
+                    flex: 0,
+                    child: Tooltip(
+                      message: AppHelper.translate('delete_attendance'),
+                      child: InkWell(
+                        onTap: _showDeleteManagementBottomSheet,
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          height: 35,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isMobile ? 9 : 11,
+                          ),
+                          decoration: BoxDecoration(
+                            color: inSelect ? _colorAbsent.withOpacity(0.14) : _colorAbsent.withOpacity(0.08),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: _colorAbsent.withOpacity(0.28),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Remix.delete_bin_6_line,
+                                size: 13.5,
+                                color: _colorAbsent,
+                              ),
+                              const SizedBox(width: 4.5),
+                              Text(
+                                isMobile ? AppHelper.translate('delete') : AppHelper.translate('delete_attendance'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 11,
+                                  color: _colorAbsent,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (canRecap) const SizedBox(width: 6),
+                ],
+
+                if (canRecap)
+                  Flexible(
+                    child: Tooltip(
+                      message: recapFullLabel,
+                      child: InkWell(
+                        onTap: () {
+                          if (controller.effectiveIsEventMode && customSession != null) {
+                            AppRoutes.pushGlobalScreen(
+                              child: CustomAttendanceRecapScreen(
+                                initialSession: customSession,
+                                initialDate: controller.selectedDate.value,
+                              ),
+                            ).then((_) => controller.refreshAllData());
+                          } else if (!controller.effectiveIsEventMode) {
+                            AppRoutes.pushGlobalScreen(
+                              child: const InstitutionAttendanceRecapScreen(),
+                            ).then((_) => controller.refreshAllData());
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          height: 35,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isMobile ? 10 : 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _primarySoft.withOpacity(0.10),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: _primarySoft.withOpacity(0.30),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Remix.file_list_3_line,
+                                size: 14,
+                                color: _primarySoft,
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  isMobile ? recapMobileLabel : recapFullLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 11.5,
+                                    color: _primarySoft,
+                                  ),
+                                ),
+                              ),
+                              if (isMobile) ...[
+                                const SizedBox(width: 2),
+                                Icon(
+                                  Remix.arrow_right_s_line,
+                                  size: 13.5,
+                                  color: _primarySoft,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+    });
   }
 
   Widget _buildViewModeChip({
@@ -1656,6 +1675,42 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildNoEventOnDateBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
+      decoration: BoxDecoration(
+        color: _scaffoldBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Column(
+        children: [
+          Icon(Remix.calendar_event_line, size: 42, color: _colorLate),
+          const SizedBox(height: 12),
+          Text(
+            AppHelper.translate("event_not_scheduled_on_date"),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: _textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            AppHelper.translate("no_active_custom_session_on_date", args: [DateFormat('EEEE, dd MMM yyyy').format(controller.selectedDate.value)]),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              color: _textSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1697,7 +1752,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
   }
 
   // ===========================================================================
-  // CATCHY VISUAL ANALYTICS CARD (DUAL CHECK-IN/OUT RING + ARRIVAL BARS + CHIPS)
+  // CATCHY VISUAL ANALYTICS CARD (DYNAMIC TIME HISTOGRAM + CHECK-IN/OUT RING)
   // ===========================================================================
   Widget _buildCatchyAnalyticsAndFilterCard(bool isMobile) {
     return Obx(() {
@@ -1710,13 +1765,15 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
       final int outEarly = controller.outEarlyCount.value;
       final int outAbsent = controller.outAbsentCount.value;
 
+      final bool reqCheckOut = controller.currentSessionRequiresCheckOut;
+
       final int totalCheckedIn = inPresent + inLate;
       final int totalCheckedOut = outPresent + outEarly;
       final int checkInRate = total > 0 ? ((totalCheckedIn / total) * 100).round() : 0;
       final int checkOutRate = total > 0 ? ((totalCheckedOut / total) * 100).round() : 0;
 
       final buckets = controller.arrivalDistributionBuckets;
-      final bool hasArrivalData = buckets.any((b) => (b.onTime + b.late) > 0);
+      final String timeWindowStr = controller.activeSessionTimeWindowLabel;
 
       return Container(
         padding: const EdgeInsets.all(16),
@@ -1744,8 +1801,8 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                           total: total,
                           inOnTime: inPresent,
                           inLate: inLate,
-                          outOnTime: outPresent,
-                          outEarly: outEarly,
+                          outOnTime: reqCheckOut ? outPresent : 0,
+                          outEarly: reqCheckOut ? outEarly : 0,
                           isDark: _isDark,
                         ),
                       ),
@@ -1763,7 +1820,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            "Masuk",
+                            AppHelper.translate("check_in_short"),
                             style: TextStyle(
                               fontSize: 8.5,
                               fontWeight: FontWeight.w600,
@@ -1777,13 +1834,13 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                 ),
                 const SizedBox(width: 16),
 
-                // Progress Comparison Bars (Check-In vs Check-Out)
+                // Progress Comparison Bars (Check-In & Check-Out / Jadwal Sesi)
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildProgressComparisonRow(
-                        label: "Tap Masuk",
+                        label: AppHelper.translate("check_in_short"),
                         doneCount: totalCheckedIn,
                         total: total,
                         ratePercent: checkInRate,
@@ -1793,22 +1850,58 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         secondaryColor: _colorLate,
                       ),
                       const SizedBox(height: 10),
-                      _buildProgressComparisonRow(
-                        label: "Tap Pulang",
-                        doneCount: totalCheckedOut,
-                        total: total,
-                        ratePercent: checkOutRate,
-                        primaryRatio: total > 0 ? outPresent / total : 0,
-                        secondaryRatio: total > 0 ? outEarly / total : 0,
-                        primaryColor: _primarySoft,
-                        secondaryColor: _colorSick,
-                      ),
+                      if (reqCheckOut)
+                        _buildProgressComparisonRow(
+                          label: AppHelper.translate("check_out_short"),
+                          doneCount: totalCheckedOut,
+                          total: total,
+                          ratePercent: checkOutRate,
+                          primaryRatio: total > 0 ? outPresent / total : 0,
+                          secondaryRatio: total > 0 ? outEarly / total : 0,
+                          primaryColor: _primarySoft,
+                          secondaryColor: _colorSick,
+                        )
+                      else
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _cardBg,
+                            borderRadius: BorderRadius.circular(7),
+                            border: Border.all(color: _borderColor),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Remix.time_line,
+                                size: 12.5,
+                                color: _primarySoft,
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  "${AppHelper.translate('session')}: $timeWindowStr (1x Tap)",
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: _textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
 
-                // Desktop / Tablet: Arrival Time Mini Histogram
-                if (!isMobile && hasArrivalData) ...[
+                // Desktop / Tablet: Dynamic Arrival Time Mini Histogram
+                if (!isMobile) ...[
                   const SizedBox(width: 18),
                   Container(
                     width: 1,
@@ -1817,17 +1910,30 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                   ),
                   const SizedBox(width: 16),
                   SizedBox(
-                    width: 185,
+                    width: 210,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          "Distribusi Jam Masuk",
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: _textSecondary,
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              "Distribusi Jam",
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: _textSecondary,
+                              ),
+                            ),
+                            Text(
+                              timeWindowStr,
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                color: _primarySoft,
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 6),
                         SizedBox(
@@ -1850,27 +1956,33 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
               ],
             ),
 
-            // Mobile: Show Arrival Time Histogram nicely below if there is check-in data
-            if (isMobile && hasArrivalData) ...[
+            // Mobile: Show Dynamic Arrival Time Histogram
+            if (isMobile) ...[
               const SizedBox(height: 12),
               Divider(height: 1, color: _borderColor),
               const SizedBox(height: 10),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    "Grafik Jam Kedatangan Siswa",
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color: _textSecondary,
+                  Expanded(
+                    child: Text(
+                      "Grafik Jam Kedatangan ($timeWindowStr)",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: _textSecondary,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       _buildLegendDot(_colorPresent, "Tepat"),
                       const SizedBox(width: 8),
-                      _buildLegendDot(_colorLate, "Telat"),
+                      _buildLegendDot(_colorLate, AppHelper.translate("late_short")),
                     ],
                   ),
                 ],
@@ -1895,7 +2007,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
             Divider(height: 1, color: _borderColor),
             const SizedBox(height: 10),
 
-            // Interactive Filter Chips (Check-In & Check-Out)
+            // Interactive Filter Chips (Check-In, Cross-Check Bolos vs Tidak Masuk Sekolah, & Check-Out)
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
@@ -1903,50 +2015,82 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                 children: [
                   _buildFilterMetricChip(
                     keyId: 'in_present',
-                    label: "Masuk Tepat",
+                    label: AppHelper.translate('on_time_check_in_chip'),
                     count: inPresent,
                     dotColor: _colorPresent,
                   ),
                   const SizedBox(width: 6),
                   _buildFilterMetricChip(
                     keyId: 'in_late',
-                    label: "Masuk Telat",
+                    label: AppHelper.translate('late_check_in_chip'),
                     count: inLate,
                     dotColor: _colorLate,
                   ),
                   const SizedBox(width: 6),
                   _buildFilterMetricChip(
                     keyId: 'in_absent',
-                    label: "Belum Tap Masuk",
+                    label: controller.effectiveIsEventMode ? AppHelper.translate('not_attending_activity_chip') : AppHelper.translate('not_checked_in_yet_chip'),
                     count: inAbsent,
                     dotColor: _colorAbsent,
                   ),
-                  Container(
-                    width: 1,
-                    height: 18,
-                    margin: const EdgeInsets.symmetric(horizontal: 8),
-                    color: _borderColor,
-                  ),
-                  _buildFilterMetricChip(
-                    keyId: 'out_present',
-                    label: "Pulang Tepat",
-                    count: outPresent,
-                    dotColor: _primarySoft,
-                  ),
-                  const SizedBox(width: 6),
-                  _buildFilterMetricChip(
-                    keyId: 'out_early',
-                    label: "Pulang Cepat",
-                    count: outEarly,
-                    dotColor: _colorSick,
-                  ),
-                  const SizedBox(width: 6),
-                  _buildFilterMetricChip(
-                    keyId: 'out_absent',
-                    label: "Belum Tap Pulang",
-                    count: outAbsent,
-                    dotColor: Colors.grey,
-                  ),
+                  if (controller.effectiveIsEventMode) ...[
+                    Container(
+                      width: 1,
+                      height: 18,
+                      margin: const EdgeInsets.symmetric(horizontal: 8),
+                      color: _borderColor,
+                    ),
+                    _buildFilterMetricChip(
+                      keyId: 'skipping_activity',
+                      label: AppHelper.translate('skipping_activity_badge'),
+                      count: controller.skippingActivityCount.value,
+                      dotColor: const Color(0xFFE11D48),
+                    ),
+                    const SizedBox(width: 6),
+                    _buildFilterMetricChip(
+                      keyId: 'absent_from_school',
+                      label: AppHelper.translate('absent_from_school_badge'),
+                      count: controller.absentFromSchoolCount.value,
+                      dotColor: const Color(0xFF64748B),
+                    ),
+                    if (controller.excusedInEventCount.value > 0) ...[
+                      const SizedBox(width: 6),
+                      _buildFilterMetricChip(
+                        keyId: 'excused_in_event',
+                        label: AppHelper.translate('excused_or_sick_chip'),
+                        count: controller.excusedInEventCount.value,
+                        dotColor: _colorPerm,
+                      ),
+                    ],
+                  ],
+                  if (reqCheckOut) ...[
+                    Container(
+                      width: 1,
+                      height: 18,
+                      margin: const EdgeInsets.symmetric(horizontal: 8),
+                      color: _borderColor,
+                    ),
+                    _buildFilterMetricChip(
+                      keyId: 'out_present',
+                      label: AppHelper.translate('on_time_check_out_chip'),
+                      count: outPresent,
+                      dotColor: _primarySoft,
+                    ),
+                    const SizedBox(width: 6),
+                    _buildFilterMetricChip(
+                      keyId: 'out_early',
+                      label: AppHelper.translate('early_check_out_chip'),
+                      count: outEarly,
+                      dotColor: _colorSick,
+                    ),
+                    const SizedBox(width: 6),
+                    _buildFilterMetricChip(
+                      keyId: 'out_absent',
+                      label: AppHelper.translate('not_checked_out_yet_chip'),
+                      count: outAbsent,
+                      dotColor: Colors.grey,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1994,14 +2138,19 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: _textPrimary,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: _textPrimary,
+                ),
               ),
             ),
+            const SizedBox(width: 6),
             Text(
               "$doneCount/$total ($ratePercent%)",
               style: TextStyle(
@@ -2086,6 +2235,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
   Widget _buildClassGroupAccordion(
     String className,
     List<Map<String, dynamic>> records,
+    bool isMobile,
   ) {
     return Obx(() {
       final bool isExpanded = controller.expandedClassGroups.contains(className);
@@ -2114,7 +2264,9 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                   children: [
                     if (controller.isSelectionMode.value && controller.canDeleteRecords && hasClassRecorded) ...[
                       InkWell(
-                        onTap: () => controller.toggleSelectClassRecordedStudents(records),
+                        onTap: () => controller.toggleSelectClassRecordedStudents(
+                          records,
+                        ),
                         borderRadius: BorderRadius.circular(6),
                         child: Padding(
                           padding: const EdgeInsets.only(right: 8),
@@ -2146,15 +2298,19 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      "${summary.total} ${AppHelper.translate('students')}",
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: _textSecondary,
+                    Expanded(
+                      child: Text(
+                        "${summary.total} ${AppHelper.translate('students')}",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: _textSecondary,
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     _buildMiniCounterDot(_colorPresent, summary.inPresent),
                     const SizedBox(width: 8),
                     if (summary.inLate > 0) ...[
@@ -2177,7 +2333,14 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Column(
-                  children: records.map((data) => _buildMinimalistStudentRow(data)).toList(),
+                  children: records
+                      .map(
+                        (data) => _buildMinimalistStudentRow(
+                          data,
+                          isMobile: isMobile,
+                        ),
+                      )
+                      .toList(),
                 ),
               ),
             ],
@@ -2212,7 +2375,10 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
   // ===========================================================================
   // MINIMALIST & EASY-TO-UNDERSTAND STUDENT ROW
   // ===========================================================================
-  Widget _buildMinimalistStudentRow(Map<String, dynamic> data) {
+  Widget _buildMinimalistStudentRow(
+    Map<String, dynamic> data, {
+    bool isMobile = false,
+  }) {
     final String studentId = (data['student_id'] ?? '').toString();
     final String status = (data['status'] ?? 'absent').toString();
     final bool hasRecord = data['has_record'] == true;
@@ -2240,6 +2406,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
       final bool inSelectMode = controller.isSelectionMode.value;
       final bool canDelete = controller.canDeleteRecords;
       final bool isSelected = controller.selectedStudentIdsForDelete.contains(studentId);
+      final bool reqCheckOut = controller.currentSessionRequiresCheckOut;
 
       return InkWell(
         onTap: (inSelectMode && canDelete && hasRecord) ? () => controller.toggleSelectStudentForDelete(studentId) : null,
@@ -2305,7 +2472,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                   ),
                 ],
               ),
-              const SizedBox(width: 11),
+              SizedBox(width: isMobile ? 9 : 11),
 
               // Student Name, Class & Scanner Info
               Expanded(
@@ -2316,7 +2483,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                       name,
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 13,
+                        fontSize: isMobile ? 12.5 : 13,
                         color: _textPrimary,
                       ),
                       maxLines: 1,
@@ -2329,7 +2496,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                           className,
                           style: TextStyle(
                             fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                             color: _textSecondary,
                           ),
                         ),
@@ -2352,37 +2519,157 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         ],
                       ],
                     ),
+                    if (controller.effectiveIsEventMode && (data['is_skipping_activity'] == true || data['is_absent_from_school'] == true || data['is_excused_event'] == true)) ...[
+                      const SizedBox(height: 5),
+                      Wrap(
+                        spacing: 5,
+                        runSpacing: 4,
+                        children: [
+                          if (data['is_skipping_activity'] == true)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6.5,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE11D48).withOpacity(0.10),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: const Color(0xFFE11D48).withOpacity(0.32),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Remix.error_warning_line,
+                                    size: 10.5,
+                                    color: Color(0xFFE11D48),
+                                  ),
+                                  const SizedBox(width: 3.5),
+                                  Text(
+                                    AppHelper.translate(
+                                      'skipping_activity_while_at_school',
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xFFE11D48),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else if (data['is_absent_from_school'] == true)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6.5,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF64748B).withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: const Color(0xFF64748B).withOpacity(0.32),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Remix.user_unfollow_line,
+                                    size: 10.5,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                  const SizedBox(width: 3.5),
+                                  Text(
+                                    AppHelper.translate(
+                                      'absent_from_school_and_activity',
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else if (data['is_excused_event'] == true)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6.5,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _colorPerm.withOpacity(0.10),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: _colorPerm.withOpacity(0.32),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Remix.file_shield_2_line,
+                                    size: 10.5,
+                                    color: _colorPerm,
+                                  ),
+                                  const SizedBox(width: 3.5),
+                                  Flexible(
+                                    child: Text(
+                                      (data['excused_reason'] != null && data['excused_reason'].toString().isNotEmpty) ? data['excused_reason'].toString() : AppHelper.translate('permission'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: _colorPerm,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: isMobile ? 6 : 8),
 
               // Clear Side-by-Side Check-In & Check-Out Time Pills + Tombol Hapus Individu (Admin)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _buildTimeTapPill(
-                    label: "Masuk",
+                    label: AppHelper.translate("check_in_short"),
                     timeStr: inTimeStr,
                     hasTapped: hasCheckedIn,
                     rawStatus: data['check_in_status'] as String?,
                     isCheckOut: false,
+                    isMobile: isMobile,
                   ),
-                  const SizedBox(width: 6),
-                  _buildTimeTapPill(
-                    label: "Pulang",
-                    timeStr: outTimeStr,
-                    hasTapped: hasCheckedOut,
-                    rawStatus: data['check_out_status'] as String?,
-                    isCheckOut: true,
-                  ),
+                  if (reqCheckOut) ...[
+                    SizedBox(width: isMobile ? 5 : 6),
+                    _buildTimeTapPill(
+                      label: AppHelper.translate("check_out_short"),
+                      timeStr: outTimeStr,
+                      hasTapped: hasCheckedOut,
+                      rawStatus: data['check_out_status'] as String?,
+                      isCheckOut: true,
+                      isMobile: isMobile,
+                    ),
+                  ],
                   if (canDelete && hasRecord && !inSelectMode) ...[
-                    const SizedBox(width: 6),
+                    SizedBox(width: isMobile ? 5 : 6),
                     InkWell(
                       onTap: () => _confirmDeleteSingleDialog(studentId, name),
                       borderRadius: BorderRadius.circular(7),
                       child: Container(
-                        padding: const EdgeInsets.all(6),
+                        padding: EdgeInsets.all(isMobile ? 5 : 6),
                         decoration: BoxDecoration(
                           color: _colorAbsent.withOpacity(0.08),
                           borderRadius: BorderRadius.circular(7),
@@ -2392,7 +2679,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         ),
                         child: Icon(
                           Remix.delete_bin_6_line,
-                          size: 13.5,
+                          size: isMobile ? 12.5 : 13.5,
                           color: _colorAbsent,
                         ),
                       ),
@@ -2413,6 +2700,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     required bool hasTapped,
     required String? rawStatus,
     required bool isCheckOut,
+    bool isMobile = false,
   }) {
     Color dotColor = Colors.grey;
     String statusText = "Belum";
@@ -2421,7 +2709,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
       if (!isCheckOut) {
         if (rawStatus == 'late' || rawStatus == 'late_and_early') {
           dotColor = _colorLate;
-          statusText = "Telat";
+          statusText = AppHelper.translate("late_short");
         } else {
           dotColor = _colorPresent;
           statusText = "Tepat";
@@ -2429,7 +2717,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
       } else {
         if (rawStatus == 'early' || rawStatus == 'late_and_early') {
           dotColor = _colorSick;
-          statusText = "Cepat";
+          statusText = AppHelper.translate("early_short");
         } else {
           dotColor = _primarySoft;
           statusText = "Tepat";
@@ -2438,8 +2726,11 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     }
 
     return Container(
-      width: 66,
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+      width: isMobile ? 58 : 66,
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 6 : 7,
+        vertical: isMobile ? 4.5 : 5,
+      ),
       decoration: BoxDecoration(
         color: _scaffoldBg,
         borderRadius: BorderRadius.circular(8),
@@ -2454,7 +2745,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 8.5,
+                  fontSize: isMobile ? 8 : 8.5,
                   fontWeight: FontWeight.w600,
                   color: _textSecondary,
                 ),
@@ -2473,7 +2764,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
           Text(
             timeStr,
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: isMobile ? 11 : 11.5,
               fontWeight: FontWeight.w700,
               color: hasTapped ? _textPrimary : _textSecondary,
             ),
@@ -2481,7 +2772,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
           Text(
             statusText,
             style: TextStyle(
-              fontSize: 8.5,
+              fontSize: isMobile ? 8 : 8.5,
               fontWeight: FontWeight.w600,
               color: hasTapped ? dotColor : _textSecondary.withOpacity(0.6),
             ),
@@ -2738,8 +3029,13 @@ class _ArrivalHistogramPainter extends CustomPainter {
 class _StickyFilterDelegate extends SliverPersistentHeaderDelegate {
   final Widget child;
   final double height;
+  final double horizontalPadding;
 
-  _StickyFilterDelegate({required this.child, required this.height});
+  _StickyFilterDelegate({
+    required this.child,
+    required this.height,
+    this.horizontalPadding = 20,
+  });
 
   @override
   Widget build(
@@ -2750,7 +3046,7 @@ class _StickyFilterDelegate extends SliverPersistentHeaderDelegate {
     return Container(
       height: height,
       color: Theme.of(context).cardColor,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       alignment: Alignment.center,
       child: child,
     );
@@ -2764,6 +3060,6 @@ class _StickyFilterDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant _StickyFilterDelegate oldDelegate) {
-    return oldDelegate.height != height || oldDelegate.child != child;
+    return oldDelegate.height != height || oldDelegate.horizontalPadding != horizontalPadding || oldDelegate.child != child;
   }
 }

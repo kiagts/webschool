@@ -3,21 +3,34 @@ import 'package:intl/intl.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
 /// Model Perizinan Khusus Custom Attendance (`CustomAttendancePermissionModel`),
-/// disimpan di dalam subcollection sesi kegiatan:
+/// disimpan di dalam subcollection sesi kegiatan (1 dokumen per `studentId` per pengajuan izin):
 /// `school/{schoolId}/custom_attendances/{sessionId}/permissions/{permissionId}`
 ///
-/// Digunakan untuk menangani:
-/// 1. **Izin Haid / Halangan Ibadah (`menstruation`)**:
-///    Khusus siswi putri pada kegiatan rutin ibadah (seperti Sholat Dzuhur, Sholat Dhuha, Jumat)
-///    baik untuk 1 hari maupun rentang beberapa hari sekaligus, tanpa mengubah status kehadiran
-///    harian/jam pelajaran sekolah menjadi Alpa atau Izin sekolah.
-/// 2. **Izin Kegiatan (`permission`)**:
-///    Izin khusus tidak mengikuti kegiatan custom attendance tertentu.
-/// 3. **Dispensasi / Tugas Sekolah (`dispensation`)**:
-///    Siswa mengikuti lomba, tugas OSIS, piket, atau dispensasi resmi saat kegiatan berlangsung.
-/// 4. **Sakit Khusus Kegiatan (`sick`)**:
-///    Siswa sakit saat waktu kegiatan berlangsung.
+/// Memisahkan antara:
+/// 1. **Status Kehadiran (`attendanceStatus`)**:
+///    Hanya 4 status utama: `'present'` (Hadir), `'permission'` (Izin), `'sick'` (Sakit), `'absent'` (Absen/Alpa).
+/// 2. **Kategori Alasan (`permissionType`) & Teks Alasan (`reason`)**:
+///    - `'menstruation'` (Alasan: Izin Haid / Halangan Ibadah — status default: `'permission'`)
+///    - `'dispensation'` (Alasan: Dispensasi / Tugas Sekolah — status default: `'permission'` atau `'present'`)
+///    - `'permission'` (Alasan: Izin Kegiatan / Keperluan — status default: `'permission'`)
+///    - `'sick'` (Alasan: Sakit — status default: `'sick'`)
+///    - `'other'` (Alasan Lainnya)
 class CustomAttendancePermissionModel {
+  static const List<String> validStatuses = [
+    'permission',
+    'sick',
+    'present',
+    'absent',
+  ];
+
+  static const List<String> validReasonCategories = [
+    'menstruation',
+    'dispensation',
+    'permission',
+    'sick',
+    'other',
+  ];
+
   final String id;
   final String sessionId;
   final String sessionTitle;
@@ -29,20 +42,18 @@ class CustomAttendancePermissionModel {
   final String classroomId;
   final String className;
 
-  /// Tipe bentuk perizinan:
+  /// Kategori alasan perizinan:
   /// - 'menstruation' (Izin Haid / Halangan Ibadah)
   /// - 'dispensation' (Dispensasi / Tugas Sekolah)
   /// - 'permission' (Izin Kegiatan)
   /// - 'sick' (Sakit)
+  /// - 'other' (Lainnya)
   final String permissionType;
 
-  /// Status rekap yang dihasilkan pada `CustomAttendanceRecapModel`:
-  /// - 'menstruation' (untuk tipe 'menstruation')
-  /// - 'dispensation' (untuk tipe 'dispensation')
-  /// - 'sick' (untuk tipe 'sick')
-  /// - 'permission' (untuk tipe 'permission')
+  /// Status kehadiran pada rekap (`'present'` | `'permission'` | `'sick'` | `'absent'`)
   final String attendanceStatus;
 
+  /// Alasan / keterangan lengkap perizinan (misal: "Izin Haid (Bebas Ibadah)", "Dispensasi Lomba", dll.)
   final String reason;
   final Timestamp startDate;
   final Timestamp endDate;
@@ -75,21 +86,50 @@ class CustomAttendancePermissionModel {
     this.endedEarlyAt,
     Timestamp? createdAt,
     this.updatedAt,
-  }) : attendanceStatus = attendanceStatus ?? mapPermissionTypeToStatus(permissionType),
+  }) : attendanceStatus = normalizeAttendanceStatus(
+         attendanceStatus,
+         fallbackReasonCategory: permissionType,
+       ),
        createdAt = createdAt ?? Timestamp.now();
 
+  /// Menormalkan status kehadiran agar selalu salah satu dari:
+  /// `'present'`, `'permission'`, `'sick'`, atau `'absent'`.
+  static String normalizeAttendanceStatus(
+    String? rawStatus, {
+    String? fallbackReasonCategory,
+  }) {
+    final s = (rawStatus ?? '').trim().toLowerCase();
+    if (s == 'present' || s == 'hadir') return 'present';
+    if (s == 'sick' || s == 'sakit') return 'sick';
+    if (s == 'absent' || s == 'alpa' || s == 'alpha') return 'absent';
+    if (s == 'permission' || s == 'permit' || s == 'izin' || s == 'excused' || s == 'menstruation' || s == 'dispensation') {
+      return 'permission';
+    }
+    return mapPermissionTypeToStatus(fallbackReasonCategory ?? 'permission');
+  }
+
+  /// Menentukan status kehadiran default berdasarkan kategori alasan:
+  /// - `'sick'` -> `'sick'`
+  /// - `'present'` -> `'present'`
+  /// - `'absent'` -> `'absent'`
+  /// - `'menstruation'`, `'dispensation'`, `'permission'`, `'other'` -> `'permission'`
   static String mapPermissionTypeToStatus(String type) {
     switch (type.trim().toLowerCase()) {
-      case 'menstruation':
-      case 'haid':
-        return 'menstruation';
-      case 'dispensation':
-      case 'dispensasi':
-        return 'dispensation';
       case 'sick':
       case 'sakit':
         return 'sick';
+      case 'present':
+      case 'hadir':
+        return 'present';
+      case 'absent':
+      case 'alpa':
+        return 'absent';
+      case 'menstruation':
+      case 'haid':
+      case 'dispensation':
+      case 'dispensasi':
       case 'permission':
+      case 'other':
       default:
         return 'permission';
     }
@@ -111,9 +151,17 @@ class CustomAttendancePermissionModel {
 
   factory CustomAttendancePermissionModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
-    final String pType = data['permission_type']?.toString() ?? 'permission';
+    final String rawType = (data['permission_type'] ?? data['reason_category'] ?? 'permission').toString();
+    final String rawStatus = data['attendance_status']?.toString() ?? '';
     final Timestamp sDate = data['start_date'] is Timestamp ? data['start_date'] as Timestamp : Timestamp.now();
     final Timestamp eDate = data['end_date'] is Timestamp ? data['end_date'] as Timestamp : sDate;
+
+    // Jika data lama menyimpan 'menstruation' atau 'dispensation' di attendance_status,
+    // pastikan permissionType tetap mencatat kategorinya dan attendanceStatus dinormalkan ke 'permission'.
+    String resolvedType = rawType;
+    if ((rawStatus == 'menstruation' || rawStatus == 'dispensation') && resolvedType == 'permission') {
+      resolvedType = rawStatus;
+    }
 
     return CustomAttendancePermissionModel(
       id: doc.id,
@@ -125,8 +173,11 @@ class CustomAttendancePermissionModel {
       nisn: data['nisn']?.toString(),
       classroomId: data['classroom_id']?.toString() ?? '',
       className: data['class_name']?.toString() ?? '-',
-      permissionType: pType,
-      attendanceStatus: data['attendance_status']?.toString() ?? mapPermissionTypeToStatus(pType),
+      permissionType: resolvedType,
+      attendanceStatus: normalizeAttendanceStatus(
+        rawStatus,
+        fallbackReasonCategory: resolvedType,
+      ),
       reason: data['reason']?.toString() ?? '',
       startDate: sDate,
       endDate: eDate,
@@ -199,7 +250,7 @@ class CustomAttendancePermissionModel {
       classroomId: classroomId ?? this.classroomId,
       className: className ?? this.className,
       permissionType: nextType,
-      attendanceStatus: attendanceStatus ?? (permissionType != null ? mapPermissionTypeToStatus(nextType) : this.attendanceStatus),
+      attendanceStatus: attendanceStatus ?? this.attendanceStatus,
       reason: reason ?? this.reason,
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
@@ -212,10 +263,26 @@ class CustomAttendancePermissionModel {
     );
   }
 
-  bool get isMenstruation => permissionType == 'menstruation';
-  bool get isDispensation => permissionType == 'dispensation';
-  bool get isSick => permissionType == 'sick';
+  bool get isMenstruation => permissionType == 'menstruation' || reason.toLowerCase().contains('haid') || reason.toLowerCase().contains('menstrua');
+  bool get isDispensation => permissionType == 'dispensation' || reason.toLowerCase().contains('dispensasi');
+  bool get isSick => attendanceStatus == 'sick' || permissionType == 'sick';
 
+  /// Label Status Kehadiran (`Hadir`, `Izin`, `Sakit`, `Absen`)
+  String get attendanceStatusLabel {
+    switch (attendanceStatus) {
+      case 'present':
+        return AppHelper.translate('present');
+      case 'sick':
+        return AppHelper.translate('sick');
+      case 'absent':
+        return AppHelper.translate('absent');
+      case 'permission':
+      default:
+        return AppHelper.translate('permission');
+    }
+  }
+
+  /// Label Kategori Alasan (`Izin Haid`, `Dispensasi`, `Sakit`, `Izin Kegiatan`, `Lainnya`)
   String get permissionTypeLabel {
     switch (permissionType) {
       case 'menstruation':
@@ -224,10 +291,25 @@ class CustomAttendancePermissionModel {
         return AppHelper.translate('dispensation');
       case 'sick':
         return AppHelper.translate('sick');
+      case 'other':
+        return AppHelper.translate('others_label');
       case 'permission':
       default:
         return AppHelper.translate('activity_permission');
     }
+  }
+
+  /// Ringkasan tampilan Alasan (menggabungkan kategori alasan & teks alasan tanpa pengulangan)
+  String get displayReasonSummary {
+    final cleanReason = reason.trim();
+    if (cleanReason.isEmpty) return permissionTypeLabel;
+    final lowerReason = cleanReason.toLowerCase();
+    final lowerLabel = permissionTypeLabel.toLowerCase();
+    if (lowerReason.contains(lowerLabel)) return cleanReason;
+    if (permissionType == 'menstruation' || permissionType == 'dispensation') {
+      return '$permissionTypeLabel • $cleanReason';
+    }
+    return cleanReason;
   }
 
   /// Mengecek apakah izin ini aktif pada tanggal [checkDate].
@@ -239,6 +321,19 @@ class CustomAttendancePermissionModel {
     final startOnly = DateTime(s.year, s.month, s.day);
     final endOnly = DateTime(e.year, e.month, e.day);
     return !target.isBefore(startOnly) && !target.isAfter(endOnly);
+  }
+
+  /// Mengecek apakah rentang tanggal izin ini beririsan (overlap) dengan [rangeStart] s/d [rangeEnd].
+  /// Digunakan untuk mencegah input data izin ganda (double) pada rentang tanggal yang beririsan.
+  bool overlapsWithRange(DateTime rangeStart, DateTime rangeEnd) {
+    if (!isActive) return false;
+    final rStart = DateTime(rangeStart.year, rangeStart.month, rangeStart.day);
+    final rEnd = DateTime(rangeEnd.year, rangeEnd.month, rangeEnd.day);
+    final s = startDate.toDate();
+    final e = endDate.toDate();
+    final permStart = DateTime(s.year, s.month, s.day);
+    final permEnd = DateTime(e.year, e.month, e.day);
+    return !rEnd.isBefore(permStart) && !rStart.isAfter(permEnd);
   }
 
   int get totalDurationDays {

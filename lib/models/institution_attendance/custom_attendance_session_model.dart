@@ -3,107 +3,369 @@ import 'package:intl/intl.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
-/// Digunakan untuk absensi kegiatan sekolah di luar/pendamping absensi harian gerbang,
-/// mendukung 3 frekuensi jadwal:
-/// 1. **Satu Tanggal (`single`)**: Seminar, Rapat, Pensi 1 hari.
-/// 2. **Rentang Tanggal (`date_range`)**: Pesantren Kilat, LDKS, Kemah, Class Meeting beberapa hari.
-/// 3. **Rutin Mingguan (`recurring`)**: Sholat Dzuhur/Dhuha di Musholla, Apel Pagi, Ekskul.
-///
-/// Serta memiliki:
-/// - Daftar **Petugas / Guru Pembimbing Khusus Kegiatan (`assignedOfficerIds`)** yang terpisah dari petugas absensi harian gerbang.
-/// - Pengaturan **Verifikasi Wajah Mandiri per Sesi & per Kelas (`enableFacial` & `facialEnabledClassIds`)** yang fleksibel seperti Daily Attendance.
-/// - Pengaturan **Perizinan Khusus Kegiatan (`enableCustomPermission`, `enableMenstruationPermit`, `syncInstitutionPermission`, `defaultMenstruationDays`)**
-///   yang disimpan di subcollection `custom_attendances/{id}/permissions`.
+import '../student/student_point_model.dart';
+
+/// Konfigurasi Poin Kehadiran Khusus Kegiatan / Custom Attendance (`CustomAttendancePointConfig`).
+/// Disimpan di dalam `CustomAttendanceSessionModel`.
+class CustomAttendancePointConfig {
+  final bool enablePoints;
+
+  // --- POIN NEGATIF (PUNISHMENT / PELANGGARAN KEGIATAN) ---
+  final double absentPoint;
+  final bool exemptIfAbsentFullDayInDaily;
+  final double absentFullDayCustomPoint;
+  final double latePoint;
+  final double earlyLeavePoint;
+  final double permissionPoint;
+  final double sickPoint;
+
+  // --- POIN POSITIF (REWARD & STREAK KEGIATAN YANG FLEKSIBEL) ---
+  final bool enableRewardPoints;
+  final double onTimePresentRewardPoint;
+  final bool enableStreakReward;
+  final String streakPeriodMode; // 'monthly' | 'custom_sessions'
+  final int streakTargetSessions;
+  final double streakRewardPoint;
+  final bool freezeStreakOnMenstruationAndDispensation;
+
+  const CustomAttendancePointConfig({
+    this.enablePoints = true,
+    this.absentPoint = 10.0,
+    this.exemptIfAbsentFullDayInDaily = true,
+    this.absentFullDayCustomPoint = 0.0,
+    this.latePoint = 2.0,
+    this.earlyLeavePoint = 3.0,
+    this.permissionPoint = 0.0,
+    this.sickPoint = 0.0,
+    this.enableRewardPoints = true,
+    this.onTimePresentRewardPoint = 0.0,
+    this.enableStreakReward = true,
+    this.streakPeriodMode = 'monthly',
+    this.streakTargetSessions = 15,
+    this.streakRewardPoint = 15.0,
+    this.freezeStreakOnMenstruationAndDispensation = true,
+  });
+
+  factory CustomAttendancePointConfig.fromMap(Map<String, dynamic>? map) {
+    if (map == null) return const CustomAttendancePointConfig();
+    double parseDouble(dynamic val, double fallback) {
+      if (val is num) return val.toDouble();
+      if (val != null) return double.tryParse(val.toString()) ?? fallback;
+      return fallback;
+    }
+
+    int parseInt(dynamic val, int fallback) {
+      if (val is int) return val;
+      if (val is num) return val.toInt();
+      if (val != null) return int.tryParse(val.toString()) ?? fallback;
+      return fallback;
+    }
+
+    return CustomAttendancePointConfig(
+      enablePoints: map['enable_points'] ?? true,
+      absentPoint: parseDouble(map['absent_point'], 10.0),
+      exemptIfAbsentFullDayInDaily: map['exempt_if_absent_full_day_in_daily'] ?? true,
+      absentFullDayCustomPoint: parseDouble(
+        map['absent_full_day_custom_point'],
+        0.0,
+      ),
+      latePoint: parseDouble(map['late_point'], 2.0),
+      earlyLeavePoint: parseDouble(map['early_leave_point'], 3.0),
+      permissionPoint: parseDouble(map['permission_point'], 0.0),
+      sickPoint: parseDouble(map['sick_point'], 0.0),
+      enableRewardPoints: map['enable_reward_points'] ?? true,
+      onTimePresentRewardPoint: parseDouble(
+        map['on_time_present_reward_point'],
+        0.0,
+      ),
+      enableStreakReward: map['enable_streak_reward'] ?? true,
+      streakPeriodMode: map['streak_period_mode']?.toString() ?? 'monthly',
+      streakTargetSessions: parseInt(
+        map['streak_target_sessions'],
+        15,
+      ).clamp(1, 365),
+      streakRewardPoint: parseDouble(map['streak_reward_point'], 15.0),
+      freezeStreakOnMenstruationAndDispensation: map['freeze_streak_on_menstruation_and_dispensation'] ?? true,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+    'enable_points': enablePoints,
+    'absent_point': absentPoint,
+    'exempt_if_absent_full_day_in_daily': exemptIfAbsentFullDayInDaily,
+    'absent_full_day_custom_point': absentFullDayCustomPoint,
+    'late_point': latePoint,
+    'early_leave_point': earlyLeavePoint,
+    'permission_point': permissionPoint,
+    'sick_point': sickPoint,
+    'enable_reward_points': enableRewardPoints,
+    'on_time_present_reward_point': onTimePresentRewardPoint,
+    'enable_streak_reward': enableStreakReward,
+    'streak_period_mode': streakPeriodMode,
+    'streak_target_sessions': streakTargetSessions,
+    'streak_reward_point': streakRewardPoint,
+    'freeze_streak_on_menstruation_and_dispensation': freezeStreakOnMenstruationAndDispensation,
+  };
+
+  CustomAttendancePointConfig copyWith({
+    bool? enablePoints,
+    double? absentPoint,
+    bool? exemptIfAbsentFullDayInDaily,
+    double? absentFullDayCustomPoint,
+    double? latePoint,
+    double? earlyLeavePoint,
+    double? permissionPoint,
+    double? sickPoint,
+    bool? enableRewardPoints,
+    double? onTimePresentRewardPoint,
+    bool? enableStreakReward,
+    String? streakPeriodMode,
+    int? streakTargetSessions,
+    double? streakRewardPoint,
+    bool? freezeStreakOnMenstruationAndDispensation,
+  }) {
+    return CustomAttendancePointConfig(
+      enablePoints: enablePoints ?? this.enablePoints,
+      absentPoint: absentPoint ?? this.absentPoint,
+      exemptIfAbsentFullDayInDaily: exemptIfAbsentFullDayInDaily ?? this.exemptIfAbsentFullDayInDaily,
+      absentFullDayCustomPoint: absentFullDayCustomPoint ?? this.absentFullDayCustomPoint,
+      latePoint: latePoint ?? this.latePoint,
+      earlyLeavePoint: earlyLeavePoint ?? this.earlyLeavePoint,
+      permissionPoint: permissionPoint ?? this.permissionPoint,
+      sickPoint: sickPoint ?? this.sickPoint,
+      enableRewardPoints: enableRewardPoints ?? this.enableRewardPoints,
+      onTimePresentRewardPoint: onTimePresentRewardPoint ?? this.onTimePresentRewardPoint,
+      enableStreakReward: enableStreakReward ?? this.enableStreakReward,
+      streakPeriodMode: streakPeriodMode ?? this.streakPeriodMode,
+      streakTargetSessions: streakTargetSessions ?? this.streakTargetSessions,
+      streakRewardPoint: streakRewardPoint ?? this.streakRewardPoint,
+      freezeStreakOnMenstruationAndDispensation: freezeStreakOnMenstruationAndDispensation ?? this.freezeStreakOnMenstruationAndDispensation,
+    );
+  }
+
+  /// Menghitung poin kegiatan berdasarkan `finalStatus` di kegiatan dan `dailyPresenceState` di sekolah.
+  ({
+    double points,
+    StudentPointDirection direction,
+    StudentPointSubType subType,
+    String behaviorType,
+    String reasonSummary,
+  })
+  calculateCustomPoints({
+    required String finalStatus,
+    required String dailyPresenceState,
+    required String sessionTitle,
+  }) {
+    String behaviorType = 'present';
+    StudentPointSubType resolvedSubType = StudentPointSubType.other;
+
+    if (finalStatus == 'skipping_activity') {
+      behaviorType = 'skipping_activity';
+      resolvedSubType = StudentPointSubType.activitySkipped;
+    } else if (finalStatus == 'absent_from_school') {
+      behaviorType = 'absent_from_school';
+      resolvedSubType = StudentPointSubType.activityAbsentFromSchool;
+    } else if (finalStatus == 'permission' || finalStatus == 'sick' || dailyPresenceState == 'excused_full_day') {
+      behaviorType = 'excused';
+      resolvedSubType = StudentPointSubType.other;
+    } else if (finalStatus == 'absent') {
+      if (dailyPresenceState == 'absent_full_day') {
+        behaviorType = 'absent_from_school';
+        resolvedSubType = StudentPointSubType.activityAbsentFromSchool;
+      } else {
+        behaviorType = 'skipping_activity';
+        resolvedSubType = StudentPointSubType.activitySkipped;
+      }
+    } else if (finalStatus == 'late' || finalStatus == 'late_and_early') {
+      behaviorType = finalStatus;
+      resolvedSubType = StudentPointSubType.activityLate;
+    } else if (finalStatus == 'early') {
+      behaviorType = 'early';
+      resolvedSubType = StudentPointSubType.activityEarlyLeave;
+    }
+
+    if (!enablePoints) {
+      return (
+        points: 0.0,
+        direction: StudentPointDirection.negative,
+        subType: resolvedSubType,
+        behaviorType: behaviorType,
+        reasonSummary: '',
+      );
+    }
+
+    if (behaviorType == 'excused') {
+      final double p = finalStatus == 'sick' ? sickPoint : permissionPoint;
+      return (
+        points: double.parse(p.toStringAsFixed(2)),
+        direction: StudentPointDirection.negative,
+        subType: StudentPointSubType.other,
+        behaviorType: 'excused',
+        reasonSummary: p > 0 ? '${AppHelper.translate(finalStatus)} ($sessionTitle: -${p.toStringAsFixed(1)} ${AppHelper.translate("points_short")})' : '',
+      );
+    }
+
+    if (behaviorType == 'skipping_activity') {
+      return (
+        points: double.parse(absentPoint.toStringAsFixed(2)),
+        direction: StudentPointDirection.negative,
+        subType: StudentPointSubType.activitySkipped,
+        behaviorType: 'skipping_activity',
+        reasonSummary: '${AppHelper.translate("skipping_activity_while_at_school")} ($sessionTitle: -${absentPoint.toStringAsFixed(1)} ${AppHelper.translate("points_short")})',
+      );
+    }
+
+    if (behaviorType == 'absent_from_school') {
+      if (exemptIfAbsentFullDayInDaily) {
+        return (
+          points: 0.0,
+          direction: StudentPointDirection.negative,
+          subType: StudentPointSubType.activityAbsentFromSchool,
+          behaviorType: 'absent_from_school',
+          reasonSummary: AppHelper.translate(
+            'exempted_event_point_due_to_full_day_absent',
+          ),
+        );
+      } else {
+        final double pts = absentFullDayCustomPoint > 0 ? absentFullDayCustomPoint : absentPoint;
+        return (
+          points: double.parse(pts.toStringAsFixed(2)),
+          direction: StudentPointDirection.negative,
+          subType: StudentPointSubType.activityAbsentFromSchool,
+          behaviorType: 'absent_from_school',
+          reasonSummary: '${AppHelper.translate("absent_from_school_and_activity")} ($sessionTitle: -${pts.toStringAsFixed(1)} ${AppHelper.translate("points_short")})',
+        );
+      }
+    }
+
+    if (finalStatus == 'late') {
+      return (
+        points: double.parse(latePoint.toStringAsFixed(2)),
+        direction: StudentPointDirection.negative,
+        subType: StudentPointSubType.activityLate,
+        behaviorType: 'late',
+        reasonSummary: latePoint > 0 ? '${AppHelper.translate("late")} $sessionTitle (-${latePoint.toStringAsFixed(1)} ${AppHelper.translate("points_short")})' : '',
+      );
+    }
+
+    if (finalStatus == 'early') {
+      return (
+        points: double.parse(earlyLeavePoint.toStringAsFixed(2)),
+        direction: StudentPointDirection.negative,
+        subType: StudentPointSubType.activityEarlyLeave,
+        behaviorType: 'early',
+        reasonSummary: earlyLeavePoint > 0 ? '${AppHelper.translate("early")} $sessionTitle (-${earlyLeavePoint.toStringAsFixed(1)} ${AppHelper.translate("points_short")})' : '',
+      );
+    }
+
+    if (finalStatus == 'late_and_early') {
+      final double pts = latePoint + earlyLeavePoint;
+      return (
+        points: double.parse(pts.toStringAsFixed(2)),
+        direction: StudentPointDirection.negative,
+        subType: StudentPointSubType.activityLate,
+        behaviorType: 'late_and_early',
+        reasonSummary: pts > 0 ? '${AppHelper.translate("late_and_early")} $sessionTitle (-${pts.toStringAsFixed(1)} ${AppHelper.translate("points_short")})' : '',
+      );
+    }
+
+    if (enableRewardPoints && onTimePresentRewardPoint > 0 && finalStatus == 'present') {
+      return (
+        points: double.parse(onTimePresentRewardPoint.toStringAsFixed(2)),
+        direction: StudentPointDirection.positive,
+        subType: StudentPointSubType.activityOnTimeReward,
+        behaviorType: 'reward_on_time',
+        reasonSummary: '${AppHelper.translate("on_time_activity_reward_label")} $sessionTitle (+${onTimePresentRewardPoint.toStringAsFixed(1)} ${AppHelper.translate("points_short")})',
+      );
+    }
+
+    return (
+      points: 0.0,
+      direction: StudentPointDirection.negative,
+      subType: StudentPointSubType.other,
+      behaviorType: 'present',
+      reasonSummary: '',
+    );
+  }
+}
+
+/// Representasi item petugas khusus kegiatan Custom Attendance
+class CustomAttendanceOfficerModel {
+  final String userId;
+  final String name;
+  final String role;
+  final String level;
+  final String? className;
+
+  const CustomAttendanceOfficerModel({
+    required this.userId,
+    required this.name,
+    this.role = 'teacher',
+    this.level = CustomAttendanceSessionModel.officerLevelScanOnly,
+    this.className,
+  });
+
+  bool get isStudent => role.trim().toLowerCase() == 'student' || role.trim().toLowerCase() == 'siswa';
+  bool get canRecap => level.trim().toLowerCase() == CustomAttendanceSessionModel.officerLevelScanAndRecap;
+
+  Map<String, dynamic> toMap() => {
+    'user_id': userId,
+    'name': name,
+    'role': role,
+    'level': level,
+    if (className != null && className!.isNotEmpty) 'class_name': className,
+  };
+
+  factory CustomAttendanceOfficerModel.fromMap(Map<String, dynamic> map) {
+    return CustomAttendanceOfficerModel(
+      userId: map['user_id']?.toString().trim() ?? '',
+      name: map['name']?.toString() ?? 'Unknown Officer',
+      role: map['role']?.toString() ?? 'teacher',
+      level: CustomAttendanceSessionModel.normalizeOfficerLevel(map['level']?.toString()),
+      className: map['class_name']?.toString(),
+    );
+  }
+}
+
 class CustomAttendanceSessionModel {
+  static const String officerLevelScanOnly = 'scan_only';
+  static const String officerLevelScanAndRecap = 'scan_and_recap';
+
   final String id;
   final String title;
   final String description;
-
-  /// Kategori kegiatan untuk ikon & preset:
-  /// 'prayer' (Ibadah/Musholla), 'routine' (Pembiasaan/Apel), 'extracurricular' (Ekskul), 'event' (Acara)
   final String category;
-
-  /// Tipe jadwal: 'single' | 'date_range' | 'recurring'
   final String scheduleType;
-
-  /// Tanggal pelaksanaan (untuk 'single') atau Tanggal Mulai (untuk 'date_range')
   final Timestamp date;
-
-  /// Tanggal Selesai (digunakan jika [scheduleType] == 'date_range')
   final Timestamp? endDate;
-
-  final String startTime; // "12:00"
-  final String endTime; // "13:00"
-
-  /// Apakah kegiatan ini berlangsung rutin berulang setiap minggu/hari?
+  final String startTime;
+  final String endTime;
   final bool isRecurring;
-
-  /// Daftar hari aktif jika [isRecurring] == true:
-  /// ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
   final List<String> recurringDays;
-
-  /// Metode Scan QR:
-  /// - 'both': Siswa bisa scan QR di Musholla/Lokasi ATAU Guru/Petugas scan kartu QR siswa
-  /// - 'student_scan': Hanya siswa yang scan QR dinamis di layar Musholla/HP Guru
-  /// - 'teacher_scan': Hanya Guru/Petugas yang scan kartu QR siswa
   final String scanMethod;
-
-  /// Apakah mewajibkan 2 kali scan (Masuk & Pulang)?
-  /// Untuk Sholat di Musholla / Apel Pagi / Ekskul biasanya cukup 1x scan kehadiran (requireCheckOut = false).
   final bool requireCheckOut;
-
-  /// Siapa yang wajib absen di kegiatan ini?
-  /// 'all', 'student', 'teacher', atau 'selected_groups'
   final String targetParticipants;
-  final List<String>? targetGroupIds; // ID Kelas jika spesifik
-
-  /// Daftar Guru Pembimbing / Petugas Absen khusus untuk kegiatan ini
-  /// (Terpisah dari Attendance Officer Harian).
-  /// - Jika kosong, maka semua guru/staff (serta Admin & Principal) dapat melakukan absensi.
-  /// - Jika ada isinya, maka hanya petugas yang ditugaskan, Admin, dan Principal yang dapat melakukan absensi.
+  final List<String>? targetGroupIds;
   final List<String> assignedOfficerIds;
   final List<String> assignedOfficerNames;
-
-  /// Apakah Guru Pembimbing yang ditugaskan diizinkan mengubah status kehadiran (Dispensasi / Rekap Manual)?
+  final Map<String, String> assignedOfficerLevels;
+  final Map<String, String> assignedOfficerRoles;
+  final Map<String, String> assignedOfficerClasses;
   final bool allowOfficerStatusOverride;
-
-  /// --- PENGATURAN PERIZINAN KHUSUS KEGIATAN & IZIN HAID ---
-  /// Apakah kegiatan ini mengizinkan pencatatan perizinan khusus kegiatan (disimpan di subcollection `permissions`)?
   final bool enableCustomPermission;
-
-  /// Apakah kegiatan ini menyediakan status & perizinan khusus "Izin Haid / Halangan Ibadah"?
-  /// Otomatis aktif secara default untuk kategori 'prayer' (Sholat Dzuhur / Dhuha / Ibadah).
   final bool enableMenstruationPermit;
-
-  /// Apakah rekap kegiatan ini otomatis menyinkronkan perizinan siswa dari perizinan institusi/sekolah
-  /// (`student_permissions` baik izin seharian maupun izin per jam pelajaran)?
   final bool syncInstitutionPermission;
-
-  /// Durasi rentang hari maksimal/default saat menginput Izin Haid berlanjut (misal 7 hari).
   final int defaultMenstruationDays;
-
-  /// --- VERIFIKASI WAJAH FLEKSIBEL PER SESI & PER KELAS ---
-  /// Apakah kegiatan ini mewajibkan verifikasi wajah (Face Recognition)?
+  final CustomAttendancePointConfig pointConfig;
   final bool enableFacial;
-
-  /// Daftar ID kelas yang wajib verifikasi wajah pada sesi kegiatan ini:
-  /// - Jika [enableFacial] == true dan [facialEnabledClassIds] kosong -> SEMUA kelas peserta wajib verifikasi wajah.
-  /// - Jika [enableFacial] == true dan [facialEnabledClassIds] terisi -> HANYA kelas di dalam list ini yang wajib verifikasi wajah.
   final List<String> facialEnabledClassIds;
-
-  /// Statistik singkat
   final int totalExpected;
   final int presentCount;
-
-  /// Status apakah sesi absensi kegiatan ini ditutup sementara/permanen
   final bool isClosed;
-
-  // --- 4 PARAMETER TOLERANSI KHUSUS KEGIATAN (Dalam Menit) ---
   final int? checkInEarlyTolerance;
   final int? checkInLateTolerance;
   final int? checkOutEarlyTolerance;
   final int? checkOutLateTolerance;
-
   final Timestamp? createdAt;
   final Timestamp? updatedAt;
 
@@ -131,11 +393,15 @@ class CustomAttendanceSessionModel {
     this.targetGroupIds,
     this.assignedOfficerIds = const [],
     this.assignedOfficerNames = const [],
+    this.assignedOfficerLevels = const {},
+    this.assignedOfficerRoles = const {},
+    this.assignedOfficerClasses = const {},
     this.allowOfficerStatusOverride = true,
     this.enableCustomPermission = true,
     bool? enableMenstruationPermit,
     this.syncInstitutionPermission = true,
     this.defaultMenstruationDays = 7,
+    this.pointConfig = const CustomAttendancePointConfig(),
     this.enableFacial = false,
     this.facialEnabledClassIds = const [],
     this.totalExpected = 0,
@@ -150,6 +416,17 @@ class CustomAttendanceSessionModel {
   }) : scheduleType = scheduleType ?? (isRecurring ? 'recurring' : (endDate != null ? 'date_range' : 'single')),
        enableMenstruationPermit = enableMenstruationPermit ?? (category == 'prayer');
 
+  static String normalizeOfficerLevel(String? rawLevel, {bool fallbackCanRecap = true}) {
+    final clean = (rawLevel ?? '').trim().toLowerCase();
+    if (clean == officerLevelScanOnly || clean == 'scan' || clean == 'absen_only') {
+      return officerLevelScanOnly;
+    }
+    if (clean == officerLevelScanAndRecap || clean == 'recap' || clean == 'all' || clean == 'full') {
+      return officerLevelScanAndRecap;
+    }
+    return fallbackCanRecap ? officerLevelScanAndRecap : officerLevelScanOnly;
+  }
+
   factory CustomAttendanceSessionModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
 
@@ -162,6 +439,57 @@ class CustomAttendanceSessionModel {
     final String parsedCategory = data['category']?.toString() ?? 'event';
 
     final int parsedMenstruationDays = data['default_menstruation_days'] is int ? data['default_menstruation_days'] as int : (int.tryParse(data['default_menstruation_days']?.toString() ?? '') ?? 7);
+
+    final bool legacyAllowOverride = data['allow_officer_status_override'] ?? true;
+    final List<String> parsedOfficerIds = (data['assigned_officer_ids'] as List?)?.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList() ?? const [];
+    final List<String> parsedOfficerNames = (data['assigned_officer_names'] as List?)?.map((e) => e.toString()).toList() ?? const [];
+
+    final Map<String, String> parsedLevels = {};
+    if (data['assigned_officer_levels'] is Map) {
+      (data['assigned_officer_levels'] as Map).forEach((k, v) {
+        final uid = k.toString().trim();
+        if (uid.isNotEmpty) {
+          parsedLevels[uid] = normalizeOfficerLevel(
+            v?.toString(),
+            fallbackCanRecap: legacyAllowOverride,
+          );
+        }
+      });
+    } else if (data['recap_officer_ids'] is List) {
+      final recapSet = (data['recap_officer_ids'] as List).map((e) => e.toString().trim()).toSet();
+      for (final uid in parsedOfficerIds) {
+        parsedLevels[uid] = recapSet.contains(uid) ? officerLevelScanAndRecap : officerLevelScanOnly;
+      }
+    }
+
+    for (final uid in parsedOfficerIds) {
+      parsedLevels.putIfAbsent(
+        uid,
+        () => legacyAllowOverride ? officerLevelScanAndRecap : officerLevelScanOnly,
+      );
+    }
+
+    final Map<String, String> parsedRoles = {};
+    if (data['assigned_officer_roles'] is Map) {
+      (data['assigned_officer_roles'] as Map).forEach((k, v) {
+        final uid = k.toString().trim();
+        if (uid.isNotEmpty && v != null) {
+          parsedRoles[uid] = v.toString().trim().toLowerCase();
+        }
+      });
+    }
+
+    final Map<String, String> parsedClasses = {};
+    if (data['assigned_officer_classes'] is Map) {
+      (data['assigned_officer_classes'] as Map).forEach((k, v) {
+        final uid = k.toString().trim();
+        if (uid.isNotEmpty && v != null && v.toString().trim().isNotEmpty) {
+          parsedClasses[uid] = v.toString().trim();
+        }
+      });
+    }
+
+    final rawPointMap = data['point_config'] is Map ? Map<String, dynamic>.from(data['point_config'] as Map) : null;
 
     return CustomAttendanceSessionModel(
       id: doc.id,
@@ -179,13 +507,17 @@ class CustomAttendanceSessionModel {
       requireCheckOut: data['require_check_out'] ?? false,
       targetParticipants: data['target_participants'] ?? 'all',
       targetGroupIds: (data['target_group_ids'] as List?)?.map((e) => e.toString()).toList(),
-      assignedOfficerIds: (data['assigned_officer_ids'] as List?)?.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList() ?? const [],
-      assignedOfficerNames: (data['assigned_officer_names'] as List?)?.map((e) => e.toString()).toList() ?? const [],
-      allowOfficerStatusOverride: data['allow_officer_status_override'] ?? true,
+      assignedOfficerIds: parsedOfficerIds,
+      assignedOfficerNames: parsedOfficerNames,
+      assignedOfficerLevels: parsedLevels,
+      assignedOfficerRoles: parsedRoles,
+      assignedOfficerClasses: parsedClasses,
+      allowOfficerStatusOverride: legacyAllowOverride,
       enableCustomPermission: data['enable_custom_permission'] ?? true,
       enableMenstruationPermit: data['enable_menstruation_permit'] ?? (parsedCategory == 'prayer'),
       syncInstitutionPermission: data['sync_institution_permission'] ?? true,
       defaultMenstruationDays: parsedMenstruationDays.clamp(1, 30),
+      pointConfig: CustomAttendancePointConfig.fromMap(rawPointMap),
       enableFacial: data['enable_facial'] ?? false,
       facialEnabledClassIds: (data['facial_enabled_class_ids'] as List?)?.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList() ?? const [],
       totalExpected: data['total_expected'] ?? 0,
@@ -201,6 +533,26 @@ class CustomAttendanceSessionModel {
   }
 
   Map<String, dynamic> toFirestore({bool exceptNull = false}) {
+    final cleanIds = normalizedAssignedOfficerIds;
+    final cleanLevels = <String, String>{};
+    final cleanRoles = <String, String>{};
+    final cleanClasses = <String, String>{};
+    final recapIds = <String>[];
+
+    for (final uid in cleanIds) {
+      final lvl = getOfficerLevel(uid);
+      cleanLevels[uid] = lvl;
+      if (lvl == officerLevelScanAndRecap) {
+        recapIds.add(uid);
+      }
+      if (assignedOfficerRoles.containsKey(uid)) {
+        cleanRoles[uid] = assignedOfficerRoles[uid]!;
+      }
+      if (assignedOfficerClasses.containsKey(uid) && assignedOfficerClasses[uid]!.isNotEmpty) {
+        cleanClasses[uid] = assignedOfficerClasses[uid]!;
+      }
+    }
+
     final map = <String, dynamic>{
       'title': title,
       'description': description,
@@ -216,13 +568,18 @@ class CustomAttendanceSessionModel {
       'require_check_out': requireCheckOut,
       'target_participants': targetParticipants,
       'target_group_ids': targetGroupIds,
-      'assigned_officer_ids': normalizedAssignedOfficerIds,
+      'assigned_officer_ids': cleanIds,
       'assigned_officer_names': assignedOfficerNames,
+      'assigned_officer_levels': cleanLevels,
+      'assigned_officer_roles': cleanRoles,
+      'assigned_officer_classes': cleanClasses,
+      'recap_officer_ids': recapIds,
       'allow_officer_status_override': allowOfficerStatusOverride,
       'enable_custom_permission': enableCustomPermission,
       'enable_menstruation_permit': enableMenstruationPermit,
       'sync_institution_permission': syncInstitutionPermission,
       'default_menstruation_days': defaultMenstruationDays,
+      'point_config': pointConfig.toMap(),
       'enable_facial': enableFacial,
       'facial_enabled_class_ids': normalizedFacialEnabledClassIds,
       'total_expected': totalExpected,
@@ -239,8 +596,6 @@ class CustomAttendanceSessionModel {
     return map;
   }
 
-  /// Mengembalikan kategori tipe jadwal terstandarisasi:
-  /// 'recurring' (Rutin Mingguan), 'date_range' (Rentang Tanggal), atau 'single' (Satu Tanggal).
   String get normalizedScheduleType {
     if (isRecurring || scheduleType == 'recurring') return 'recurring';
     if (endDate != null && (scheduleType == 'date_range' || !isSameDay(date.toDate(), endDate!.toDate()))) {
@@ -254,26 +609,36 @@ class CustomAttendanceSessionModel {
   }
 
   bool get isSingleDate => normalizedScheduleType == 'single';
-
   bool get isDateRange => normalizedScheduleType == 'date_range';
-
-  /// Sesi multi-hari (`isRecurring` maupun `isDateRange`) menyimpan record per tanggal
-  /// di dalam subcollection `daily_records/{dd-MM-yyyy}/records` agar tidak bentrok antar-hari.
   bool get usesDateSubcollection => isRecurring || isDateRange;
-
   bool get allowsStudentScan => scanMethod == 'both' || scanMethod == 'student_scan';
   bool get allowsTeacherScan => scanMethod == 'both' || scanMethod == 'teacher_scan';
 
-  /// Daftar ID petugas yang sudah dibersihkan dari string kosong/spasi
   List<String> get normalizedAssignedOfficerIds => assignedOfficerIds.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+  List<String> get recapOfficerIds => normalizedAssignedOfficerIds.where((uid) => getOfficerLevel(uid) == officerLevelScanAndRecap).toList();
+  List<String> get scanOnlyOfficerIds => normalizedAssignedOfficerIds.where((uid) => getOfficerLevel(uid) == officerLevelScanOnly).toList();
 
-  /// Daftar ID kelas wajib verifikasi wajah yang sudah dibersihkan
+  List<CustomAttendanceOfficerModel> get officerItems {
+    final ids = normalizedAssignedOfficerIds;
+    final List<CustomAttendanceOfficerModel> items = [];
+    for (int i = 0; i < ids.length; i++) {
+      final uid = ids[i];
+      final name = i < assignedOfficerNames.length ? assignedOfficerNames[i] : AppHelper.translate('officer');
+      items.add(
+        CustomAttendanceOfficerModel(
+          userId: uid,
+          name: name,
+          role: getOfficerRole(uid),
+          level: getOfficerLevel(uid),
+          className: assignedOfficerClasses[uid],
+        ),
+      );
+    }
+    return items;
+  }
+
   List<String> get normalizedFacialEnabledClassIds => facialEnabledClassIds.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
 
-  /// Mengecek apakah siswa dengan [classId] wajib melakukan verifikasi wajah pada sesi kegiatan ini:
-  /// - Jika [enableFacial] == false -> tidak wajib (false).
-  /// - Jika [enableFacial] == true dan [facialEnabledClassIds] kosong -> semua kelas peserta wajib (true).
-  /// - Jika [enableFacial] == true dan [facialEnabledClassIds] berisi ID kelas -> hanya kelas di dalam list yang wajib.
   bool requiresFacialForClass(String? classId) {
     if (!enableFacial) return false;
     final cleanIds = normalizedFacialEnabledClassIds;
@@ -282,7 +647,6 @@ class CustomAttendanceSessionModel {
     return cleanIds.contains(classId.trim());
   }
 
-  /// Mengecek apakah siswa dengan daftar [classIds] wajib melakukan verifikasi wajah pada sesi kegiatan ini.
   bool requiresFacialForClasses(Iterable<String> classIds) {
     if (!enableFacial) return false;
     final cleanIds = normalizedFacialEnabledClassIds;
@@ -290,51 +654,53 @@ class CustomAttendanceSessionModel {
     return classIds.any((id) => cleanIds.contains(id.trim()));
   }
 
-  static bool _isAdminOrPrincipalRole(String? role) {
+  static bool isAdminOrPrincipalRole(String? role) {
     final r = (role ?? '').trim().toLowerCase();
     return r == 'admin' || r == 'superadmin' || r == 'super_admin' || r == 'principal' || r == 'kepala_sekolah' || r == 'headmaster';
   }
 
-  static bool _isTeacherOrStaffRole(String? role) {
+  static bool isTeacherOrStaffRole(String? role) {
     final r = (role ?? '').trim().toLowerCase();
     return r == 'teacher' || r == 'guru' || r == 'staff' || r == 'staf' || r == 'employee' || r == 'pegawai' || r == 'operator';
   }
 
-  /// Mengecek apakah [userId] termasuk guru/staf yang ditugaskan khusus di kegiatan ini.
   bool isAssignedOfficer(String? userId) {
     if (userId == null || userId.trim().isEmpty) return false;
     return normalizedAssignedOfficerIds.contains(userId.trim());
   }
 
-  /// Mengecek apakah user dengan [userId] dan [role] dapat melakukan absensi/pemindaian pada kegiatan ini:
-  /// - Admin & Principal selalu diizinkan.
-  /// - Jika [assignedOfficerIds] kosong, maka semua Guru & Staff dapat melakukan absensi.
-  /// - Jika [assignedOfficerIds] tidak kosong, hanya Petugas yang ditugaskan (`assignedOfficerIds`), Admin, dan Principal yang dapat melakukan absensi.
+  String getOfficerLevel(String? userId) {
+    if (userId == null || userId.trim().isEmpty) return officerLevelScanOnly;
+    final uid = userId.trim();
+    if (assignedOfficerLevels.containsKey(uid)) {
+      return normalizeOfficerLevel(
+        assignedOfficerLevels[uid],
+        fallbackCanRecap: allowOfficerStatusOverride,
+      );
+    }
+    return allowOfficerStatusOverride ? officerLevelScanAndRecap : officerLevelScanOnly;
+  }
+
+  String getOfficerRole(String? userId) {
+    if (userId == null || userId.trim().isEmpty) return 'teacher';
+    return assignedOfficerRoles[userId.trim()] ?? 'teacher';
+  }
+
+  bool canOfficerRecap(String? userId) {
+    if (!isAssignedOfficer(userId)) return false;
+    return getOfficerLevel(userId) == officerLevelScanAndRecap;
+  }
+
   bool canUserActAsOfficer(String? userId, String? role) {
-    if (_isAdminOrPrincipalRole(role)) return true;
-    final officers = normalizedAssignedOfficerIds;
-    if (officers.isNotEmpty) {
-      return isAssignedOfficer(userId);
-    }
-    return _isTeacherOrStaffRole(role);
+    if (isAdminOrPrincipalRole(role)) return true;
+    return isAssignedOfficer(userId);
   }
 
-  /// Mengecek apakah user dapat mengubah status kehadiran (Dispensasi / Terlambat / Rekap)
-  /// pada kegiatan ini tanpa bergantung pada tabel `attendanceOfficerRef` harian.
   bool canUserOverrideOrRecap(String? userId, String? role) {
-    if (_isAdminOrPrincipalRole(role)) return true;
-    final officers = normalizedAssignedOfficerIds;
-    if (officers.isNotEmpty) {
-      if (!allowOfficerStatusOverride) return false;
-      return isAssignedOfficer(userId);
-    }
-    if (_isTeacherOrStaffRole(role)) {
-      return allowOfficerStatusOverride;
-    }
-    return false;
+    if (isAdminOrPrincipalRole(role)) return true;
+    return canOfficerRecap(userId);
   }
 
-  /// Mengecek apakah sesi kegiatan ini terjadwal aktif pada tanggal [checkDate].
   bool isActiveOnDate(DateTime checkDate) {
     if (isClosed) return false;
 
@@ -364,7 +730,6 @@ class CustomAttendanceSessionModel {
     }
   }
 
-  /// Label pendek kategori tipe jadwal untuk badge UI
   String get scheduleTypeBadgeLabel {
     switch (normalizedScheduleType) {
       case 'recurring':
@@ -376,7 +741,6 @@ class CustomAttendanceSessionModel {
     }
   }
 
-  /// Label ringkas jadwal untuk ditampilkan di UI
   String get formattedScheduleLabel {
     if (isRecurring) {
       return '${AppHelper.translate("recurring_schedule")} (${recurringDays.length} ${AppHelper.translate("days_label")})';
@@ -388,12 +752,6 @@ class CustomAttendanceSessionModel {
     return DateFormat('EEE, dd MMM yyyy').format(date.toDate());
   }
 
-  /// Mengembalikan referensi koleksi record kehadiran:
-  /// - Jika [usesDateSubcollection] == true (Jadwal Rutin atau Rentang Tanggal):
-  ///   Disimpan di subcollection per tanggal `custom_attendances/{id}/daily_records/{dd-MM-yyyy}/records`
-  ///   agar koleksi tidak membengkak dan tiap tanggal memiliki rekap masing-masing.
-  /// - Jika Event 1 Tanggal (`single`):
-  ///   Tetap di `dbRefs.customAttendanceRecordsRef(sessionId: id)`.
   CollectionReference getRecordsCollection(
     FirestoreReferences dbRefs,
     String dateStrDdMmYyyy,
@@ -404,7 +762,6 @@ class CustomAttendanceSessionModel {
     return dbRefs.customAttendanceRecordsRef(sessionId: id);
   }
 
-  /// Mengembalikan referensi koleksi rekapitulasi khusus kegiatan per tanggal (`dd-MM-yyyy`)
   CollectionReference getRecapsCollection(
     FirestoreReferences dbRefs,
     String dateStrDdMmYyyy,
@@ -412,8 +769,6 @@ class CustomAttendanceSessionModel {
     return dbRefs.customAttendancesRef.doc(id).collection('daily_records').doc(dateStrDdMmYyyy).collection('recaps');
   }
 
-  /// Mengembalikan referensi subcollection perizinan khusus pada sesi kegiatan ini:
-  /// `school/{schoolId}/custom_attendances/{id}/permissions`
   CollectionReference getPermissionsCollection(FirestoreReferences dbRefs) {
     return dbRefs.customAttendancePermissionsRef(sessionId: id);
   }

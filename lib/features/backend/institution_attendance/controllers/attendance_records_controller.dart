@@ -6,8 +6,10 @@ import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
+import 'package:skulhub/models/institution_attendance/custom_attendance_permission_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
 import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
+import 'package:skulhub/models/permission/student_permission_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -44,7 +46,24 @@ class AttendanceSessionItem {
 
 class AttendanceRecordsController extends GetxController {
   final BuildContext context;
-  AttendanceRecordsController({required this.context});
+  final bool isEventMode;
+  final CustomAttendanceSessionModel? initialSession;
+  final String? initialSessionId;
+  final DateTime? initialDate;
+
+  AttendanceRecordsController({
+    required this.context,
+    this.isEventMode = false,
+    this.initialSession,
+    this.initialSessionId,
+    this.initialDate,
+  });
+
+  /// Jika dibuka dalam mode Event / Custom Attendance, hanya tampilkan sesi kegiatan (tanpa tab Daily).
+  /// Jika dibuka dalam mode Daily Attendance, hanya tampilkan absensi harian (tanpa tab Event).
+  bool get effectiveIsEventMode => isEventMode || initialSession != null || (initialSessionId != null && initialSessionId!.trim().isNotEmpty);
+
+  bool _initialSessionApplied = false;
 
   final dbRefs = Get.find<FirestoreReferences>();
   final InstitutionSettingController settingController = Get.find<InstitutionSettingController>();
@@ -71,12 +90,61 @@ class AttendanceRecordsController extends GetxController {
   /// Mengecek apakah user saat ini adalah Admin / Principal yang berhak menghapus records
   bool get canDeleteRecords {
     final role = (userController.userData.value?.role ?? '').trim().toLowerCase();
-    return role == 'admin' || role == 'superadmin' || role == 'super_admin' || role == 'principal' || role == 'kepala_sekolah' || role == 'headmaster';
+    return CustomAttendanceSessionModel.isAdminOrPrincipalRole(role);
   }
 
-  // --- STATE KHUSUS HARI LIBUR ---
+  /// Mengecek apakah user saat ini berhak melakukan scan pada sesi aktif:
+  /// - Untuk Custom Attendance: Admin, Kepala Sekolah, atau Petugas (Guru, Siswa, Staff)
+  ///   baik level `scan_only` maupun `scan_and_recap`.
+  /// - Untuk Absensi Harian: Admin, Kepala Sekolah, atau Petugas Absensi Institusi.
+  bool get canScanCurrentSession {
+    final user = userController.userData.value;
+    final userId = user?.id;
+    final role = (user?.role ?? '').trim().toLowerCase();
+    final customSession = selectedCustomSession;
+
+    if (effectiveIsEventMode) {
+      if (customSession == null) return false;
+      return customSession.canUserActAsOfficer(userId, role);
+    }
+
+    final isAdminOrPrincipal = CustomAttendanceSessionModel.isAdminOrPrincipalRole(role);
+    return isAdminOrPrincipal || userController.isAttendanceOfficer;
+  }
+
+  /// Mengecek apakah user saat ini berhak membuka halaman Rekap / mengelola rekap pada sesi aktif:
+  /// - Untuk Custom Attendance: HANYA Admin, Kepala Sekolah, atau Petugas (Guru, Siswa, Staff)
+  ///   yang memiliki akses level `scan_and_recap` (`canUserOverrideOrRecap`).
+  /// - Untuk Absensi Harian: Admin, Kepala Sekolah, atau Petugas Absensi Institusi dengan `canRecapAttendance`.
+  bool get canRecapCurrentSession {
+    final user = userController.userData.value;
+    final userId = user?.id;
+    final role = (user?.role ?? '').trim().toLowerCase();
+    final customSession = selectedCustomSession;
+
+    if (effectiveIsEventMode) {
+      if (customSession == null) return false;
+      return customSession.canUserOverrideOrRecap(userId, role);
+    }
+
+    final isAdminOrPrincipal = CustomAttendanceSessionModel.isAdminOrPrincipalRole(role);
+    final isOfficer = userController.isAttendanceOfficer;
+    final canRecapDaily = userController.officerData.value?.canRecapAttendance == true;
+    return isAdminOrPrincipal || (isOfficer && canRecapDaily);
+  }
+
+  /// Apakah sesi yang sedang aktif mewajibkan Tap Pulang (Check-Out)
+  bool get currentSessionRequiresCheckOut {
+    if (effectiveIsEventMode) {
+      return selectedCustomSession?.requireCheckOut ?? false;
+    }
+    return true;
+  }
+
+  // --- STATE KHUSUS HARI LIBUR & SPECIAL CASE ---
   final isHolidayState = false.obs;
   final holidayMessageState = ''.obs;
+  AttendanceSpecialCaseModel? _activeSpecialCase;
 
   // --- FITUR FILTER, SEARCH & SMART VIEW (BIG DATA) ---
   String get allClassesLabel => AppHelper.translate("all_classes");
@@ -102,6 +170,19 @@ class AttendanceRecordsController extends GetxController {
   final outEarlyCount = 0.obs;
   final outAbsentCount = 0.obs;
 
+  // -- STATISTIK CROSS-CHECK KHUSUS CUSTOM / EVENT ATTENDANCE --
+  /// Siswa yang **Hadir di Absensi Harian Sekolah** tetapi **Tidak Ikut / Bolos Acara** (`skipping_activity`)
+  final skippingActivityCount = 0.obs;
+
+  /// Siswa yang **Memang Tidak Masuk Sekolah di Hari Itu** (`absent_from_school`)
+  final absentFromSchoolCount = 0.obs;
+
+  /// Siswa yang **Izin / Sakit Resmi** pada acara atau izin sekolah seharian penuh (`excused_in_event`)
+  final excusedInEventCount = 0.obs;
+
+  /// Apakah pada tanggal terpilih sudah ada data kehadiran harian sekolah sebagai pembanding cross-check
+  final hasDailyAttendanceReference = false.obs;
+
   // ===========================================================================
   // IN-MEMORY CACHE UNTUK MENGHEMAT BIAYA READ FIRESTORE (FAST & CHEAP)
   // ===========================================================================
@@ -111,7 +192,7 @@ class AttendanceRecordsController extends GetxController {
   bool _ruleLoaded = false;
   bool _classesLoaded = false;
 
-  /// Mengembalikan model `CustomAttendanceSessionModel` jika saat ini berada di tab kegiatan (Custom Attendance)
+  /// Mengembalikan model `CustomAttendanceSessionModel` jika saat ini berada di mode Event (Custom Attendance)
   CustomAttendanceSessionModel? get selectedCustomSession {
     final id = selectedSessionId.value;
     if (id == null) return null;
@@ -145,6 +226,16 @@ class AttendanceRecordsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    if (initialDate != null) {
+      selectedDate.value = initialDate!;
+    } else if (initialSession != null && !initialSession!.isRecurring) {
+      final sd = initialSession!.date.toDate();
+      final now = DateTime.now();
+      final todayOnly = DateTime(now.year, now.month, now.day);
+      if (!initialSession!.isActiveOnDate(todayOnly)) {
+        selectedDate.value = DateTime(sd.year, sd.month, sd.day);
+      }
+    }
     selectedClassFilter.value = allClassesLabel;
     availableClasses.assignAll([allClassesLabel]);
 
@@ -350,7 +441,7 @@ class AttendanceRecordsController extends GetxController {
   CollectionReference _currentTargetRecordsCollection() {
     final dateId = DateFormat('dd-MM-yyyy').format(selectedDate.value);
     final customSession = selectedCustomSession;
-    if (selectedSessionId.value == null) {
+    if (!effectiveIsEventMode || selectedSessionId.value == null) {
       return dbRefs.dailyAttendanceRecordsRef(dateId: dateId);
     }
     if (customSession != null) {
@@ -473,9 +564,7 @@ class AttendanceRecordsController extends GetxController {
     }
   }
 
-  /// Hapus seluruh record kehadiran:
-  /// - Jika [onlyFiltered] == true: hanya menghapus seluruh record pada filter/kelas yang sedang tampil.
-  /// - Jika [onlyFiltered] == false: menghapus seluruh dokumen record pada sesi & tanggal aktif (termasuk dokumen orphan jika ada).
+  /// Hapus seluruh record kehadiran
   Future<void> deleteAllRecords({bool onlyFiltered = false}) async {
     if (!canDeleteRecords) {
       AppSnackbar.error(context, AppHelper.translate('permission_denied'));
@@ -527,20 +616,33 @@ class AttendanceRecordsController extends GetxController {
     var list = studentRecords.toList();
 
     if (activeFilters.isNotEmpty) {
-      final inFilters = activeFilters.where((f) => f.startsWith('in_')).toList();
+      final inFilters = activeFilters
+          .where(
+            (f) => f.startsWith('in_') || f == 'skipping_activity' || f == 'absent_from_school' || f == 'excused_in_event',
+          )
+          .toList();
       final outFilters = activeFilters.where((f) => f.startsWith('out_')).toList();
 
       list = list.where((r) {
         bool matchIn = inFilters.isEmpty;
         if (!matchIn) {
           for (var f in inFilters) {
-            if (f == 'in_present' && r['check_in_time'] != null && r['check_in_status'] != 'late' && r['check_in_status'] != 'late_and_early') {
+            if (f == 'in_present' && r['check_in_time'] != null && r['check_in_status'] != 'late' && r['check_in_status'] != 'late_and_early' && r['is_excused_event'] != true) {
               matchIn = true;
             }
             if (f == 'in_late' && r['check_in_time'] != null && (r['check_in_status'] == 'late' || r['check_in_status'] == 'late_and_early')) {
               matchIn = true;
             }
-            if (f == 'in_absent' && r['check_in_time'] == null) {
+            if (f == 'in_absent' && r['check_in_time'] == null && r['is_excused_event'] != true) {
+              matchIn = true;
+            }
+            if (f == 'skipping_activity' && r['is_skipping_activity'] == true) {
+              matchIn = true;
+            }
+            if (f == 'absent_from_school' && r['is_absent_from_school'] == true) {
+              matchIn = true;
+            }
+            if (f == 'excused_in_event' && r['is_excused_event'] == true) {
               matchIn = true;
             }
           }
@@ -591,10 +693,22 @@ class AttendanceRecordsController extends GetxController {
     return {for (final k in sortedKeys) k: grouped[k]!};
   }
 
-  ({int total, int inPresent, int inLate, int inAbsent, int outDone}) getClassSummary(List<Map<String, dynamic>> records) {
-    int p = 0, l = 0, a = 0, out = 0;
+  ({
+    int total,
+    int inPresent,
+    int inLate,
+    int inAbsent,
+    int skippingActivity,
+    int absentFromSchool,
+    int excusedCount,
+    int outDone,
+  })
+  getClassSummary(List<Map<String, dynamic>> records) {
+    int p = 0, l = 0, a = 0, skip = 0, absSchool = 0, exc = 0, out = 0;
     for (final r in records) {
-      if (r['check_in_time'] != null) {
+      if (r['is_excused_event'] == true) {
+        exc++;
+      } else if (r['check_in_time'] != null) {
         if (r['check_in_status'] == 'late' || r['check_in_status'] == 'late_and_early') {
           l++;
         } else {
@@ -602,6 +716,11 @@ class AttendanceRecordsController extends GetxController {
         }
       } else {
         a++;
+        if (r['is_skipping_activity'] == true) {
+          skip++;
+        } else if (r['is_absent_from_school'] == true) {
+          absSchool++;
+        }
       }
       if (r['check_out_time'] != null) {
         out++;
@@ -612,37 +731,151 @@ class AttendanceRecordsController extends GetxController {
       inPresent: p,
       inLate: l,
       inAbsent: a,
+      skippingActivity: skip,
+      absentFromSchool: absSchool,
+      excusedCount: exc,
       outDone: out,
     );
   }
 
+  // ===========================================================================
+  // DYNAMIC ARRIVAL TIME DISTRIBUTION BUCKETS (MENYESUAIKAN JAM DAILY / EVENT)
+  // ===========================================================================
+
+  static int _parseHhMmToMinutes(String? timeStr, {int fallback = 420}) {
+    if (timeStr == null || timeStr.trim().isEmpty) return fallback;
+    final parts = timeStr.trim().split(':');
+    if (parts.isEmpty) return fallback;
+    final h = int.tryParse(parts[0].replaceAll(RegExp(r'[^0-9]'), '')) ?? 7;
+    final m = parts.length > 1 ? (int.tryParse(parts[1].replaceAll(RegExp(r'[^0-9]'), '')) ?? 0) : 0;
+    return (h.clamp(0, 23) * 60) + m.clamp(0, 59);
+  }
+
+  static String _formatMinutesToHhMm(int totalMinutes) {
+    final clamped = totalMinutes.clamp(0, 24 * 60 - 1);
+    final h = (clamped ~/ 60).toString().padLeft(2, '0');
+    final m = (clamped % 60).toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  /// Ringkasan jadwal jam sesi aktif untuk ditampilkan pada kartu statistik
+  String get activeSessionTimeWindowLabel {
+    final customSession = selectedCustomSession;
+    if (customSession != null) {
+      return '${customSession.startTime} - ${customSession.endTime}';
+    }
+    if (_activeSpecialCase != null && _activeSpecialCase!.startAt != null) {
+      final st = DateFormat('HH:mm').format(_activeSpecialCase!.startAt!.toDate());
+      final et = _activeSpecialCase!.endAt != null ? DateFormat('HH:mm').format(_activeSpecialCase!.endAt!.toDate()) : '';
+      return et.isNotEmpty ? '$st - $et' : st;
+    }
+    if (_cachedAttendanceRule != null) {
+      final dayName = DateFormat('EEEE', 'en_US').format(selectedDate.value).toLowerCase();
+      final dayRule = _cachedAttendanceRule!.studentRule.dailyRules[dayName];
+      if (dayRule != null) {
+        return '${dayRule.startTime} - ${dayRule.endTime}';
+      }
+    }
+    return '07:00';
+  }
+
+  /// Menghitung 6 bucket distribusi jam kedatangan secara dinamis menyesuaikan:
+  /// - Jam mulai & durasi Custom Attendance (`startTime` - `endTime`) jika di mode Event
+  /// - Jam mulai Absensi Harian / Special Case pada hari tersebut jika di mode Daily
   List<({String label, int onTime, int late})> get arrivalDistributionBuckets {
+    int startMinutes = 420; // default 07:00
+    int stepMinutes = 30;
+
+    final customSession = selectedCustomSession;
+    if (customSession != null) {
+      startMinutes = _parseHhMmToMinutes(customSession.startTime, fallback: 420);
+      final endMinutes = _parseHhMmToMinutes(
+        customSession.endTime,
+        fallback: startMinutes + 45,
+      );
+      final duration = endMinutes > startMinutes ? (endMinutes - startMinutes) : 45;
+      if (duration <= 40) {
+        stepMinutes = 10;
+      } else if (duration <= 90) {
+        stepMinutes = 15;
+      } else {
+        stepMinutes = 30;
+      }
+    } else {
+      if (_activeSpecialCase != null && _activeSpecialCase!.startAt != null) {
+        final dt = _activeSpecialCase!.startAt!.toDate();
+        startMinutes = dt.hour * 60 + dt.minute;
+      } else if (_cachedAttendanceRule != null) {
+        final dayName = DateFormat('EEEE', 'en_US').format(selectedDate.value).toLowerCase();
+        final dayRule = _cachedAttendanceRule!.studentRule.dailyRules[dayName];
+        if (dayRule != null && dayRule.startTime.isNotEmpty) {
+          startMinutes = _parseHhMmToMinutes(dayRule.startTime, fallback: 420);
+        }
+      }
+      stepMinutes = 30;
+    }
+
+    int t1 = (startMinutes - stepMinutes).clamp(0, 23 * 60);
+    int t2 = startMinutes.clamp(0, 23 * 60 + 10);
+    int t3 = (startMinutes + stepMinutes).clamp(0, 23 * 60 + 20);
+    int t4 = (startMinutes + stepMinutes * 2).clamp(0, 23 * 60 + 30);
+    int t5 = (startMinutes + stepMinutes * 3).clamp(0, 23 * 60 + 45);
+
+    final List<int> actualCheckInMinutes = [];
+    for (final r in studentRecords) {
+      if (r['is_excused_event'] == true) continue;
+      final Timestamp? ts = r['check_in_time'] as Timestamp?;
+      if (ts != null) {
+        final dt = ts.toDate();
+        actualCheckInMinutes.add(dt.hour * 60 + dt.minute);
+      }
+    }
+
+    if (actualCheckInMinutes.isNotEmpty) {
+      final bool anyInsideNominal = actualCheckInMinutes.any((m) => m >= t1 && m <= t5);
+      if (!anyInsideNominal) {
+        actualCheckInMinutes.sort();
+        final int minM = actualCheckInMinutes.first;
+        final int maxM = actualCheckInMinutes.last;
+        final int span = (maxM - minM).clamp(20, 180);
+        stepMinutes = span <= 40 ? 10 : (span <= 90 ? 15 : 30);
+        final int anchor = (minM ~/ stepMinutes) * stepMinutes;
+        t1 = (anchor - stepMinutes).clamp(0, 23 * 60);
+        t2 = anchor.clamp(0, 23 * 60 + 10);
+        t3 = (anchor + stepMinutes).clamp(0, 23 * 60 + 20);
+        t4 = (anchor + stepMinutes * 2).clamp(0, 23 * 60 + 30);
+        t5 = (anchor + stepMinutes * 3).clamp(0, 23 * 60 + 45);
+      }
+    }
+
     final List<String> labels = [
-      '<06:30',
-      '06:30',
-      '07:00',
-      '07:30',
-      '08:00',
-      '>08:30',
+      '<${_formatMinutesToHhMm(t1)}',
+      _formatMinutesToHhMm(t1),
+      _formatMinutesToHhMm(t2),
+      _formatMinutesToHhMm(t3),
+      _formatMinutesToHhMm(t4),
+      '>${_formatMinutesToHhMm(t5)}',
     ];
+
     final List<int> onTimeCounts = List.filled(6, 0);
     final List<int> lateCounts = List.filled(6, 0);
 
     for (final r in studentRecords) {
+      if (r['is_excused_event'] == true) continue;
       final Timestamp? ts = r['check_in_time'] as Timestamp?;
       if (ts == null) continue;
       final dt = ts.toDate();
       final int minutes = dt.hour * 60 + dt.minute;
       int bucketIdx;
-      if (minutes < 390) {
+      if (minutes < t1) {
         bucketIdx = 0;
-      } else if (minutes < 420) {
+      } else if (minutes < t2) {
         bucketIdx = 1;
-      } else if (minutes < 450) {
+      } else if (minutes < t3) {
         bucketIdx = 2;
-      } else if (minutes < 480) {
+      } else if (minutes < t4) {
         bucketIdx = 3;
-      } else if (minutes <= 510) {
+      } else if (minutes <= t5) {
         bucketIdx = 4;
       } else {
         bucketIdx = 5;
@@ -679,22 +912,74 @@ class AttendanceRecordsController extends GetxController {
     try {
       isHolidayState.value = false;
       holidayMessageState.value = '';
+      _activeSpecialCase = null;
 
       final d = selectedDate.value;
       final startOfDay = Timestamp.fromDate(DateTime(d.year, d.month, d.day));
       final endOfDay = Timestamp.fromDate(DateTime(d.year, d.month, d.day, 23, 59, 59));
 
+      // =======================================================================
+      // MODE 1: KHUSUS CUSTOM / EVENT ATTENDANCE (TANPA TAB DAILY ATTENDANCE)
+      // =======================================================================
+      if (effectiveIsEventMode) {
+        final eventSnap = await dbRefs.customAttendancesRef.where('is_closed', isEqualTo: false).get();
+
+        final List<CustomAttendanceSessionModel> events = [];
+        for (var doc in eventSnap.docs) {
+          final event = CustomAttendanceSessionModel.fromFirestore(doc);
+          if (event.isClosed) continue;
+          if (event.targetParticipants == 'teacher') continue;
+          if (!event.isActiveOnDate(selectedDate.value)) continue;
+          events.add(event);
+        }
+
+        events.sort((a, b) {
+          final cmpStart = a.startTime.compareTo(b.startTime);
+          if (cmpStart != 0) return cmpStart;
+          return b.date.compareTo(a.date);
+        });
+
+        final List<AttendanceSessionItem> sessions = events.map((event) {
+          final String schedCategory = event.isRecurring ? 'recurring' : (event.isDateRange ? 'date_range' : 'single');
+          return AttendanceSessionItem(
+            id: event.id,
+            title: event.title,
+            type: 'event',
+            scheduleCategory: schedCategory,
+            sessionModel: event,
+          );
+        }).toList();
+
+        final prevSessionId = selectedSessionId.value;
+        availableSessions.assignAll(sessions);
+
+        final targetInitId = initialSession?.id ?? initialSessionId;
+        if (!_initialSessionApplied && targetInitId != null && sessions.any((s) => s.id == targetInitId)) {
+          selectedSessionId.value = targetInitId;
+          _initialSessionApplied = true;
+        } else if (preserveSelectedSession && prevSessionId != null && sessions.any((s) => s.id == prevSessionId)) {
+          selectedSessionId.value = prevSessionId;
+        } else {
+          selectedSessionId.value = sessions.firstOrNull?.id;
+          _initialSessionApplied = true;
+        }
+
+        activeFilters.clear();
+        await _fetchRecordsOnly();
+        return;
+      }
+
+      // =======================================================================
+      // MODE 2: KHUSUS DAILY ATTENDANCE (TANPA TAB CUSTOM / EVENT ATTENDANCE)
+      // =======================================================================
       String dailyTitle = AppHelper.translate("routine_daily_attendance");
 
-      // Ambil Special Cases dan seluruh Custom Attendance aktif (agar mendukung Single Date, Date Range, dan isRecurring == true)
       final results = await Future.wait([
         dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get(),
-        dbRefs.customAttendancesRef.where('is_closed', isEqualTo: false).get(),
         _ensureAttendanceRuleLoaded(),
       ]);
 
       final specialSnap = results[0] as QuerySnapshot;
-      final eventSnap = results[1] as QuerySnapshot;
 
       AttendanceSpecialCaseModel? validSpecialCase;
       for (var doc in specialSnap.docs) {
@@ -704,6 +989,7 @@ class AttendanceRecordsController extends GetxController {
           break;
         }
       }
+      _activeSpecialCase = validSpecialCase;
 
       if (validSpecialCase != null) {
         if (!validSpecialCase.allowDailyAttendance) {
@@ -724,44 +1010,15 @@ class AttendanceRecordsController extends GetxController {
         }
       }
 
-      final List<AttendanceSessionItem> sessions = [
+      availableSessions.assignAll([
         AttendanceSessionItem(
           id: null,
           title: dailyTitle,
           type: 'daily',
           scheduleCategory: 'daily',
         ),
-      ];
-
-      // Evaluasi semua Custom Attendance yang aktif pada `selectedDate.value`
-      // (mendukung `single`, `date_range`, dan `isRecurring == true`)
-      for (var doc in eventSnap.docs) {
-        final event = CustomAttendanceSessionModel.fromFirestore(doc);
-        if (event.isClosed) continue;
-        if (event.targetParticipants == 'teacher') continue;
-        if (!event.isActiveOnDate(selectedDate.value)) continue;
-
-        final String schedCategory = event.isRecurring ? 'recurring' : (event.isDateRange ? 'date_range' : 'single');
-
-        sessions.add(
-          AttendanceSessionItem(
-            id: event.id,
-            title: event.title,
-            type: 'event',
-            scheduleCategory: schedCategory,
-            sessionModel: event,
-          ),
-        );
-      }
-
-      final prevSessionId = selectedSessionId.value;
-      availableSessions.assignAll(sessions);
-
-      if (preserveSelectedSession && prevSessionId != null && sessions.any((s) => s.id == prevSessionId)) {
-        selectedSessionId.value = prevSessionId;
-      } else {
-        selectedSessionId.value = null;
-      }
+      ]);
+      selectedSessionId.value = null;
       activeFilters.clear();
 
       await _fetchRecordsOnly();
@@ -776,8 +1033,7 @@ class AttendanceRecordsController extends GetxController {
   Future<void> _fetchRecordsOnly() async {
     isFetchingRecords.value = true;
     try {
-      final currentSession = availableSessions.firstWhereOrNull((s) => s.id == selectedSessionId.value);
-      if (isHolidayState.value && currentSession?.type == 'daily') {
+      if (effectiveIsEventMode && selectedSessionId.value == null) {
         studentRecords.clear();
         selectedStudentIdsForDelete.clear();
         totalStudents.value = 0;
@@ -787,14 +1043,45 @@ class AttendanceRecordsController extends GetxController {
         outPresentCount.value = 0;
         outEarlyCount.value = 0;
         outAbsentCount.value = 0;
+        skippingActivityCount.value = 0;
+        absentFromSchoolCount.value = 0;
+        excusedInEventCount.value = 0;
+        hasDailyAttendanceReference.value = false;
+        return;
+      }
+
+      final currentSession = availableSessions.firstWhereOrNull((s) => s.id == selectedSessionId.value);
+      if (!effectiveIsEventMode && isHolidayState.value && (currentSession == null || currentSession.type == 'daily')) {
+        studentRecords.clear();
+        selectedStudentIdsForDelete.clear();
+        totalStudents.value = 0;
+        inPresentCount.value = 0;
+        inLateCount.value = 0;
+        inAbsentCount.value = 0;
+        outPresentCount.value = 0;
+        outEarlyCount.value = 0;
+        outAbsentCount.value = 0;
+        skippingActivityCount.value = 0;
+        absentFromSchoolCount.value = 0;
+        excusedInEventCount.value = 0;
+        hasDailyAttendanceReference.value = false;
         return;
       }
 
       final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
-      final dateId = DateFormat('dd-MM-yyyy').format(selectedDate.value);
+      final attendanceDateOnly = DateTime(
+        selectedDate.value.year,
+        selectedDate.value.month,
+        selectedDate.value.day,
+      );
+      final startOfDay = Timestamp.fromDate(attendanceDateOnly);
+      final endOfDay = Timestamp.fromDate(
+        attendanceDateOnly.add(const Duration(days: 1)),
+      );
+      final dateId = DateFormat('dd-MM-yyyy').format(attendanceDateOnly);
       final customSession = currentSession?.sessionModel;
 
-      final CollectionReference targetRecordsRef = selectedSessionId.value == null
+      final CollectionReference targetRecordsRef = (!effectiveIsEventMode || selectedSessionId.value == null)
           ? dbRefs.dailyAttendanceRecordsRef(dateId: dateId)
           : (customSession != null
                 ? customSession.getRecordsCollection(dbRefs, dateId)
@@ -802,17 +1089,91 @@ class AttendanceRecordsController extends GetxController {
                     sessionId: selectedSessionId.value!,
                   ));
 
+      // Jika di mode Event (Custom Attendance), ambil juga data kehadiran harian sekolah & perizinan
+      // agar kita dapat menampilkan statistik:
+      // 1) Siswa yang Hadir di Absensi Harian tapi Bolos Acara (`skipping_activity`)
+      // 2) Siswa yang Memang Tidak Masuk Sekolah di Hari Itu (`absent_from_school`)
       final results = await Future.wait([
         _ensureActiveStudentsLoaded(runningYear),
         targetRecordsRef.get(),
+        if (effectiveIsEventMode && customSession != null) dbRefs.dailyAttendanceRecordsRef(dateId: dateId).get() else Future.value(null),
+        if (effectiveIsEventMode && customSession != null) dbRefs.subjectAttendanceRef.where('running_year', isEqualTo: runningYear).where('date_time', isGreaterThanOrEqualTo: startOfDay).where('date_time', isLessThan: endOfDay).get() else Future.value(null),
+        if (effectiveIsEventMode && customSession != null) customSession.getPermissionsCollection(dbRefs).where('end_date', isGreaterThanOrEqualTo: startOfDay).get() else Future.value(null),
+        if (effectiveIsEventMode && customSession != null) dbRefs.studentPermissionRef.where('end_date', isGreaterThanOrEqualTo: startOfDay).get() else Future.value(null),
       ]);
 
       final List<StudentAdmissionModel> allActiveStudents = results[0] as List<StudentAdmissionModel>;
       final QuerySnapshot recordsSnap = results[1] as QuerySnapshot;
+      final QuerySnapshot? dailyGateSnap = results[2] as QuerySnapshot?;
+      final QuerySnapshot? subjectAttSnap = results[3] as QuerySnapshot?;
+      final QuerySnapshot? customPermSnap = results[4] as QuerySnapshot?;
+      final QuerySnapshot? schoolPermSnap = results[5] as QuerySnapshot?;
 
       final List<StudentAdmissionModel> activeStudents = (customSession != null && customSession.targetParticipants == 'selected_groups' && customSession.targetGroupIds != null && customSession.targetGroupIds!.isNotEmpty)
           ? allActiveStudents.where((s) => customSession.targetGroupIds!.contains(s.classroomId)).toList()
           : allActiveStudents;
+
+      // Kumpulkan himpunan siswa yang hadir di sekolah hari ini & yang izin/sakit
+      final Set<String> studentsPresentInSchool = {};
+      final Set<String> studentsExcusedFullDayInSchool = {};
+      final Map<String, String> excusedReasonByStudent = {};
+
+      if (dailyGateSnap != null) {
+        for (final doc in dailyGateSnap.docs) {
+          final d = doc.data() as Map<String, dynamic>? ?? {};
+          final st = (d['status'] ?? d['check_in_status'] ?? '').toString().toLowerCase();
+          if (d['check_in_time'] != null || st == 'present' || st == 'late' || st == 'early' || st == 'late_and_early') {
+            studentsPresentInSchool.add(doc.id);
+          } else if (st == 'permission' || st == 'sick') {
+            studentsExcusedFullDayInSchool.add(doc.id);
+          }
+        }
+      }
+
+      if (subjectAttSnap != null) {
+        for (final doc in subjectAttSnap.docs) {
+          final sData = doc.data() as Map<String, dynamic>? ?? {};
+          if (sData['attendance_data'] is Map) {
+            (sData['attendance_data'] as Map).forEach((k, v) {
+              final uid = k.toString();
+              if (v is Map) {
+                final st = (v['status'] ?? '').toString().toLowerCase();
+                if (st == 'present' || st == 'late') {
+                  studentsPresentInSchool.add(uid);
+                }
+              }
+            });
+          }
+        }
+      }
+
+      if (schoolPermSnap != null && (customSession?.syncInstitutionPermission ?? true)) {
+        for (final doc in schoolPermSnap.docs) {
+          final perm = StudentPermissionModel.fromFirestore(doc);
+          if (perm.isFullDay && perm.appliesToDate(attendanceDateOnly)) {
+            studentsExcusedFullDayInSchool.add(perm.studentId);
+            excusedReasonByStudent[perm.studentId] = perm.reason;
+          }
+        }
+      }
+
+      final Set<String> studentsExcusedInCustomEvent = {};
+      if (customPermSnap != null && (customSession?.enableCustomPermission ?? true)) {
+        for (final doc in customPermSnap.docs) {
+          final cPerm = CustomAttendancePermissionModel.fromFirestore(doc);
+          if (cPerm.isActive && cPerm.appliesToDate(attendanceDateOnly)) {
+            if (cPerm.attendanceStatus == 'permission' || cPerm.attendanceStatus == 'sick') {
+              studentsExcusedInCustomEvent.add(cPerm.studentId);
+              excusedReasonByStudent[cPerm.studentId] = '${cPerm.permissionTypeLabel}: ${cPerm.reason}';
+            } else if (cPerm.attendanceStatus == 'present') {
+              studentsPresentInSchool.add(cPerm.studentId);
+            }
+          }
+        }
+      }
+
+      final bool hasDailySchoolData = (dailyGateSnap != null && dailyGateSnap.docs.isNotEmpty) || (subjectAttSnap != null && subjectAttSnap.docs.isNotEmpty);
+      hasDailyAttendanceReference.value = hasDailySchoolData;
 
       final Map<String, AttendanceRecordModel> recordsMap = {};
       for (var doc in recordsSnap.docs) {
@@ -823,9 +1184,11 @@ class AttendanceRecordsController extends GetxController {
       final List<Map<String, dynamic>> combinedList = [];
       int tempInPresent = 0, tempInLate = 0, tempInAbsent = 0;
       int tempOutPresent = 0, tempOutEarly = 0, tempOutAbsent = 0;
+      int tempSkippingActivity = 0, tempAbsentFromSchool = 0, tempExcusedEvent = 0;
 
       for (var student in activeStudents) {
-        final record = recordsMap[student.userId];
+        final uid = student.userId!;
+        final record = recordsMap[uid];
         String status = 'absent';
         Timestamp? checkInTime;
         Timestamp? checkOutTime;
@@ -834,22 +1197,42 @@ class AttendanceRecordsController extends GetxController {
         String? scannedBy;
         final bool hasRecord = record != null;
 
+        bool isExcusedEvent = false;
+        bool isSkippingActivity = false;
+        bool isAbsentFromSchool = false;
+        String dailyPresenceState = 'present_in_school';
+
         if (record != null) {
-          status = record.status ?? 'absent';
+          status = record.status;
           checkInTime = record.checkInTime;
           checkOutTime = record.checkOutTime;
           checkInStatus = record.checkInStatus;
           checkOutStatus = record.checkOutStatus;
           scannedBy = record.scannedBy;
 
-          if (checkInTime != null) {
-            if (checkInStatus == 'late' || checkInStatus == 'late_and_early') {
+          final cleanSt = status.toLowerCase();
+          if (cleanSt == 'permission' || cleanSt == 'sick' || cleanSt == 'menstruation' || cleanSt == 'dispensation') {
+            isExcusedEvent = true;
+            tempExcusedEvent++;
+          } else if (checkInTime != null) {
+            if (checkInStatus == 'late' || checkInStatus == 'late_and_early' || cleanSt == 'late' || cleanSt == 'late_and_early') {
               tempInLate++;
             } else {
               tempInPresent++;
             }
           } else {
             tempInAbsent++;
+            if (effectiveIsEventMode) {
+              if (cleanSt == 'absent_from_school' || (!studentsPresentInSchool.contains(uid) && hasDailySchoolData)) {
+                isAbsentFromSchool = true;
+                dailyPresenceState = 'absent_full_day';
+                tempAbsentFromSchool++;
+              } else {
+                isSkippingActivity = true;
+                dailyPresenceState = 'present_in_school';
+                tempSkippingActivity++;
+              }
+            }
           }
 
           if (checkOutTime != null) {
@@ -862,12 +1245,42 @@ class AttendanceRecordsController extends GetxController {
             tempOutAbsent++;
           }
         } else {
-          tempInAbsent++;
-          tempOutAbsent++;
+          // Tidak memiliki record tap di acara ini
+          if (effectiveIsEventMode && (studentsExcusedInCustomEvent.contains(uid) || studentsExcusedFullDayInSchool.contains(uid))) {
+            isExcusedEvent = true;
+            status = 'permission';
+            dailyPresenceState = 'excused_full_day';
+            tempExcusedEvent++;
+            tempOutAbsent++;
+          } else {
+            tempInAbsent++;
+            tempOutAbsent++;
+            if (effectiveIsEventMode) {
+              if (studentsPresentInSchool.contains(uid)) {
+                // Siswa tercatat HADIR di absensi harian sekolah, tetapi TIDAK IKUT / BOLOS acara
+                isSkippingActivity = true;
+                status = 'skipping_activity';
+                dailyPresenceState = 'present_in_school';
+                tempSkippingActivity++;
+              } else if (hasDailySchoolData) {
+                // Siswa memang TIDAK MASUK SEKOLAH di hari itu
+                isAbsentFromSchool = true;
+                status = 'absent_from_school';
+                dailyPresenceState = 'absent_full_day';
+                tempAbsentFromSchool++;
+              } else {
+                // Jika absensi harian belum dimulai sama sekali, tampilkan sebagai belum tap / bolos acara
+                isSkippingActivity = true;
+                status = 'skipping_activity';
+                dailyPresenceState = 'present_in_school';
+                tempSkippingActivity++;
+              }
+            }
+          }
         }
 
         combinedList.add({
-          'student_id': student.userId,
+          'student_id': uid,
           'name': student.name ?? AppHelper.translate("unknown_label"),
           'class_name': student.className ?? '-',
           'status': status,
@@ -877,6 +1290,12 @@ class AttendanceRecordsController extends GetxController {
           'check_in_status': checkInStatus,
           'check_out_status': checkOutStatus,
           'scanned_by': scannedBy,
+          'record_model': record,
+          'daily_presence_state': dailyPresenceState,
+          'is_skipping_activity': isSkippingActivity,
+          'is_absent_from_school': isAbsentFromSchool,
+          'is_excused_event': isExcusedEvent,
+          'excused_reason': excusedReasonByStudent[uid],
         });
       }
 
@@ -885,7 +1304,6 @@ class AttendanceRecordsController extends GetxController {
       );
 
       studentRecords.assignAll(combinedList);
-      // Bersihkan ID yang sudah tidak memiliki record
       final validRecordedIds = combinedList.where((r) => r['has_record'] == true).map((r) => (r['student_id'] ?? '').toString()).toSet();
       selectedStudentIdsForDelete.removeWhere(
         (id) => !validRecordedIds.contains(id),
@@ -899,6 +1317,9 @@ class AttendanceRecordsController extends GetxController {
       outPresentCount.value = tempOutPresent;
       outEarlyCount.value = tempOutEarly;
       outAbsentCount.value = tempOutAbsent;
+      skippingActivityCount.value = tempSkippingActivity;
+      absentFromSchoolCount.value = tempAbsentFromSchool;
+      excusedInEventCount.value = tempExcusedEvent;
 
       if (expandedClassGroups.isEmpty && combinedList.isNotEmpty) {
         final distinctClasses = combinedList.map((e) => (e['class_name'] ?? '-').toString()).toSet().toList()..sort();

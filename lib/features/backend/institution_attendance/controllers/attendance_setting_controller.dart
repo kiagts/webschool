@@ -27,6 +27,157 @@ class DaySetting {
   }
 }
 
+/// State form pengaturan Poin Kehadiran Harian & Per Slot Mapel
+/// (digunakan pada aturan siswa default maupun setiap override jadwal kelas/shift).
+/// Mengatur Poin Negatif (`-` Alpa Slot/Harian/Terlambat) & Poin Positif (`+` Reward & Streak Harian).
+class PointSettingForm {
+  final RxBool enablePoints;
+  final TextEditingController absentPerSlotPoint;
+  final TextEditingController latePerSlotPoint;
+  final TextEditingController absentFullDayFallbackPoint;
+  final TextEditingController lateCheckInPoint;
+  final TextEditingController earlyCheckOutPoint;
+  final TextEditingController permissionPoint;
+  final TextEditingController sickPoint;
+
+  // --- Pengaturan Fleksibel Poin Positif (+) & Streak Harian ---
+  final RxBool enableRewardPoints;
+  final TextEditingController onTimeDailyRewardPoint;
+  final RxBool enableStreakReward;
+  final RxString streakPeriodMode; // 'monthly' | 'custom_days'
+  final TextEditingController streakTargetDays;
+  final TextEditingController streakRewardPoint;
+  final RxBool allowExcusedInStreak;
+
+  PointSettingForm({
+    bool enable = true,
+    double absentSlot = 1.5,
+    double lateSlot = 0.5,
+    double absentFullDayFallback = 10.0,
+    double lateCheckIn = 1.0,
+    double earlyCheckOut = 2.0,
+    double permission = 0.0,
+    double sick = 0.0,
+    bool enableReward = true,
+    double onTimeDailyReward = 0.0,
+    bool enableStreak = true,
+    String streakMode = 'monthly',
+    int streakDays = 20,
+    double streakReward = 20.0,
+    bool allowExcusedStreak = false,
+  }) : enablePoints = enable.obs,
+       absentPerSlotPoint = TextEditingController(
+         text: absentSlot.toStringAsFixed(1),
+       ),
+       latePerSlotPoint = TextEditingController(
+         text: lateSlot.toStringAsFixed(1),
+       ),
+       absentFullDayFallbackPoint = TextEditingController(
+         text: absentFullDayFallback.toStringAsFixed(1),
+       ),
+       lateCheckInPoint = TextEditingController(
+         text: lateCheckIn.toStringAsFixed(1),
+       ),
+       earlyCheckOutPoint = TextEditingController(
+         text: earlyCheckOut.toStringAsFixed(1),
+       ),
+       permissionPoint = TextEditingController(
+         text: permission.toStringAsFixed(1),
+       ),
+       sickPoint = TextEditingController(text: sick.toStringAsFixed(1)),
+       enableRewardPoints = enableReward.obs,
+       onTimeDailyRewardPoint = TextEditingController(
+         text: onTimeDailyReward.toStringAsFixed(1),
+       ),
+       enableStreakReward = enableStreak.obs,
+       streakPeriodMode = streakMode.obs,
+       streakTargetDays = TextEditingController(text: streakDays.toString()),
+       streakRewardPoint = TextEditingController(
+         text: streakReward.toStringAsFixed(1),
+       ),
+       allowExcusedInStreak = allowExcusedStreak.obs;
+
+  factory PointSettingForm.fromConfig(AttendancePointConfig cfg) {
+    return PointSettingForm(
+      enable: cfg.enablePoints,
+      absentSlot: cfg.absentPerSlotPoint,
+      lateSlot: cfg.latePerSlotPoint,
+      absentFullDayFallback: cfg.absentFullDayFallbackPoint,
+      lateCheckIn: cfg.lateCheckInPoint,
+      earlyCheckOut: cfg.earlyCheckOutPoint,
+      permission: cfg.permissionPoint,
+      sick: cfg.sickPoint,
+      enableReward: cfg.enableRewardPoints,
+      onTimeDailyReward: cfg.onTimeDailyRewardPoint,
+      enableStreak: cfg.enableStreakReward,
+      streakMode: cfg.streakPeriodMode,
+      streakDays: cfg.streakTargetDays,
+      streakReward: cfg.streakRewardPoint,
+      allowExcusedStreak: cfg.allowExcusedInStreak,
+    );
+  }
+
+  void applyFromConfig(AttendancePointConfig cfg) {
+    enablePoints.value = cfg.enablePoints;
+    absentPerSlotPoint.text = cfg.absentPerSlotPoint.toStringAsFixed(1);
+    latePerSlotPoint.text = cfg.latePerSlotPoint.toStringAsFixed(1);
+    absentFullDayFallbackPoint.text = cfg.absentFullDayFallbackPoint.toStringAsFixed(1);
+    lateCheckInPoint.text = cfg.lateCheckInPoint.toStringAsFixed(1);
+    earlyCheckOutPoint.text = cfg.earlyCheckOutPoint.toStringAsFixed(1);
+    permissionPoint.text = cfg.permissionPoint.toStringAsFixed(1);
+    sickPoint.text = cfg.sickPoint.toStringAsFixed(1);
+    enableRewardPoints.value = cfg.enableRewardPoints;
+    onTimeDailyRewardPoint.text = cfg.onTimeDailyRewardPoint.toStringAsFixed(1);
+    enableStreakReward.value = cfg.enableStreakReward;
+    streakPeriodMode.value = cfg.streakPeriodMode;
+    streakTargetDays.text = cfg.streakTargetDays.toString();
+    streakRewardPoint.text = cfg.streakRewardPoint.toStringAsFixed(1);
+    allowExcusedInStreak.value = cfg.allowExcusedInStreak;
+  }
+
+  AttendancePointConfig toConfig() {
+    double parse(TextEditingController c, double fallback) {
+      final clean = c.text.trim().replaceAll(',', '.');
+      return double.tryParse(clean) ?? fallback;
+    }
+
+    int parseInt(TextEditingController c, int fallback) {
+      return (int.tryParse(c.text.trim()) ?? fallback).clamp(1, 365);
+    }
+
+    return AttendancePointConfig(
+      enablePoints: enablePoints.value,
+      absentPerSlotPoint: parse(absentPerSlotPoint, 1.5),
+      latePerSlotPoint: parse(latePerSlotPoint, 0.5),
+      absentFullDayFallbackPoint: parse(absentFullDayFallbackPoint, 10.0),
+      lateCheckInPoint: parse(lateCheckInPoint, 1.0),
+      earlyCheckOutPoint: parse(earlyCheckOutPoint, 2.0),
+      permissionPoint: parse(permissionPoint, 0.0),
+      sickPoint: parse(sickPoint, 0.0),
+      enableRewardPoints: enableRewardPoints.value,
+      onTimeDailyRewardPoint: parse(onTimeDailyRewardPoint, 0.0),
+      enableStreakReward: enableStreakReward.value,
+      streakPeriodMode: streakPeriodMode.value,
+      streakTargetDays: parseInt(streakTargetDays, 20),
+      streakRewardPoint: parse(streakRewardPoint, 20.0),
+      allowExcusedInStreak: allowExcusedInStreak.value,
+    );
+  }
+
+  void dispose() {
+    absentPerSlotPoint.dispose();
+    latePerSlotPoint.dispose();
+    absentFullDayFallbackPoint.dispose();
+    lateCheckInPoint.dispose();
+    earlyCheckOutPoint.dispose();
+    permissionPoint.dispose();
+    sickPoint.dispose();
+    onTimeDailyRewardPoint.dispose();
+    streakTargetDays.dispose();
+    streakRewardPoint.dispose();
+  }
+}
+
 /// Form state for a custom per-class / shift attendance schedule override
 class ClassScheduleOverrideForm {
   final String id;
@@ -37,7 +188,11 @@ class ClassScheduleOverrideForm {
   final TextEditingController checkInLateTolerance;
   final TextEditingController checkOutEarlyTolerance;
   final TextEditingController checkOutLateTolerance;
+  final PointSettingForm pointForm;
   final RxBool isExpanded;
+
+  /// Sub-tab di dalam kartu override kelas: `'schedule'` (Jam & Toleransi) | `'points'` (Poin & Streak)
+  final RxString activeSubTab;
 
   ClassScheduleOverrideForm({
     required this.id,
@@ -48,6 +203,7 @@ class ClassScheduleOverrideForm {
     int inLate = 15,
     int outEarly = 30,
     int outLate = 60,
+    PointSettingForm? pointForm,
     bool initiallyExpanded = true,
   }) : nameController = TextEditingController(text: name),
        selectedClassroomIds = RxList<String>(classroomIds),
@@ -57,7 +213,9 @@ class ClassScheduleOverrideForm {
          text: outEarly.toString(),
        ),
        checkOutLateTolerance = TextEditingController(text: outLate.toString()),
-       isExpanded = initiallyExpanded.obs;
+       pointForm = pointForm ?? PointSettingForm(),
+       isExpanded = initiallyExpanded.obs,
+       activeSubTab = 'schedule'.obs;
 
   void dispose() {
     nameController.dispose();
@@ -68,6 +226,7 @@ class ClassScheduleOverrideForm {
     checkInLateTolerance.dispose();
     checkOutEarlyTolerance.dispose();
     checkOutLateTolerance.dispose();
+    pointForm.dispose();
   }
 }
 
@@ -78,6 +237,10 @@ class AttendanceSettingController extends GetxController {
 
   // Active tab: 'student_default' | 'class_overrides' | 'teacher'
   final RxString activeTab = 'student_default'.obs;
+
+  // Sub-tab pada tab Jadwal Siswa Default agar tidak perlu scroll panjang untuk mengatur poin:
+  // 'schedule' (Jam Kerja & Toleransi) | 'points' (Sistem Poin & Streak Harian)
+  final RxString studentDefaultSubTab = 'schedule'.obs;
 
   final ruleData = Rxn<InstitutionAttendanceModel>();
 
@@ -92,6 +255,9 @@ class AttendanceSettingController extends GetxController {
   final studentCheckInLateTolerance = TextEditingController();
   final studentCheckOutEarlyTolerance = TextEditingController();
   final studentCheckOutLateTolerance = TextEditingController();
+
+  // --- Pengaturan Poin Kehadiran Harian Untuk Siswa Reguler (Default) ---
+  final studentPointForm = PointSettingForm();
 
   // --- 4 Toleransi Untuk Guru ---
   final teacherCheckInEarlyTolerance = TextEditingController();
@@ -139,6 +305,7 @@ class AttendanceSettingController extends GetxController {
     studentCheckInLateTolerance.dispose();
     studentCheckOutEarlyTolerance.dispose();
     studentCheckOutLateTolerance.dispose();
+    studentPointForm.dispose();
     teacherCheckInEarlyTolerance.dispose();
     teacherCheckInLateTolerance.dispose();
     teacherCheckOutEarlyTolerance.dispose();
@@ -227,6 +394,7 @@ class AttendanceSettingController extends GetxController {
     studentCheckInLateTolerance.text = sRule.checkInLateTolerance.toString();
     studentCheckOutEarlyTolerance.text = sRule.checkOutEarlyTolerance.toString();
     studentCheckOutLateTolerance.text = sRule.checkOutLateTolerance.toString();
+    studentPointForm.applyFromConfig(sRule.pointConfig);
 
     teacherCheckInEarlyTolerance.text = tRule.checkInEarlyTolerance.toString();
     teacherCheckInLateTolerance.text = tRule.checkInLateTolerance.toString();
@@ -269,6 +437,7 @@ class AttendanceSettingController extends GetxController {
           inLate: ov.rule.checkInLateTolerance,
           outEarly: ov.rule.checkOutEarlyTolerance,
           outLate: ov.rule.checkOutLateTolerance,
+          pointForm: PointSettingForm.fromConfig(ov.rule.pointConfig),
           initiallyExpanded: false,
         ),
       );
@@ -300,6 +469,7 @@ class AttendanceSettingController extends GetxController {
         inLate: int.tryParse(studentCheckInLateTolerance.text) ?? 15,
         outEarly: int.tryParse(studentCheckOutEarlyTolerance.text) ?? 30,
         outLate: int.tryParse(studentCheckOutLateTolerance.text) ?? 60,
+        pointForm: PointSettingForm.fromConfig(studentPointForm.toConfig()),
         initiallyExpanded: true,
       ),
     );
@@ -412,6 +582,7 @@ class AttendanceSettingController extends GetxController {
               checkInLateTolerance: int.tryParse(ov.checkInLateTolerance.text) ?? 15,
               checkOutEarlyTolerance: int.tryParse(ov.checkOutEarlyTolerance.text) ?? 30,
               checkOutLateTolerance: int.tryParse(ov.checkOutLateTolerance.text) ?? 60,
+              pointConfig: ov.pointForm.toConfig(),
             ),
           ),
         );
@@ -433,6 +604,7 @@ class AttendanceSettingController extends GetxController {
           checkInLateTolerance: int.tryParse(studentCheckInLateTolerance.text) ?? 15,
           checkOutEarlyTolerance: int.tryParse(studentCheckOutEarlyTolerance.text) ?? 30,
           checkOutLateTolerance: int.tryParse(studentCheckOutLateTolerance.text) ?? 60,
+          pointConfig: studentPointForm.toConfig(),
         ),
         classScheduleOverrides: serializedOverrides,
         updatedAt: Timestamp.now(),

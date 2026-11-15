@@ -12,6 +12,7 @@ import 'package:skulhub/features/backend/subject_attendance/views/subject_attend
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/schedule/academic_schedule_model.dart';
+import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -44,6 +45,25 @@ class SessionTrendPoint {
 
   double get presentRate => totalStudents > 0 ? (present / totalStudents) * 100.0 : 0.0;
   int get nonPresentCount => sick + permission + absent;
+}
+
+/// Model ringkasan per siswa yang di-cache di memori (O(1) lookup saat render/sort/filter)
+class StudentAttendanceMetrics {
+  final int present;
+  final int absent;
+  final int permission;
+  final int sick;
+  final double rate;
+  final List<double> trendPoints;
+
+  const StudentAttendanceMetrics({
+    this.present = 0,
+    this.absent = 0,
+    this.permission = 0,
+    this.sick = 0,
+    this.rate = 0.0,
+    this.trendPoints = const [0.0],
+  });
 }
 
 class SubjectAttendanceAdminViewController extends GetxController {
@@ -84,6 +104,24 @@ class SubjectAttendanceAdminViewController extends GetxController {
   final studentFilterMode = 'all'.obs; // 'all' | 'warning' (<75% or has absent) | 'perfect' (100%)
   final studentSortMode = 'name'.obs; // 'name' | 'lowest' | 'highest'
 
+  // --- In-Memory Cache untuk Kecepatan Instan & Penghematan Read Firestore ---
+  final Map<String, List<SubjectAttendanceModel>> _subjectAttendanceCache = {};
+  Map<String, int> _cachedAggregatedStats = const {
+    'present': 0,
+    'absent': 0,
+    'permission': 0,
+    'sick': 0,
+    'na': 0,
+  };
+  List<SessionTrendPoint> _cachedSessionTrendPoints = const [];
+  final Map<String, StudentAttendanceMetrics> _cachedStudentMetrics = {};
+
+  String _buildCacheKey(String? subjectId) {
+    final range = selectedDateRange.value;
+    final rangeKey = range == null ? 'all' : '${DateUtils.dateOnly(range.start).millisecondsSinceEpoch}_${DateUtils.dateOnly(range.end).millisecondsSinceEpoch}';
+    return '${subjectId ?? "none"}__$rangeKey';
+  }
+
   @override
   void onReady() {
     super.onReady();
@@ -94,19 +132,16 @@ class SubjectAttendanceAdminViewController extends GetxController {
   Future<void> initData() async {
     isLoading.value = true;
     try {
-      // Run all initial lookups in parallel for maximum speed
-      await Future.wait([
+      await Future.wait<dynamic>([
         fetchSubjectsTeachingAssignments(),
         fetchDayConfigs(),
         fetchStudents(),
         fetchTeacherSlots(),
       ]);
 
-      // Auto-select first subject so user immediately sees charts & data
-      if (subjects.isNotEmpty && selectedSubject.value == null) {
-        selectedSubject.value = subjects.first;
-        await getAttendance();
-      }
+      // Tidak melakukan auto-select mata pelajaran agar hemat pembacaan awal Firestore
+      // dan pengguna dapat memilih mata pelajaran sesuai kebutuhan.
+      _recomputeAnalyticsCache();
     } catch (e) {
       debugPrint('Error in SubjectAttendanceAdminViewController.initData: $e');
     } finally {
@@ -135,12 +170,36 @@ class SubjectAttendanceAdminViewController extends GetxController {
     }
   }
 
+  /// Mengambil siswa langsung dari `studentAdmissionRef` menggunakan field denormalisasi (`name`, `studentImage`)
+  /// untuk menghemat puluhan pembacaan dokumen `users`. Hanya fallback ke `UserService.getStudentByClass` jika nama kosong.
   Future<void> fetchStudents() async {
     gettingStudent.value = true;
     try {
-      final fetched = await UserService.getStudentByClass(classroom.id!);
-      fetched.sort((a, b) => ((a.name ?? '').trim().toLowerCase()).compareTo((b.name ?? '').trim().toLowerCase()));
-      listStudent.assignAll(fetched);
+      final String classId = classroom.id ?? '';
+      if (classId.isEmpty) return;
+
+      final QuerySnapshot admissionSnap = await firestoreRefs.studentAdmissionRef.where('classroom_id', isEqualTo: classId).where('admission_status', isEqualTo: 'active').get();
+
+      List<UserModel> resolvedStudents = [];
+
+      if (admissionSnap.docs.isNotEmpty) {
+        final List<StudentAdmissionModel> admissions = admissionSnap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).where((adm) => runningYear == null || runningYear!.isEmpty || adm.runningYear == null || adm.runningYear!.isEmpty || adm.runningYear == runningYear).toList();
+
+        if (admissions.isNotEmpty && admissions.every((a) => a.hasDenormalizedProfile)) {
+          final Map<String, UserModel> uniqueMap = {};
+          for (final adm in admissions) {
+            uniqueMap[adm.userId!] = UserModel.fromStudentAdmission(adm);
+          }
+          resolvedStudents = uniqueMap.values.toList();
+        } else {
+          resolvedStudents = await UserService.getStudentByClass(classId);
+        }
+      } else {
+        resolvedStudents = await UserService.getStudentByClass(classId);
+      }
+
+      resolvedStudents.sort((a, b) => ((a.name ?? '').trim().toLowerCase()).compareTo((b.name ?? '').trim().toLowerCase()));
+      listStudent.assignAll(resolvedStudents);
     } catch (e) {
       debugPrint('Error fetching students: $e');
     } finally {
@@ -148,90 +207,146 @@ class SubjectAttendanceAdminViewController extends GetxController {
     }
   }
 
-  Map<String, int> getAggregatedStats() {
-    int present = 0;
-    int absent = 0;
-    int permission = 0;
-    int sick = 0;
-    int na = 0;
+  /// Menghitung seluruh statistik, tren sesi, dan metrik per siswa dalam 1 kali iterasi O(N x M)
+  /// sehingga semua pembacaan UI/chart/filter/sort menjadi O(1) instan tanpa lag.
+  void _recomputeAnalyticsCache() {
+    int totalPresent = 0;
+    int totalAbsent = 0;
+    int totalPermission = 0;
+    int totalSick = 0;
+    int totalNa = 0;
 
-    for (var attendance in listData) {
-      for (var student in listStudent) {
-        final raw = attendance.attendanceData?[student.id];
-        final String status = raw is Map ? (raw['status'] ?? '').toString().toLowerCase() : (raw is String ? raw.toLowerCase() : '');
+    final int sessionCount = listData.length;
+    final int totalStuds = listStudent.length;
+    final List<SubjectAttendanceModel> chronological = listData.reversed.toList();
 
-        switch (status) {
+    final Map<String, int> pByStudent = {};
+    final Map<String, int> aByStudent = {};
+    final Map<String, int> permByStudent = {};
+    final Map<String, int> sByStudent = {};
+    final Map<String, List<double>> trendByStudent = {};
+
+    for (final student in listStudent) {
+      final sid = student.id ?? '';
+      pByStudent[sid] = 0;
+      aByStudent[sid] = 0;
+      permByStudent[sid] = 0;
+      sByStudent[sid] = 0;
+      trendByStudent[sid] = sessionCount > 0 ? <double>[] : <double>[0.0];
+    }
+
+    final List<SessionTrendPoint> points = [];
+
+    for (int sIdx = 0; sIdx < chronological.length; sIdx++) {
+      final att = chronological[sIdx];
+      final int currentSessionNumber = sIdx + 1;
+      int sessionP = 0, sessionS = 0, sessionPerm = 0, sessionA = 0;
+
+      for (final student in listStudent) {
+        final sid = student.id ?? '';
+        final raw = att.attendanceData?[sid];
+        final String st = raw == null ? '' : SubjectAttendanceModel.parseStudentEntry(raw).status;
+
+        switch (st) {
           case 'present':
-            present++;
+            totalPresent++;
+            sessionP++;
+            pByStudent[sid] = (pByStudent[sid] ?? 0) + 1;
             break;
           case 'absent':
           case 'alpha':
-            absent++;
+            totalAbsent++;
+            sessionA++;
+            aByStudent[sid] = (aByStudent[sid] ?? 0) + 1;
             break;
           case 'permission':
-            permission++;
+            totalPermission++;
+            sessionPerm++;
+            permByStudent[sid] = (permByStudent[sid] ?? 0) + 1;
             break;
           case 'sick':
-            sick++;
+            totalSick++;
+            sessionS++;
+            sByStudent[sid] = (sByStudent[sid] ?? 0) + 1;
             break;
           default:
-            na++;
+            totalNa++;
             break;
         }
+
+        trendByStudent[sid]!.add((pByStudent[sid] ?? 0) / currentSessionNumber);
       }
+
+      final dt = att.dateTime?.toDate() ?? DateTime.now();
+      points.add(
+        SessionTrendPoint(
+          attendance: att,
+          dateLabel: DateFormat('d MMM').format(dt),
+          present: sessionP,
+          sick: sessionS,
+          permission: sessionPerm,
+          absent: sessionA,
+          totalStudents: totalStuds,
+        ),
+      );
     }
 
-    return {
-      'present': present,
-      'absent': absent,
-      'permission': permission,
-      'sick': sick,
-      'na': na,
+    _cachedAggregatedStats = {
+      'present': totalPresent,
+      'absent': totalAbsent,
+      'permission': totalPermission,
+      'sick': totalSick,
+      'na': totalNa,
     };
-  }
+    _cachedSessionTrendPoints = points;
 
-  // Chronological session points (Oldest -> Newest) for the Interactive Session Bar Chart
-  List<SessionTrendPoint> get sessionTrendPoints {
-    if (listData.isEmpty) return [];
-    final chronological = listData.reversed.toList();
-    final totalStuds = listStudent.length;
-
-    return chronological.map((att) {
-      int p = 0, s = 0, perm = 0, a = 0;
-      for (final student in listStudent) {
-        final raw = att.attendanceData?[student.id];
-        final String st = raw is Map ? (raw['status'] ?? '').toString().toLowerCase() : (raw is String ? raw.toLowerCase() : '');
-        if (st == 'present') {
-          p++;
-        } else if (st == 'sick') {
-          s++;
-        } else if (st == 'permission') {
-          perm++;
-        } else if (st == 'absent' || st == 'alpha') {
-          a++;
-        }
-      }
-      final dt = att.dateTime?.toDate() ?? DateTime.now();
-      return SessionTrendPoint(
-        attendance: att,
-        dateLabel: DateFormat('d MMM').format(dt),
+    _cachedStudentMetrics.clear();
+    for (final student in listStudent) {
+      final sid = student.id ?? '';
+      final int p = pByStudent[sid] ?? 0;
+      final int a = aByStudent[sid] ?? 0;
+      final int perm = permByStudent[sid] ?? 0;
+      final int s = sByStudent[sid] ?? 0;
+      final double rate = sessionCount > 0 ? (p / sessionCount) : 0.0;
+      _cachedStudentMetrics[sid] = StudentAttendanceMetrics(
         present: p,
-        sick: s,
-        permission: perm,
         absent: a,
-        totalStudents: totalStuds,
+        permission: perm,
+        sick: s,
+        rate: rate,
+        trendPoints: trendByStudent[sid] ?? const [0.0],
       );
-    }).toList();
+    }
   }
+
+  Map<String, int> getAggregatedStats() => _cachedAggregatedStats;
+
+  List<SessionTrendPoint> get sessionTrendPoints => _cachedSessionTrendPoints;
 
   double getStudentAttendanceRate(String studentId) {
-    if (listData.isEmpty) return 0.0;
-    final p = int.tryParse(getTotalAttendance(status: 'present', studentId: studentId)) ?? 0;
-    return p / listData.length;
+    return _cachedStudentMetrics[studentId]?.rate ?? 0.0;
   }
 
   int getStudentStatusCount(String studentId, String status) {
-    return int.tryParse(getTotalAttendance(status: status, studentId: studentId)) ?? 0;
+    final m = _cachedStudentMetrics[studentId];
+    if (m == null) return 0;
+    switch (status) {
+      case 'present':
+        return m.present;
+      case 'absent':
+      case 'alpha':
+        return m.absent;
+      case 'permission':
+        return m.permission;
+      case 'sick':
+        return m.sick;
+      default:
+        return 0;
+    }
+  }
+
+  List<double> getStudentTrendData(String studentId) {
+    return _cachedStudentMetrics[studentId]?.trendPoints ?? const [0.0];
   }
 
   List<UserModel> get filteredStudents {
@@ -239,7 +354,7 @@ class SubjectAttendanceAdminViewController extends GetxController {
     final filter = studentFilterMode.value;
     final sort = studentSortMode.value;
 
-    List<UserModel> result = listStudent.where((s) {
+    final List<UserModel> result = listStudent.where((s) {
       final sid = s.id ?? '';
       if (q.isNotEmpty && !(s.name ?? '').toLowerCase().contains(q)) {
         return false;
@@ -290,14 +405,23 @@ class SubjectAttendanceAdminViewController extends GetxController {
     }
   }
 
-  Future<void> getAttendance() async {
+  Future<void> getAttendance({bool forceRefresh = false}) async {
     if (selectedSubject.value == null) {
       listData.clear();
+      _recomputeAnalyticsCache();
+      return;
+    }
+
+    final String cacheKey = _buildCacheKey(selectedSubject.value!.id);
+    if (!forceRefresh && _subjectAttendanceCache.containsKey(cacheKey)) {
+      listData.assignAll(_subjectAttendanceCache[cacheKey]!);
+      index.value = 0;
+      _recomputeAnalyticsCache();
+      await validateAllAttendanceSlots();
       return;
     }
 
     isLoading.value = true;
-    listData.clear();
     index.value = 0;
 
     try {
@@ -312,8 +436,11 @@ class SubjectAttendanceAdminViewController extends GetxController {
 
       final QuerySnapshot snapshot = await query.get();
 
-      listData.assignAll(snapshot.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList());
-      listData.sort((a, b) => (b.dateTime ?? Timestamp.now()).compareTo(a.dateTime ?? Timestamp.now()));
+      final List<SubjectAttendanceModel> fetched = snapshot.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList()..sort((a, b) => (b.dateTime ?? Timestamp.now()).compareTo(a.dateTime ?? Timestamp.now()));
+
+      _subjectAttendanceCache[cacheKey] = List<SubjectAttendanceModel>.from(fetched);
+      listData.assignAll(fetched);
+      _recomputeAnalyticsCache();
 
       await validateAllAttendanceSlots();
     } catch (e) {
@@ -321,6 +448,12 @@ class SubjectAttendanceAdminViewController extends GetxController {
     } finally {
       isLoading.value = false;
     }
+  }
+
+  void _syncCacheForCurrentSubject() {
+    if (selectedSubject.value == null) return;
+    final String cacheKey = _buildCacheKey(selectedSubject.value!.id);
+    _subjectAttendanceCache[cacheKey] = List<SubjectAttendanceModel>.from(listData);
   }
 
   void getToAdd(BuildContext context) async {
@@ -337,21 +470,22 @@ class SubjectAttendanceAdminViewController extends GetxController {
         classroom: classroom,
         subject: selectedSubject.value!,
         teacherId: teacherId,
+        initialStudents: listStudent.toList(),
+        initialDayConfigs: dayConfigs.toList(),
+        initialTeacherSlots: teacherSlots.toList(),
+        existingSubjectAttendances: listData.toList(),
       ),
     );
-    if (add != null) {
-      listData.add(add);
-      listData.sort((a, b) => (b.dateTime ?? Timestamp.now()).compareTo(a.dateTime ?? Timestamp.now()));
-      index.value = listData.indexWhere((element) => element.id == add.id);
-      if (index.value == -1) {
-        index.value = 0;
-        getAttendance();
-        return;
-      }
+    if (add is SubjectAttendanceModel) {
+      final List<SubjectAttendanceModel> updated = List<SubjectAttendanceModel>.from(listData)..add(add);
+      updated.sort((a, b) => (b.dateTime ?? Timestamp.now()).compareTo(a.dateTime ?? Timestamp.now()));
+      listData.assignAll(updated);
+      _syncCacheForCurrentSubject();
+      _recomputeAnalyticsCache();
 
-      isLoading.value = true;
+      final newIdx = listData.indexWhere((element) => element.id == add.id);
+      index.value = newIdx != -1 ? newIdx : 0;
       await validateAllAttendanceSlots();
-      isLoading.value = false;
     }
   }
 
@@ -372,34 +506,47 @@ class SubjectAttendanceAdminViewController extends GetxController {
         subject: selectedSubject.value!,
         teacherId: teacherId,
         attendance: attendance,
+        initialStudents: listStudent.toList(),
+        initialDayConfigs: dayConfigs.toList(),
+        initialTeacherSlots: teacherSlots.toList(),
+        existingSubjectAttendances: listData.toList(),
       ),
     );
 
-    if (edit != null) {
-      final editIndex = listData.indexWhere((att) => att.id == edit.id);
-      if (editIndex != -1) {
-        listData[editIndex] = edit;
-        listData.sort((a, b) => (b.dateTime ?? Timestamp.now()).compareTo(a.dateTime ?? Timestamp.now()));
-        index.value = listData.indexWhere((element) => element.id == edit.id);
-        if (index.value == -1) {
-          index.value = 0;
-          getAttendance();
-          return;
-        }
-
-        isLoading.value = true;
-        await validateAllAttendanceSlots();
-        isLoading.value = false;
-      } else {
-        index.value = 0;
-        getAttendance();
+    if (edit == 'deleted') {
+      listData.removeWhere((att) => att.id == attendance.id);
+      invalidSlotsDetected.remove(attendance.id);
+      if (index.value >= listData.length) {
+        index.value = listData.isNotEmpty ? listData.length - 1 : 0;
       }
+      _syncCacheForCurrentSubject();
+      _recomputeAnalyticsCache();
+      await checkSelectedAttendanceSlot();
+      return;
+    }
+
+    if (edit is SubjectAttendanceModel) {
+      final List<SubjectAttendanceModel> updated = List<SubjectAttendanceModel>.from(listData);
+      final editIndex = updated.indexWhere((att) => att.id == edit.id);
+      if (editIndex != -1) {
+        updated[editIndex] = edit;
+      } else {
+        updated.add(edit);
+      }
+      updated.sort((a, b) => (b.dateTime ?? Timestamp.now()).compareTo(a.dateTime ?? Timestamp.now()));
+      listData.assignAll(updated);
+      _syncCacheForCurrentSubject();
+      _recomputeAnalyticsCache();
+
+      final newIdx = listData.indexWhere((element) => element.id == edit.id);
+      index.value = newIdx != -1 ? newIdx : 0;
+      await validateAllAttendanceSlots();
     }
   }
 
   Future<Timestamp> getServerTime() async {
     try {
-      final result = await AppService.getInternetTime();
+      final result = await AppService.getInternetTime().timeout(const Duration(milliseconds: 1200));
       if (result == null) {
         throw Exception('Failed to parse server time');
       }
@@ -440,10 +587,12 @@ class SubjectAttendanceAdminViewController extends GetxController {
       invalidSlotsDetected.clear();
       return;
     }
+    final Map<String, bool> nextInvalid = {};
     if (isAdminOrPrincipal || teacherSlots.isEmpty) {
       for (var attendance in listData) {
-        invalidSlotsDetected[attendance.id!] = false;
+        nextInvalid[attendance.id!] = false;
       }
+      invalidSlotsDetected.assignAll(nextInvalid);
       await checkSelectedAttendanceSlot();
       return;
     }
@@ -453,11 +602,12 @@ class SubjectAttendanceAdminViewController extends GetxController {
         final currentDay = DateFormat('EEEE', 'en_US').format(attendanceDate);
         final currentSlotNumbers = attendance.slotNumbers!;
         final validSlots = teacherSlots.where((slot) => slot.day == currentDay && slot.classroomId == attendance.classroomId && slot.subjectId == attendance.subjectId && slot.slotNumber != null && currentSlotNumbers.contains(slot.slotNumber)).map((slot) => slot.slotNumber!).toSet();
-        invalidSlotsDetected[attendance.id!] = currentSlotNumbers.any((slotNumber) => !validSlots.contains(slotNumber));
+        nextInvalid[attendance.id!] = currentSlotNumbers.any((slotNumber) => !validSlots.contains(slotNumber));
       } else {
-        invalidSlotsDetected[attendance.id!] = false;
+        nextInvalid[attendance.id!] = false;
       }
     }
+    invalidSlotsDetected.assignAll(nextInvalid);
     await checkSelectedAttendanceSlot();
   }
 
@@ -490,6 +640,8 @@ class SubjectAttendanceAdminViewController extends GetxController {
       if (index.value >= listData.length) {
         index.value = listData.isNotEmpty ? listData.length - 1 : 0;
       }
+      _syncCacheForCurrentSubject();
+      _recomputeAnalyticsCache();
       await checkSelectedAttendanceSlot();
       AppSnackbar.success(context, AppHelper.translate('attendance_deleted').toSentenceCase());
     } catch (e) {
@@ -501,16 +653,7 @@ class SubjectAttendanceAdminViewController extends GetxController {
   }
 
   String getTotalAttendance({required String status, required String studentId}) {
-    int count = 0;
-    for (var attendance in listData) {
-      final raw = attendance.attendanceData?[studentId];
-      final String st = raw is Map ? (raw['status'] ?? '').toString().toLowerCase() : (raw is String ? raw.toLowerCase() : '');
-      final normalized = st == 'alpha' ? 'absent' : st;
-      if (normalized == status) {
-        count++;
-      }
-    }
-    return count.toString();
+    return getStudentStatusCount(studentId, status).toString();
   }
 
   String formatSlots(SubjectAttendanceModel attendance, BuildContext context) {

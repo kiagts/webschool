@@ -5,16 +5,26 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/institution_attendance/institution_attendance_recap_model.dart';
+import 'package:skulhub/models/student/student_point_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
+import '../../student_point/views/student_point_recap_screen.dart';
 import '../controllers/institution_attendance_recap_controller.dart';
 
 class InstitutionAttendanceRecapScreen extends StatefulWidget {
-  const InstitutionAttendanceRecapScreen({super.key});
+  final DateTime? initialDate;
+  final String? initialClassId;
+
+  const InstitutionAttendanceRecapScreen({
+    super.key,
+    this.initialDate,
+    this.initialClassId,
+  });
 
   @override
   State<InstitutionAttendanceRecapScreen> createState() => _InstitutionAttendanceRecapScreenState();
@@ -44,7 +54,13 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
   @override
   void initState() {
     super.initState();
-    controller = Get.put(InstitutionAttendanceRecapController(context: context));
+    controller = Get.put(
+      InstitutionAttendanceRecapController(
+        context: context,
+        initialDate: widget.initialDate,
+        initialClassId: widget.initialClassId,
+      ),
+    );
   }
 
   @override
@@ -112,7 +128,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                 AppHelper.translate('sync_options'),
                 style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: _textPrimary,
                 ),
               ),
@@ -123,7 +139,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
               ),
               const SizedBox(height: 18),
               _buildSyncOptionTile(
-                title: AppHelper.translate('soft_sync'),
+                title: controller.isAllClassesMode.value ? "${AppHelper.translate('soft_sync')} (${AppHelper.translate('all_classes')})" : AppHelper.translate('soft_sync'),
                 subtitle: AppHelper.translate('soft_sync_desc'),
                 icon: Remix.refresh_line,
                 color: _primarySoft,
@@ -137,7 +153,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
               ),
               const SizedBox(height: 10),
               _buildSyncOptionTile(
-                title: AppHelper.translate('hard_sync'),
+                title: controller.isAllClassesMode.value ? "${AppHelper.translate('hard_sync')} (${AppHelper.translate('all_classes')})" : AppHelper.translate('hard_sync'),
                 subtitle: AppHelper.translate('hard_sync_desc'),
                 icon: Remix.refresh_fill,
                 color: _colorAbsent,
@@ -149,6 +165,24 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                   );
                 },
               ),
+              if (!controller.isAllClassesMode.value && controller.availableClasses.length > 1) ...[
+                const SizedBox(height: 10),
+                _buildSyncOptionTile(
+                  title: AppHelper.translate('recap_and_finalize_all_classes_btn'),
+                  subtitle: AppHelper.translate(
+                    'recap_and_finalize_all_classes_desc',
+                  ),
+                  icon: Remix.stack_line,
+                  color: _colorPresent,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    controller.compileAndSaveAllClassesRecap(
+                      isFinal: true,
+                      isHardSync: false,
+                    );
+                  },
+                ),
+              ],
             ],
           ),
         ),
@@ -293,7 +327,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                           "$rate%",
                           style: TextStyle(
                             fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: _textPrimary,
                             height: 1.1,
                           ),
@@ -333,7 +367,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                                 "$total Siswa",
                                 style: TextStyle(
                                   fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                   color: _primarySoft,
                                 ),
                               ),
@@ -484,17 +518,21 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
         title: Obx(() {
           final isFinalized = controller.currentRecap.value?.isFinalized ?? false;
           final hasData = controller.currentRecap.value != null;
-          final clsName = controller.selectedClass.value?.name;
+          final clsName = controller.isAllClassesMode.value ? AppHelper.translate('all_classes') : controller.selectedClass.value?.name;
 
           return Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                clsName != null ? "Rekap Harian • $clsName" : "Rekap Kehadiran Harian",
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: _textPrimary,
+              Flexible(
+                child: Text(
+                  clsName != null ? "${AppHelper.translate('daily_recap')} • $clsName" : AppHelper.translate('daily_attendance_recap_title'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: _textPrimary,
+                  ),
                 ),
               ),
               if (hasData) ...[
@@ -580,7 +618,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
         ],
       ),
       floatingActionButton: Obx(() {
-        if (controller.isLoading.value || !isMobile || controller.selectedClass.value == null) {
+        if (controller.isLoading.value || !isMobile || !controller.hasClassOrAllSelected) {
           return const SizedBox.shrink();
         }
         final isFinalized = controller.currentRecap.value?.isFinalized == true;
@@ -676,7 +714,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                                 Obx(() {
                                   final isFinalized = controller.currentRecap.value?.isFinalized == true;
                                   final hasData = controller.currentRecap.value != null;
-                                  final classSelected = controller.selectedClass.value != null;
+                                  final classSelected = controller.hasClassOrAllSelected;
                                   final isCurrentSessionHoliday = controller.isHolidayState.value;
 
                                   if (!classSelected || isCurrentSessionHoliday) {
@@ -761,41 +799,80 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                             ),
                             const SizedBox(height: 14),
 
-                            // Classroom Selector Strip
+                            // Classroom Selector Strip (Semua Kelas + Per Kelas)
                             if (controller.availableClasses.isNotEmpty) ...[
                               SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 physics: const BouncingScrollPhysics(),
                                 child: Row(
-                                  children: controller.availableClasses.map((cls) {
-                                    final isSelected = controller.selectedClass.value?.id == cls.id;
-                                    return Padding(
+                                  children: [
+                                    Padding(
                                       padding: const EdgeInsets.only(right: 6.0),
                                       child: InkWell(
-                                        onTap: () => controller.changeClass(cls),
+                                        onTap: () => controller.changeClass(null),
                                         borderRadius: BorderRadius.circular(8),
                                         child: AnimatedContainer(
                                           duration: const Duration(milliseconds: 150),
                                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
                                           decoration: BoxDecoration(
-                                            color: isSelected ? _textPrimary : _scaffoldBg,
+                                            color: controller.isAllClassesMode.value ? _primarySoft : _scaffoldBg,
                                             borderRadius: BorderRadius.circular(8),
                                             border: Border.all(
-                                              color: isSelected ? _textPrimary : _borderColor,
+                                              color: controller.isAllClassesMode.value ? _primarySoft : _borderColor,
                                             ),
                                           ),
-                                          child: Text(
-                                            cls.name ?? AppHelper.translate('unknown'),
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                                              color: isSelected ? _cardBg : _textSecondary,
-                                            ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Remix.stack_line,
+                                                size: 12.5,
+                                                color: controller.isAllClassesMode.value ? Colors.white : _textSecondary,
+                                              ),
+                                              const SizedBox(width: 5),
+                                              Text(
+                                                "${AppHelper.translate('all_classes')} (${controller.availableClasses.length})",
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: controller.isAllClassesMode.value ? FontWeight.w600 : FontWeight.w500,
+                                                  color: controller.isAllClassesMode.value ? Colors.white : _textSecondary,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ),
-                                    );
-                                  }).toList(),
+                                    ),
+                                    ...controller.availableClasses.map((cls) {
+                                      final isSelected = !controller.isAllClassesMode.value && controller.selectedClass.value?.id == cls.id;
+                                      return Padding(
+                                        padding: const EdgeInsets.only(right: 6.0),
+                                        child: InkWell(
+                                          onTap: () => controller.changeClass(cls),
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: AnimatedContainer(
+                                            duration: const Duration(milliseconds: 150),
+                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
+                                            decoration: BoxDecoration(
+                                              color: isSelected ? _textPrimary : _scaffoldBg,
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(
+                                                color: isSelected ? _textPrimary : _borderColor,
+                                              ),
+                                            ),
+                                            child: Text(
+                                              cls.name ?? AppHelper.translate('unknown'),
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                                                color: isSelected ? _cardBg : _textSecondary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }),
+                                  ],
                                 ),
                               ),
                               const SizedBox(height: 16),
@@ -805,7 +882,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                             Obx(() {
                               final isCurrentSessionHoliday = controller.isHolidayState.value;
 
-                              if (controller.selectedClass.value != null && !isCurrentSessionHoliday) {
+                              if (controller.hasClassOrAllSelected && !isCurrentSessionHoliday) {
                                 return _buildRecapVisualAnalyticsCard(
                                   controller.currentRecap.value,
                                 );
@@ -821,7 +898,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                     Obx(() {
                       final isCurrentSessionHoliday = controller.isHolidayState.value;
 
-                      if (controller.selectedClass.value != null && !isCurrentSessionHoliday) {
+                      if (controller.hasClassOrAllSelected && !isCurrentSessionHoliday) {
                         return SliverPersistentHeader(
                           pinned: true,
                           delegate: _StickyFilterDelegate(
@@ -833,15 +910,75 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                                 children: [
                                   Row(
                                     children: [
-                                      Text(
-                                        "Daftar Siswa (${controller.filteredStudentDetails.length})",
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 12.5,
-                                          color: _textPrimary,
+                                      Flexible(
+                                        child: Text(
+                                          "${AppHelper.translate('student_list_label')} (${controller.filteredStudentDetails.length})",
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 12.5,
+                                            color: _textPrimary,
+                                          ),
                                         ),
                                       ),
-                                      const Spacer(),
+                                      if (controller.canAccessStudentPointRecap) ...[
+                                        const SizedBox(width: 8),
+                                        InkWell(
+                                          onTap: () {
+                                            AppRoutes.pushGlobalScreen(
+                                              child: StudentPointRecapScreen(
+                                                initialClassId: controller.selectedClass.value?.id,
+                                                initialDate: controller.selectedDate.value,
+                                              ),
+                                            );
+                                          },
+                                          borderRadius: BorderRadius.circular(9),
+                                          child: Container(
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: isMobile ? 8 : 10,
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(
+                                                0xFF8B5CF6,
+                                              ).withOpacity(0.10),
+                                              borderRadius: BorderRadius.circular(9),
+                                              border: Border.all(
+                                                color: const Color(
+                                                  0xFF8B5CF6,
+                                                ).withOpacity(0.35),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Remix.medal_2_line,
+                                                  size: 13.5,
+                                                  color: Color(0xFF8B5CF6),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  isMobile
+                                                      ? AppHelper.translate(
+                                                          'points_short',
+                                                        )
+                                                      : AppHelper.translate(
+                                                          'point_recap_btn',
+                                                        ),
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 11,
+                                                    color: Color(0xFF8B5CF6),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                      const SizedBox(width: 6),
                                       Obx(() {
                                         final showSlots = _showInlineSlots.value;
                                         return InkWell(
@@ -965,7 +1102,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                                     AppHelper.translate('today_is_free'),
                                     style: TextStyle(
                                       fontSize: 16,
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w600,
                                       color: _textPrimary,
                                     ),
                                   ),
@@ -981,7 +1118,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                           );
                         }
 
-                        if (controller.selectedClass.value == null) {
+                        if (!controller.hasClassOrAllSelected) {
                           return SliverToBoxAdapter(
                             child: Center(
                               child: Padding(
@@ -1101,7 +1238,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                 child: Text(
                   detail.name.isNotEmpty ? detail.name[0].toUpperCase() : '?',
                   style: TextStyle(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     fontSize: 12.5,
                     color: _textPrimary,
                   ),
@@ -1168,6 +1305,27 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
 
                     Row(
                       children: [
+                        if (controller.isAllClassesMode.value && detail.className.isNotEmpty) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5.5,
+                              vertical: 1.5,
+                            ),
+                            margin: const EdgeInsets.only(right: 6),
+                            decoration: BoxDecoration(
+                              color: _primarySoft.withOpacity(0.08),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              detail.className,
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w600,
+                                color: _primarySoft,
+                              ),
+                            ),
+                          ),
+                        ],
                         Text(
                           "$inTime → $outTime",
                           style: TextStyle(
@@ -1192,6 +1350,73 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                           ),
                         ],
                       ],
+                    ),
+
+                    Builder(
+                      builder: (_) {
+                        final double earnedPts = controller.studentDailyPointsMap[studentId] ?? 0.0;
+                        final StudentPointDirection ptDir = controller.studentDailyPointDirectionsMap[studentId] ?? (detail.finalStatus == 'present' ? StudentPointDirection.positive : StudentPointDirection.negative);
+                        final bool isNegativePt = ptDir == StudentPointDirection.negative;
+                        final Color ptColor = isNegativePt ? _colorAbsent : _colorPresent;
+                        final String ptPrefix = isNegativePt ? '-' : '+';
+                        final IconData ptIcon = isNegativePt ? Remix.indeterminate_circle_line : Remix.medal_2_line;
+                        final String ptReason = controller.studentDailyPointReasonsMap[studentId] ?? '';
+                        if (earnedPts <= 0 && ptReason.isEmpty) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 5),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (earnedPts > 0)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: ptColor.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(5),
+                                    border: Border.all(
+                                      color: ptColor.withOpacity(0.35),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        ptIcon,
+                                        size: 11,
+                                        color: ptColor,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        "$ptPrefix${earnedPts.toStringAsFixed(1)} ${AppHelper.translate('points_short')}",
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: ptColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              if (ptReason.isNotEmpty)
+                                Text(
+                                  ptReason,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w500,
+                                    color: isNegativePt ? _colorAbsent.withOpacity(0.85) : _textSecondary,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
 
                     if (showSlots && sortedSlots.isNotEmpty) ...[
@@ -1328,7 +1553,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                       Text(
                         statusText,
                         style: TextStyle(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           fontSize: 15,
                           color: _textPrimary,
                         ),
@@ -1437,7 +1662,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           AppHelper.translate('delete_recap_question'),
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5),
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5),
         ),
         content: Text(
           AppHelper.translate('delete_recap_desc'),
@@ -1817,7 +2042,7 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                           Text(
                             widget.detail.name,
                             style: TextStyle(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               fontSize: 15,
                               color: textPrimary,
                             ),
@@ -1930,7 +2155,7 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                                         item['label'] as String,
                                         style: TextStyle(
                                           fontSize: 11,
-                                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                                           color: isSelected ? activeColor : textPrimary,
                                         ),
                                       ),
@@ -2062,7 +2287,7 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
                                                         item['label'] as String,
                                                         style: TextStyle(
                                                           fontSize: 10.5,
-                                                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                                                           color: isSelected ? activeColor : textSecondary,
                                                         ),
                                                       ),
@@ -2206,7 +2431,7 @@ class _EditStatusBottomSheetState extends State<_EditStatusBottomSheet> {
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 11,
-            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
             color: active ? textPrimary : textSecondary,
           ),
         ),

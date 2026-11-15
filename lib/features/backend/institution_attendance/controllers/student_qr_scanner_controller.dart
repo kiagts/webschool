@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:encrypt/encrypt.dart' as enc;
@@ -11,11 +10,14 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
+import 'package:skulhub/models/permission/student_menstruation_cycle_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
+import 'package:skulhub/models/institution_attendance/custom_attendance_permission_model.dart';
+import 'package:skulhub/models/permission/student_permission_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
@@ -25,6 +27,12 @@ import 'package:skulhub/models/institution_attendance/attendance_device_setting_
 import 'package:skulhub/models/user/user_face_model.dart';
 
 import '../../face_recognition/views/face_verification_view.dart';
+
+bool _isPermissionOnlyStatus(String? status) {
+  if (status == null) return false;
+  final s = status.toLowerCase().trim();
+  return s == 'permission' || s == 'sick' || s == 'menstruation' || s == 'dispensation' || s == 'izin' || s == 'sakit' || s == 'haid';
+}
 
 class AttendanceSessionUI {
   final String id;
@@ -49,8 +57,14 @@ class AttendanceSessionUI {
   final String? checkInStatus;
   final String? checkOutStatus;
 
-  bool get hasCheckedIn => checkInTime != null;
-  bool get hasCheckedOut => checkOutTime != null;
+  final bool hasActivePermissionToday;
+  final String? activePermissionBannerText;
+
+  /// Jika siswa baru memiliki record hasil sinkronisasi izin (`permission`/`sick`/`menstruation`),
+  /// maka dianggap belum melakukan scan hadir (`hasCheckedIn == false`) agar tombol Scan QR tetap aktif
+  /// bila siswa sembuh atau selesai masa haid lebih awal.
+  bool get hasCheckedIn => checkInTime != null && !_isPermissionOnlyStatus(checkInStatus);
+  bool get hasCheckedOut => checkOutTime != null && !_isPermissionOnlyStatus(checkOutStatus);
 
   AttendanceSessionUI({
     required this.id,
@@ -70,6 +84,8 @@ class AttendanceSessionUI {
     this.checkOutTime,
     this.checkInStatus,
     this.checkOutStatus,
+    this.hasActivePermissionToday = false,
+    this.activePermissionBannerText,
   });
 }
 
@@ -598,13 +614,48 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         String? cOutTime;
         String? cInStatus;
         String? cOutStatus;
+        bool hasDailyPermToday = false;
+        String? dailyPermBanner;
 
         if (dailyDoc.exists) {
           final rec = AttendanceRecordModel.fromFirestore(dailyDoc);
-          cInTime = rec.checkInTime != null ? formatter.format(rec.checkInTime!.toDate()) : null;
+          final bool isPermRec = _isPermissionOnlyStatus(rec.checkInStatus) || _isPermissionOnlyStatus(rec.status);
+          cInTime = (!isPermRec && rec.checkInTime != null) ? formatter.format(rec.checkInTime!.toDate()) : null;
           cOutTime = rec.checkOutTime != null ? formatter.format(rec.checkOutTime!.toDate()) : null;
-          cInStatus = rec.checkInStatus;
+          cInStatus = rec.checkInStatus ?? (isPermRec ? rec.status : null);
           cOutStatus = rec.checkOutStatus;
+          if (isPermRec) {
+            hasDailyPermToday = true;
+          }
+        }
+
+        // Cek izin sekolah aktif (student_permissions) yang mencakup hari ini
+        try {
+          final todayNorm = DateTime(_trueSchoolTime.year, _trueSchoolTime.month, _trueSchoolTime.day);
+          final permSnap = await dbRefs.studentPermissionRef.where('student_id', isEqualTo: myStudentId).get();
+          for (final pDoc in permSnap.docs) {
+            final schoolPerm = StudentPermissionModel.fromFirestore(pDoc);
+            if (schoolPerm.appliesToDate(todayNorm)) {
+              hasDailyPermToday = true;
+              final sDate = DateTime(
+                schoolPerm.startDate.toDate().year,
+                schoolPerm.startDate.toDate().month,
+                schoolPerm.startDate.toDate().day,
+              );
+              final eDate = DateTime(
+                schoolPerm.endDate.toDate().year,
+                schoolPerm.endDate.toDate().month,
+                schoolPerm.endDate.toDate().day,
+              );
+              final int dayIdx = todayNorm.difference(sDate).inDays + 1;
+              final int totalDays = (eDate.difference(sDate).inDays + 1).clamp(1, 365);
+              final String statusLabel = schoolPerm.attendanceStatus == 'sick' ? AppHelper.translate('sick') : AppHelper.translate('permission');
+              dailyPermBanner = '$statusLabel (${AppHelper.translate('day_x_of_y', args: [dayIdx.toString(), totalDays.toString()])})';
+              break;
+            }
+          }
+        } catch (e) {
+          debugPrint('Error checking daily student_permissions: $e');
         }
 
         sessions.add(
@@ -623,6 +674,8 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
             checkOutTime: cOutTime,
             checkInStatus: cInStatus,
             checkOutStatus: cOutStatus,
+            hasActivePermissionToday: hasDailyPermToday,
+            activePermissionBannerText: dailyPermBanner,
           ),
         );
       }
@@ -655,13 +708,37 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
           String? cOutTime;
           String? cInStatus;
           String? cOutStatus;
+          bool hasCustomPermToday = false;
+          String? customPermBanner;
 
           if (evtDoc.exists) {
             final rec = AttendanceRecordModel.fromFirestore(evtDoc);
-            cInTime = rec.checkInTime != null ? formatter.format(rec.checkInTime!.toDate()) : null;
+            final bool isPermRec = _isPermissionOnlyStatus(rec.checkInStatus) || _isPermissionOnlyStatus(rec.status);
+            cInTime = (!isPermRec && rec.checkInTime != null) ? formatter.format(rec.checkInTime!.toDate()) : null;
             cOutTime = rec.checkOutTime != null ? formatter.format(rec.checkOutTime!.toDate()) : null;
-            cInStatus = rec.checkInStatus;
+            cInStatus = rec.checkInStatus ?? (isPermRec ? rec.status : null);
             cOutStatus = rec.checkOutStatus;
+            if (isPermRec) {
+              hasCustomPermToday = true;
+            }
+          }
+
+          // Cek izin khusus kegiatan (custom_attendances/{id}/permissions) yang aktif hari ini
+          try {
+            final todayNorm = DateTime(_trueSchoolTime.year, _trueSchoolTime.month, _trueSchoolTime.day);
+            final permSnap = await event.getPermissionsCollection(dbRefs).where('student_id', isEqualTo: myStudentId).get();
+            for (final pDoc in permSnap.docs) {
+              final perm = CustomAttendancePermissionModel.fromFirestore(pDoc);
+              if (perm.isActive && perm.appliesToDate(todayNorm)) {
+                hasCustomPermToday = true;
+                final int dayIdx = perm.dayNumberOn(todayNorm);
+                final int totalDays = perm.totalDurationDays;
+                customPermBanner = '${perm.permissionTypeLabel} (${AppHelper.translate('day_x_of_y', args: [dayIdx.toString(), totalDays.toString()])})';
+                break;
+              }
+            }
+          } catch (e) {
+            debugPrint('Error checking custom session permissions: $e');
           }
 
           final String eventScheduleBadge = event.isRecurring ? AppHelper.translate('recurring_short') : (event.isDateRange ? AppHelper.translate('date_range') : AppHelper.translate('one_time_date'));
@@ -683,6 +760,8 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
               checkOutTime: cOutTime,
               checkInStatus: cInStatus,
               checkOutStatus: cOutStatus,
+              hasActivePermissionToday: hasCustomPermToday,
+              activePermissionBannerText: customPermBanner,
             ),
           );
         }
@@ -1327,15 +1406,16 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     String? previousOutStatus;
 
     final docSnap = await docRef.get();
-    final bool isNewCheckIn = !docSnap.exists;
+    bool wasPermissionRecord = false;
 
     if (docSnap.exists) {
       final existingRecord = AttendanceRecordModel.fromFirestore(docSnap);
-      if (mode == 'checkin' && existingRecord.checkInTime != null) {
+      wasPermissionRecord = _isPermissionOnlyStatus(existingRecord.checkInStatus) || _isPermissionOnlyStatus(existingRecord.status);
+      if (mode == 'checkin' && existingRecord.checkInTime != null && !wasPermissionRecord) {
         throw Exception("Anda sudah tercatat hadir pada sesi ini.");
       }
       if (mode == 'checkout') {
-        if (existingRecord.checkInTime == null) {
+        if (existingRecord.checkInTime == null || wasPermissionRecord) {
           throw Exception(
             "Anda belum melakukan Absen Masuk pada sesi ini.",
           );
@@ -1344,10 +1424,23 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
           throw Exception("Anda sudah melakukan Absen Pulang.");
         }
       }
-      previousInStatus = existingRecord.checkInStatus;
+      previousInStatus = wasPermissionRecord ? null : existingRecord.checkInStatus;
       previousOutStatus = existingRecord.checkOutStatus;
     } else if (mode == 'checkout') {
       throw Exception("Anda belum melakukan Absen Masuk pada sesi ini.");
+    }
+
+    final bool isNewCheckIn = !docSnap.exists || wasPermissionRecord;
+
+    // Jika siswi sebelumnya sedang dalam masa izin aktif (misal izin haid 7 hari tetapi hari ke-5 sudah suci)
+    // lalu melakukan scan QR dari HP-nya sendiri: otomatis akhiri masa izin lebih cepat & catat HADIR!
+    if (mode == 'checkin') {
+      await _autoTruncateActivePermissionsOnStudentScan(
+        session: session,
+        dateStr: dateStr,
+        rawStatus: rawStatus,
+        timestamp: timestamp,
+      );
     }
 
     String globalStatus = _calculateGlobalStatus(
@@ -1372,6 +1465,11 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     } else {
       updateData['check_in_time'] = Timestamp.fromDate(timestamp);
       updateData['check_in_status'] = rawStatus;
+      if (wasPermissionRecord) {
+        updateData['permission_id'] = FieldValue.delete();
+        updateData['permission_type'] = FieldValue.delete();
+        updateData['reason'] = FieldValue.delete();
+      }
     }
 
     // Jika sesi menggunakan subcollection tanggal (`daily_records/{dateStr}/records`),
@@ -1393,6 +1491,214 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
           'present_count': FieldValue.increment(1),
         });
       } catch (_) {}
+    }
+  }
+
+  /// Mengakhiri masa izin multi-hari/haid lebih awal secara otomatis saat siswa melakukan scan QR mandiri,
+  /// memperbarui `student_menstruation_cycles/{myStudentId}`, dan membersihkan status izin pada draf rekap hari ini.
+  Future<void> _autoTruncateActivePermissionsOnStudentScan({
+    required String session,
+    required String dateStr,
+    required String rawStatus,
+    required DateTime timestamp,
+  }) async {
+    final DateTime todayStart = DateTime(timestamp.year, timestamp.month, timestamp.day);
+    final DateTime yesterdayEnd = DateTime(
+      todayStart.year,
+      todayStart.month,
+      todayStart.day,
+    ).subtract(const Duration(seconds: 1));
+
+    try {
+      if (session != 'daily') {
+        final CustomAttendanceSessionModel? customEvent = _customSessionsMap[session];
+        final CollectionReference permCol = customEvent != null ? customEvent.getPermissionsCollection(dbRefs) : dbRefs.customAttendancePermissionsRef(sessionId: session);
+
+        final QuerySnapshot permSnap = await permCol.where('student_id', isEqualTo: myStudentId).get();
+
+        final WriteBatch batch = FirebaseFirestore.instance.batch();
+        bool truncatedAny = false;
+        CustomAttendancePermissionModel? truncatedMenstruationPerm;
+        int completedDays = 1;
+        Timestamp effectiveNewEndTs = Timestamp.fromDate(yesterdayEnd);
+
+        for (final doc in permSnap.docs) {
+          final perm = CustomAttendancePermissionModel.fromFirestore(doc);
+          if (!perm.isActive || !perm.appliesToDate(todayStart)) continue;
+
+          truncatedAny = true;
+          final pStart = perm.startDate.toDate();
+          final pStartNorm = DateTime(pStart.year, pStart.month, pStart.day);
+          completedDays = todayStart.difference(pStartNorm).inDays;
+
+          if (todayStart.isAfter(pStartNorm)) {
+            effectiveNewEndTs = Timestamp.fromDate(yesterdayEnd);
+            batch.update(doc.reference, {
+              'end_date': effectiveNewEndTs,
+              'ended_early_at': Timestamp.fromDate(timestamp),
+              'ended_early_by': myStudentId,
+              'updated_at': Timestamp.fromDate(timestamp),
+            });
+          } else {
+            effectiveNewEndTs = perm.startDate;
+            batch.update(doc.reference, {
+              'is_active': false,
+              'ended_early_at': Timestamp.fromDate(timestamp),
+              'ended_early_by': myStudentId,
+              'updated_at': Timestamp.fromDate(timestamp),
+            });
+          }
+
+          if (perm.isMenstruation) {
+            truncatedMenstruationPerm = perm;
+          }
+        }
+
+        if (truncatedAny) {
+          final CollectionReference recapsCol = customEvent != null ? customEvent.getRecapsCollection(dbRefs, dateStr) : dbRefs.customAttendancesRef.doc(session).collection('daily_records').doc(dateStr).collection('recaps');
+
+          for (final classId in myStudentClassIds) {
+            if (classId.trim().isEmpty) continue;
+            final DocumentReference recapRef = recapsCol.doc(classId.trim());
+            final DocumentSnapshot recapSnap = await recapRef.get();
+            final Map<String, dynamic>? recapData = recapSnap.data() as Map<String, dynamic>?;
+            if (recapSnap.exists && recapData?['is_finalized'] != true) {
+              batch.update(recapRef, {
+                'attendance_data.$myStudentId.final_status': rawStatus,
+                'attendance_data.$myStudentId.permission_id': FieldValue.delete(),
+                'attendance_data.$myStudentId.permission_source': FieldValue.delete(),
+                'attendance_data.$myStudentId.permission_type': FieldValue.delete(),
+              });
+            }
+          }
+          await batch.commit();
+
+          if (truncatedMenstruationPerm != null) {
+            await _syncMenstruationCycleOnEarlyStudentScan(
+              permissionId: truncatedMenstruationPerm.id,
+              startDate: truncatedMenstruationPerm.startDate,
+              endDate: effectiveNewEndTs,
+              plannedDays: truncatedMenstruationPerm.totalDurationDays,
+              actualCompletedDays: completedDays > 0 ? completedDays : 1,
+              sessionId: session,
+              sessionTitle: customEvent?.title ?? truncatedMenstruationPerm.sessionTitle,
+              notes: truncatedMenstruationPerm.reason,
+            );
+          }
+        }
+      } else {
+        // Izin harian institusi (student_permissions)
+        final QuerySnapshot permSnap = await dbRefs.studentPermissionRef.where('student_id', isEqualTo: myStudentId).get();
+        final WriteBatch batch = FirebaseFirestore.instance.batch();
+        bool truncatedAny = false;
+        StudentPermissionModel? truncatedMenstruationPerm;
+        int completedDays = 1;
+        int plannedDays = 1;
+        Timestamp effectiveNewEndTs = Timestamp.fromDate(yesterdayEnd);
+
+        for (final doc in permSnap.docs) {
+          final schoolPerm = StudentPermissionModel.fromFirestore(doc);
+          if (!schoolPerm.appliesToDate(todayStart)) continue;
+
+          truncatedAny = true;
+          final sDate = DateTime(
+            schoolPerm.startDate.toDate().year,
+            schoolPerm.startDate.toDate().month,
+            schoolPerm.startDate.toDate().day,
+          );
+          final eDate = DateTime(
+            schoolPerm.endDate.toDate().year,
+            schoolPerm.endDate.toDate().month,
+            schoolPerm.endDate.toDate().day,
+          );
+          completedDays = todayStart.difference(sDate).inDays;
+          plannedDays = (eDate.difference(sDate).inDays + 1).clamp(1, 365);
+
+          if (todayStart.isAfter(sDate)) {
+            effectiveNewEndTs = Timestamp.fromDate(yesterdayEnd);
+            batch.update(doc.reference, {
+              'end_date': effectiveNewEndTs,
+              'ended_early_at': Timestamp.fromDate(timestamp),
+              'ended_early_by': myStudentId,
+              'updated_at': Timestamp.fromDate(timestamp),
+            });
+          } else {
+            effectiveNewEndTs = schoolPerm.startDate;
+            batch.delete(doc.reference);
+          }
+
+          if (schoolPerm.permissionType.toLowerCase() == 'menstruation' || schoolPerm.reason.toLowerCase().contains('haid')) {
+            truncatedMenstruationPerm = schoolPerm;
+          }
+        }
+
+        if (truncatedAny) {
+          await batch.commit();
+          if (truncatedMenstruationPerm != null) {
+            await _syncMenstruationCycleOnEarlyStudentScan(
+              permissionId: truncatedMenstruationPerm.id ?? 'daily_${timestamp.millisecondsSinceEpoch}',
+              startDate: truncatedMenstruationPerm.startDate,
+              endDate: effectiveNewEndTs,
+              plannedDays: plannedDays,
+              actualCompletedDays: completedDays > 0 ? completedDays : 1,
+              sessionId: 'daily',
+              sessionTitle: AppHelper.translate('daily_attendance_label'),
+              notes: truncatedMenstruationPerm.reason,
+            );
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Error auto-truncating active permission on student QR scan: $e');
+    }
+  }
+
+  Future<void> _syncMenstruationCycleOnEarlyStudentScan({
+    required String permissionId,
+    required Timestamp startDate,
+    required Timestamp endDate,
+    required int plannedDays,
+    required int actualCompletedDays,
+    required String sessionId,
+    required String sessionTitle,
+    required String notes,
+  }) async {
+    try {
+      final DocumentReference cycleRef = dbRefs.studentMenstruationCycleDocRef(myStudentId);
+      final DocumentSnapshot cycleSnap = await cycleRef.get();
+      final String firstClassId = myStudentClassIds.isNotEmpty ? myStudentClassIds.first : '';
+      final String firstClassName = myStudentClassNames.isNotEmpty ? myStudentClassNames.first : '-';
+
+      StudentMenstruationCycleModel cycleModel = cycleSnap.exists
+          ? StudentMenstruationCycleModel.fromFirestore(cycleSnap)
+          : StudentMenstruationCycleModel(
+              studentId: myStudentId,
+              studentName: myStudentName,
+              classroomId: firstClassId,
+              className: firstClassName,
+            );
+
+      cycleModel = cycleModel.upsertPeriodLog(
+        MenstruationPeriodLog(
+          id: permissionId,
+          startDate: startDate,
+          endDate: endDate,
+          plannedDays: plannedDays,
+          actualDays: actualCompletedDays,
+          endedEarly: true,
+          sessionId: sessionId,
+          sessionTitle: sessionTitle,
+          recordedBy: myStudentName,
+          notes: notes,
+        ),
+        updatedStudentName: myStudentName,
+        updatedClassroomId: firstClassId,
+        updatedClassName: firstClassName,
+      );
+
+      await cycleRef.set(cycleModel.toFirestore(), SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('Error syncing menstruation cycle on student QR scan: $e');
     }
   }
 }

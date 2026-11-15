@@ -54,6 +54,9 @@ class StudentPermissionController extends GetxController {
   final selectedCategoryFilter = 'all'.obs;
   final selectedClassFilter = RxnString();
 
+  /// Filter rentang tanggal atau 1 tanggal pada daftar perizinan (`null` = Semua Tanggal)
+  final filterDateRange = Rxn<drp.DateRange>();
+
   // --- CACHES FOR FAST LOADING ---
   final Map<String, List<StudentAdmissionModel>> _studentsCache = {};
   final Map<String, List<ScheduleSlot>> _classSlotsCache = {};
@@ -279,10 +282,11 @@ class StudentPermissionController extends GetxController {
     _lastDocument = null;
     hasMoreData.value = true;
     try {
-      Query query = dbRefs.studentPermissionRef.orderBy('created_at', descending: true).limit(_pageSize);
+      final int limitCount = filterDateRange.value != null ? 250 : _pageSize;
+      Query query = dbRefs.studentPermissionRef.orderBy('created_at', descending: true).limit(limitCount);
 
       if (selectedClassFilter.value != null && selectedClassFilter.value!.isNotEmpty) {
-        query = dbRefs.studentPermissionRef.where('classroom_id', isEqualTo: selectedClassFilter.value).orderBy('created_at', descending: true).limit(_pageSize);
+        query = dbRefs.studentPermissionRef.where('classroom_id', isEqualTo: selectedClassFilter.value).orderBy('created_at', descending: true).limit(limitCount);
       }
 
       final snap = await query.get();
@@ -330,15 +334,143 @@ class StudentPermissionController extends GetxController {
     }
   }
 
+  bool _permissionOverlapsRange(StudentPermissionModel p, drp.DateRange range) {
+    final pStart = p.startDate.toDate();
+    final pEnd = p.endDate.toDate();
+    final pStartOnly = DateTime(pStart.year, pStart.month, pStart.day);
+    final pEndOnly = DateTime(pEnd.year, pEnd.month, pEnd.day, 23, 59, 59);
+
+    final rStartOnly = DateTime(
+      range.start.year,
+      range.start.month,
+      range.start.day,
+    );
+    final rEndOnly = DateTime(
+      range.end.year,
+      range.end.month,
+      range.end.day,
+      23,
+      59,
+      59,
+    );
+    return !pEndOnly.isBefore(rStartOnly) && !pStartOnly.isAfter(rEndOnly);
+  }
+
+  void setFilterDateRange(drp.DateRange? range) {
+    filterDateRange.value = range;
+    if (range != null && selectedCategoryFilter.value == 'today') {
+      selectedCategoryFilter.value = 'all';
+    }
+    fetchPermissions();
+  }
+
+  void clearFilterDateRange() {
+    filterDateRange.value = null;
+    fetchPermissions();
+  }
+
+  /// Mengakhiri masa izin multi-hari lebih cepat (misal siswa sudah sembuh/masuk kembali)
+  Future<void> endPermissionEarly(
+    StudentPermissionModel perm, {
+    DateTime? lastValidDate,
+  }) async {
+    if (!canManagePermission) return;
+    isLoading.value = true;
+    try {
+      final sDate = perm.startDate.toDate();
+      final startOnly = DateTime(sDate.year, sDate.month, sDate.day);
+      final now = DateTime.now();
+      final todayOnly = DateTime(now.year, now.month, now.day);
+
+      final DateTime targetEndDay = lastValidDate != null ? DateTime(lastValidDate.year, lastValidDate.month, lastValidDate.day) : (todayOnly.isAfter(startOnly) ? todayOnly.subtract(const Duration(days: 1)) : startOnly);
+
+      final DateTime clampedEnd = targetEndDay.isBefore(startOnly) ? startOnly : targetEndDay;
+      final newEndTs = Timestamp.fromDate(
+        DateTime(clampedEnd.year, clampedEnd.month, clampedEnd.day, 23, 59, 59),
+      );
+
+      await dbRefs.studentPermissionRef.doc(perm.id).update({
+        'end_date': newEndTs,
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+
+      await fetchPermissions();
+      if (context.mounted) {
+        AppSnackbar.success(
+          context,
+          AppHelper.translate(
+            'permission_ended_today_for_student',
+            args: [perm.studentName],
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          "${AppHelper.translate('failed_to_update_permission')}: $e",
+        );
+      }
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Menambah atau mengubah durasi hari izin (`+1`, `+2`, `-1` hari, atau pilih tanggal selesai baru)
+  Future<void> adjustPermissionDuration(
+    StudentPermissionModel perm,
+    DateTime newEndDate,
+  ) async {
+    if (!canManagePermission) return;
+    isLoading.value = true;
+    try {
+      final sDate = perm.startDate.toDate();
+      final startOnly = DateTime(sDate.year, sDate.month, sDate.day);
+      final targetOnly = DateTime(newEndDate.year, newEndDate.month, newEndDate.day);
+      final DateTime validEnd = targetOnly.isBefore(startOnly) ? startOnly : targetOnly;
+
+      final newEndTs = Timestamp.fromDate(
+        DateTime(validEnd.year, validEnd.month, validEnd.day, 23, 59, 59),
+      );
+
+      await dbRefs.studentPermissionRef.doc(perm.id).update({
+        'end_date': newEndTs,
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+
+      await fetchPermissions();
+      if (context.mounted) {
+        AppSnackbar.success(
+          context,
+          AppHelper.translate('permission_duration_updated_success'),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          "${AppHelper.translate('failed_to_update_permission')}: $e",
+        );
+      }
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
   void updateDisplayItems() {
     final query = searchQuery.value.toLowerCase().trim();
     final catFilter = selectedCategoryFilter.value;
     final clsFilter = selectedClassFilter.value;
+    final dateRangeF = filterDateRange.value;
     final now = DateTime.now();
 
     final filtered = permissions.where((p) {
       if (clsFilter != null && clsFilter.isNotEmpty && p.classroomId != clsFilter) {
         return false;
+      }
+
+      if (dateRangeF != null) {
+        if (!_permissionOverlapsRange(p, dateRangeF)) return false;
       }
 
       if (catFilter == 'today') {

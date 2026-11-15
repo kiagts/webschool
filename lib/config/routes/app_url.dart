@@ -21,6 +21,7 @@ class AppUrl {
   static const questionBank = '/question-bank';
   static const teacherSchedule = '/teacher-schedule';
   static const studentPermission = '/student-permission';
+  static const studentPoint = '/student-point'; // <-- Daftar & Rekap Poin Siswa (Reward & Punishment)
 
   static const coCurriculum = '/co-curriculum';
 

@@ -1,6 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:skulhub/models/institution_attendance/custom_attendance_permission_model.dart';
-
 export 'package:skulhub/models/institution_attendance/custom_attendance_permission_model.dart';
 
 class CustomCheckProcessDetail {
@@ -27,84 +25,6 @@ class CustomCheckProcessDetail {
   };
 }
 
-/// Metadata Jam Pelajaran Kelas pada Tanggal Pelaksanaan (selaras dengan InstitutionAttendanceRecapModel)
-class CustomClassSlotMetadata {
-  final String subjectName;
-  final String teacherName;
-  final String timeRange;
-
-  CustomClassSlotMetadata({
-    required this.subjectName,
-    required this.teacherName,
-    required this.timeRange,
-  });
-
-  factory CustomClassSlotMetadata.fromMap(Map<String, dynamic> map) => CustomClassSlotMetadata(
-    subjectName: map['subject_name']?.toString() ?? '-',
-    teacherName: map['teacher_name']?.toString() ?? '-',
-    timeRange: map['time_range']?.toString() ?? '-',
-  );
-
-  Map<String, dynamic> toMap() => {
-    'subject_name': subjectName,
-    'teacher_name': teacherName,
-    'time_range': timeRange,
-  };
-}
-
-/// Detail Kehadiran & Perizinan Siswa per Jam Pelajaran (selaras dengan SlotAttendanceDetail pada InstitutionAttendanceRecapModel)
-class CustomSlotAttendanceDetail {
-  final int slotNumber;
-  final String status;
-  final Timestamp? time;
-  final String? subjectId;
-  final String? teacherId;
-  final String? notes;
-  final bool isManualOverride;
-  final String? editedById;
-  final String? editedByName;
-
-  CustomSlotAttendanceDetail({
-    required this.slotNumber,
-    required this.status,
-    this.time,
-    this.subjectId,
-    this.teacherId,
-    this.notes,
-    this.isManualOverride = false,
-    this.editedById,
-    this.editedByName,
-  });
-
-  factory CustomSlotAttendanceDetail.fromMap(Map<String, dynamic> map) => CustomSlotAttendanceDetail(
-    slotNumber: map['slot_number'] is int ? map['slot_number'] as int : (int.tryParse(map['slot_number']?.toString() ?? '0') ?? 0),
-    status: map['status']?.toString() ?? 'none',
-    time: map['time'] is Timestamp ? map['time'] as Timestamp : null,
-    subjectId: map['subject_id']?.toString(),
-    teacherId: map['teacher_id']?.toString(),
-    notes: map['notes']?.toString(),
-    isManualOverride: map['is_manual_override'] ?? false,
-    editedById: map['edited_by_id']?.toString(),
-    editedByName: map['edited_by_name']?.toString(),
-  );
-
-  Map<String, dynamic> toMap() {
-    final map = <String, dynamic>{
-      'slot_number': slotNumber,
-      'status': status,
-      'time': time,
-      'subject_id': subjectId,
-      'teacher_id': teacherId,
-      'notes': notes,
-      'is_manual_override': isManualOverride,
-      'edited_by_id': editedById,
-      'edited_by_name': editedByName,
-    };
-    map.removeWhere((_, v) => v == null);
-    return map;
-  }
-}
-
 class CustomAttendanceStudentDetail {
   final String name;
   final String? nisn;
@@ -113,23 +33,40 @@ class CustomAttendanceStudentDetail {
 
   final CustomCheckProcessDetail checkIn;
   final CustomCheckProcessDetail checkOut;
+
+  /// Status kehadiran siswa pada rekap kegiatan:
+  /// `'present'` | `'late'` | `'early'` | `'late_and_early'` | `'permission'` | `'sick'` |
+  /// `'absent'` | `'skipping_activity'` (Hadir di Sekolah tapi Bolos Acara) |
+  /// `'absent_from_school'` (Memang Tidak Masuk Sekolah di Hari Itu)
   final String finalStatus;
+
+  /// Status kehadiran siswa di sekolah pada hari yang sama (hasil cross-check Daily Attendance & Slot Mapel):
+  /// - `'present_in_school'`: Siswa tercatat masuk sekolah (tap masuk gerbang ATAU hadir di minimal 1 slot pelajaran)
+  /// - `'absent_full_day'`: Siswa tidak masuk sekolah seharian penuh tanpa izin (tidak tap gerbang & tidak hadir di slot mana pun)
+  /// - `'excused_full_day'`: Siswa izin / sakit seharian penuh di sekolah (`isFullDay == true`)
+  final String dailyPresenceState;
+
+  /// Klasifikasi perilaku kehadiran kegiatan:
+  /// - `'skipping_activity'`: **Bolos Kegiatan** (Hadir di sekolah tetapi tidak ikut kegiatan)
+  /// - `'absent_from_school'`: **Tidak Masuk Sekolah** (Alpa harian penuh dan otomatis tidak ikut kegiatan)
+  /// - `'late'` | `'early'` | `'late_and_early'` | `'excused'` | `'present'` | `'reward_on_time'`
+  final String behaviorType;
+
+  /// Poin kehadiran kegiatan yang diperoleh siswa pada sesi ini
+  final double earnedPoints;
+
+  /// Keterangan perhitungan poin kegiatan (misal: "Bolos Kegiatan saat Hadir di Sekolah: -10.0 Poin")
+  final String? pointReason;
+
+  /// Alasan / catatan kehadiran atau perizinan (misal: "Izin Haid (Bebas Ibadah)", "Dispensasi Lomba", dll.)
   final String? notes;
 
-  /// Data kehadiran & perizinan per jam pelajaran dari jadwal harian kelas pada tanggal tersebut
-  /// (memungkinkan tampilan slot & perizinan siswa di CustomAttendanceRecapScreen layaknya InstitutionAttendanceRecapScreen)
-  final Map<String, CustomSlotAttendanceDetail> slots;
-
-  /// Metadata sumber & bentuk perizinan jika status siswa berasal dari perizinan:
+  /// Metadata sumber & kategori alasan perizinan jika status siswa berasal dari perizinan:
   /// - [permissionSource]:
   ///   - 'custom': Perizinan khusus kegiatan dari subcollection `custom_attendances/{sessionId}/permissions`
-  ///   - 'institution_full_day': Perizinan harian sekolah (`student_permissions` seharian)
-  ///   - 'institution_slot': Perizinan jam pelajaran sekolah (`student_permissions` per jam)
-  /// - [permissionType]:
-  ///   - 'menstruation' (Izin Haid / Halangan)
-  ///   - 'dispensation' (Dispensasi / Tugas Sekolah)
-  ///   - 'permission' (Izin)
-  ///   - 'sick' (Sakit)
+  ///   - 'institution_full_day': Perizinan harian sekolah seharian penuh (`student_permissions` dengan `isFullDay == true`)
+  /// - [permissionType] (Kategori Alasan):
+  ///   - 'menstruation' | 'dispensation' | 'permission' | 'sick' | 'other'
   final String? permissionId;
   final String? permissionSource;
   final String? permissionType;
@@ -148,8 +85,11 @@ class CustomAttendanceStudentDetail {
     required this.checkIn,
     required this.checkOut,
     required this.finalStatus,
+    this.dailyPresenceState = 'present_in_school',
+    String? behaviorType,
+    this.earnedPoints = 0.0,
+    this.pointReason,
     this.notes,
-    this.slots = const {},
     this.permissionId,
     this.permissionSource,
     this.permissionType,
@@ -158,26 +98,52 @@ class CustomAttendanceStudentDetail {
     this.isManualOverride = false,
     this.editedById,
     this.editedByName,
-  });
+  }) : behaviorType = behaviorType ?? _resolveBehaviorType(finalStatus, dailyPresenceState);
 
-  bool get isMenstruation => finalStatus == 'menstruation' || permissionType == 'menstruation';
-  bool get isDispensation => finalStatus == 'dispensation' || permissionType == 'dispensation';
-  bool get isPermittedOrExcused => finalStatus == 'menstruation' || finalStatus == 'dispensation' || finalStatus == 'permission' || finalStatus == 'sick';
+  static String _resolveBehaviorType(
+    String finalStatus,
+    String dailyPresenceState,
+  ) {
+    if (finalStatus == 'skipping_activity') {
+      return 'skipping_activity';
+    }
+    if (finalStatus == 'absent_from_school') {
+      return 'absent_from_school';
+    }
+    if (finalStatus == 'permission' || finalStatus == 'sick' || dailyPresenceState == 'excused_full_day') {
+      return 'excused';
+    }
+    if (finalStatus == 'absent') {
+      return dailyPresenceState == 'absent_full_day' ? 'absent_from_school' : 'skipping_activity';
+    }
+    if (finalStatus == 'late' || finalStatus == 'early' || finalStatus == 'late_and_early') {
+      return finalStatus;
+    }
+    return 'present';
+  }
+
+  /// Apakah siswa tergolong tidak hadir pada acara/kegiatan (baik bolos acara maupun tidak masuk sekolah)?
+  bool get isAnyAbsent => finalStatus == 'absent' || finalStatus == 'skipping_activity' || finalStatus == 'absent_from_school';
+
+  /// Apakah siswa **Hadir di Absensi Harian Sekolah** tetapi **Tidak Ikut / Bolos Acara**?
+  bool get isSkippingActivity => finalStatus == 'skipping_activity' || behaviorType == 'skipping_activity' || (finalStatus == 'absent' && dailyPresenceState != 'absent_full_day');
+
+  /// Apakah siswa **Memang Tidak Masuk Sekolah Seharian Penuh** di hari itu sehingga tidak ikut acara?
+  bool get isAbsentFromSchool => finalStatus == 'absent_from_school' || behaviorType == 'absent_from_school' || (finalStatus == 'absent' && dailyPresenceState == 'absent_full_day');
+
+  bool get isMenstruation => permissionType == 'menstruation' || finalStatus == 'menstruation' || (notes != null && (notes!.toLowerCase().contains('haid') || notes!.toLowerCase().contains('menstrua')));
+
+  bool get isDispensation => permissionType == 'dispensation' || finalStatus == 'dispensation' || (notes != null && notes!.toLowerCase().contains('dispensasi'));
+
+  bool get isPermittedOrExcused => finalStatus == 'permission' || finalStatus == 'sick' || finalStatus == 'menstruation' || finalStatus == 'dispensation';
+
   bool get hasCustomPermission => permissionSource == 'custom';
-  bool get hasInstitutionPermission => permissionSource == 'institution_full_day' || permissionSource == 'institution_slot';
+  bool get hasInstitutionPermission => permissionSource == 'institution_full_day' || permissionSource == 'institution';
 
-  /// Bentuk izin terstandarisasi untuk statistik bentuk izin:
-  /// 'menstruation' | 'dispensation' | 'permission' | 'sick' | null
   String? get resolvedPermissionForm {
-    if (finalStatus == 'menstruation' || permissionType == 'menstruation') {
-      return 'menstruation';
-    }
-    if (finalStatus == 'dispensation' || permissionType == 'dispensation') {
-      return 'dispensation';
-    }
-    if (finalStatus == 'sick' || permissionType == 'sick') {
-      return 'sick';
-    }
+    if (isMenstruation) return 'menstruation';
+    if (isDispensation) return 'dispensation';
+    if (finalStatus == 'sick' || permissionType == 'sick') return 'sick';
     if (finalStatus == 'permission' || permissionType == 'permission') {
       return 'permission';
     }
@@ -185,15 +151,27 @@ class CustomAttendanceStudentDetail {
   }
 
   factory CustomAttendanceStudentDetail.fromMap(Map<String, dynamic> map) {
-    final parsedSlots = <String, CustomSlotAttendanceDetail>{};
-    if (map['slots'] is Map) {
-      (map['slots'] as Map).forEach((k, v) {
-        if (v is Map) {
-          parsedSlots[k.toString()] = CustomSlotAttendanceDetail.fromMap(
-            Map<String, dynamic>.from(v),
-          );
-        }
-      });
+    final String rawFinalStatus = map['final_status']?.toString() ?? 'absent';
+    String? rawPermType = map['permission_type']?.toString();
+
+    String normalizedFinalStatus = rawFinalStatus;
+    if (rawFinalStatus == 'menstruation' || rawFinalStatus == 'dispensation') {
+      normalizedFinalStatus = 'permission';
+      rawPermType ??= rawFinalStatus;
+    }
+
+    String parsedDailyState = map['daily_presence_state']?.toString() ?? 'present_in_school';
+    if (normalizedFinalStatus == 'skipping_activity') {
+      parsedDailyState = 'present_in_school';
+    } else if (normalizedFinalStatus == 'absent_from_school') {
+      parsedDailyState = 'absent_full_day';
+    }
+
+    double parsedPts = 0.0;
+    if (map['earned_points'] is num) {
+      parsedPts = (map['earned_points'] as num).toDouble();
+    } else if (map['earned_points'] != null) {
+      parsedPts = double.tryParse(map['earned_points'].toString()) ?? 0.0;
     }
 
     return CustomAttendanceStudentDetail(
@@ -207,12 +185,15 @@ class CustomAttendanceStudentDetail {
       checkOut: CustomCheckProcessDetail.fromMap(
         map['check_out'] is Map ? Map<String, dynamic>.from(map['check_out'] as Map) : const {},
       ),
-      finalStatus: map['final_status']?.toString() ?? 'absent',
+      finalStatus: normalizedFinalStatus,
+      dailyPresenceState: parsedDailyState,
+      behaviorType: map['behavior_type']?.toString() ?? _resolveBehaviorType(normalizedFinalStatus, parsedDailyState),
+      earnedPoints: parsedPts,
+      pointReason: map['point_reason']?.toString(),
       notes: map['notes']?.toString(),
-      slots: parsedSlots,
       permissionId: map['permission_id']?.toString(),
       permissionSource: map['permission_source']?.toString(),
-      permissionType: map['permission_type']?.toString(),
+      permissionType: rawPermType,
       permissionStartDate: map['permission_start_date'] is Timestamp ? map['permission_start_date'] as Timestamp : null,
       permissionEndDate: map['permission_end_date'] is Timestamp ? map['permission_end_date'] as Timestamp : null,
       isManualOverride: map['is_manual_override'] ?? false,
@@ -222,9 +203,6 @@ class CustomAttendanceStudentDetail {
   }
 
   Map<String, dynamic> toMap() {
-    final slotsMap = <String, dynamic>{};
-    slots.forEach((k, v) => slotsMap[k] = v.toMap());
-
     final map = <String, dynamic>{
       'name': name,
       'nisn': nisn,
@@ -233,8 +211,11 @@ class CustomAttendanceStudentDetail {
       'check_in': checkIn.toMap(),
       'check_out': checkOut.toMap(),
       'final_status': finalStatus,
+      'daily_presence_state': dailyPresenceState,
+      'behavior_type': behaviorType,
+      'earned_points': earnedPoints,
+      'point_reason': pointReason,
       'notes': notes,
-      if (slotsMap.isNotEmpty) 'slots': slotsMap,
       'permission_id': permissionId,
       'permission_source': permissionSource,
       'permission_type': permissionType,
@@ -256,9 +237,13 @@ class CustomAttendanceStudentDetail {
     CustomCheckProcessDetail? checkIn,
     CustomCheckProcessDetail? checkOut,
     String? finalStatus,
+    String? dailyPresenceState,
+    String? behaviorType,
+    double? earnedPoints,
+    String? pointReason,
+    bool clearPointReason = false,
     String? notes,
     bool clearNotes = false,
-    Map<String, CustomSlotAttendanceDetail>? slots,
     String? permissionId,
     String? permissionSource,
     String? permissionType,
@@ -270,6 +255,13 @@ class CustomAttendanceStudentDetail {
     String? editedByName,
     bool clearEditor = false,
   }) {
+    final nextFinal = finalStatus ?? this.finalStatus;
+    String nextDaily = dailyPresenceState ?? this.dailyPresenceState;
+    if (nextFinal == 'skipping_activity' && dailyPresenceState == null) {
+      nextDaily = 'present_in_school';
+    } else if (nextFinal == 'absent_from_school' && dailyPresenceState == null) {
+      nextDaily = 'absent_full_day';
+    }
     return CustomAttendanceStudentDetail(
       name: name ?? this.name,
       nisn: nisn ?? this.nisn,
@@ -277,9 +269,12 @@ class CustomAttendanceStudentDetail {
       classroomId: classroomId ?? this.classroomId,
       checkIn: checkIn ?? this.checkIn,
       checkOut: checkOut ?? this.checkOut,
-      finalStatus: finalStatus ?? this.finalStatus,
+      finalStatus: nextFinal,
+      dailyPresenceState: nextDaily,
+      behaviorType: behaviorType ?? _resolveBehaviorType(nextFinal, nextDaily),
+      earnedPoints: earnedPoints ?? this.earnedPoints,
+      pointReason: clearPointReason ? null : (pointReason ?? this.pointReason),
       notes: clearNotes ? null : (notes ?? this.notes),
-      slots: slots ?? this.slots,
       permissionId: clearPermissionMeta ? null : (permissionId ?? this.permissionId),
       permissionSource: clearPermissionMeta ? null : (permissionSource ?? this.permissionSource),
       permissionType: clearPermissionMeta ? null : (permissionType ?? this.permissionType),
@@ -321,9 +316,9 @@ class CustomRecapLog {
 }
 
 /// Model Rekapitulasi Khusus Kegiatan (Custom Attendance Recap Model),
-/// menyimpan statistik kehadiran sekaligus **Statistik Perizinan & Statistik Bentuk Izin**
-/// (`menstruationCount`, `dispensationCount`, `permitCount`, `sickCount`,
-/// `customPermissionCount`, `institutionPermissionCount`).
+/// menyimpan statistik kehadiran (`presentCount`, `lateCount`, `earlyCount`, `lateAndEarlyCount`,
+/// `permitCount`, `sickCount`, `absentCount`), pemisahan **Hadir Harian tapi Bolos Acara (`skippingActivityCount`)**
+/// vs **Memang Tidak Masuk Sekolah (`absentFromSchoolCount`)**, serta total poin (`totalPointsAwarded`).
 class CustomAttendanceRecapModel {
   final String id;
   final String sessionId;
@@ -348,9 +343,18 @@ class CustomAttendanceRecapModel {
   final int customPermissionCount;
   final int institutionPermissionCount;
   final int absentCount;
+
+  /// Jumlah siswa yang **Hadir di Absensi Harian Sekolah** tetapi **Tidak Ikut / Bolos Acara** (`isSkippingActivity`)
+  final int skippingActivityCount;
+
+  /// Jumlah siswa yang **Memang Tidak Masuk Sekolah Seharian Penuh** di hari itu (`isAbsentFromSchool`)
+  final int absentFromSchoolCount;
+
+  /// Total poin kegiatan pada kelas ini
+  final double totalPointsAwarded;
+
   final int earlyCount;
   final int lateAndEarlyCount;
-  final Map<String, CustomClassSlotMetadata> slotMetadata;
   final Map<String, CustomAttendanceStudentDetail> attendanceData;
   final List<String> listStudentId;
   final List<CustomRecapLog> recapLogs;
@@ -379,30 +383,27 @@ class CustomAttendanceRecapModel {
     this.customPermissionCount = 0,
     this.institutionPermissionCount = 0,
     required this.absentCount,
+    this.skippingActivityCount = 0,
+    this.absentFromSchoolCount = 0,
+    this.totalPointsAwarded = 0.0,
     required this.earlyCount,
     this.lateAndEarlyCount = 0,
-    this.slotMetadata = const {},
     required this.attendanceData,
     required this.listStudentId,
     required this.recapLogs,
   });
 
-  /// Total seluruh siswa yang berstatus izin (Haid + Dispensasi + Izin + Sakit)
-  int get totalAllPermissionsCount => menstruationCount + dispensationCount + permitCount + sickCount;
+  int get totalAllPermissionsCount => permitCount + sickCount;
 
-  /// Persentase siswa yang izin terhadap total siswa kelas
   double get permissionRatePercentage => totalStudents > 0 ? (totalAllPermissionsCount / totalStudents) * 100.0 : 0.0;
 
-  /// Rincian jumlah per bentuk izin:
-  /// - 'menstruation': Izin Haid
-  /// - 'dispensation': Dispensasi
-  /// - 'permission': Izin
-  /// - 'sick': Sakit
   Map<String, int> get permissionTypeBreakdown => {
     'menstruation': menstruationCount,
     'dispensation': dispensationCount,
     'permission': permitCount,
     'sick': sickCount,
+    'custom_source': customPermissionCount,
+    'institution_source': institutionPermissionCount,
   };
 
   factory CustomAttendanceRecapModel.fromFirestore(DocumentSnapshot doc) {
@@ -418,26 +419,30 @@ class CustomAttendanceRecapModel {
       });
     }
 
-    final convertedSlotMeta = <String, CustomClassSlotMetadata>{};
-    if (data['slot_metadata'] is Map) {
-      (data['slot_metadata'] as Map).forEach((key, value) {
-        if (value is Map) {
-          convertedSlotMeta[key.toString()] = CustomClassSlotMetadata.fromMap(
-            Map<String, dynamic>.from(value),
-          );
-        }
-      });
-    }
-
     final int computedLateAndEarly = data['late_and_early_count'] is int ? data['late_and_early_count'] as int : convertedData.values.where((d) => d.finalStatus == 'late_and_early').length;
 
-    final int computedMenstruation = data['menstruation_count'] is int ? data['menstruation_count'] as int : convertedData.values.where((d) => d.isMenstruation).length;
+    final int computedMenstruation = convertedData.values.where((d) => d.isMenstruation).length;
 
-    final int computedDispensation = data['dispensation_count'] is int ? data['dispensation_count'] as int : convertedData.values.where((d) => d.isDispensation).length;
+    final int computedDispensation = convertedData.values.where((d) => d.isDispensation).length;
 
-    final int computedCustomPerm = data['custom_permission_count'] is int ? data['custom_permission_count'] as int : convertedData.values.where((d) => d.isPermittedOrExcused && d.hasCustomPermission).length;
+    final int computedPermit = convertedData.values.where((d) => d.finalStatus == 'permission').length;
 
-    final int computedInstPerm = data['institution_permission_count'] is int ? data['institution_permission_count'] as int : convertedData.values.where((d) => d.isPermittedOrExcused && d.hasInstitutionPermission).length;
+    final int computedSick = convertedData.values.where((d) => d.finalStatus == 'sick').length;
+
+    final int computedCustomPerm = convertedData.values.where((d) => d.hasCustomPermission).length;
+
+    final int computedInstPerm = convertedData.values.where((d) => d.hasInstitutionPermission).length;
+
+    final int computedSkipping = convertedData.values.where((d) => d.isSkippingActivity).length;
+
+    final int computedAbsentSchool = convertedData.values.where((d) => d.isAbsentFromSchool).length;
+
+    final int computedTotalAbsent = convertedData.values.where((d) => d.isAnyAbsent).length;
+
+    double computedTotalPoints = 0.0;
+    for (final d in convertedData.values) {
+      computedTotalPoints += d.earnedPoints;
+    }
 
     return CustomAttendanceRecapModel(
       id: doc.id,
@@ -456,16 +461,18 @@ class CustomAttendanceRecapModel {
       totalStudents: data['total_students'] ?? convertedData.length,
       presentCount: data['present_count'] ?? 0,
       lateCount: data['late_count'] ?? 0,
-      sickCount: data['sick_count'] ?? 0,
-      permitCount: data['permit_count'] ?? 0,
+      sickCount: computedSick > 0 ? computedSick : (data['sick_count'] ?? 0),
+      permitCount: computedPermit > 0 ? computedPermit : (data['permit_count'] ?? 0),
       menstruationCount: computedMenstruation,
       dispensationCount: computedDispensation,
       customPermissionCount: computedCustomPerm,
       institutionPermissionCount: computedInstPerm,
-      absentCount: data['absent_count'] ?? 0,
+      absentCount: computedTotalAbsent > 0 ? computedTotalAbsent : (data['absent_count'] ?? 0),
+      skippingActivityCount: computedSkipping,
+      absentFromSchoolCount: computedAbsentSchool,
+      totalPointsAwarded: double.parse(computedTotalPoints.toStringAsFixed(2)),
       earlyCount: data['early_count'] ?? 0,
       lateAndEarlyCount: computedLateAndEarly,
-      slotMetadata: convertedSlotMeta,
       attendanceData: convertedData,
       listStudentId: List<String>.from(data['list_student_id'] ?? const []),
       recapLogs: (data['recap_logs'] as List? ?? const []).whereType<Map>().map((e) => CustomRecapLog.fromMap(Map<String, dynamic>.from(e))).toList(),
@@ -475,9 +482,6 @@ class CustomAttendanceRecapModel {
   Map<String, dynamic> toFirestore({bool exceptNull = false}) {
     final dataMap = <String, dynamic>{};
     attendanceData.forEach((key, value) => dataMap[key] = value.toMap());
-
-    final slotMetaMap = <String, dynamic>{};
-    slotMetadata.forEach((key, value) => slotMetaMap[key] = value.toMap());
 
     final map = <String, dynamic>{
       'session_id': sessionId,
@@ -502,9 +506,11 @@ class CustomAttendanceRecapModel {
       'custom_permission_count': customPermissionCount,
       'institution_permission_count': institutionPermissionCount,
       'absent_count': absentCount,
+      'skipping_activity_count': skippingActivityCount,
+      'absent_from_school_count': absentFromSchoolCount,
+      'total_points_awarded': totalPointsAwarded,
       'early_count': earlyCount,
       'late_and_early_count': lateAndEarlyCount,
-      'slot_metadata': slotMetaMap,
       'attendance_data': dataMap,
       'list_student_id': listStudentId,
       'recap_logs': recapLogs.map((e) => e.toMap()).toList(),
@@ -516,7 +522,6 @@ class CustomAttendanceRecapModel {
 
   CustomAttendanceRecapModel copyWith({
     bool? isFinalized,
-    Map<String, CustomClassSlotMetadata>? slotMetadata,
     Map<String, CustomAttendanceStudentDetail>? attendanceData,
     int? presentCount,
     int? lateCount,
@@ -527,6 +532,9 @@ class CustomAttendanceRecapModel {
     int? customPermissionCount,
     int? institutionPermissionCount,
     int? absentCount,
+    int? skippingActivityCount,
+    int? absentFromSchoolCount,
+    double? totalPointsAwarded,
     int? earlyCount,
     int? lateAndEarlyCount,
     List<CustomRecapLog>? recapLogs,
@@ -555,9 +563,11 @@ class CustomAttendanceRecapModel {
       customPermissionCount: customPermissionCount ?? this.customPermissionCount,
       institutionPermissionCount: institutionPermissionCount ?? this.institutionPermissionCount,
       absentCount: absentCount ?? this.absentCount,
+      skippingActivityCount: skippingActivityCount ?? this.skippingActivityCount,
+      absentFromSchoolCount: absentFromSchoolCount ?? this.absentFromSchoolCount,
+      totalPointsAwarded: totalPointsAwarded ?? this.totalPointsAwarded,
       earlyCount: earlyCount ?? this.earlyCount,
       lateAndEarlyCount: lateAndEarlyCount ?? this.lateAndEarlyCount,
-      slotMetadata: slotMetadata ?? this.slotMetadata,
       attendanceData: attendanceData ?? this.attendanceData,
       listStudentId: listStudentId,
       recapLogs: recapLogs ?? this.recapLogs,

@@ -254,8 +254,8 @@ class InstitutionAttendanceReportController extends GetxController {
 
   // Filter Data
   final selectedDateRange = Rxn<drp.DateRange>();
-  final availableClassrooms = RxList<String>(['Semua Kelas']);
-  final selectedClassroom = 'Semua Kelas'.obs;
+  final availableClassrooms = RxList<String>([AppHelper.translate('all_classes')]);
+  final selectedClassroom = AppHelper.translate('all_classes').obs;
   final searchQuery = ''.obs;
 
   // Smart View Mode ('compact' | 'by_class' | 'insights')
@@ -326,7 +326,7 @@ class InstitutionAttendanceReportController extends GetxController {
   Map<String, List<MapEntry<StudentAdmissionModel, StudentInstStats>>> get groupedByClass {
     final map = <String, List<MapEntry<StudentAdmissionModel, StudentInstStats>>>{};
     for (final entry in filteredStudentDetails) {
-      final cls = (entry.key.className != null && entry.key.className!.trim().isNotEmpty) ? entry.key.className!.trim() : 'Tanpa Kelas';
+      final cls = (entry.key.className != null && entry.key.className!.trim().isNotEmpty) ? entry.key.className!.trim() : AppHelper.translate('unassigned_class');
       map.putIfAbsent(cls, () => []).add(entry);
     }
     final sortedKeys = map.keys.toList()..sort();
@@ -375,7 +375,7 @@ class InstitutionAttendanceReportController extends GetxController {
       if (st.totalSessions > 0 && st.absent == 0 && st.slotAbsent == 0 && st.percent >= 85.0) {
         diligent++;
       }
-      if (st.absent > 0 || st.slotAbsent > 0 || st.totalLateCombined >= 2 || (st.totalSessions > 0 && st.percent < 75.0)) {
+      if (st.absent > 0 || st.slotAbsent > 0 || st.totalLateCombined >= 2 || st.totalEarlyCombined >= 2) {
         truant++;
       }
     }
@@ -417,7 +417,7 @@ class InstitutionAttendanceReportController extends GetxController {
 
   /// Daftar Siswa Sering Bolos / Rawan
   List<MapEntry<StudentAdmissionModel, StudentInstStats>> get truantStudentsList {
-    final candidates = filteredStudentDetails.where((e) => e.value.absent > 0 || e.value.slotAbsent > 0 || e.value.totalLateCombined >= 2 || (e.value.totalSessions > 0 && e.value.percent < 75.0)).toList();
+    final candidates = filteredStudentDetails.where((e) => e.value.absent > 0 || e.value.slotAbsent > 0 || e.value.totalLateCombined >= 2 || e.value.totalEarlyCombined >= 2).toList();
 
     candidates.sort((a, b) {
       final cmpTruancy = b.value.truancyScore.compareTo(a.value.truancyScore);
@@ -508,7 +508,7 @@ class InstitutionAttendanceReportController extends GetxController {
         _fetchClassrooms(),
         _fetchStudents(),
       ]);
-      await _fetchReportData();
+      await fetchReportData();
     } catch (e) {
       debugPrint("Error fetching initial data: $e");
     } finally {
@@ -520,9 +520,9 @@ class InstitutionAttendanceReportController extends GetxController {
     try {
       final classrooms = await AcademyService.getClassroom();
       final classNames = classrooms.map((c) => c.name ?? 'Unknown').toSet().toList()..sort();
-      availableClassrooms.assignAll(['Semua Kelas', ...classNames]);
+      availableClassrooms.assignAll([AppHelper.translate('all_classes'), ...classNames]);
     } catch (e) {
-      availableClassrooms.assignAll(['Semua Kelas']);
+      availableClassrooms.assignAll([AppHelper.translate('all_classes')]);
     }
   }
 
@@ -534,7 +534,7 @@ class InstitutionAttendanceReportController extends GetxController {
 
   void updateDateRange(drp.DateRange range) {
     selectedDateRange.value = range;
-    _fetchReportData();
+    fetchReportData();
   }
 
   void updateClassFilter(String className) {
@@ -554,7 +554,7 @@ class InstitutionAttendanceReportController extends GetxController {
     applyFilters();
   }
 
-  Future<void> _fetchReportData() async {
+  Future<void> fetchReportData() async {
     if (selectedDateRange.value == null) return;
     isLoading.value = true;
     try {
@@ -571,7 +571,7 @@ class InstitutionAttendanceReportController extends GetxController {
 
       // Hanya tampilkan rekap kehadiran harian institusi ('daily'),
       // karena Custom Attendance sudah memiliki laporan & rekap terpisah.
-      fetchedRecaps = snap.docs.map((d) => InstitutionAttendanceRecapModel.fromFirestore(d)).where((r) => r.attendanceType == 'daily').toList();
+      fetchedRecaps = snap.docs.map((d) => InstitutionAttendanceRecapModel.fromFirestore(d)).where((r) => r.attendanceType == 'daily' && r.isFinalized).toList();
       fetchedRecaps.sort((a, b) => a.date.compareTo(b.date));
 
       _calculateStats();
@@ -696,7 +696,7 @@ class InstitutionAttendanceReportController extends GetxController {
       if (query.isNotEmpty && !(student.name?.toLowerCase().contains(query) ?? false) && !(student.className?.toLowerCase().contains(query) ?? false)) {
         return false;
       }
-      if (classFilter != 'Semua Kelas' && student.className != classFilter) {
+      if (classFilter != AppHelper.translate('all_classes') && classFilter != 'Semua Kelas' && classFilter != 'All Classes' && student.className != classFilter) {
         return false;
       }
       return true;
@@ -808,7 +808,7 @@ class InstitutionAttendanceReportController extends GetxController {
     }
 
     isExporting.value = true;
-    exportStatusMessage.value = 'Menyusun Sheet 1: Statistik & Grafik Per Kelas...';
+    exportStatusMessage.value = AppHelper.translate('preparing_sheet_1_class_stats');
     await Future.delayed(const Duration(milliseconds: 80));
 
     try {
@@ -917,7 +917,7 @@ class InstitutionAttendanceReportController extends GetxController {
         horizontalAlign: excel_package.HorizontalAlign.Center,
       );
 
-      final String dateRangeStr = selectedDateRange.value != null ? "${DateFormat('dd MMM yyyy').format(selectedDateRange.value!.start)} - ${DateFormat('dd MMM yyyy').format(selectedDateRange.value!.end)}" : "Semua Waktu";
+      final String dateRangeStr = selectedDateRange.value != null ? "${DateFormat('dd MMM yyyy').format(selectedDateRange.value!.start)} - ${DateFormat('dd MMM yyyy').format(selectedDateRange.value!.end)}" : AppHelper.translate('all_time');
       final String printedAtStr = DateFormat('dd MMM yyyy HH:mm').format(DateTime.now());
 
       final grouped = groupedByClass;
@@ -941,13 +941,13 @@ class InstitutionAttendanceReportController extends GetxController {
       );
       statSheet.cell(excel_package.CellIndex.indexByString("A1")).cellStyle = titleStyle;
 
-      statSheet.cell(excel_package.CellIndex.indexByString("A3")).value = excel_package.TextCellValue("Periode");
+      statSheet.cell(excel_package.CellIndex.indexByString("A3")).value = excel_package.TextCellValue(AppHelper.translate('period_label'));
       statSheet.cell(excel_package.CellIndex.indexByString("B3")).value = excel_package.TextCellValue(": $dateRangeStr");
       statSheet.cell(excel_package.CellIndex.indexByString("A3")).cellStyle = metaLabelStyle;
 
-      statSheet.cell(excel_package.CellIndex.indexByString("A4")).value = excel_package.TextCellValue("Rata-rata Institusi");
+      statSheet.cell(excel_package.CellIndex.indexByString("A4")).value = excel_package.TextCellValue(AppHelper.translate('institution_average_label'));
       statSheet.cell(excel_package.CellIndex.indexByString("B4")).value = excel_package.TextCellValue(
-        ": Harian ${overallGlobalRate.toStringAsFixed(1)}%  |  Jam Pelajaran (Slot) ${overallSlotRate.toStringAsFixed(1)}%",
+        ": ${AppHelper.translate('daily_short')} ${overallGlobalRate.toStringAsFixed(1)}%  |  ${AppHelper.translate('per_subject_slot_tab')} ${overallSlotRate.toStringAsFixed(1)}%",
       );
       statSheet.cell(excel_package.CellIndex.indexByString("A4")).cellStyle = metaLabelStyle;
 
@@ -958,24 +958,24 @@ class InstitutionAttendanceReportController extends GetxController {
       int sRow = 7;
       final List<String> statHeaders = [
         'No',
-        'Nama Kelas',
-        'Jml Siswa',
-        'Hadir (P)',
-        'Cepat',
-        'Telat',
+        AppHelper.translate('class_name_col'),
+        AppHelper.translate('student_count_col'),
+        AppHelper.translate('present_p_col'),
+        AppHelper.translate('early_short'),
+        AppHelper.translate('late_short'),
         'T&C',
-        'Izin (I)',
-        'Sakit (S)',
-        'Alpa (A)',
-        'Rata2 % Harian',
+        AppHelper.translate('permit_i_col'),
+        AppHelper.translate('sick_s_col'),
+        AppHelper.translate('absent_a_col'),
+        AppHelper.translate('avg_daily_pct_col'),
         'Slot P',
         'Slot I',
         'Slot S',
         'Slot A',
         'Rata2 % Slot',
-        'Siswa Rajin',
-        'Rawan Bolos',
-        'Grafik Bar Harian',
+        AppHelper.translate('diligent_students_col'),
+        AppHelper.translate('truant_risk_col'),
+        AppHelper.translate('daily_bar_chart_col'),
         '10%',
         '20%',
         '30%',
@@ -1092,7 +1092,7 @@ class InstitutionAttendanceReportController extends GetxController {
         cell.cellStyle = classAverageStyle;
       }
 
-      exportStatusMessage.value = 'Menyusun Sheet 2: Rekapitulasi Siswa Per Kelas...';
+      exportStatusMessage.value = AppHelper.translate('preparing_sheet_2_student_recap');
       await Future.delayed(const Duration(milliseconds: 40));
 
       // -----------------------------------------------------------------------
@@ -1114,16 +1114,16 @@ class InstitutionAttendanceReportController extends GetxController {
       int rowIndex = 3;
       final List<String> headers = [
         'No',
-        'Nama Siswa',
-        'Kelas',
-        'Hadir (P)',
-        'Cepat',
-        'Telat',
-        'Telat & Cepat',
-        'Izin (I)',
-        'Sakit (S)',
-        'Alpa (A)',
-        '% Harian',
+        AppHelper.translate('student_name'),
+        AppHelper.translate('class_label'),
+        AppHelper.translate('present_p_col'),
+        AppHelper.translate('early_short'),
+        AppHelper.translate('late_short'),
+        AppHelper.translate('late_and_early_short'),
+        AppHelper.translate('permit_i_col'),
+        AppHelper.translate('sick_s_col'),
+        AppHelper.translate('absent_a_col'),
+        AppHelper.translate('daily_pct_col'),
         'Slot P',
         'Slot I',
         'Slot S',
@@ -1142,7 +1142,7 @@ class InstitutionAttendanceReportController extends GetxController {
           ),
         );
         bannerCell.value = excel_package.TextCellValue(
-          "KELAS: ${cs.className} (${cs.studentCount} Siswa)  |  Rata-rata Harian: ${cs.avgDailyPercent.toStringAsFixed(1)}%  |  Rata-rata Slot Mapel: ${cs.avgSlotPercent.toStringAsFixed(1)}%",
+          "${AppHelper.translate('class_label').toUpperCase()}: ${cs.className} (${cs.studentCount} ${AppHelper.translate('students')})  |  ${AppHelper.translate('avg_daily_pct_col')}: ${cs.avgDailyPercent.toStringAsFixed(1)}%  |  ${AppHelper.translate('avg_slot_pct_col')}: ${cs.avgSlotPercent.toStringAsFixed(1)}%",
         );
         for (int c = 0; c < headers.length; c++) {
           sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: c, rowIndex: rowIndex)).cellStyle = classBannerStyle;
@@ -1207,7 +1207,7 @@ class InstitutionAttendanceReportController extends GetxController {
         final List<dynamic> avgRow = [
           '',
           'TOTAL & RATA-RATA KELAS ${cs.className}',
-          '${cs.studentCount} Siswa',
+          '${cs.studentCount} ${AppHelper.translate('students')}',
           cs.totalPresent,
           cs.totalEarly,
           cs.totalLate,
@@ -1270,14 +1270,14 @@ class InstitutionAttendanceReportController extends GetxController {
 
       final hintCell = slotSheet.cell(excel_package.CellIndex.indexByString("A2"));
       hintCell.value = excel_package.TextCellValue(
-        "PETUNJUK KODE SLOT (Contoh: 1A,2I,4P,5P):   Angka = Jam Pelajaran Ke-1..N   |   P = Present (Hadir)   |   I = Izin (Permission)   |   S = Sakit (Sick)   |   A = Absent (Alpa)",
+        AppHelper.translate('slot_code_guide_desc'),
       );
       hintCell.cellStyle = hintBannerStyle;
 
       final List<String> slotDateHeaders = [
         'No',
-        'Nama Siswa',
-        'Kelas',
+        AppHelper.translate('student_name'),
+        AppHelper.translate('class_label'),
         'Tot P',
         'Tot I',
         'Tot S',
@@ -1299,7 +1299,7 @@ class InstitutionAttendanceReportController extends GetxController {
           ),
         );
         bannerCell.value = excel_package.TextCellValue(
-          "KELAS: ${cs.className} (${cs.studentCount} Siswa)  |  Rata-rata Kehadiran Slot Kelas: ${cs.avgSlotPercent.toStringAsFixed(1)}%",
+          "${AppHelper.translate('class_label').toUpperCase()}: ${cs.className} (${cs.studentCount} ${AppHelper.translate('students')})  |  ${AppHelper.translate('avg_slot_pct_col')}: ${cs.avgSlotPercent.toStringAsFixed(1)}%",
         );
         for (int c = 0; c < slotDateHeaders.length; c++) {
           slotSheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: c, rowIndex: slotRowIdx)).cellStyle = classBannerStyle;
@@ -1372,7 +1372,7 @@ class InstitutionAttendanceReportController extends GetxController {
         final List<dynamic> classSlotAvgRow = [
           '',
           'TOTAL & RATA-RATA SLOT KELAS ${cs.className}',
-          '${cs.studentCount} Siswa',
+          '${cs.studentCount} ${AppHelper.translate('students')}',
           cs.totalSlotPresent,
           cs.totalSlotPermit,
           cs.totalSlotSick,
@@ -1396,7 +1396,7 @@ class InstitutionAttendanceReportController extends GetxController {
         slotRowIdx += 2;
       }
 
-      exportStatusMessage.value = 'Menyusun Sheet 4: Analitik Siswa Rajin & Rawan Bolos...';
+      exportStatusMessage.value = AppHelper.translate('preparing_sheet_4_insights');
       await Future.delayed(const Duration(milliseconds: 40));
 
       // -----------------------------------------------------------------------
@@ -1441,7 +1441,7 @@ class InstitutionAttendanceReportController extends GetxController {
       final distHeaders = [
         'No',
         'Kategori Kedisiplinan',
-        'Jumlah Siswa',
+        AppHelper.translate('student_count_col'),
         'Persentase',
         'Grafik Distribusi',
       ];
@@ -1455,10 +1455,10 @@ class InstitutionAttendanceReportController extends GetxController {
       iRow++;
 
       final distRows = [
-        ('1', 'Sangat Rajin / Teladan (95-100%, 0 Alpa)', catTeladan, greenGraphStyle),
+        ('1', AppHelper.translate('tier_exemplary_desc'), catTeladan, greenGraphStyle),
         ('2', 'Disiplin Baik (80-94%)', catBaik, greenGraphStyle),
         ('3', 'Perlu Perhatian (60-79%)', catPerhatian, amberGraphStyle),
-        ('4', 'Rawan / Sering Bolos (<60% atau Alpa >= 3)', catRawan, redGraphStyle),
+        ('4', AppHelper.translate('tier_truant_desc'), catRawan, redGraphStyle),
       ];
 
       for (final dr in distRows) {
@@ -1466,7 +1466,7 @@ class InstitutionAttendanceReportController extends GetxController {
         final vals = [
           dr.$1,
           dr.$2,
-          '${dr.$3} Siswa',
+          '${dr.$3} ${AppHelper.translate('students')}',
           '${pct.toStringAsFixed(1)}%',
           _buildUnicodeBar(pct),
         ];
@@ -1490,14 +1490,14 @@ class InstitutionAttendanceReportController extends GetxController {
 
       final diligentHeaders = [
         'Peringkat',
-        'Nama Siswa',
-        'Kelas',
-        'Hadir (P)',
-        'Telat',
-        'Alpa (A)',
+        AppHelper.translate('student_name'),
+        AppHelper.translate('class_label'),
+        AppHelper.translate('present_p_col'),
+        AppHelper.translate('late_short'),
+        AppHelper.translate('absent_a_col'),
         'Slot P',
         'Slot A',
-        '% Harian',
+        AppHelper.translate('daily_pct_col'),
         '% Slot',
         'Skor Disiplin',
         'Grafik Kerajinan',
@@ -1515,14 +1515,14 @@ class InstitutionAttendanceReportController extends GetxController {
       final diligentList = diligentStudentsList;
       if (diligentList.isEmpty) {
         insightSheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: iRow)).value = excel_package.TextCellValue(
-          "Belum ada siswa yang memenuhi kriteria tanpa alpa pada periode ini.",
+          AppHelper.translate('no_exemplary_students_in_period'),
         );
         iRow++;
       } else {
         for (int i = 0; i < diligentList.length; i++) {
           final st = diligentList[i].key;
           final s = diligentList[i].value;
-          final String predikat = (s.totalLateCombined == 0 && s.percent == 100) ? 'Teladan Sempurna' : 'Sangat Rajin';
+          final String predikat = (s.totalLateCombined == 0 && s.percent == 100) ? AppHelper.translate('predicate_perfect_exemplary') : AppHelper.translate('predicate_very_diligent');
           final vals = [
             '${i + 1}',
             st.name ?? '-',
@@ -1559,14 +1559,14 @@ class InstitutionAttendanceReportController extends GetxController {
 
       final truantHeaders = [
         'Prioritas',
-        'Nama Siswa',
-        'Kelas',
-        'Alpa Harian (A)',
-        'Slot Bolos (A)',
-        'Frekuensi Telat',
-        'Pulang Cepat',
-        'Izin / Sakit',
-        '% Harian',
+        AppHelper.translate('student_name'),
+        AppHelper.translate('class_label'),
+        AppHelper.translate('daily_absent_a_col'),
+        AppHelper.translate('slot_truant_a_col'),
+        AppHelper.translate('late_frequency_col'),
+        AppHelper.translate('early_leave'),
+        AppHelper.translate('permit_or_sick_col'),
+        AppHelper.translate('daily_pct_col'),
         '% Slot',
         'Indeks Rawan',
         'Grafik Kehadiran',
@@ -1591,11 +1591,11 @@ class InstitutionAttendanceReportController extends GetxController {
         for (int i = 0; i < truants.length; i++) {
           final st = truants[i].key;
           final s = truants[i].value;
-          String rekomendasi = 'Pantauan Wali Kelas';
+          String rekomendasi = AppHelper.translate('homeroom_monitoring_tag');
           if (s.absent >= 3 || s.slotAbsent >= 6) {
-            rekomendasi = 'Prioritas Panggilan BK & Orang Tua';
+            rekomendasi = AppHelper.translate('counseling_and_parent_call_tag');
           } else if (s.absent >= 1 || s.slotAbsent >= 3) {
-            rekomendasi = 'Pembinaan Wali Kelas / Guru Piket';
+            rekomendasi = AppHelper.translate('homeroom_coaching_tag');
           }
 
           final vals = [
@@ -1698,14 +1698,14 @@ class InstitutionAttendanceReportController extends GetxController {
     await Future.delayed(const Duration(milliseconds: 80));
 
     try {
-      final String dateRangeStr = selectedDateRange.value != null ? "${DateFormat('dd MMM yyyy').format(selectedDateRange.value!.start)} - ${DateFormat('dd MMM yyyy').format(selectedDateRange.value!.end)}" : "Semua Waktu";
+      final String dateRangeStr = selectedDateRange.value != null ? "${DateFormat('dd MMM yyyy').format(selectedDateRange.value!.start)} - ${DateFormat('dd MMM yyyy').format(selectedDateRange.value!.end)}" : AppHelper.translate('all_time');
       final String printedAtStr = DateFormat('dd MMM yyyy, HH:mm').format(DateTime.now());
 
       final grouped = groupedByClass;
       final classSummaries = grouped.entries.map((e) => computeClassSummary(e.key, e.value)).toList();
 
       final Uint8List pdfBytes = _PureDartAttendancePdfBuilder.buildReportPdf(
-        schoolName: settingController.schoolSetting.value?.name ?? 'Laporan Kehadiran Sekolah',
+        schoolName: settingController.schoolSetting.value?.name ?? AppHelper.translate('attendance_report_label'),
         periodLabel: dateRangeStr,
         classFilterLabel: selectedClassroom.value,
         printedAtLabel: printedAtStr,
@@ -1830,7 +1830,7 @@ class _PureDartAttendancePdfBuilder {
       size: 8.0,
       x: margin + 14,
       y: curY - 28,
-      text: 'Periode: $periodLabel   |   Filter Kelas: $classFilterLabel   |   Dicetak: $printedAtLabel',
+      text: '${AppHelper.translate('period_label')}: $periodLabel   |   ${AppHelper.translate('class_label')}: $classFilterLabel   |   ${AppHelper.translate('printed_label')}: $printedAtLabel',
     );
     _drawText(
       sb,
@@ -1838,7 +1838,7 @@ class _PureDartAttendancePdfBuilder {
       size: 8.0,
       x: margin + 14,
       y: curY - 40,
-      text: 'Rata-rata Kehadiran Harian: ${overallGlobalRate.toStringAsFixed(1)}%   |   Rata-rata Kehadiran Jam Pelajaran (Slot): ${overallSlotRate.toStringAsFixed(1)}%',
+      text: '${AppHelper.translate('avg_daily_pct_col')}: ${overallGlobalRate.toStringAsFixed(1)}%   |   ${AppHelper.translate('avg_slot_pct_col')}: ${overallSlotRate.toStringAsFixed(1)}%',
     );
   }
 
@@ -2053,15 +2053,15 @@ class _PureDartAttendancePdfBuilder {
     // =========================================================================
     final List<({String title, double width})> classCols = [
       (title: 'No', width: 22),
-      (title: 'Nama Kelas', width: 82),
-      (title: 'Siswa', width: 34),
-      (title: 'Hadir(P)', width: 38),
-      (title: 'Cepat', width: 32),
-      (title: 'Telat', width: 32),
-      (title: 'Izin(I)', width: 32),
-      (title: 'Sakit(S)', width: 34),
-      (title: 'Alpa(A)', width: 34),
-      (title: '% Harian', width: 46),
+      (title: AppHelper.translate('class_name_col'), width: 82),
+      (title: AppHelper.translate('students'), width: 34),
+      (title: AppHelper.translate('present_p_col'), width: 38),
+      (title: AppHelper.translate('early_short'), width: 32),
+      (title: AppHelper.translate('late_short'), width: 32),
+      (title: AppHelper.translate('permit_i_col'), width: 32),
+      (title: AppHelper.translate('sick_s_col'), width: 34),
+      (title: AppHelper.translate('absent_a_col'), width: 34),
+      (title: AppHelper.translate('daily_pct_col'), width: 46),
       (title: 'Slot P', width: 36),
       (title: 'Slot I', width: 34),
       (title: 'Slot S', width: 34),
@@ -2069,7 +2069,7 @@ class _PureDartAttendancePdfBuilder {
       (title: '% Slot', width: 44),
       (title: 'Rajin', width: 32),
       (title: 'Rawan', width: 34),
-      (title: 'Grafik Harian (Hijau) & Slot (Ungu)', width: 143),
+      (title: AppHelper.translate('daily_and_slot_chart_col'), width: 143),
     ];
 
     int classIdx = 0;
@@ -2103,12 +2103,12 @@ class _PureDartAttendancePdfBuilder {
           h: cardH,
           title: '1. GRAFIK KEHADIRAN HARIAN',
           centerMain: '${overallGlobalRate.toStringAsFixed(0)}%',
-          centerSub: 'Harian',
+          centerSub: AppHelper.translate('daily_short'),
           segments: [
-            (label: 'Hadir (P)', count: presentCount, rgb: '0.06 0.73 0.51'),
-            (label: 'Izin (I)', count: permitCount, rgb: '0.23 0.51 0.96'),
-            (label: 'Sakit (S)', count: sickCount, rgb: '0.96 0.62 0.04'),
-            (label: 'Alpa (A)', count: absentCount, rgb: '0.96 0.25 0.37'),
+            (label: AppHelper.translate('present_p_col'), count: presentCount, rgb: '0.06 0.73 0.51'),
+            (label: AppHelper.translate('permit_i_col'), count: permitCount, rgb: '0.23 0.51 0.96'),
+            (label: AppHelper.translate('sick_s_col'), count: sickCount, rgb: '0.96 0.62 0.04'),
+            (label: AppHelper.translate('absent_a_col'), count: absentCount, rgb: '0.96 0.25 0.37'),
           ],
         );
 
@@ -2159,9 +2159,9 @@ class _PureDartAttendancePdfBuilder {
 
         double barY = c3Y + cardH - 36;
         final catItems = [
-          ('Siswa Teladan (0 Alpa)', totalDiligentAll, pctDiligent, '0.06 0.73 0.51'),
+          (AppHelper.translate('exemplary_zero_absent_label'), totalDiligentAll, pctDiligent, '0.06 0.73 0.51'),
           ('Disiplin Reguler', totalNormalAll, pctNormal, '0.23 0.51 0.96'),
-          ('Rawan / Sering Bolos', totalTruantAll, pctTruant, '0.96 0.25 0.37'),
+          (AppHelper.translate('truant_risk_col'), totalTruantAll, pctTruant, '0.96 0.25 0.37'),
         ];
 
         for (final item in catItems) {
@@ -2172,7 +2172,7 @@ class _PureDartAttendancePdfBuilder {
             size: 7.3,
             x: c3X + 12,
             y: barY + 7,
-            text: '${item.$1}: ${item.$2} Siswa (${item.$3.toStringAsFixed(0)}%)',
+            text: '${item.$1}: ${item.$2} ${AppHelper.translate('students')} (${item.$3.toStringAsFixed(0)}%)',
           );
           _drawInlineVectorBar(
             sb,
@@ -2407,20 +2407,20 @@ class _PureDartAttendancePdfBuilder {
       sb.writeln('$leftX ${curY - subHeaderH} $halfW $subHeaderH re f');
       sb.writeln('1 1 1 rg');
       _drawText(sb, font: 'F2', size: 7.2, x: leftX + 4, y: curY - 12, text: '#');
-      _drawText(sb, font: 'F2', size: 7.2, x: leftX + 22, y: curY - 12, text: 'Nama Siswa');
-      _drawText(sb, font: 'F2', size: 7.2, x: leftX + 148, y: curY - 12, text: 'Kelas');
-      _drawText(sb, font: 'F2', size: 7.2, x: leftX + 198, y: curY - 12, text: 'Hadir/Slot P');
-      _drawText(sb, font: 'F2', size: 7.2, x: leftX + 252, y: curY - 12, text: '% Hadir');
+      _drawText(sb, font: 'F2', size: 7.2, x: leftX + 22, y: curY - 12, text: AppHelper.translate('student_name'));
+      _drawText(sb, font: 'F2', size: 7.2, x: leftX + 148, y: curY - 12, text: AppHelper.translate('class_label'));
+      _drawText(sb, font: 'F2', size: 7.2, x: leftX + 198, y: curY - 12, text: AppHelper.translate('present_p_col'));
+      _drawText(sb, font: 'F2', size: 7.2, x: leftX + 252, y: curY - 12, text: AppHelper.translate('present_pct_col'));
       _drawText(sb, font: 'F2', size: 7.2, x: leftX + 295, y: curY - 12, text: 'Grafik');
 
       sb.writeln('0.88 0.20 0.34 rg');
       sb.writeln('$rightX ${curY - subHeaderH} $halfW $subHeaderH re f');
       sb.writeln('1 1 1 rg');
       _drawText(sb, font: 'F2', size: 7.2, x: rightX + 4, y: curY - 12, text: '#');
-      _drawText(sb, font: 'F2', size: 7.2, x: rightX + 22, y: curY - 12, text: 'Nama Siswa');
-      _drawText(sb, font: 'F2', size: 7.2, x: rightX + 142, y: curY - 12, text: 'Kelas');
-      _drawText(sb, font: 'F2', size: 7.2, x: rightX + 188, y: curY - 12, text: 'Alpa/Slot A');
-      _drawText(sb, font: 'F2', size: 7.2, x: rightX + 242, y: curY - 12, text: 'Telat');
+      _drawText(sb, font: 'F2', size: 7.2, x: rightX + 22, y: curY - 12, text: AppHelper.translate('student_name'));
+      _drawText(sb, font: 'F2', size: 7.2, x: rightX + 142, y: curY - 12, text: AppHelper.translate('class_label'));
+      _drawText(sb, font: 'F2', size: 7.2, x: rightX + 188, y: curY - 12, text: AppHelper.translate('absent_a_col'));
+      _drawText(sb, font: 'F2', size: 7.2, x: rightX + 242, y: curY - 12, text: AppHelper.translate('late_short'));
       _drawText(sb, font: 'F2', size: 7.2, x: rightX + 272, y: curY - 12, text: '% & Tindak Lanjut');
 
       curY -= subHeaderH;
@@ -2494,7 +2494,7 @@ class _PureDartAttendancePdfBuilder {
         if (i < topTruant.length) {
           final st = topTruant[i].key;
           final s = topTruant[i].value;
-          final String actionLbl = (s.absent >= 3 || s.slotAbsent >= 6) ? 'Panggilan BK' : (s.absent >= 1 ? 'Wali Kelas' : 'Pantauan');
+          final String actionLbl = (s.absent >= 3 || s.slotAbsent >= 6) ? AppHelper.translate('bk_call_tag') : (s.absent >= 1 ? AppHelper.translate('homeroom_teacher_tag') : AppHelper.translate('monitoring_tag'));
           sb.writeln('0.15 0.20 0.28 rg');
           _drawText(sb, font: 'F1', size: 7.2, x: rightX + 4, y: curY - 11, text: '${i + 1}');
           _drawText(
@@ -2552,16 +2552,16 @@ class _PureDartAttendancePdfBuilder {
     // =========================================================================
     final List<({String title, double width})> summaryCols = [
       (title: 'No', width: 26),
-      (title: 'Nama Siswa', width: 165),
-      (title: 'Kelas', width: 58),
-      (title: 'Hadir(P)', width: 35),
-      (title: 'Cepat', width: 35),
-      (title: 'Telat', width: 35),
+      (title: AppHelper.translate('student_name'), width: 165),
+      (title: AppHelper.translate('class_label'), width: 58),
+      (title: AppHelper.translate('present_p_col'), width: 35),
+      (title: AppHelper.translate('early_short'), width: 35),
+      (title: AppHelper.translate('late_short'), width: 35),
       (title: 'T&C', width: 32),
-      (title: 'Izin(I)', width: 32),
-      (title: 'Sakit(S)', width: 32),
-      (title: 'Alpa(A)', width: 32),
-      (title: '% Harian', width: 46),
+      (title: AppHelper.translate('permit_i_col'), width: 32),
+      (title: AppHelper.translate('sick_s_col'), width: 32),
+      (title: AppHelper.translate('absent_a_col'), width: 32),
+      (title: AppHelper.translate('daily_pct_col'), width: 46),
       (title: 'Slot P', width: 40),
       (title: 'Slot I', width: 38),
       (title: 'Slot S', width: 38),
@@ -2598,7 +2598,8 @@ class _PureDartAttendancePdfBuilder {
           size: 8.8,
           x: margin + 8,
           y: curY - 13,
-          text: 'KELAS: ${cs.className} (${cs.studentCount} Siswa)   |   Rata-rata Harian: ${cs.avgDailyPercent.toStringAsFixed(1)}%   |   Rata-rata Slot Jam Pelajaran: ${cs.avgSlotPercent.toStringAsFixed(1)}%',
+          text:
+              '${AppHelper.translate('class_label').toUpperCase()}: ${cs.className} (${cs.studentCount} ${AppHelper.translate('students')})   |   ${AppHelper.translate('avg_daily_pct_col')}: ${cs.avgDailyPercent.toStringAsFixed(1)}%   |   ${AppHelper.translate('avg_slot_pct_col')}: ${cs.avgSlotPercent.toStringAsFixed(1)}%',
         );
         _drawInlineVectorBar(
           sb,
@@ -2703,7 +2704,7 @@ class _PureDartAttendancePdfBuilder {
           final List<String> avgVals = [
             '',
             'TOTAL & RATA-RATA KELAS ${cs.className}',
-            '${cs.studentCount} Siswa',
+            '${cs.studentCount} ${AppHelper.translate('students')}',
             '${cs.totalPresent}',
             '${cs.totalEarly}',
             '${cs.totalLate}',
@@ -2757,7 +2758,7 @@ class _PureDartAttendancePdfBuilder {
 
     final List<({String title, double width})> slotMatrixCols = [
       (title: 'No', width: 24),
-      (title: 'Nama Siswa', width: 165),
+      (title: AppHelper.translate('student_name'), width: 165),
       (title: 'Tot P', width: 32),
       (title: 'Tot I', width: 30),
       (title: 'Tot S', width: 30),
@@ -2796,7 +2797,7 @@ class _PureDartAttendancePdfBuilder {
           size: 7.5,
           x: margin + 8,
           y: curY - 11.5,
-          text: 'PETUNJUK: Tot P/I/S/A = Total Slot (P=Present, I=Izin, S=Sakit, A=Absent). Kolom J1..J$slotCount khusus menampilkan I/S/A (tanda "-" = Hadir/Tanpa Masalah).',
+          text: AppHelper.translate('slot_matrix_pdf_guide'),
         );
         curY -= 21;
 
@@ -2810,7 +2811,7 @@ class _PureDartAttendancePdfBuilder {
           size: 8.2,
           x: margin + 8,
           y: curY - 12,
-          text: 'KELAS: ${cs.className} (${cs.studentCount} Siswa - 1 Baris = 1 Siswa)   |   Rata-rata Kehadiran Slot Kelas: ${cs.avgSlotPercent.toStringAsFixed(1)}%',
+          text: '${AppHelper.translate('class_label').toUpperCase()}: ${cs.className} (${cs.studentCount} ${AppHelper.translate('students')})   |   ${AppHelper.translate('avg_slot_pct_col')}: ${cs.avgSlotPercent.toStringAsFixed(1)}%',
         );
         _drawInlineVectorBar(
           sb,
@@ -2912,7 +2913,7 @@ class _PureDartAttendancePdfBuilder {
             size: 7.3,
             x: margin + 28,
             y: curY - 11,
-            text: 'TOTAL & RATA-RATA SLOT KELAS ${cs.className}:   P (Hadir): ${cs.totalSlotPresent}  |  I (Izin): ${cs.totalSlotPermit}  |  S (Sakit): ${cs.totalSlotSick}  |  A (Alpa): ${cs.totalSlotAbsent}   |   Rata-rata: ${cs.avgSlotPercent.toStringAsFixed(1)}%',
+            text: '${cs.className}:   P: ${cs.totalSlotPresent}  |  I: ${cs.totalSlotPermit}  |  S: ${cs.totalSlotSick}  |  A: ${cs.totalSlotAbsent}   |   ${AppHelper.translate('average_short')}: ${cs.avgSlotPercent.toStringAsFixed(1)}%',
           );
           _drawInlineVectorBar(
             sb,

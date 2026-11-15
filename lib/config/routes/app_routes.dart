@@ -53,6 +53,7 @@ import 'package:skulhub/features/backend/setting/views/setting_management_screen
 import 'package:skulhub/features/backend/student_marks/views/student_marks_management_screen.dart';
 import 'package:skulhub/features/backend/student_marks/views/student_marks_report_screen.dart';
 import 'package:skulhub/features/backend/student_permission/views/student_permission_screen.dart';
+import 'package:skulhub/features/backend/student_point/views/student_point_report_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_detail_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/features/backend/subject_attendance/views/subject_attendance_student_report_screen.dart';
@@ -139,14 +140,18 @@ class AppRoutes {
       if (state.matchedLocation.startsWith(AppUrl.customAttendanceReport)) {
         return userController.guardRoute(AppUrl.institutionAttendanceReport);
       }
+      if (state.matchedLocation.startsWith(AppUrl.studentPoint)) {
+        if (userController.canAccessRoute(AppUrl.studentPoint) || userController.canAccessRoute(AppUrl.studentPermission) || userController.canAccessRoute(AppUrl.institutionAttendanceReport)) {
+          return null;
+        }
+        return userController.guardRoute(AppUrl.studentPermission);
+      }
       return userController.guardRoute(state.matchedLocation);
     }
     return null;
   }
 
   /// 🔹 GoRouter dengan Dynamic RoutingConfig
-  /// Catatan: Jangan menambahkan `refreshListenable: routingConfigNotifier` karena
-  /// parameter `routingConfig` sudah otomatis memantau perubahan `routingConfigNotifier`.
   static final GoRouter router = GoRouter.routingConfig(
     routingConfig: routingConfigNotifier,
     routerNeglect: true,
@@ -160,14 +165,15 @@ class AppRoutes {
   static RoutingConfig _generateRoutingConfig(UserController? userController) {
     final UserController? ctrl = userController;
 
-    // Saat inisialisasi awal sebelum cache/auth selesai dibaca, izinkan route sementara
-    // agar refresh halaman di Web atau Deep Link tidak langsung masuk ke ErrorScreen.
     final bool isInitialBoot = ctrl == null || (ctrl.userData.value == null && ctrl.isLoading.value);
 
     bool allow(String routePath) {
       if (isInitialBoot) return true;
       if (routePath == AppUrl.customAttendanceReport) {
         return ctrl.canAccessRoute(AppUrl.customAttendanceReport) || ctrl.canAccessRoute(AppUrl.institutionAttendanceReport);
+      }
+      if (routePath == AppUrl.studentPoint) {
+        return ctrl.canAccessRoute(AppUrl.studentPoint) || ctrl.canAccessRoute(AppUrl.studentPermission) || ctrl.canAccessRoute(AppUrl.institutionAttendanceReport);
       }
       return ctrl.canAccessRoute(routePath);
     }
@@ -183,7 +189,6 @@ class AppRoutes {
             final String encodedTarget = Uri.encodeComponent(_pendingDeepLinkLocation!);
             return '${AppUrl.splash}?redirect=$encodedTarget';
           }
-          // Jika sudah berada di /splash, biarkan FuturisticSplashScreen tampil
           return null;
         }
 
@@ -372,6 +377,15 @@ class AppRoutes {
                 path: AppUrl.studentPermission,
                 pageBuilder: (context, state) => buildPageWithTransition(
                   const StudentPermissionScreen(),
+                  state,
+                ),
+              ),
+
+            if (allow(AppUrl.studentPoint))
+              GoRoute(
+                path: AppUrl.studentPoint,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const StudentPointReportScreen(),
                   state,
                 ),
               ),

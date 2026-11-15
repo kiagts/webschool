@@ -15,6 +15,8 @@ import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:signature/signature.dart';
 
+import 'package:go_router/go_router.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/permission/student_permission_model.dart';
@@ -76,6 +78,287 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
     _isFabVisible.dispose();
     Get.delete<StudentPermissionController>();
     super.dispose();
+  }
+
+  Future<void> _pickFilterDateRange(BuildContext context) async {
+    final now = DateTime.now();
+    final initial = controller.filterDateRange.value ?? drp.DateRange(now, now);
+
+    final picked = await drp.showDateRangePickerModalDialog(
+      context: context,
+      builder: (context, onDateRangeChanged) => drp.DateRangePickerWidget(
+        doubleMonth: ResponsiveBuilder.isDesktop(context),
+        initialDateRange: initial,
+        minDate: DateTime(2020),
+        maxDate: now.add(const Duration(days: 365)),
+        onDateRangeChanged: (newRange) {
+          if (newRange != null) onDateRangeChanged(newRange);
+        },
+      ),
+    );
+
+    if (picked != null) {
+      controller.setFilterDateRange(picked);
+    }
+  }
+
+  String _formatFilterDateRangeLabel(drp.DateRange? range, bool isMobile) {
+    if (range == null) {
+      return AppHelper.translate('all_dates');
+    }
+    if (range.start.year == range.end.year && range.start.month == range.end.month && range.start.day == range.end.day) {
+      return DateFormat(isMobile ? 'dd MMM yy' : 'dd MMM yyyy').format(range.start);
+    }
+    return "${DateFormat('dd MMM').format(range.start)} - ${DateFormat(isMobile ? 'dd MMM yy' : 'dd MMM yyyy').format(range.end)}";
+  }
+
+  void _showAdjustStudentPermissionDaysDialog(StudentPermissionModel perm) {
+    final startDt = perm.startDate.toDate();
+    final startOnly = DateTime(startDt.year, startDt.month, startDt.day);
+    final initEnd = perm.endDate.toDate();
+    DateTime tempEnd = DateTime(initEnd.year, initEnd.month, initEnd.day);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final int totalDays = tempEnd.difference(startOnly).inDays + 1;
+          return Dialog(
+            backgroundColor: _cardBg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(color: _borderColor),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: _primarySoft.withOpacity(0.10),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Icon(
+                            Remix.calendar_check_line,
+                            size: 18,
+                            color: _primarySoft,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppHelper.translate('adjust_permission_days_title'),
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: _textPrimary,
+                                ),
+                              ),
+                              Text(
+                                perm.studentName,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: _textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: _scaffoldBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: _borderColor),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "${DateFormat('dd MMM yyyy').format(startOnly)} – ${DateFormat('dd MMM yyyy').format(tempEnd)}",
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: _textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            "${AppHelper.translate('total_duration_days_label')}: $totalDays ${AppHelper.translate('days_label')}",
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: _primarySoft,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final delta in [-2, -1, 1, 2, 3])
+                          InkWell(
+                            onTap: () {
+                              final candidate = tempEnd.add(Duration(days: delta));
+                              if (!candidate.isBefore(startOnly)) {
+                                setDialogState(() => tempEnd = candidate);
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: delta > 0 ? _primarySoft.withOpacity(0.10) : _dangerSoft.withOpacity(0.10),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: delta > 0 ? _primarySoft.withOpacity(0.30) : _dangerSoft.withOpacity(0.30),
+                                ),
+                              ),
+                              child: Text(
+                                "${delta > 0 ? '+$delta' : '$delta'} ${AppHelper.translate('days_label')}",
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: delta > 0 ? _primarySoft : _dangerSoft,
+                                ),
+                              ),
+                            ),
+                          ),
+                        InkWell(
+                          onTap: () async {
+                            final picked = await showDatePicker(
+                              context: ctx,
+                              initialDate: tempEnd,
+                              firstDate: startOnly,
+                              lastDate: startOnly.add(const Duration(days: 365)),
+                            );
+                            if (picked != null) {
+                              setDialogState(() => tempEnd = picked);
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _scaffoldBg,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: _borderColor),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Remix.calendar_line,
+                                  size: 13,
+                                  color: _textPrimary,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  AppHelper.translate('select_end_date_btn'),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: _textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: Text(
+                            AppHelper.translate('cancel'),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: _textSecondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        if (perm.endDate.toDate().difference(startOnly).inDays >= 1)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: DynamicButton(
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                controller.endPermissionEarly(perm);
+                              },
+                              backgroundColor: _colorPresent,
+                              borderRadius: BorderRadius.circular(8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 8,
+                              ),
+                              builder: (_) => Text(
+                                AppHelper.translate('end_permission_today_btn'),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        DynamicButton(
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            controller.adjustPermissionDuration(perm, tempEnd);
+                          },
+                          backgroundColor: _primarySoft,
+                          borderRadius: BorderRadius.circular(8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 8,
+                          ),
+                          builder: (_) => Text(
+                            AppHelper.translate('save'),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   void _onSearchTextChanged(String text) {
@@ -434,8 +717,28 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                           ),
                         ),
                         if (controller.canManagePermission)
-                          Row(
+                          Wrap(
+                            spacing: 4,
                             children: [
+                              TextButton.icon(
+                                onPressed: () {
+                                  Navigator.pop(ctx);
+                                  _showAdjustStudentPermissionDaysDialog(permission);
+                                },
+                                icon: Icon(
+                                  Remix.calendar_check_line,
+                                  size: 14,
+                                  color: _colorPresent,
+                                ),
+                                label: Text(
+                                  AppHelper.translate('adjust_days_short_btn'),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: _colorPresent,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
                               TextButton.icon(
                                 onPressed: () {
                                   Navigator.pop(ctx);
@@ -715,7 +1018,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                                                 color: _textSecondary,
                                               ),
                                             ),
-                                            value: controller.selectedClass.value,
+                                            value: controller.availableClasses.firstWhereOrNull((c) => c.id == controller.selectedClass.value?.id),
                                             items: controller.availableClasses.map((cls) {
                                               return DropdownMenuItem(
                                                 value: cls,
@@ -770,7 +1073,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                                                 color: _textSecondary,
                                               ),
                                             ),
-                                            value: controller.selectedStudent.value,
+                                            value: controller.availableStudents.firstWhereOrNull((s) => s.userId == controller.selectedStudent.value?.userId),
                                             items: controller.availableStudents.map((std) {
                                               return DropdownMenuItem(
                                                 value: std,
@@ -1497,7 +1800,7 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                   duration: const Duration(milliseconds: 260),
                   curve: Curves.easeOutCubic,
                   child: Padding(
-                    padding: const EdgeInsets.only(bottom: 16.0),
+                    padding: EdgeInsets.only(bottom: isMobile ? 80.0 : 16.0),
                     child: FloatingActionButton.extended(
                       onPressed: () => _showPermissionBottomSheet(),
                       backgroundColor: _primarySoft,
@@ -1670,6 +1973,57 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
               ),
               const SizedBox(width: 8),
 
+              // Filter Tanggal / Rentang Tanggal (DateRange)
+              InkWell(
+                onTap: () => _pickFilterDateRange(context),
+                borderRadius: BorderRadius.circular(9),
+                child: Container(
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: controller.filterDateRange.value != null ? _primarySoft.withOpacity(0.10) : _scaffoldBg,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: controller.filterDateRange.value != null ? _primarySoft.withOpacity(0.45) : _borderColor,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Remix.calendar_event_line,
+                        size: 13.5,
+                        color: controller.filterDateRange.value != null ? _primarySoft : _textSecondary,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        _formatFilterDateRangeLabel(
+                          controller.filterDateRange.value,
+                          isMobile,
+                        ),
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: controller.filterDateRange.value != null ? FontWeight.w600 : FontWeight.w500,
+                          color: controller.filterDateRange.value != null ? _primarySoft : _textPrimary,
+                        ),
+                      ),
+                      if (controller.filterDateRange.value != null) ...[
+                        const SizedBox(width: 4),
+                        GestureDetector(
+                          onTap: controller.clearFilterDateRange,
+                          child: Icon(
+                            Remix.close_circle_fill,
+                            size: 13.5,
+                            color: _primarySoft,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+
               // Compact Class Filter Dropdown for Big Data
               Expanded(
                 child: Container(
@@ -1680,45 +2034,63 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                     borderRadius: BorderRadius.circular(9),
                     border: Border.all(color: _borderColor),
                   ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String?>(
-                      isExpanded: true,
-                      dropdownColor: _cardBg,
-                      borderRadius: BorderRadius.circular(10),
-                      value: controller.selectedClassFilter.value,
-                      hint: Text(
-                        "Semua Kelas",
-                        style: TextStyle(fontSize: 11, color: _textSecondary),
-                      ),
-                      icon: Icon(Remix.arrow_down_s_line, size: 14, color: _textSecondary),
-                      items: [
-                        DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text(
-                            "Semua Kelas",
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: _textPrimary,
-                            ),
+                  child: Builder(
+                    builder: (_) {
+                      final seenIds = <String>{};
+                      final uniqueClasses = controller.availableClasses.where((c) {
+                        final id = (c.id ?? '').trim();
+                        if (id.isEmpty || seenIds.contains(id)) return false;
+                        seenIds.add(id);
+                        return true;
+                      }).toList();
+                      final rawVal = controller.selectedClassFilter.value;
+                      final String? safeVal = (rawVal != null && seenIds.contains(rawVal)) ? rawVal : null;
+
+                      return DropdownButtonHideUnderline(
+                        child: DropdownButton<String?>(
+                          isExpanded: true,
+                          dropdownColor: _cardBg,
+                          borderRadius: BorderRadius.circular(10),
+                          value: safeVal,
+                          hint: Text(
+                            AppHelper.translate('all_classes'),
+                            style: TextStyle(fontSize: 11, color: _textSecondary),
                           ),
-                        ),
-                        ...controller.availableClasses.map(
-                          (c) => DropdownMenuItem<String?>(
-                            value: c.id,
-                            child: Text(
-                              c.name ?? '-',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                                color: _textPrimary,
+                          icon: Icon(
+                            Remix.arrow_down_s_line,
+                            size: 14,
+                            color: _textSecondary,
+                          ),
+                          items: [
+                            DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text(
+                                AppHelper.translate('all_classes'),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: _textPrimary,
+                                ),
                               ),
                             ),
-                          ),
+                            ...uniqueClasses.map(
+                              (c) => DropdownMenuItem<String?>(
+                                value: c.id,
+                                child: Text(
+                                  c.name ?? '-',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: _textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                          onChanged: controller.setClassFilter,
                         ),
-                      ],
-                      onChanged: controller.setClassFilter,
-                    ),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -2111,6 +2483,43 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
                   ),
                 ),
               ),
+              InkWell(
+                onTap: () => context.go(AppUrl.studentPoint),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8.5,
+                    vertical: 5,
+                  ),
+                  margin: const EdgeInsets.only(right: 4),
+                  decoration: BoxDecoration(
+                    color: _colorCounseling.withOpacity(0.10),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: _colorCounseling.withOpacity(0.32),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Remix.medal_2_line,
+                        size: 13.5,
+                        color: _colorCounseling,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        AppHelper.translate('points_short'),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: _colorCounseling,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               _buildHeaderCircleIconButton(
                 icon: EvaIcons.searchOutline,
                 isActive: controller.searchQuery.value.isNotEmpty,
@@ -2255,6 +2664,41 @@ class _StudentPermissionScreenState extends State<StudentPermissionScreen> {
               hintText: "Cari siswa / kelas...",
             ),
             style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 12),
+          ),
+        ),
+        const SizedBox(width: 8),
+        InkWell(
+          onTap: () => context.go(AppUrl.studentPoint),
+          borderRadius: BorderRadius.circular(9),
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            decoration: BoxDecoration(
+              color: _colorCounseling.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(
+                color: _colorCounseling.withOpacity(0.34),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Remix.medal_2_line,
+                  size: 14,
+                  color: _colorCounseling,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  AppHelper.translate('student_points_menu'),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 11.5,
+                    color: _colorCounseling,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         if (controller.canManagePermission) ...[

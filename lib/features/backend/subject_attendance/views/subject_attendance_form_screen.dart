@@ -12,6 +12,7 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/permission/student_permission_model.dart';
+import 'package:skulhub/models/schedule/academic_schedule_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -29,12 +30,22 @@ class SubjectAttendanceFormScreen extends StatefulWidget {
   final String teacherId;
   final SubjectAttendanceModel? attendance;
 
+  /// Optional preloaded data dari Admin View untuk membuka form secara instan tanpa pembacaan ulang Firestore
+  final List<UserModel>? initialStudents;
+  final List<DayConfig>? initialDayConfigs;
+  final List<ScheduleSlot>? initialTeacherSlots;
+  final List<SubjectAttendanceModel>? existingSubjectAttendances;
+
   const SubjectAttendanceFormScreen({
     super.key,
     required this.classroom,
     this.attendance,
     required this.teacherId,
     required this.subject,
+    this.initialStudents,
+    this.initialDayConfigs,
+    this.initialTeacherSlots,
+    this.existingSubjectAttendances,
   });
 
   @override
@@ -58,6 +69,10 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
         attendance: widget.attendance,
         context: context,
         teacherId: widget.teacherId,
+        initialStudents: widget.initialStudents,
+        initialDayConfigs: widget.initialDayConfigs,
+        initialTeacherSlots: widget.initialTeacherSlots,
+        existingSubjectAttendances: widget.existingSubjectAttendances,
       ),
     );
     controller.initData();
@@ -858,13 +873,15 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
         itemBuilder: (context, index) {
           final student = students[index];
           return Obx(() {
-            final attData = controller.studentAttendanceStatus[student.id] ?? {};
+            final attData = controller.studentAttendanceStatus[student.id] ?? const {};
             final currentStatus = attData['status'] ?? 'not_set';
             final String note = attData['note'] ?? '';
             final bool hasNote = note.isNotEmpty;
             final bool needsWarning = attData['needs_warning'] == 'true';
+            final String? validImage = (student.image != null && student.image!.trim().isNotEmpty) ? student.image : null;
 
             return Padding(
+              key: ValueKey('form_mobile_row_${student.id}'),
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -876,7 +893,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                         width: 30,
                         height: 30,
                         borderRadius: 8,
-                        imageUrl: student.image,
+                        imageUrl: validImage,
                         initial: AppHelper.getInitials(student.name),
                         bgColor: _surfaceBg,
                         initialFontSize: 10.5,
@@ -1050,13 +1067,15 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
             itemBuilder: (context, index) {
               final student = students[index];
               return Obx(() {
-                final attData = controller.studentAttendanceStatus[student.id] ?? {};
+                final attData = controller.studentAttendanceStatus[student.id] ?? const {};
                 final currentStatus = attData['status'] ?? 'not_set';
                 final String note = attData['note'] ?? '';
                 final bool hasNote = note.isNotEmpty;
                 final bool needsWarning = attData['needs_warning'] == 'true';
+                final String? validImage = (student.image != null && student.image!.trim().isNotEmpty) ? student.image : null;
 
                 return Padding(
+                  key: ValueKey('form_desktop_row_${student.id}'),
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9.5),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
@@ -1081,7 +1100,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                               width: 28,
                               height: 28,
                               borderRadius: 7,
-                              imageUrl: student.image,
+                              imageUrl: validImage,
                               initial: AppHelper.getInitials(student.name),
                               bgColor: _surfaceBg,
                               initialFontSize: 10,
@@ -1335,6 +1354,14 @@ class _StudentPermissionDetailSheetState extends State<_StudentPermissionDetailS
   }
 
   Future<void> _loadStudentPermissionDocs() async {
+    // 1. Gunakan cache yang sudah diambil oleh SubjectAttendanceFormController (0ms, 0 Firestore reads!)
+    if (widget.controller.hasPermissionCacheForCurrentDate) {
+      _activePermissions = widget.controller.getCachedPermissionsForStudent(widget.student.id);
+      _isLoadingDocs = false;
+      return;
+    }
+
+    // 2. Fallback ke jaringan hanya jika cache belum tersedia
     try {
       final d = widget.targetDate;
       final dateOnly = DateTime(d.year, d.month, d.day);
@@ -1381,6 +1408,7 @@ class _StudentPermissionDetailSheetState extends State<_StudentPermissionDetailS
 
     final String warningReason = widget.attData['warning_reason'] ?? '';
     final String teacherNote = widget.attData['note'] ?? '';
+    final String? validImage = (widget.student.image != null && widget.student.image!.trim().isNotEmpty) ? widget.student.image : null;
 
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -1415,7 +1443,7 @@ class _StudentPermissionDetailSheetState extends State<_StudentPermissionDetailS
                   width: 36,
                   height: 36,
                   borderRadius: 9,
-                  imageUrl: widget.student.image,
+                  imageUrl: validImage,
                   initial: AppHelper.getInitials(widget.student.name),
                   bgColor: surfaceBg,
                   initialFontSize: 12,
@@ -1903,5 +1931,7 @@ class _SubjectAttendanceRingPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _SubjectAttendanceRingPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _SubjectAttendanceRingPainter oldDelegate) {
+    return oldDelegate.present != present || oldDelegate.sick != sick || oldDelegate.perm != perm || oldDelegate.absent != absent || oldDelegate.isDark != isDark;
+  }
 }

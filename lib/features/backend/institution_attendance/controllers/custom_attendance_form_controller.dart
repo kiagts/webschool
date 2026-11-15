@@ -1,14 +1,51 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
+import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../../../../utils/services/academy_service.dart';
+
+/// Kandidat petugas kegiatan (mendukung Guru, Staf, maupun Siswa Aktif)
+class CustomOfficerCandidate {
+  final String id;
+  final String name;
+  final String role; // 'teacher' | 'staff' | 'student'
+  final String? email;
+  final String? nisn;
+  final String? classId;
+  final String? className;
+
+  const CustomOfficerCandidate({
+    required this.id,
+    required this.name,
+    required this.role,
+    this.email,
+    this.nisn,
+    this.classId,
+    this.className,
+  });
+
+  bool get isStudent => role == 'student';
+
+  String get subtitle {
+    if (isStudent) {
+      final cls = (className ?? '').trim();
+      final idStr = (nisn ?? '').trim();
+      if (cls.isNotEmpty && idStr.isNotEmpty) return '$cls • $idStr';
+      if (cls.isNotEmpty) return cls;
+      if (idStr.isNotEmpty) return 'ID: $idStr';
+      return AppHelper.translate('student');
+    }
+    return (email ?? '').trim();
+  }
+}
 
 class CustomAttendanceFormController extends GetxController {
   final BuildContext context;
@@ -22,9 +59,15 @@ class CustomAttendanceFormController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final isSaving = false.obs;
   final isFetchingClasses = false.obs;
-  final isFetchingTeachers = false.obs;
+  final isFetchingOfficers = false.obs;
 
   bool get isEditMode => existingSession != null;
+
+  /// Tab pengelompokan Form Custom Attendance agar tidak perlu scroll panjang:
+  /// - `'general_schedule'`: 1. Info & Jadwal
+  /// - `'participants_officers'`: 2. Peserta & Petugas
+  /// - `'permission_points'`: 3. Perizinan & Sistem Poin
+  final activeFormTab = 'general_schedule'.obs;
 
   final titleController = TextEditingController();
   final descriptionController = TextEditingController();
@@ -36,11 +79,28 @@ class CustomAttendanceFormController extends GetxController {
   final checkOutLateToleranceCtrl = TextEditingController();
   final defaultMenstruationDaysCtrl = TextEditingController(text: '7');
 
+  // --- PENGATURAN POIN KEHADIRAN KEGIATAN, DETEKSI BOLOS & STREAK REWARD ---
+  final enablePoints = true.obs;
+  final absentPointCtrl = TextEditingController(text: '10.0');
+  final exemptIfAbsentFullDayInDaily = true.obs;
+  final absentFullDayCustomPointCtrl = TextEditingController(text: '0.0');
+  final latePointCtrl = TextEditingController(text: '2.0');
+  final earlyLeavePointCtrl = TextEditingController(text: '3.0');
+  final permissionPointCtrl = TextEditingController(text: '0.0');
+
+  // --- POIN POSITIF (+) & STREAK KEGIATAN / SHOLAT YANG FLEKSIBEL ---
+  final enableRewardPoints = true.obs;
+  final onTimePresentRewardPointCtrl = TextEditingController(text: '0.0');
+  final enableStreakReward = true.obs;
+  final streakPeriodMode = 'monthly'.obs; // 'monthly' | 'custom_sessions'
+  final streakTargetSessionsCtrl = TextEditingController(text: '15');
+  final streakRewardPointCtrl = TextEditingController(text: '15.0');
+  final freezeStreakOnMenstruationAndDispensation = true.obs;
+
   // Kategori kegiatan: 'prayer' | 'routine' | 'extracurricular' | 'event'
   final selectedCategory = 'event'.obs;
 
   // Frekuensi Jadwal: 'single' (1 Tanggal) | 'date_range' (Rentang Tanggal) | 'recurring' (Rutin Mingguan)
-  // CATATAN KEAMANAN DATABASE: Dikunci saat Edit Mode agar struktur koleksi record tidak berubah!
   final scheduleType = 'single'.obs;
   bool get isRecurring => scheduleType.value == 'recurring';
   bool get isDateRange => scheduleType.value == 'date_range';
@@ -79,12 +139,9 @@ class CustomAttendanceFormController extends GetxController {
 
   // --- VERIFIKASI WAJAH FLEKSIBEL PER SESI & PER KELAS ---
   final enableFacial = false.obs;
-  // 'all' = Semua Kelas Peserta | 'selected' = Pilih Kelas Tertentu
   final facialTargetMode = 'all'.obs;
   final facialEnabledClassIds = <String>[].obs;
 
-  /// Daftar kelas yang dapat dipilih untuk verifikasi wajah:
-  /// Jika target peserta adalah 'selected_groups', maka hanya menampilkan kelas peserta yang dipilih.
   List<Map<String, dynamic>> get availableFacialClasses {
     if (selectedParticipant.value == 'selected_groups' && selectedClassIds.isNotEmpty) {
       return availableClasses.where((cls) => selectedClassIds.contains(cls['id'])).toList();
@@ -92,12 +149,32 @@ class CustomAttendanceFormController extends GetxController {
     return availableClasses;
   }
 
-  // Petugas / Guru Pembimbing khusus kegiatan ini (Terpisah dari Petugas Absen Harian)
-  final availableTeachersAndStaff = <UserModel>[].obs;
-  final filteredTeachersAndStaff = <UserModel>[].obs;
+  // --- PETUGAS KEGIATAN (GURU, STAF, & SISWA) BESERTA LEVEL AKSES ---
+  final availableOfficerCandidates = <CustomOfficerCandidate>[].obs;
+  final filteredOfficerCandidates = <CustomOfficerCandidate>[].obs;
+
+  final officerRoleFilter = 'all'.obs;
+  final officerStudentClassFilter = RxnString(null);
+
   final selectedOfficerIds = <String>[].obs;
   final selectedOfficerNamesMap = <String, String>{}.obs;
+  final selectedOfficerRolesMap = <String, String>{}.obs;
+  final selectedOfficerClassesMap = <String, String>{}.obs;
+  final selectedOfficerLevelsMap = <String, String>{}.obs;
+
   final allowOfficerStatusOverride = true.obs;
+
+  int get scanOnlyOfficersCount => selectedOfficerIds
+      .where(
+        (id) => getOfficerLevel(id) == CustomAttendanceSessionModel.officerLevelScanOnly,
+      )
+      .length;
+
+  int get recapOfficersCount => selectedOfficerIds
+      .where(
+        (id) => getOfficerLevel(id) == CustomAttendanceSessionModel.officerLevelScanAndRecap,
+      )
+      .length;
 
   static const List<Map<String, String>> weekDaysList = [
     {'id': 'monday', 'labelKey': 'mon_short', 'fallback': 'Sen'},
@@ -113,9 +190,8 @@ class CustomAttendanceFormController extends GetxController {
   void onInit() {
     super.onInit();
     _fetchClasses();
-    _fetchTeachersAndStaff();
+    _fetchAllOfficerCandidates();
 
-    // Otomatis aktifkan izin haid ketika pengguna memilih kategori 'prayer' (Ibadah)
     ever<String>(selectedCategory, (cat) {
       if (cat == 'prayer') {
         enableCustomPermission.value = true;
@@ -140,6 +216,14 @@ class CustomAttendanceFormController extends GetxController {
     checkOutEarlyToleranceCtrl.dispose();
     checkOutLateToleranceCtrl.dispose();
     defaultMenstruationDaysCtrl.dispose();
+    absentPointCtrl.dispose();
+    absentFullDayCustomPointCtrl.dispose();
+    latePointCtrl.dispose();
+    earlyLeavePointCtrl.dispose();
+    permissionPointCtrl.dispose();
+    onTimePresentRewardPointCtrl.dispose();
+    streakTargetSessionsCtrl.dispose();
+    streakRewardPointCtrl.dispose();
     super.onClose();
   }
 
@@ -150,8 +234,11 @@ class CustomAttendanceFormController extends GetxController {
       if (currentUser == null || currentUser.id == null) return;
       final role = (currentUser.role ?? '').toLowerCase();
       if (role == 'teacher' || role == 'staff') {
-        selectedOfficerIds.add(currentUser.id!);
-        selectedOfficerNamesMap[currentUser.id!] = currentUser.name ?? AppHelper.translate('supervising_teacher');
+        final uid = currentUser.id!;
+        selectedOfficerIds.add(uid);
+        selectedOfficerNamesMap[uid] = currentUser.name ?? AppHelper.translate('supervising_teacher');
+        selectedOfficerRolesMap[uid] = role;
+        selectedOfficerLevelsMap[uid] = CustomAttendanceSessionModel.officerLevelScanAndRecap;
       }
     } catch (_) {}
   }
@@ -182,8 +269,6 @@ class CustomAttendanceFormController extends GetxController {
     facialEnabledClassIds.clear();
   }
 
-  /// Mengubah tipe jadwal HANYA diizinkan saat membuat kegiatan baru (`!isEditMode`).
-  /// Saat Edit Mode, tipe jadwal dikunci sepenuhnya agar path penyimpanan database tidak rusak.
   void setScheduleType(String type) {
     if (isEditMode) {
       AppSnackbar.warning(
@@ -224,6 +309,16 @@ class CustomAttendanceFormController extends GetxController {
       enableMenstruationPermit.value = true;
       syncInstitutionPermission.value = true;
       defaultMenstruationDaysCtrl.text = '7';
+      enablePoints.value = true;
+      absentPointCtrl.text = '10.0';
+      exemptIfAbsentFullDayInDaily.value = true;
+      latePointCtrl.text = '2.0';
+      enableRewardPoints.value = true;
+      enableStreakReward.value = true;
+      streakPeriodMode.value = 'monthly';
+      streakTargetSessionsCtrl.text = '15';
+      streakRewardPointCtrl.text = '15.0';
+      freezeStreakOnMenstruationAndDispensation.value = true;
       checkInEarlyToleranceCtrl.text = '15';
       checkInLateToleranceCtrl.text = '30';
     } else if (presetKey == 'dhuha') {
@@ -247,6 +342,16 @@ class CustomAttendanceFormController extends GetxController {
       enableMenstruationPermit.value = true;
       syncInstitutionPermission.value = true;
       defaultMenstruationDaysCtrl.text = '7';
+      enablePoints.value = true;
+      absentPointCtrl.text = '10.0';
+      exemptIfAbsentFullDayInDaily.value = true;
+      latePointCtrl.text = '2.0';
+      enableRewardPoints.value = true;
+      enableStreakReward.value = true;
+      streakPeriodMode.value = 'monthly';
+      streakTargetSessionsCtrl.text = '15';
+      streakRewardPointCtrl.text = '15.0';
+      freezeStreakOnMenstruationAndDispensation.value = true;
       checkInEarlyToleranceCtrl.text = '15';
       checkInLateToleranceCtrl.text = '20';
     } else if (presetKey == 'morning_assembly') {
@@ -269,6 +374,10 @@ class CustomAttendanceFormController extends GetxController {
       enableCustomPermission.value = true;
       enableMenstruationPermit.value = false;
       syncInstitutionPermission.value = true;
+      enablePoints.value = true;
+      absentPointCtrl.text = '5.0';
+      exemptIfAbsentFullDayInDaily.value = true;
+      latePointCtrl.text = '1.5';
       checkInEarlyToleranceCtrl.text = '15';
       checkInLateToleranceCtrl.text = '15';
     } else if (presetKey == 'extracurricular') {
@@ -285,6 +394,10 @@ class CustomAttendanceFormController extends GetxController {
       enableCustomPermission.value = true;
       enableMenstruationPermit.value = false;
       syncInstitutionPermission.value = true;
+      enablePoints.value = true;
+      absentPointCtrl.text = '5.0';
+      exemptIfAbsentFullDayInDaily.value = true;
+      latePointCtrl.text = '1.0';
     } else if (presetKey == 'seminar') {
       selectedCategory.value = 'event';
       titleController.text = '';
@@ -298,6 +411,11 @@ class CustomAttendanceFormController extends GetxController {
       enableCustomPermission.value = true;
       enableMenstruationPermit.value = false;
       syncInstitutionPermission.value = true;
+      enablePoints.value = true;
+      absentPointCtrl.text = '10.0';
+      exemptIfAbsentFullDayInDaily.value = true;
+      latePointCtrl.text = '2.0';
+      earlyLeavePointCtrl.text = '3.0';
     }
   }
 
@@ -333,68 +451,219 @@ class CustomAttendanceFormController extends GetxController {
     }
   }
 
-  Future<void> _fetchTeachersAndStaff() async {
-    isFetchingTeachers.value = true;
+  Future<void> _fetchAllOfficerCandidates() async {
+    isFetchingOfficers.value = true;
     try {
-      final results = await Future.wait([
+      String runningYear = '';
+      if (Get.isRegistered<InstitutionSettingController>()) {
+        runningYear = Get.find<InstitutionSettingController>().schoolSetting.value?.runningYear ?? '';
+      }
+
+      final futures = <Future<QuerySnapshot>>[
         dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).where('role', isEqualTo: 'teacher').get(),
         dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).where('role', isEqualTo: 'staff').get(),
-      ]);
+        if (runningYear.isNotEmpty) dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get() else dbRefs.studentAdmissionRef.where('admission_status', isEqualTo: 'active').get(),
+      ];
 
-      final List<UserModel> users = [];
+      final results = await Future.wait(futures);
+      final Map<String, CustomOfficerCandidate> candidateMap = {};
+
       for (final doc in results[0].docs) {
-        users.add(UserModel.fromFirestore(doc));
+        final u = UserModel.fromFirestore(doc);
+        if ((u.id ?? '').isNotEmpty) {
+          candidateMap[u.id!] = CustomOfficerCandidate(
+            id: u.id!,
+            name: u.name ?? AppHelper.translate('teacher'),
+            role: 'teacher',
+            email: u.email,
+          );
+        }
       }
+
       for (final doc in results[1].docs) {
-        users.add(UserModel.fromFirestore(doc));
+        final u = UserModel.fromFirestore(doc);
+        if ((u.id ?? '').isNotEmpty) {
+          candidateMap[u.id!] = CustomOfficerCandidate(
+            id: u.id!,
+            name: u.name ?? 'Staff',
+            role: 'staff',
+            email: u.email,
+          );
+        }
       }
 
-      users.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
-      availableTeachersAndStaff.assignAll(users);
-      filteredTeachersAndStaff.assignAll(users);
+      for (final doc in results[2].docs) {
+        final st = StudentAdmissionModel.fromFirestore(doc);
+        final uid = (st.userId ?? '').trim();
+        if (uid.isNotEmpty && !candidateMap.containsKey(uid)) {
+          candidateMap[uid] = CustomOfficerCandidate(
+            id: uid,
+            name: st.name ?? AppHelper.translate('student'),
+            role: 'student',
+            classId: st.classroomId,
+            className: st.className,
+          );
+        }
+      }
 
-      for (final u in users) {
-        if (u.id != null && selectedOfficerIds.contains(u.id)) {
-          selectedOfficerNamesMap[u.id!] = u.name ?? AppHelper.translate('teacher');
+      final candidates = candidateMap.values.toList()
+        ..sort((a, b) {
+          if (a.isStudent != b.isStudent) {
+            return a.isStudent ? 1 : -1;
+          }
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
+
+      availableOfficerCandidates.assignAll(candidates);
+      _applyOfficerFilters();
+
+      for (final c in candidates) {
+        if (selectedOfficerIds.contains(c.id)) {
+          selectedOfficerNamesMap[c.id] = c.name;
+          selectedOfficerRolesMap[c.id] = c.role;
+          if (c.className != null && c.className!.isNotEmpty) {
+            selectedOfficerClassesMap[c.id] = c.className!;
+          }
         }
       }
     } catch (e) {
-      debugPrint('Error fetching teachers and staff: $e');
+      debugPrint(
+        'Error fetching officer candidates (teachers, staff, students): $e',
+      );
     } finally {
-      isFetchingTeachers.value = false;
+      isFetchingOfficers.value = false;
     }
+  }
+
+  void setOfficerRoleFilter(String roleFilter) {
+    officerRoleFilter.value = roleFilter;
+    if (roleFilter != 'student') {
+      officerStudentClassFilter.value = null;
+    }
+    _applyOfficerFilters();
+  }
+
+  void setOfficerStudentClassFilter(String? classId) {
+    officerStudentClassFilter.value = classId;
+    _applyOfficerFilters();
   }
 
   void searchTeachersAndStaff(String query) {
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) {
-      filteredTeachersAndStaff.assignAll(availableTeachersAndStaff);
+    _applyOfficerFilters(queryOverride: query);
+  }
+
+  void _applyOfficerFilters({String? queryOverride}) {
+    final q = (queryOverride ?? officerSearchController.text).trim().toLowerCase();
+    final roleFilter = officerRoleFilter.value;
+    final clsFilter = officerStudentClassFilter.value;
+
+    filteredOfficerCandidates.assignAll(
+      availableOfficerCandidates.where((c) {
+        if (roleFilter == 'teacher_staff' && c.isStudent) return false;
+        if (roleFilter == 'student' && !c.isStudent) return false;
+        if (clsFilter != null && clsFilter.isNotEmpty) {
+          if (!c.isStudent || c.classId != clsFilter) return false;
+        }
+        if (q.isEmpty) return true;
+        final matchName = c.name.toLowerCase().contains(q);
+        final matchEmail = (c.email ?? '').toLowerCase().contains(q);
+        final matchNisn = (c.nisn ?? '').toLowerCase().contains(q);
+        final matchClass = (c.className ?? '').toLowerCase().contains(q);
+        final matchId = c.id.toLowerCase().contains(q);
+        return matchName || matchEmail || matchNisn || matchClass || matchId;
+      }).toList(),
+    );
+  }
+
+  String getOfficerLevel(String uid) {
+    return selectedOfficerLevelsMap[uid] ?? CustomAttendanceSessionModel.officerLevelScanOnly;
+  }
+
+  String getOfficerRole(String uid) {
+    return selectedOfficerRolesMap[uid] ?? 'teacher';
+  }
+
+  String? getOfficerClassName(String uid) {
+    return selectedOfficerClassesMap[uid];
+  }
+
+  void setOfficerLevel(String uid, String level) {
+    if (!selectedOfficerIds.contains(uid)) return;
+    selectedOfficerLevelsMap[uid] = CustomAttendanceSessionModel.normalizeOfficerLevel(level);
+    selectedOfficerLevelsMap.refresh();
+    _syncAllowOfficerOverrideFlag();
+  }
+
+  void toggleOfficerLevel(String uid) {
+    final current = getOfficerLevel(uid);
+    final next = current == CustomAttendanceSessionModel.officerLevelScanAndRecap ? CustomAttendanceSessionModel.officerLevelScanOnly : CustomAttendanceSessionModel.officerLevelScanAndRecap;
+    setOfficerLevel(uid, next);
+  }
+
+  void toggleOfficerCandidateSelection(CustomOfficerCandidate candidate) {
+    final uid = candidate.id;
+    if (uid.isEmpty) return;
+
+    if (selectedOfficerIds.contains(uid)) {
+      removeOfficerById(uid);
     } else {
-      filteredTeachersAndStaff.assignAll(
-        availableTeachersAndStaff.where((u) {
-          final name = (u.name ?? '').toLowerCase();
-          final email = (u.email ?? '').toLowerCase();
-          return name.contains(q) || email.contains(q);
-        }).toList(),
-      );
+      selectedOfficerIds.add(uid);
+      selectedOfficerNamesMap[uid] = candidate.name;
+      selectedOfficerRolesMap[uid] = candidate.role;
+      if (candidate.className != null && candidate.className!.isNotEmpty) {
+        selectedOfficerClassesMap[uid] = candidate.className!;
+      }
+      selectedOfficerLevelsMap[uid] = candidate.isStudent ? CustomAttendanceSessionModel.officerLevelScanOnly : CustomAttendanceSessionModel.officerLevelScanAndRecap;
+      _syncAllowOfficerOverrideFlag();
     }
   }
 
-  void toggleOfficerSelection(UserModel user) {
-    final uid = user.id;
-    if (uid == null) return;
-    if (selectedOfficerIds.contains(uid)) {
-      selectedOfficerIds.remove(uid);
-      selectedOfficerNamesMap.remove(uid);
-    } else {
-      selectedOfficerIds.add(uid);
-      selectedOfficerNamesMap[uid] = user.name ?? AppHelper.translate('teacher');
+  bool addOfficerByBarcode(String rawCode) {
+    final clean = rawCode.trim();
+    if (clean.isEmpty) return false;
+
+    final candidate = availableOfficerCandidates.firstWhereOrNull(
+      (c) => c.id == clean || (c.nisn != null && c.nisn!.trim() == clean),
+    );
+    if (candidate == null) {
+      AppSnackbar.error(
+        context,
+        AppHelper.translate('student_or_officer_not_found_by_barcode'),
+      );
+      return false;
     }
+
+    if (!selectedOfficerIds.contains(candidate.id)) {
+      selectedOfficerIds.add(candidate.id);
+      selectedOfficerNamesMap[candidate.id] = candidate.name;
+      selectedOfficerRolesMap[candidate.id] = candidate.role;
+      if (candidate.className != null && candidate.className!.isNotEmpty) {
+        selectedOfficerClassesMap[candidate.id] = candidate.className!;
+      }
+      selectedOfficerLevelsMap[candidate.id] = candidate.isStudent ? CustomAttendanceSessionModel.officerLevelScanOnly : CustomAttendanceSessionModel.officerLevelScanAndRecap;
+      _syncAllowOfficerOverrideFlag();
+    }
+
+    AppSnackbar.success(
+      context,
+      "${candidate.name} (${candidate.isStudent ? (candidate.className ?? AppHelper.translate('student')) : candidate.role.toUpperCase()}) ditambahkan sebagai petugas.",
+    );
+    return true;
   }
 
   void removeOfficerById(String uid) {
     selectedOfficerIds.remove(uid);
     selectedOfficerNamesMap.remove(uid);
+    selectedOfficerRolesMap.remove(uid);
+    selectedOfficerClassesMap.remove(uid);
+    selectedOfficerLevelsMap.remove(uid);
+    _syncAllowOfficerOverrideFlag();
+  }
+
+  void _syncAllowOfficerOverrideFlag() {
+    allowOfficerStatusOverride.value = selectedOfficerLevelsMap.values.any(
+      (lvl) => lvl == CustomAttendanceSessionModel.officerLevelScanAndRecap,
+    );
   }
 
   TimeOfDay? _parseTime(String timeStr) {
@@ -442,6 +711,22 @@ class CustomAttendanceFormController extends GetxController {
     syncInstitutionPermission.value = data.syncInstitutionPermission;
     defaultMenstruationDaysCtrl.text = data.defaultMenstruationDays.toString();
 
+    final pt = data.pointConfig;
+    enablePoints.value = pt.enablePoints;
+    absentPointCtrl.text = pt.absentPoint.toStringAsFixed(1);
+    exemptIfAbsentFullDayInDaily.value = pt.exemptIfAbsentFullDayInDaily;
+    absentFullDayCustomPointCtrl.text = pt.absentFullDayCustomPoint.toStringAsFixed(1);
+    latePointCtrl.text = pt.latePoint.toStringAsFixed(1);
+    earlyLeavePointCtrl.text = pt.earlyLeavePoint.toStringAsFixed(1);
+    permissionPointCtrl.text = pt.permissionPoint.toStringAsFixed(1);
+    enableRewardPoints.value = pt.enableRewardPoints;
+    onTimePresentRewardPointCtrl.text = pt.onTimePresentRewardPoint.toStringAsFixed(1);
+    enableStreakReward.value = pt.enableStreakReward;
+    streakPeriodMode.value = pt.streakPeriodMode;
+    streakTargetSessionsCtrl.text = pt.streakTargetSessions.toString();
+    streakRewardPointCtrl.text = pt.streakRewardPoint.toStringAsFixed(1);
+    freezeStreakOnMenstruationAndDispensation.value = pt.freezeStreakOnMenstruationAndDispensation;
+
     enableFacial.value = data.enableFacial;
     facialEnabledClassIds.assignAll(data.normalizedFacialEnabledClassIds);
     facialTargetMode.value = data.normalizedFacialEnabledClassIds.isNotEmpty ? 'selected' : 'all';
@@ -451,6 +736,11 @@ class CustomAttendanceFormController extends GetxController {
       final id = data.assignedOfficerIds[i];
       final name = i < data.assignedOfficerNames.length ? data.assignedOfficerNames[i] : AppHelper.translate('officer');
       selectedOfficerNamesMap[id] = name;
+      selectedOfficerRolesMap[id] = data.getOfficerRole(id);
+      selectedOfficerLevelsMap[id] = data.getOfficerLevel(id);
+      if (data.assignedOfficerClasses.containsKey(id)) {
+        selectedOfficerClassesMap[id] = data.assignedOfficerClasses[id]!;
+      }
     }
 
     checkInEarlyToleranceCtrl.text = data.checkInEarlyTolerance?.toString() ?? '';
@@ -465,6 +755,7 @@ class CustomAttendanceFormController extends GetxController {
 
   Future<void> saveSession() async {
     if (titleController.text.trim().isEmpty) {
+      activeFormTab.value = 'general_schedule';
       AppSnackbar.error(
         context,
         AppHelper.translate("error_event_title_empty"),
@@ -472,17 +763,18 @@ class CustomAttendanceFormController extends GetxController {
       return;
     }
 
-    // 🔒 Kunci penuh scheduleType pada saat Edit Mode agar tidak pernah berubah
     final String lockedScheduleType = isEditMode ? existingSession!.scheduleType : scheduleType.value;
     final bool lockedIsRecurring = lockedScheduleType == 'recurring';
     final bool lockedIsDateRange = lockedScheduleType == 'date_range';
 
     if (!lockedIsRecurring && selectedDate.value == null) {
+      activeFormTab.value = 'general_schedule';
       AppSnackbar.error(context, AppHelper.translate("error_event_date_empty"));
       return;
     }
     if (lockedIsDateRange) {
       if (selectedEndDate.value == null) {
+        activeFormTab.value = 'general_schedule';
         AppSnackbar.error(context, AppHelper.translate('select_end_date'));
         return;
       }
@@ -497,6 +789,7 @@ class CustomAttendanceFormController extends GetxController {
         selectedEndDate.value!.day,
       );
       if (endOnly.isBefore(startOnly)) {
+        activeFormTab.value = 'general_schedule';
         AppSnackbar.error(
           context,
           AppHelper.translate("end_date_cannot_be_before_start_date"),
@@ -505,14 +798,17 @@ class CustomAttendanceFormController extends GetxController {
       }
     }
     if (lockedIsRecurring && recurringDays.isEmpty) {
+      activeFormTab.value = 'general_schedule';
       AppSnackbar.error(context, AppHelper.translate("select_active_days"));
       return;
     }
     if (startTime.value == null || endTime.value == null) {
+      activeFormTab.value = 'general_schedule';
       AppSnackbar.error(context, AppHelper.translate("error_event_time_empty"));
       return;
     }
     if (selectedParticipant.value == 'selected_groups' && selectedClassIds.isEmpty) {
+      activeFormTab.value = 'participants_officers';
       AppSnackbar.error(
         context,
         AppHelper.translate("error_target_class_empty"),
@@ -522,6 +818,7 @@ class CustomAttendanceFormController extends GetxController {
 
     final bool effectiveEnableFacial = selectedParticipant.value == 'teacher' ? false : enableFacial.value;
     if (effectiveEnableFacial && facialTargetMode.value == 'selected' && facialEnabledClassIds.isEmpty) {
+      activeFormTab.value = 'participants_officers';
       AppSnackbar.error(
         context,
         AppHelper.translate('error_facial_class_empty'),
@@ -537,11 +834,61 @@ class CustomAttendanceFormController extends GetxController {
       final effectiveEndDate = lockedIsDateRange ? (selectedEndDate.value ?? effectiveDate) : null;
 
       final List<String> officerIds = selectedOfficerIds.toList();
-      final List<String> officerNames = officerIds.map((id) => selectedOfficerNamesMap[id] ?? AppHelper.translate('teacher')).toList();
+      final List<String> officerNames = officerIds
+          .map(
+            (id) => selectedOfficerNamesMap[id] ?? AppHelper.translate('officer'),
+          )
+          .toList();
+
+      final Map<String, String> officerLevels = {};
+      final Map<String, String> officerRoles = {};
+      final Map<String, String> officerClasses = {};
+
+      for (final uid in officerIds) {
+        officerLevels[uid] = getOfficerLevel(uid);
+        officerRoles[uid] = getOfficerRole(uid);
+        if (selectedOfficerClassesMap.containsKey(uid) && selectedOfficerClassesMap[uid]!.isNotEmpty) {
+          officerClasses[uid] = selectedOfficerClassesMap[uid]!;
+        }
+      }
+
+      final bool hasAnyRecapOfficer = officerLevels.values.any(
+        (lvl) => lvl == CustomAttendanceSessionModel.officerLevelScanAndRecap,
+      );
 
       final List<String> effectiveFacialClassIds = (effectiveEnableFacial && facialTargetMode.value == 'selected') ? facialEnabledClassIds.toList() : const [];
 
-      final int parsedDefaultMenstruationDays = (int.tryParse(defaultMenstruationDaysCtrl.text.trim()) ?? 7).clamp(1, 30);
+      final int parsedDefaultMenstruationDays = (int.tryParse(defaultMenstruationDaysCtrl.text.trim()) ?? 7).clamp(
+        1,
+        30,
+      );
+
+      double parsePt(TextEditingController c, double fallback) {
+        final clean = c.text.trim().replaceAll(',', '.');
+        return double.tryParse(clean) ?? fallback;
+      }
+
+      int parseIntPt(TextEditingController c, int fallback) {
+        return (int.tryParse(c.text.trim()) ?? fallback).clamp(1, 365);
+      }
+
+      final compiledPointConfig = CustomAttendancePointConfig(
+        enablePoints: enablePoints.value,
+        absentPoint: parsePt(absentPointCtrl, 10.0),
+        exemptIfAbsentFullDayInDaily: exemptIfAbsentFullDayInDaily.value,
+        absentFullDayCustomPoint: parsePt(absentFullDayCustomPointCtrl, 0.0),
+        latePoint: parsePt(latePointCtrl, 2.0),
+        earlyLeavePoint: parsePt(earlyLeavePointCtrl, 3.0),
+        permissionPoint: parsePt(permissionPointCtrl, 0.0),
+        sickPoint: parsePt(permissionPointCtrl, 0.0),
+        enableRewardPoints: enableRewardPoints.value,
+        onTimePresentRewardPoint: parsePt(onTimePresentRewardPointCtrl, 0.0),
+        enableStreakReward: enableStreakReward.value,
+        streakPeriodMode: streakPeriodMode.value,
+        streakTargetSessions: parseIntPt(streakTargetSessionsCtrl, 15),
+        streakRewardPoint: parsePt(streakRewardPointCtrl, 15.0),
+        freezeStreakOnMenstruationAndDispensation: freezeStreakOnMenstruationAndDispensation.value,
+      );
 
       final model = CustomAttendanceSessionModel(
         id: docRef.id,
@@ -561,44 +908,44 @@ class CustomAttendanceFormController extends GetxController {
         targetGroupIds: selectedParticipant.value == 'selected_groups' ? selectedClassIds.toList() : [],
         assignedOfficerIds: officerIds,
         assignedOfficerNames: officerNames,
-        allowOfficerStatusOverride: allowOfficerStatusOverride.value,
+        assignedOfficerLevels: officerLevels,
+        assignedOfficerRoles: officerRoles,
+        assignedOfficerClasses: officerClasses,
+        allowOfficerStatusOverride: officerIds.isEmpty ? true : hasAnyRecapOfficer,
         enableCustomPermission: enableCustomPermission.value,
-        enableMenstruationPermit: enableCustomPermission.value ? enableMenstruationPermit.value : false,
+        enableMenstruationPermit: enableMenstruationPermit.value,
         syncInstitutionPermission: syncInstitutionPermission.value,
         defaultMenstruationDays: parsedDefaultMenstruationDays,
+        pointConfig: compiledPointConfig,
         enableFacial: effectiveEnableFacial,
         facialEnabledClassIds: effectiveFacialClassIds,
-        isClosed: isClose.value,
-        createdAt: existingSession?.createdAt ?? Timestamp.now(),
-        updatedAt: Timestamp.now(),
         totalExpected: existingSession?.totalExpected ?? 0,
         presentCount: existingSession?.presentCount ?? 0,
-        checkInEarlyTolerance: int.tryParse(
-          checkInEarlyToleranceCtrl.text.trim(),
-        ),
-        checkInLateTolerance: int.tryParse(
-          checkInLateToleranceCtrl.text.trim(),
-        ),
-        checkOutEarlyTolerance: requireCheckOut.value ? int.tryParse(checkOutEarlyToleranceCtrl.text.trim()) : null,
-        checkOutLateTolerance: requireCheckOut.value ? int.tryParse(checkOutLateToleranceCtrl.text.trim()) : null,
+        isClosed: isClose.value,
+        checkInEarlyTolerance: checkInEarlyToleranceCtrl.text.isEmpty ? null : int.tryParse(checkInEarlyToleranceCtrl.text),
+        checkInLateTolerance: checkInLateToleranceCtrl.text.isEmpty ? null : int.tryParse(checkInLateToleranceCtrl.text),
+        checkOutEarlyTolerance: (!requireCheckOut.value || checkOutEarlyToleranceCtrl.text.isEmpty) ? null : int.tryParse(checkOutEarlyToleranceCtrl.text),
+        checkOutLateTolerance: (!requireCheckOut.value || checkOutLateToleranceCtrl.text.isEmpty) ? null : int.tryParse(checkOutLateToleranceCtrl.text),
+        createdAt: existingSession?.createdAt ?? Timestamp.now(),
+        updatedAt: Timestamp.now(),
       );
 
-      await docRef.set(
-        model.toFirestore(exceptNull: false),
-        SetOptions(merge: true),
-      );
+      await docRef.set(model.toFirestore(), SetOptions(merge: true));
 
       if (context.mounted) {
+        Navigator.pop(context, true);
         AppSnackbar.success(
           context,
-          AppHelper.translate("success_event_saved"),
+          existingSession != null ? AppHelper.translate("event_session_updated_success") : AppHelper.translate("new_event_session_created_success"),
         );
-        Navigator.of(context).pop(true);
       }
     } catch (e) {
-      debugPrint('Error saving custom attendance: $e');
+      debugPrint('Error saving session: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate("failed_to_save_data"));
+        AppSnackbar.error(
+          context,
+          "${AppHelper.translate("failed_to_save")}: $e",
+        );
       }
     } finally {
       isSaving.value = false;

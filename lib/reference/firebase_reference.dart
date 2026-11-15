@@ -382,6 +382,22 @@ class FirestoreReferences extends GetxController {
 
   CollectionReference get institutionAttendanceRecapRef => _getSubcollectionRef('institution_attendance_recaps');
 
+  /// Koleksi Buku Besar Poin Siswa General (Kehadiran Harian/Kegiatan, Prestasi/Reward +, & Sanksi/Pelanggaran -)
+  /// Path: `school/{schoolId}/student_points`
+  CollectionReference get studentPointsRef => _getSubcollectionRef('student_points');
+
+  /// Alias kompatibilitas
+  CollectionReference get studentAttendancePointsRef => studentPointsRef;
+
+  /// Koleksi Profil & Riwayat Siklus Menstruasi Siswi untuk Deteksi Keabsahan Izin Haid
+  /// Path: `school/{schoolId}/student_menstruation_cycles`
+  CollectionReference get studentMenstruationCyclesRef => _getSubcollectionRef('student_menstruation_cycles');
+
+  /// Referensi dokumen siklus menstruasi per siswi (`studentId`)
+  DocumentReference studentMenstruationCycleDocRef(String studentId) {
+    return studentMenstruationCyclesRef.doc(studentId.trim());
+  }
+
   // Dynamic reference untuk record absensi pada suatu event/custom attendance
   CollectionReference customAttendanceRecordsRef({required String sessionId}) {
     return _getSubcollectionRef('custom_attendances/$sessionId/records');

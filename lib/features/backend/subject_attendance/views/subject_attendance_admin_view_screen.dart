@@ -194,8 +194,9 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
 
     for (final student in controller.listStudent) {
       final raw = attendance.attendanceData?[student.id];
-      final String st = raw is Map ? (raw['status'] ?? '').toString().toLowerCase() : (raw is String ? raw.toLowerCase() : '');
-      final String nt = raw is Map ? (raw['note'] ?? raw['notes'] ?? '').toString() : '';
+      final parsed = SubjectAttendanceModel.parseStudentEntry(raw);
+      final String st = parsed.status;
+      final String nt = parsed.note;
 
       if (st == 'present') {
         presentCount++;
@@ -340,7 +341,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                           width: 26,
                           height: 26,
                           borderRadius: 13,
-                          imageUrl: entry.student.image,
+                          imageUrl: (entry.student.image != null && entry.student.image!.trim().isNotEmpty) ? entry.student.image : null,
                           initial: AppHelper.getInitials(entry.student.name),
                           bgColor: AppHelper.getBgImageColor(entry.student.id),
                           initialFontSize: 9,
@@ -462,8 +463,9 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
 
   void viewAttDetails({required SubjectAttendanceModel attendance, required UserModel student}) {
     final raw = attendance.attendanceData?[student.id];
-    final String status = raw is Map ? (raw['status'] ?? '').toString() : (raw is String ? raw : '');
-    final String note = raw is Map ? (raw['note'] ?? raw['notes'] ?? '-').toString() : '-';
+    final parsed = raw == null ? (status: '', note: '-') : SubjectAttendanceModel.parseStudentEntry(raw);
+    final String status = parsed.status;
+    final String note = parsed.note.isEmpty ? '-' : parsed.note;
 
     AppModal.show(
       context: context,
@@ -519,7 +521,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                 ],
               ),
               const SizedBox(height: 12),
-              _detailRow(Remix.message_3_line, note.isEmpty ? '-' : note),
+              _detailRow(Remix.message_3_line, note),
             ],
           ),
         );
@@ -950,6 +952,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
 
     final double chartSize = isDesktop ? 96 : 68;
     final double centerRad = isDesktop ? 30 : 21;
+    final int touchedIdx = controller.touchedPieIndex.value;
 
     return Container(
       padding: EdgeInsets.all(isDesktop ? 14 : 10),
@@ -971,10 +974,15 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                     pieTouchData: PieTouchData(
                       touchCallback: (event, response) {
                         if (!event.isInterestedForInteractions || response == null || response.touchedSection == null) {
-                          controller.touchedPieIndex.value = -1;
+                          if (controller.touchedPieIndex.value != -1) {
+                            controller.touchedPieIndex.value = -1;
+                          }
                           return;
                         }
-                        controller.touchedPieIndex.value = response.touchedSection!.touchedSectionIndex;
+                        final nextIdx = response.touchedSection!.touchedSectionIndex;
+                        if (controller.touchedPieIndex.value != nextIdx) {
+                          controller.touchedPieIndex.value = nextIdx;
+                        }
                       },
                     ),
                     borderData: FlBorderData(show: false),
@@ -990,7 +998,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                             ),
                           ]
                         : List.generate(items.length, (i) {
-                            final isTouched = controller.touchedPieIndex.value == i;
+                            final isTouched = touchedIdx == i;
                             return PieChartSectionData(
                               value: items[i].count.toDouble(),
                               color: items[i].color,
@@ -1221,7 +1229,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
   }
 
   // ===========================================================================
-  // INTERACTIVE SUBJECT SELECTOR + STUDENT FILTER / SEARCH BAR
+  // INTERACTIVE SUBJECT SELECTOR + DATE RANGE BAR (Tanpa List Badge Subject)
   // ===========================================================================
   Widget _buildTopSubjectAndFilterBar(BuildContext context, {required bool isDesktop}) {
     return Obx(() {
@@ -1229,103 +1237,44 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
       final range = controller.selectedDateRange.value;
       final dateText = range == null ? AppHelper.translate('all_dates') : "${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.start), format: 'd MMM')} - ${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.end), format: 'd MMM')}";
 
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (controller.subjects.isNotEmpty) ...[
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                children: controller.subjects.map((subj) {
-                  final bool isSelected = selectedSubj?.id == subj.id;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 7),
-                    child: InkWell(
-                      onTap: () {
-                        if (!isSelected) {
-                          controller.selectedSubject.value = subj;
-                          controller.getAttendance();
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(10),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
-                        decoration: BoxDecoration(
-                          color: isSelected ? _primarySoft : (_isDark ? Colors.white.withOpacity(0.05) : _bgScaffold),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: isSelected ? _primarySoft : _borderColor,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Remix.book_open_line,
-                              size: 13,
-                              color: isSelected ? Colors.white : _textSecondary,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              subj.name ?? 'Mapel',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                                color: isSelected ? Colors.white : _textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          children: [
+            _buildPillFilter(
+              icon: Remix.list_settings_line,
+              text: selectedSubj?.name ?? AppHelper.translate('select_subject'),
+              isPrimary: false,
+              onTap: _openSubjectPicker,
+            ),
+            const SizedBox(width: 8),
+            _buildPillFilter(
+              icon: Remix.calendar_event_line,
+              text: dateText,
+              isPrimary: range != null,
+              onTap: () => _pickDateRange(context),
+            ),
+            if (isDesktop) ...[
+              const SizedBox(width: 8),
+              _buildPillFilter(
+                icon: Remix.add_line,
+                text: 'Tambah Sesi Absensi',
+                isPrimary: true,
+                onTap: () {
+                  if (controller.selectedSubject.value == null) {
+                    AppSnackbar.error(
+                      context,
+                      AppHelper.translate('please_select_subject_first'),
+                    );
+                    return;
+                  }
+                  controller.getToAdd(context);
+                },
               ),
-            ),
-            const SizedBox(height: 8),
+            ],
           ],
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              children: [
-                _buildPillFilter(
-                  icon: Remix.list_settings_line,
-                  text: selectedSubj?.name ?? AppHelper.translate('select_subject'),
-                  isPrimary: false,
-                  onTap: _openSubjectPicker,
-                ),
-                const SizedBox(width: 8),
-                _buildPillFilter(
-                  icon: Remix.calendar_event_line,
-                  text: dateText,
-                  isPrimary: range != null,
-                  onTap: () => _pickDateRange(context),
-                ),
-                if (isDesktop) ...[
-                  const SizedBox(width: 8),
-                  _buildPillFilter(
-                    icon: Remix.add_line,
-                    text: 'Tambah Sesi Absensi',
-                    isPrimary: true,
-                    onTap: () {
-                      if (controller.selectedSubject.value == null) {
-                        AppSnackbar.error(
-                          context,
-                          AppHelper.translate('please_select_subject_first'),
-                        );
-                        return;
-                      }
-                      controller.getToAdd(context);
-                    },
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
+        ),
       );
     });
   }
@@ -1544,24 +1493,9 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     );
   }
 
+  /// Menggunakan cache O(1) yang sudah dihitung di controller (bukan mengulang loop O(M) setiap kali build)
   List<double> _getTrendData(String studentId) {
-    if (controller.listData.isEmpty) return [0.0];
-
-    final List<double> points = [];
-    int totalSessions = 0;
-    int presentCount = 0;
-
-    for (int i = controller.listData.length - 1; i >= 0; i--) {
-      totalSessions++;
-      final raw = controller.listData[i].attendanceData?[studentId];
-      final String status = raw is Map ? (raw['status'] ?? '').toString().toLowerCase() : (raw is String ? raw.toLowerCase() : '');
-      if (status == 'present') {
-        presentCount++;
-      }
-      points.add(presentCount / totalSessions);
-    }
-
-    return points;
+    return controller.getStudentTrendData(studentId);
   }
 
   Widget _buildTrendSparkline(String studentId, {double width = 80, double height = 24}) {
@@ -1858,7 +1792,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
         int colIndex = 2;
         for (var att in controller.listData) {
           final raw = att.attendanceData?[student.id];
-          final String rawStatus = raw is Map ? (raw['status'] ?? '').toString() : (raw is String ? raw : '');
+          final String rawStatus = raw == null ? '' : SubjectAttendanceModel.parseStudentEntry(raw).status;
           String shortStatus = '-';
           switch (rawStatus.toLowerCase()) {
             case 'present':
@@ -1983,7 +1917,6 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
   // ===========================================================================
   Widget _buildModernDataGrid(BoxConstraints constraints) {
     return Obx(() {
-      // Explicitly subscribe to all filter/search/sort Rx variables inside Obx
       final _ = controller.studentSearchQuery.value;
       final __ = controller.studentFilterMode.value;
       final ___ = controller.studentSortMode.value;
@@ -2130,7 +2063,9 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                       separatorBuilder: (_, __) => Divider(height: 1, color: _borderColor),
                       itemBuilder: (context, index) {
                         final student = students[index];
+                        final sid = student.id ?? '';
                         return Container(
+                          key: ValueKey('admin_desktop_row_$sid'),
                           padding: const EdgeInsets.symmetric(vertical: 9),
                           child: Row(
                             children: [
@@ -2161,27 +2096,27 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              _buildProgressCell(student.id ?? ''),
+                              _buildProgressCell(sid),
                               _buildStatCell(
-                                controller.getTotalAttendance(status: 'present', studentId: student.id ?? ''),
+                                controller.getTotalAttendance(status: 'present', studentId: sid),
                                 _colorPresent,
                               ),
                               _buildStatCell(
-                                controller.getTotalAttendance(status: 'absent', studentId: student.id ?? ''),
+                                controller.getTotalAttendance(status: 'absent', studentId: sid),
                                 _colorAbsent,
                               ),
                               _buildStatCell(
-                                controller.getTotalAttendance(status: 'permission', studentId: student.id ?? ''),
+                                controller.getTotalAttendance(status: 'permission', studentId: sid),
                                 _colorPerm,
                               ),
                               _buildStatCell(
-                                controller.getTotalAttendance(status: 'sick', studentId: student.id ?? ''),
+                                controller.getTotalAttendance(status: 'sick', studentId: sid),
                                 _colorSick,
                               ),
-                              _buildTrendSparkline(student.id ?? ''),
+                              _buildTrendSparkline(sid),
                               ...controller.listData.map<Widget>((attendance) {
-                                final raw = attendance.attendanceData?[student.id];
-                                final String status = raw is Map ? (raw['status'] ?? '').toString() : (raw is String ? raw : '');
+                                final raw = attendance.attendanceData?[sid];
+                                final String status = raw == null ? '' : SubjectAttendanceModel.parseStudentEntry(raw).status;
                                 return SizedBox(
                                   width: 70,
                                   child: Center(
@@ -2262,7 +2197,6 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
   // ===========================================================================
   Widget _buildMobileStudentList() {
     return Obx(() {
-      // Explicitly subscribe to all filter/search/sort Rx variables inside Obx
       final _ = controller.studentSearchQuery.value;
       final __ = controller.studentFilterMode.value;
       final ___ = controller.studentSortMode.value;
@@ -2296,6 +2230,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
           final iCount = controller.getTotalAttendance(status: 'permission', studentId: sid);
 
           return Container(
+            key: ValueKey('admin_mobile_row_$sid'),
             decoration: BoxDecoration(
               color: _cardBg,
               borderRadius: BorderRadius.circular(14),
@@ -2371,8 +2306,8 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Row(
                       children: controller.listData.map((attendance) {
-                        final raw = attendance.attendanceData?[student.id];
-                        final String status = raw is Map ? (raw['status'] ?? '').toString() : (raw is String ? raw : '');
+                        final raw = attendance.attendanceData?[sid];
+                        final String status = raw == null ? '' : SubjectAttendanceModel.parseStudentEntry(raw).status;
                         return Padding(
                           padding: const EdgeInsets.only(right: 10),
                           child: InkWell(
@@ -2504,82 +2439,91 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final scaffoldBg = _isDark ? Theme.of(context).scaffoldBackgroundColor : _bgScaffold;
 
-    return Obx(
-      () => Scaffold(
-        backgroundColor: scaffoldBg,
-        floatingActionButton: !isDesktop
-            ? SlideTransition(
-                position: _fabAnimation,
-                child: FloatingActionButton.extended(
-                  onPressed: () {
-                    if (controller.selectedSubject.value == null) {
-                      AppSnackbar.error(context, AppHelper.translate('please_select_subject_first'));
-                      return;
-                    }
-                    controller.getToAdd(context);
-                  },
-                  backgroundColor: _primarySoft,
-                  elevation: 3,
-                  icon: const Icon(Remix.add_line, color: Colors.white, size: 20),
-                  label: const Text(
-                    'Sesi Baru',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12.5),
-                  ),
+    return Scaffold(
+      backgroundColor: scaffoldBg,
+      floatingActionButton: !isDesktop
+          ? SlideTransition(
+              position: _fabAnimation,
+              child: FloatingActionButton.extended(
+                onPressed: () {
+                  if (controller.selectedSubject.value == null) {
+                    AppSnackbar.error(context, AppHelper.translate('please_select_subject_first'));
+                    return;
+                  }
+                  controller.getToAdd(context);
+                },
+                backgroundColor: _primarySoft,
+                elevation: 3,
+                icon: const Icon(Remix.add_line, color: Colors.white, size: 20),
+                label: const Text(
+                  'Sesi Baru',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12.5),
                 ),
-              )
-            : null,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          iconTheme: IconThemeData(color: _isDark ? Colors.white70 : Colors.black87),
-          centerTitle: true,
-          leading: IconButton(
-            onPressed: () => AppRoutes.goBack(context: context),
-            icon: const Icon(Remix.arrow_left_s_line, size: 22),
-          ),
-          title: Text(
-            '${AppHelper.translate('attendance_record')} • ${widget.classroom.name ?? ""}',
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: _textPrimary,
-            ),
-          ),
-          actions: [
-            if (controller.listData.isNotEmpty)
-              IconButton(
-                onPressed: exportToExcel,
-                icon: isExporting ? const SizedBox(width: 16, height: 16, child: LoadingAnimationWidget()) : const Icon(Remix.file_excel_2_line, size: 18),
-                tooltip: AppHelper.translate('export_excel'),
-                splashRadius: 20,
               ),
-          ],
+            )
+          : null,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: _isDark ? Colors.white70 : Colors.black87),
+        centerTitle: true,
+        leading: IconButton(
+          onPressed: () => AppRoutes.goBack(context: context),
+          icon: const Icon(Remix.arrow_left_s_line, size: 22),
         ),
-        body: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1050),
-            child: Container(
-              margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
-              decoration: BoxDecoration(
-                color: _cardBg,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                boxShadow: [
-                  if (isDesktop && !_isDark) BoxShadow(color: _accentGlow, blurRadius: 36, spreadRadius: -5, offset: const Offset(0, 10)),
-                ],
-                border: Border.all(
-                  color: _isDark ? Colors.white.withOpacity(0.05) : _borderColor,
-                  width: 1,
-                ),
+        title: Text(
+          '${AppHelper.translate('attendance_record')} • ${widget.classroom.name ?? ""}',
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: _textPrimary,
+          ),
+        ),
+        actions: [
+          Obx(() {
+            if (controller.selectedSubject.value == null) return const SizedBox.shrink();
+            return IconButton(
+              onPressed: () => controller.getAttendance(forceRefresh: true),
+              icon: const Icon(Remix.refresh_line, size: 18),
+              tooltip: 'Muat Ulang Data',
+              splashRadius: 20,
+            );
+          }),
+          Obx(() {
+            if (controller.listData.isEmpty) return const SizedBox.shrink();
+            return IconButton(
+              onPressed: exportToExcel,
+              icon: isExporting ? const SizedBox(width: 16, height: 16, child: LoadingAnimationWidget()) : const Icon(Remix.file_excel_2_line, size: 18),
+              tooltip: AppHelper.translate('export_excel'),
+              splashRadius: 20,
+            );
+          }),
+        ],
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1050),
+          child: Container(
+            margin: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 0),
+            decoration: BoxDecoration(
+              color: _cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [
+                if (isDesktop && !_isDark) BoxShadow(color: _accentGlow, blurRadius: 36, spreadRadius: -5, offset: const Offset(0, 10)),
+              ],
+              border: Border.all(
+                color: _isDark ? Colors.white.withOpacity(0.05) : _borderColor,
+                width: 1,
               ),
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                child: ResponsiveBuilder(
-                  mobileBuilder: (context, constraints) => _buildMobileTabletLayout(context, isTablet: false),
-                  tabletBuilder: (context, constraints) => _buildMobileTabletLayout(context, isTablet: true),
-                  desktopBuilder: (context, constraints) => _buildDesktopLayout(context, constraints),
-                ),
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: ResponsiveBuilder(
+                mobileBuilder: (context, constraints) => _buildMobileTabletLayout(context, isTablet: false),
+                tabletBuilder: (context, constraints) => _buildMobileTabletLayout(context, isTablet: true),
+                desktopBuilder: (context, constraints) => _buildDesktopLayout(context, constraints),
               ),
             ),
           ),
@@ -2638,5 +2582,7 @@ class _TrendLinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _TrendLinePainter oldDelegate) {
+    return oldDelegate.color != color || !listEquals(oldDelegate.dataPoints, dataPoints);
+  }
 }

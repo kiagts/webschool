@@ -17,6 +17,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/custom_attendance_report_controller.dart';
 import 'custom_attendance_list_screen.dart';
+import 'attendance_records_screen.dart';
 import 'custom_attendance_recap_screen.dart';
 
 class CustomAttendanceReportScreen extends StatefulWidget {
@@ -282,46 +283,47 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                           ),
                         ),
                       ),
-                      InkWell(
-                        onTap: () async {
-                          Navigator.pop(ctx);
-                          await AppRoutes.pushGlobalScreen(
-                            child: const CustomAttendanceListScreen(),
-                          );
-                          await controller.fetchAllSessions();
-                          await controller.fetchReportData();
-                        },
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _primarySoft.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Remix.settings_4_line,
-                                size: 14,
-                                color: _primarySoft,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                AppHelper.translate("manage_events"),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
+                      if (controller.canManageActivities.value)
+                        InkWell(
+                          onTap: () async {
+                            Navigator.pop(ctx);
+                            await AppRoutes.pushGlobalScreen(
+                              child: const CustomAttendanceListScreen(),
+                            );
+                            await controller.fetchAllSessions();
+                            await controller.fetchReportData();
+                          },
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _primarySoft.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Remix.settings_4_line,
+                                  size: 14,
                                   color: _primarySoft,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 5),
+                                Text(
+                                  AppHelper.translate("manage_events"),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: _primarySoft,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
                       const SizedBox(width: 8),
                       InkWell(
                         onTap: () => Navigator.pop(ctx),
@@ -457,7 +459,7 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    "Semua Kegiatan (${sessions.length} Sesi)",
+                                    "${AppHelper.translate('all_activities')} (${sessions.length} ${AppHelper.translate('session')})",
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w600,
@@ -684,7 +686,9 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                   duration: const Duration(milliseconds: 250),
                   curve: Curves.easeOutCubic,
                   child: Padding(
-                    padding: const EdgeInsets.only(bottom: 16.0),
+                    padding: EdgeInsets.only(
+                      bottom: (isMobile && widget.session == null) ? 80.0 : 16.0,
+                    ),
                     child: Obx(() {
                       final busy = controller.isExporting.value || controller.isExportingPdf.value;
                       return FloatingActionButton.extended(
@@ -836,7 +840,7 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                                           color: _textPrimary,
                                         ),
                                         decoration: InputDecoration(
-                                          hintText: "Cari nama siswa atau kelas...",
+                                          hintText: AppHelper.translate('search_student_or_class_hint'),
                                           hintStyle: TextStyle(
                                             fontSize: 11,
                                             color: _textSecondary,
@@ -900,18 +904,24 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           _buildSmartViewPill(
-                                            label: "Ringkas",
+                                            icon: Remix.list_check_2,
+                                            label: AppHelper.translate('smart_view_compact'),
                                             active: mode == 'compact',
+                                            isMobile: isMobile,
                                             onTap: () => controller.smartViewMode.value = 'compact',
                                           ),
                                           _buildSmartViewPill(
-                                            label: "Per Kelas",
+                                            icon: Remix.folder_3_line,
+                                            label: AppHelper.translate('smart_view_by_class'),
                                             active: mode == 'by_class',
+                                            isMobile: isMobile,
                                             onTap: () => controller.smartViewMode.value = 'by_class',
                                           ),
                                           _buildSmartViewPill(
-                                            label: "Rajin & Bolos",
+                                            icon: Remix.medal_line,
+                                            label: AppHelper.translate('diligent_and_truant_tab'),
                                             active: mode == 'insights',
+                                            isMobile: isMobile,
                                             onTap: () => controller.smartViewMode.value = 'insights',
                                           ),
                                         ],
@@ -1023,29 +1033,53 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
   }
 
   Widget _buildSmartViewPill({
+    required IconData icon,
     required String label,
     required bool active,
+    required bool isMobile,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
+    final pill = GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: EdgeInsets.symmetric(
+          horizontal: isMobile ? 9 : 9,
+          vertical: 4.5,
+        ),
         decoration: BoxDecoration(
-          color: active ? _cardBg : Colors.transparent,
+          color: active ? _primarySoft : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         alignment: Alignment.center,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            color: active ? _textPrimary : _textSecondary,
-          ),
-        ),
+        child: isMobile
+            ? Icon(
+                icon,
+                size: 14.5,
+                color: active ? Colors.white : _textSecondary,
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 13.5,
+                    color: active ? Colors.white : _textSecondary,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                      color: active ? Colors.white : _textSecondary,
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
+    return isMobile ? Tooltip(message: label, child: pill) : pill;
   }
 
   // ===========================================================================
@@ -1070,7 +1104,7 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
               ),
               const SizedBox(height: 2),
               Obx(() {
-                final sessionName = controller.activeSession.value?.title ?? 'Semua Kegiatan';
+                final sessionName = controller.activeSession.value?.title ?? AppHelper.translate('all_activities');
                 return Text(
                   "$sessionName • ${_formatDateRange(controller.selectedDateRange.value)}",
                   maxLines: 1,
@@ -1114,45 +1148,103 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
             ),
           ),
         ),
-        const SizedBox(width: 6),
-        InkWell(
-          onTap: () async {
-            await AppRoutes.pushGlobalScreen(
-              child: CustomAttendanceRecapScreen(
-                initialSession: controller.activeSession.value,
-                initialDate: controller.selectedDateRange.value?.start,
-              ),
-            );
-            await controller.fetchReportData();
-          },
-          borderRadius: BorderRadius.circular(9),
-          child: Container(
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: _primarySoft.withOpacity(0.10),
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: _primarySoft.withOpacity(0.30)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Remix.file_list_3_line, size: 14, color: _primarySoft),
-                if (!isMobile) ...[
-                  const SizedBox(width: 5),
-                  Text(
-                    AppHelper.translate('custom_attendance_recap'),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: _primarySoft,
-                    ),
+        Obx(() {
+          if (!controller.canAccessAttendanceRecords.value) {
+            return const SizedBox.shrink();
+          }
+          return Padding(
+            padding: const EdgeInsets.only(left: 6),
+            child: InkWell(
+              onTap: () async {
+                await AppRoutes.pushGlobalScreen(
+                  child: AttendanceRecordsScreen(
+                    isEventMode: true,
+                    initialSession: controller.activeSession.value,
+                    initialDate: controller.selectedDateRange.value?.start,
                   ),
-                ],
-              ],
+                );
+                await controller.fetchReportData();
+              },
+              borderRadius: BorderRadius.circular(9),
+              child: Container(
+                height: 34,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: _primarySoft,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Remix.qr_scan_2_line,
+                      size: 14,
+                      color: Colors.white,
+                    ),
+                    if (!isMobile) ...[
+                      const SizedBox(width: 5),
+                      Text(
+                        AppHelper.translate('attendance_records'),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        }),
+        Obx(() {
+          // Tombol Rekap HANYA muncul untuk Admin, Principal, atau Guru/Staff yang ditugaskan & memiliki izin rekap
+          if (!controller.canAccessRecap.value) {
+            return const SizedBox.shrink();
+          }
+          return Padding(
+            padding: const EdgeInsets.only(left: 6),
+            child: InkWell(
+              onTap: () async {
+                await AppRoutes.pushGlobalScreen(
+                  child: CustomAttendanceRecapScreen(
+                    initialSession: controller.activeSession.value,
+                    initialDate: controller.selectedDateRange.value?.start,
+                  ),
+                );
+                await controller.fetchReportData();
+              },
+              borderRadius: BorderRadius.circular(9),
+              child: Container(
+                height: 34,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: _scaffoldBg,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: _borderColor),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Remix.file_list_3_line, size: 14, color: _primarySoft),
+                    if (!isMobile) ...[
+                      const SizedBox(width: 5),
+                      Text(
+                        AppHelper.translate('custom_attendance_recap'),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: _textPrimary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
         const SizedBox(width: 6),
         InkWell(
           onTap: _showSessionsBottomSheet,
@@ -1172,7 +1264,7 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                 if (!isMobile) ...[
                   const SizedBox(width: 5),
                   Text(
-                    "Kegiatan",
+                    AppHelper.translate("activity"),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
@@ -1185,41 +1277,49 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
           ),
         ),
         if (!isMobile) ...[
-          const SizedBox(width: 6),
-          InkWell(
-            onTap: () async {
-              await AppRoutes.pushGlobalScreen(
-                child: const CustomAttendanceListScreen(),
-              );
-              await controller.fetchAllSessions();
-              await controller.fetchReportData();
-            },
-            borderRadius: BorderRadius.circular(9),
-            child: Container(
-              height: 34,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: BoxDecoration(
-                color: _scaffoldBg,
+          Obx(() {
+            // Tombol Manage Activities (Kelola Kegiatan) HANYA untuk Admin atau Principal
+            if (!controller.canManageActivities.value) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: InkWell(
+                onTap: () async {
+                  await AppRoutes.pushGlobalScreen(
+                    child: const CustomAttendanceListScreen(),
+                  );
+                  await controller.fetchAllSessions();
+                  await controller.fetchReportData();
+                },
                 borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: _borderColor),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Remix.settings_4_line, size: 14, color: _textPrimary),
-                  const SizedBox(width: 5),
-                  Text(
-                    AppHelper.translate("manage_events"),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: _textPrimary,
-                    ),
+                child: Container(
+                  height: 34,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: _scaffoldBg,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: _borderColor),
                   ),
-                ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Remix.settings_4_line, size: 14, color: _textPrimary),
+                      const SizedBox(width: 5),
+                      Text(
+                        AppHelper.translate("manage_events"),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: _textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+          }),
           const SizedBox(width: 6),
           Obx(() {
             final isBusy = controller.isExporting.value || controller.isExportingPdf.value;
@@ -1320,7 +1420,7 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                     child: Row(
                       children: [
                         _buildSessionTogglePill(
-                          label: "Semua Kegiatan",
+                          label: AppHelper.translate("all_activities"),
                           active: currentSession == null,
                           onTap: () => controller.selectSession(null),
                         ),
@@ -1344,7 +1444,7 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                   InkWell(
                     onTap: () => controller.toggleFilter('all'),
                     child: Text(
-                      "Reset",
+                      AppHelper.translate("reset_filter"),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
@@ -1391,7 +1491,7 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            "Hadir",
+                            AppHelper.translate("present"),
                             style: TextStyle(
                               fontSize: 8.5,
                               color: _textSecondary,
@@ -1409,7 +1509,7 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              currentSession?.title ?? "Ringkasan Kehadiran Kegiatan",
+                              currentSession?.title ?? AppHelper.translate("activity_attendance_summary_title"),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -1420,7 +1520,7 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              "Pilih kegiatan atau rentang tanggal untuk melihat grafik kehadiran.",
+                              AppHelper.translate("select_activity_or_date_for_chart_hint"),
                               style: TextStyle(
                                 fontSize: 10.5,
                                 color: _textSecondary,
@@ -1436,30 +1536,60 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                               children: [
                                 Flexible(
                                   child: Text(
-                                    currentSession != null ? "${currentSession.title} (${trendBars.length} Sesi)" : "Tren Kehadiran Kegiatan (${trendBars.length} Sesi)",
+                                    currentSession != null ? "${currentSession.title} (${trendBars.length} ${AppHelper.translate('session')})" : "${AppHelper.translate('activity_attendance_trend')} (${trendBars.length} ${AppHelper.translate('session')})",
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 10.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: _textSecondary,
+                                      fontWeight: FontWeight.w600,
+                                      color: _textPrimary,
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                Text(
-                                  "${controller.filteredStudentDetails.length} Siswa",
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: _primarySoft,
-                                  ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: _successSoft,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 3.5),
+                                    Text(
+                                      AppHelper.translate('present'),
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        color: _textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: _infoSoft,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 3.5),
+                                    Text(
+                                      AppHelper.translate('permit_or_sick_col'),
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        color: _textSecondary,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
                             SizedBox(
-                              height: 46,
+                              height: isMobile ? 74 : 84,
                               width: double.infinity,
                               child: CustomPaint(
                                 painter: _EventSessionTrendBarPainter(
@@ -1488,42 +1618,56 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
               child: Row(
                 children: [
                   _buildFilterStatPill(
-                    "Hadir",
+                    AppHelper.translate("present"),
                     controller.totalPresent.value,
                     _successSoft,
                     'present',
                   ),
                   const SizedBox(width: 6),
                   _buildFilterStatPill(
-                    "Telat",
+                    AppHelper.translate("late_short"),
                     controller.totalLate.value,
                     _warningSoft,
                     'late',
                   ),
                   const SizedBox(width: 6),
                   _buildFilterStatPill(
-                    "Pulang Cepat",
+                    AppHelper.translate("early_leave"),
                     controller.totalEarly.value,
                     _infoSoft,
                     'early',
                   ),
                   const SizedBox(width: 6),
                   _buildFilterStatPill(
-                    "Izin",
+                    AppHelper.translate("permission"),
                     controller.totalPermission.value,
                     _primarySoft,
                     'permission',
                   ),
                   const SizedBox(width: 6),
                   _buildFilterStatPill(
-                    "Sakit",
+                    AppHelper.translate("sick"),
                     controller.totalSick.value,
                     Colors.amber,
                     'sick',
                   ),
                   const SizedBox(width: 6),
                   _buildFilterStatPill(
-                    "Belum Hadir",
+                    AppHelper.translate("filter_skipping_activity"),
+                    controller.totalSkippingActivity.value,
+                    _lateEarlySoft,
+                    'skipping_activity',
+                  ),
+                  const SizedBox(width: 6),
+                  _buildFilterStatPill(
+                    AppHelper.translate("filter_absent_from_school"),
+                    controller.totalAbsentFromSchool.value,
+                    const Color(0xFF9333EA),
+                    'absent_from_school',
+                  ),
+                  const SizedBox(width: 6),
+                  _buildFilterStatPill(
+                    AppHelper.translate("absent"),
                     controller.totalAbsent.value,
                     _dangerSoft,
                     'absent',
@@ -1706,8 +1850,8 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
         children: [
           Expanded(
             child: _buildInsightSectionCard(
-              title: "Siswa Paling Rajin / Teladan",
-              subtitle: "0 Alpa Kegiatan & Kehadiran >= 85% (${diligent.length} Siswa)",
+              title: AppHelper.translate("diligent_exemplary_students_title"),
+              subtitle: "${AppHelper.translate("zero_activity_absent_and_85_subtitle")} (${diligent.length} ${AppHelper.translate("students")})",
               accentColor: _successSoft,
               icon: Remix.medal_line,
               entries: diligent,
@@ -1717,8 +1861,8 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
           const SizedBox(width: 14),
           Expanded(
             child: _buildInsightSectionCard(
-              title: "Siswa Sering Absen / Rawan",
-              subtitle: "Belum Hadir / Alpa atau Sering Telat (${truant.length} Siswa)",
+              title: AppHelper.translate("truant_at_risk_students_title"),
+              subtitle: "${AppHelper.translate("has_activity_absent_or_late_subtitle")} (${truant.length} ${AppHelper.translate("students")})",
               accentColor: _dangerSoft,
               icon: Remix.error_warning_line,
               entries: truant,
@@ -1732,8 +1876,8 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
     return Column(
       children: [
         _buildInsightSectionCard(
-          title: "Siswa Paling Rajin / Teladan",
-          subtitle: "0 Alpa Kegiatan & Kehadiran >= 85% (${diligent.length} Siswa)",
+          title: AppHelper.translate("diligent_exemplary_students_title"),
+          subtitle: "${AppHelper.translate("zero_activity_absent_and_85_subtitle")} (${diligent.length} ${AppHelper.translate("students")})",
           accentColor: _successSoft,
           icon: Remix.medal_line,
           entries: diligent,
@@ -1741,8 +1885,8 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
         ),
         const SizedBox(height: 14),
         _buildInsightSectionCard(
-          title: "Siswa Sering Absen / Rawan",
-          subtitle: "Belum Hadir / Alpa atau Sering Telat (${truant.length} Siswa)",
+          title: AppHelper.translate("truant_at_risk_students_title"),
+          subtitle: "${AppHelper.translate("has_activity_absent_or_late_subtitle")} (${truant.length} ${AppHelper.translate("students")})",
           accentColor: _dangerSoft,
           icon: Remix.error_warning_line,
           entries: truant,
@@ -1811,7 +1955,7 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Center(
                 child: Text(
-                  isTruantCard ? "Tidak ada siswa terindikasi bolos/absen pada kegiatan ini." : "Belum ada siswa kategori teladan pada kegiatan ini.",
+                  isTruantCard ? AppHelper.translate("no_truant_students_in_activity") : AppHelper.translate("no_exemplary_students_in_period"),
                   style: TextStyle(fontSize: 11, color: _textSecondary),
                 ),
               ),
@@ -1820,7 +1964,9 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
             ...List.generate(displayList.length, (idx) {
               final st = displayList[idx].key;
               final s = displayList[idx].value;
-              final String tagText = isTruantCard ? (s.absent >= 3 ? "Panggilan BK" : (s.absent >= 1 ? "Wali Kelas" : "Pantauan")) : ((s.totalLateCombined == 0 && s.percent == 100) ? "Teladan 100%" : "Sangat Rajin");
+              final String tagText = isTruantCard
+                  ? (s.absent >= 3 ? AppHelper.translate("bk_call_tag") : (s.absent >= 1 ? AppHelper.translate("homeroom_teacher_tag") : AppHelper.translate("monitoring_tag")))
+                  : ((s.totalLateCombined == 0 && s.percent == 100) ? AppHelper.translate("exemplary_100_tag") : AppHelper.translate("predicate_very_diligent"));
 
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1867,7 +2013,9 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            isTruantCard ? "Alpa Kegiatan: ${s.absent}x • Telat: ${s.totalLateCombined}x • Hadir: ${s.percent.toStringAsFixed(0)}%" : "Hadir Tepat: ${s.present}x • Total Sesi: ${s.totalSessions}x • Skor: ${s.diligenceScore.toStringAsFixed(0)}",
+                            isTruantCard
+                                ? "${AppHelper.translate("absent")}: ${s.absent}x (${AppHelper.translate("filter_skipping_activity")}: ${s.skippingActivity}x) • ${AppHelper.translate("late_short")}: ${s.totalLateCombined}x"
+                                : "${AppHelper.translate("on_time_present")}: ${s.present}x • ${AppHelper.translate("session")}: ${s.totalSessions}x • ${AppHelper.translate("score_label")}: ${s.diligenceScore.toStringAsFixed(0)}",
                             style: TextStyle(
                               fontSize: 9.5,
                               color: isTruantCard ? _dangerSoft.withOpacity(0.85) : _textSecondary,
@@ -1958,12 +2106,12 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          "${summary.studentCount} Siswa",
+                          "${summary.studentCount} ${AppHelper.translate("students")}",
                           style: TextStyle(fontSize: 11, color: _textSecondary),
                         ),
                         const Spacer(),
                         Text(
-                          "Rata-rata ${avgRate.toStringAsFixed(1)}%",
+                          "${AppHelper.translate("average_short")} ${avgRate.toStringAsFixed(1)}%",
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -2115,7 +2263,7 @@ class _EventStudentCompactCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                           Text(
-                            "Kelas ${student.className ?? '-'} • Kehadiran Kegiatan ${stats.percent.toStringAsFixed(0)}%",
+                            "${AppHelper.translate("class_label")} ${student.className ?? '-'} • ${AppHelper.translate("activity_attendance_rate_short")} ${stats.percent.toStringAsFixed(0)}%",
                             style: TextStyle(
                               fontSize: 11,
                               color: textSecondary,
@@ -2189,26 +2337,33 @@ class _EventStudentCompactCard extends StatelessWidget {
     Color textSecondary,
   ) {
     Color statusColor = const Color(0xFFF43F5E);
-    String statusText = "Belum Hadir";
+    String statusText = AppHelper.translate("absent");
+    if (detail.finalStatus == 'skipping_activity') {
+      statusColor = const Color(0xFFF97316);
+      statusText = AppHelper.translate("filter_skipping_activity");
+    } else if (detail.finalStatus == 'absent_from_school') {
+      statusColor = const Color(0xFF9333EA);
+      statusText = AppHelper.translate("filter_absent_from_school");
+    }
 
     if (detail.finalStatus == 'present') {
       statusColor = const Color(0xFF10B981);
-      statusText = "Hadir";
+      statusText = AppHelper.translate("present");
     } else if (detail.finalStatus == 'late') {
       statusColor = const Color(0xFFF59E0B);
-      statusText = "Telat";
+      statusText = AppHelper.translate("late_short");
     } else if (detail.finalStatus == 'early') {
       statusColor = const Color(0xFF3B82F6);
-      statusText = "Pulang Cepat";
+      statusText = AppHelper.translate("early_leave");
     } else if (detail.finalStatus == 'late_and_early') {
       statusColor = lateEarlyColor;
-      statusText = "Telat & Cepat";
+      statusText = AppHelper.translate("late_and_early_short");
     } else if (detail.finalStatus == 'permission') {
       statusColor = primaryColor;
-      statusText = "Izin";
+      statusText = AppHelper.translate("permission");
     } else if (detail.finalStatus == 'sick') {
       statusColor = Colors.amber;
-      statusText = "Sakit";
+      statusText = AppHelper.translate("sick");
     }
 
     final dateStr = DateFormat('dd MMM yyyy').format(detail.date);
@@ -2242,7 +2397,7 @@ class _EventStudentCompactCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      outStr != null ? "$dateStr • Masuk $inStr • Pulang $outStr" : "$dateStr • Jam Hadir $inStr",
+                      outStr != null ? "$dateStr • ${AppHelper.translate("check_in_short")} $inStr • ${AppHelper.translate("check_out_short")} $outStr" : "$dateStr • ${AppHelper.translate("check_in_short")} $inStr",
                       style: TextStyle(fontSize: 10.5, color: textSecondary),
                     ),
                   ],
@@ -2293,35 +2448,35 @@ class _EventStudentCompactCard extends StatelessWidget {
                   sheetContext,
                   detail,
                   'present',
-                  'Hadir Tepat',
+                  AppHelper.translate('on_time_present'),
                   const Color(0xFF10B981),
                 ),
                 _buildQuickStatusBtn(
                   sheetContext,
                   detail,
                   'late',
-                  'Telat',
+                  AppHelper.translate('late_short'),
                   const Color(0xFFF59E0B),
                 ),
                 _buildQuickStatusBtn(
                   sheetContext,
                   detail,
                   'permission',
-                  'Izin',
+                  AppHelper.translate('permission'),
                   primaryColor,
                 ),
                 _buildQuickStatusBtn(
                   sheetContext,
                   detail,
                   'sick',
-                  'Sakit',
+                  AppHelper.translate('sick'),
                   Colors.amber.shade700,
                 ),
                 _buildQuickStatusBtn(
                   sheetContext,
                   detail,
                   'absent',
-                  'Belum Hadir',
+                  AppHelper.translate('absent'),
                   const Color(0xFFF43F5E),
                 ),
               ],
@@ -2649,65 +2804,167 @@ class _EventSessionTrendBarPainter extends CustomPainter {
     required this.isDark,
   });
 
+  Path _buildSmoothSpline(List<Offset> pts) {
+    final path = Path();
+    if (pts.isEmpty) return path;
+    path.moveTo(pts.first.dx, pts.first.dy);
+    if (pts.length == 1) {
+      path.lineTo(pts.first.dx + 1, pts.first.dy);
+      return path;
+    }
+    for (int i = 0; i < pts.length - 1; i++) {
+      final p0 = pts[i];
+      final p1 = pts[i + 1];
+      final midX = (p0.dx + p1.dx) / 2;
+      path.cubicTo(midX, p0.dy, midX, p1.dy, p1.dx, p1.dy);
+    }
+    return path;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     if (bars.isEmpty) return;
 
-    const double labelH = 13.0;
-    final double chartH = size.height - labelH - 3;
+    const double topPad = 14.0;
+    const double labelH = 15.0;
+    final double chartH = math.max(24.0, size.height - topPad - labelH);
     final int n = bars.length;
-    final double slotW = size.width / n;
-    final double barW = math.min(14.0, slotW * 0.45);
 
+    final gridPaint = Paint()
+      ..color = (isDark ? Colors.white : Colors.black).withOpacity(0.06)
+      ..strokeWidth = 1.0;
+
+    for (final r in [0.0, 0.5, 1.0]) {
+      final y = topPad + chartH * (1.0 - r);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    final List<Offset> presentPts = [];
+    final List<Offset> permitPts = [];
+
+    if (n == 1) {
+      final b = bars.first;
+      final pRatio = b.presentRatio.clamp(0.0, 1.0);
+      final psRatio = b.permitSickRatio.clamp(0.0, 1.0);
+      final py = topPad + chartH * (1.0 - pRatio);
+      final psy = topPad + chartH * (1.0 - psRatio);
+      presentPts.addAll([
+        Offset(8, py + 2),
+        Offset(size.width * 0.5, py),
+        Offset(size.width - 8, py + 2),
+      ]);
+      permitPts.addAll([
+        Offset(8, psy + 1),
+        Offset(size.width * 0.5, psy),
+        Offset(size.width - 8, psy + 1),
+      ]);
+    } else {
+      final double padX = math.min(18.0, size.width * 0.06);
+      final double usableW = math.max(10.0, size.width - padX * 2);
+      for (int i = 0; i < n; i++) {
+        final b = bars[i];
+        final pRatio = b.presentRatio.clamp(0.0, 1.0);
+        final psRatio = b.permitSickRatio.clamp(0.0, 1.0);
+        final cx = padX + (i / (n - 1)) * usableW;
+        presentPts.add(Offset(cx, topPad + chartH * (1.0 - pRatio)));
+        permitPts.add(Offset(cx, topPad + chartH * (1.0 - psRatio)));
+      }
+    }
+
+    final baselineY = topPad + chartH;
+
+    // 1. Secondary Spline (Permit + Sick)
+    final permitSpline = _buildSmoothSpline(permitPts);
+    final permitArea = Path.from(permitSpline)
+      ..lineTo(permitPts.last.dx, baselineY)
+      ..lineTo(permitPts.first.dx, baselineY)
+      ..close();
+    canvas.drawPath(
+      permitArea,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, topPad),
+          Offset(0, baselineY),
+          [permitColor.withOpacity(0.16), permitColor.withOpacity(0.0)],
+        ),
+    );
+    canvas.drawPath(
+      permitSpline,
+      Paint()
+        ..color = permitColor.withOpacity(0.75)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.7
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // 2. Primary Spline (Present)
+    final presentSpline = _buildSmoothSpline(presentPts);
+    final presentArea = Path.from(presentSpline)
+      ..lineTo(presentPts.last.dx, baselineY)
+      ..lineTo(presentPts.first.dx, baselineY)
+      ..close();
+    canvas.drawPath(
+      presentArea,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, topPad),
+          Offset(0, baselineY),
+          [presentColor.withOpacity(0.28), presentColor.withOpacity(0.02)],
+        ),
+    );
+    canvas.drawPath(
+      presentSpline,
+      Paint()
+        ..color = presentColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // 3. Data Nodes, Value Callouts & X-Axis Labels
+    final int step = n > 8 ? ((n / 6).ceil()) : 1;
     for (int i = 0; i < n; i++) {
       final b = bars[i];
-      final double cx = (i + 0.5) * slotW;
-      final Rect trackRect = Rect.fromLTWH(cx - barW / 2, 0, barW, chartH);
+      final pRatio = b.presentRatio.clamp(0.0, 1.0);
+      final pt = n == 1 ? presentPts[1] : presentPts[i];
 
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(trackRect, const Radius.circular(3.5)),
-        Paint()..color = (isDark ? Colors.white : Colors.black).withOpacity(0.06),
+      canvas.drawCircle(pt, 4.0, Paint()..color = presentColor);
+      canvas.drawCircle(
+        pt,
+        2.0,
+        Paint()..color = isDark ? const Color(0xFF1E293B) : Colors.white,
       );
 
-      final double pRatio = b.presentRatio;
-      final double psRatio = b.permitSickRatio;
-      final double combined = (pRatio + psRatio).clamp(0.0, 1.0);
-
-      if (combined > 0) {
-        final double cH = chartH * combined;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(cx - barW / 2, chartH - cH, barW, cH),
-            const Radius.circular(3.5),
+      if (i % step == 0 || i == n - 1) {
+        final pctText = "${(pRatio * 100).round()}%";
+        final vTp = TextPainter(
+          text: TextSpan(
+            text: pctText,
+            style: TextStyle(
+              fontSize: 8.2,
+              fontWeight: FontWeight.w600,
+              color: presentColor,
+            ),
           ),
-          Paint()..color = permitColor.withOpacity(0.75),
-        );
+          textDirection: ui.TextDirection.ltr,
+        )..layout();
+        final vx = (pt.dx - vTp.width / 2).clamp(0.0, size.width - vTp.width);
+        vTp.paint(canvas, Offset(vx, math.max(0.0, pt.dy - 12)));
+
+        final lTp = TextPainter(
+          text: TextSpan(
+            text: b.label,
+            style: TextStyle(
+              fontSize: 8.5,
+              fontWeight: FontWeight.w500,
+              color: textColor,
+            ),
+          ),
+          textDirection: ui.TextDirection.ltr,
+        )..layout();
+        final lx = (pt.dx - lTp.width / 2).clamp(0.0, size.width - lTp.width);
+        lTp.paint(canvas, Offset(lx, baselineY + 3));
       }
-
-      if (pRatio > 0) {
-        final double pH = chartH * pRatio.clamp(0.0, 1.0);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(cx - barW / 2, chartH - pH, barW, pH),
-            const Radius.circular(3.5),
-          ),
-          Paint()..color = presentColor,
-        );
-      }
-
-      final tp = TextPainter(
-        text: TextSpan(
-          text: b.label,
-          style: TextStyle(
-            fontSize: 8.5,
-            fontWeight: FontWeight.w500,
-            color: textColor,
-          ),
-        ),
-        textDirection: ui.TextDirection.ltr,
-      )..layout();
-
-      tp.paint(canvas, Offset(cx - tp.width / 2, chartH + 2));
     }
   }
 

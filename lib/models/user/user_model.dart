@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 
 enum UserType { principal, teacher, student, parent, adminDepartment, staff }
@@ -25,7 +26,7 @@ class UserSubscriptionDetails {
     return UserSubscriptionDetails(
       packageId: data['package_id'] ?? '',
       packageName: data['package_name'] ?? '',
-      startDate: data['start_date'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['start_date']) : data['start_date'] as Timestamp,
+      startDate: data['start_date'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['start_date']) : (data['start_date'] is Timestamp ? data['start_date'] as Timestamp : Timestamp.now()),
     );
   }
 
@@ -89,7 +90,7 @@ class UserModel {
     this.schoolId,
     this.agencyId,
     this.image,
-    this.createdAt, // 🔹 Diubah
+    this.createdAt,
     this.name,
     this.gender,
     this.lastActivity,
@@ -108,14 +109,26 @@ class UserModel {
     this.fatherDetail,
     this.motherDetail,
     this.guardianDetail,
-    this.subscriptionTier = 'free', // Default awal adalah free tier
+    this.subscriptionTier = 'free',
     this.subscriptionEndDate,
     this.subscriptionDetails,
     this.activeSubscriptionId,
     this.canManageTeacherAttendance = false,
     this.canShowTeacherAttendaceReport = false,
-    this.isCounselor = false, // 🔹 Default false
+    this.isCounselor = false,
   });
+
+  /// 🔹 Konstruktor ringan dari `StudentAdmissionModel` (Denormalisasi)
+  /// Menghindari pembacaan dokumen `users` penuh saat memuat daftar siswa kelas untuk absensi.
+  factory UserModel.fromStudentAdmission(StudentAdmissionModel admission) {
+    return UserModel(
+      id: admission.userId,
+      name: admission.name,
+      image: admission.studentImage,
+      role: 'student',
+      status: UserStatus.active,
+    );
+  }
 
   /// 🔹 Helper internal untuk cek status aktif secara real-time di aplikasi
   bool get isPremiumActive {
@@ -127,6 +140,13 @@ class UserModel {
   /// 🔹 Helper untuk cek apakah user adalah Kepala Sekolah (Principal)
   bool get isPrincipal => role == 'principal';
 
+  static Timestamp? _parseTimestamp(dynamic value) {
+    if (value == null) return null;
+    if (value is Timestamp) return value;
+    if (value is int) return Timestamp.fromMillisecondsSinceEpoch(value);
+    return null;
+  }
+
   /// 🔹 Firestore → Model
   factory UserModel.fromFirestore(DocumentSnapshot document) {
     final data = document.data() as Map<String, dynamic>? ?? {};
@@ -136,11 +156,11 @@ class UserModel {
       schoolId: data['schoolId'] as String?,
       agencyId: data['agencyId'] as String?,
       image: data['image'] as String?,
-      createdAt: data['created_at'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['created_at']) : data['created_at'] as Timestamp?, // 🔹 Diubah
+      createdAt: _parseTimestamp(data['created_at']),
       name: data['name'] as String?,
       gender: data['gender'] as String?,
-      lastActivity: data['last_activity'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['last_activity']) : data['last_activity'] as Timestamp?,
-      birthdate: data['birthdate'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['birthdate']) : data['birthdate'] as Timestamp?,
+      lastActivity: _parseTimestamp(data['last_activity']),
+      birthdate: _parseTimestamp(data['birthdate']),
       email: data['email'] as String?,
       phone: data['phone'] as String?,
       regId: data['reg_id'] as String?,
@@ -155,13 +175,10 @@ class UserModel {
       fatherDetail: data['father_detail'] is Map ? Map<String, dynamic>.from(data['father_detail']) : null,
       motherDetail: data['mother_detail'] is Map ? Map<String, dynamic>.from(data['mother_detail']) : null,
       guardianDetail: data['guardian_detail'] is Map ? Map<String, dynamic>.from(data['guardian_detail']) : null,
-
-      // 🔹 Parsing Root Subscription Fields
       subscriptionTier: data['subscription_tier'] as String? ?? 'free',
-      subscriptionEndDate: data['subscription_end_date'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['subscription_end_date']) : data['subscription_end_date'] as Timestamp?,
+      subscriptionEndDate: _parseTimestamp(data['subscription_end_date']),
       subscriptionDetails: data['subscription_details'] != null ? UserSubscriptionDetails.fromMap(Map<String, dynamic>.from(data['subscription_details'])) : null,
       activeSubscriptionId: data['active_subscription_id'] as String?,
-
       canManageTeacherAttendance: data['can_manage_teacher_attendance'] ?? false,
       canShowTeacherAttendaceReport: data['can_show_teacher_attendance_report'] ?? false,
       isCounselor: data['is_counselor'] ?? false,
@@ -175,7 +192,7 @@ class UserModel {
       'schoolId': schoolId,
       'agencyId': agencyId,
       'image': image,
-      'created_at': createdAt?.millisecondsSinceEpoch, // 🔹 Diubah
+      'created_at': createdAt?.millisecondsSinceEpoch,
       'name': name,
       'gender': gender,
       'last_activity': lastActivity?.millisecondsSinceEpoch,
@@ -194,13 +211,10 @@ class UserModel {
       'father_detail': fatherDetail,
       'mother_detail': motherDetail,
       'guardian_detail': guardianDetail,
-
-      // 🔹 Serialisasi ke JSON Map
       'subscription_tier': subscriptionTier,
       'subscription_end_date': subscriptionEndDate?.millisecondsSinceEpoch,
       'subscription_details': subscriptionDetails?.toMap(),
       'active_subscription_id': activeSubscriptionId,
-
       'can_manage_teacher_attendance': canManageTeacherAttendance,
       'can_show_teacher_attendance_report': canShowTeacherAttendaceReport,
       'is_counselor': isCounselor,
@@ -214,7 +228,7 @@ class UserModel {
       'schoolId': schoolId,
       'agencyId': agencyId,
       'image': image,
-      'created_at': createdAt, // 🔹 Diubah
+      'created_at': createdAt,
       'name': name,
       'gender': gender,
       'last_activity': lastActivity,
@@ -233,13 +247,10 @@ class UserModel {
       'father_detail': fatherDetail,
       'mother_detail': motherDetail,
       'guardian_detail': guardianDetail,
-
-      // 🔹 Serialisasi ke Firestore
       'subscription_tier': subscriptionTier,
       'subscription_end_date': subscriptionEndDate,
       'subscription_details': subscriptionDetails?.toFirestore(),
       'active_subscription_id': activeSubscriptionId,
-
       'can_manage_teacher_attendance': canManageTeacherAttendance,
       'can_show_teacher_attendance_report': canShowTeacherAttendaceReport,
       'is_counselor': isCounselor,
@@ -253,11 +264,11 @@ class UserModel {
       schoolId: data['schoolId'],
       agencyId: data['agencyId'],
       image: data['image'],
-      createdAt: data['created_at'] != null ? Timestamp.fromMillisecondsSinceEpoch(data['created_at']) : null, // 🔹 Diubah
+      createdAt: _parseTimestamp(data['created_at']),
       name: data['name'],
       gender: data['gender'],
-      lastActivity: data['last_activity'] != null ? Timestamp.fromMillisecondsSinceEpoch(data['last_activity']) : null,
-      birthdate: data['birthdate'] != null ? Timestamp.fromMillisecondsSinceEpoch(data['birthdate']) : null,
+      lastActivity: _parseTimestamp(data['last_activity']),
+      birthdate: _parseTimestamp(data['birthdate']),
       email: data['email'],
       phone: data['phone'],
       regId: data['reg_id'],
@@ -269,16 +280,13 @@ class UserModel {
       description: data['description'],
       address: data['address'],
       status: userStatusEnum(data['status']),
-      fatherDetail: data['father_detail'],
-      motherDetail: data['mother_detail'],
-      guardianDetail: data['guardian_detail'],
-
-      // 🔹 Parsing dari Map biasa
+      fatherDetail: data['father_detail'] is Map ? Map<String, dynamic>.from(data['father_detail']) : null,
+      motherDetail: data['mother_detail'] is Map ? Map<String, dynamic>.from(data['mother_detail']) : null,
+      guardianDetail: data['guardian_detail'] is Map ? Map<String, dynamic>.from(data['guardian_detail']) : null,
       subscriptionTier: data['subscription_tier'] ?? 'free',
-      subscriptionEndDate: data['subscription_end_date'] != null ? (data['subscription_end_date'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['subscription_end_date']) : data['subscription_end_date'] as Timestamp) : null,
+      subscriptionEndDate: _parseTimestamp(data['subscription_end_date']),
       subscriptionDetails: data['subscription_details'] != null ? UserSubscriptionDetails.fromMap(Map<String, dynamic>.from(data['subscription_details'])) : null,
       activeSubscriptionId: data['active_subscription_id'],
-
       canManageTeacherAttendance: data['can_manage_teacher_attendance'] ?? false,
       canShowTeacherAttendaceReport: data['can_show_teacher_attendance_report'] ?? false,
       isCounselor: data['is_counselor'] ?? false,
@@ -291,7 +299,7 @@ class UserModel {
     String? schoolId,
     String? agencyId,
     String? image,
-    Timestamp? createdAt, // 🔹 Diubah
+    Timestamp? createdAt,
     String? name,
     String? gender,
     Timestamp? lastActivity,
@@ -323,7 +331,7 @@ class UserModel {
       schoolId: schoolId ?? this.schoolId,
       agencyId: agencyId ?? this.agencyId,
       image: image ?? this.image,
-      createdAt: createdAt ?? this.createdAt, // 🔹 Diubah
+      createdAt: createdAt ?? this.createdAt,
       name: name ?? this.name,
       gender: gender ?? this.gender,
       lastActivity: lastActivity ?? this.lastActivity,
@@ -342,13 +350,10 @@ class UserModel {
       fatherDetail: fatherDetail ?? this.fatherDetail,
       motherDetail: motherDetail ?? this.motherDetail,
       guardianDetail: guardianDetail ?? this.guardianDetail,
-
-      // 🔹 CopyWith Fields
       subscriptionTier: subscriptionTier ?? this.subscriptionTier,
       subscriptionEndDate: subscriptionEndDate ?? this.subscriptionEndDate,
       subscriptionDetails: subscriptionDetails ?? this.subscriptionDetails,
       activeSubscriptionId: activeSubscriptionId ?? this.activeSubscriptionId,
-
       canManageTeacherAttendance: canManageTeacherAttendance ?? this.canManageTeacherAttendance,
       canShowTeacherAttendaceReport: canShowTeacherAttendaceReport ?? this.canShowTeacherAttendaceReport,
       isCounselor: isCounselor ?? this.isCounselor,

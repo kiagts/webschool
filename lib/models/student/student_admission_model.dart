@@ -12,7 +12,7 @@ class StudentAdmissionModel {
   String? note;
   String? name;
   String? className;
-  String? studentImage; // --- NEW DENORMALIZED FIELD ---
+  String? studentImage; // --- DENORMALIZED FIELD ---
   List<String>? searchIndex;
   String? facultyId;
   String? departmentId;
@@ -30,7 +30,7 @@ class StudentAdmissionModel {
     this.note,
     this.name,
     this.className,
-    this.studentImage, // Updated
+    this.studentImage,
     this.searchIndex,
     this.facultyId,
     this.departmentId,
@@ -40,10 +40,13 @@ class StudentAdmissionModel {
     this.learningMode,
   });
 
+  /// Mengecek apakah data denormalisasi siswa sudah cukup untuk ditampilkan tanpa perlu fetch ulang dokumen UserModel
+  bool get hasDenormalizedProfile => (userId != null && userId!.trim().isNotEmpty) && (name != null && name!.trim().isNotEmpty);
+
   factory StudentAdmissionModel.fromFirestore(DocumentSnapshot document) {
-    Map<String, dynamic> data = document.exists ? document.data() as Map<String, dynamic> : {};
+    final Map<String, dynamic> data = document.exists ? (document.data() as Map<String, dynamic>? ?? {}) : {};
     return StudentAdmissionModel(
-      id: data['id'] as String? ?? '',
+      id: (data['id'] as String?)?.isNotEmpty == true ? data['id'] as String : document.id,
       userId: data['user_id'] as String? ?? '',
       classroomId: data['classroom_id'] as String? ?? '',
       runningYear: data['running_year'] as String? ?? '',
@@ -51,8 +54,8 @@ class StudentAdmissionModel {
       note: data['note'] as String?,
       name: data['name'] as String?,
       className: data['className'] as String?,
-      studentImage: data['student_image'] as String?, // Updated
-      searchIndex: (data['search_index'] as List<dynamic>?)?.cast<String>(),
+      studentImage: data['student_image'] as String?,
+      searchIndex: (data['search_index'] as List<dynamic>?)?.map((e) => e.toString()).toList(),
       facultyId: data['faculty_id'] as String?,
       departmentId: data['department_id'] as String?,
       trackMajorId: data['track_major_id'] as String?,
@@ -62,7 +65,7 @@ class StudentAdmissionModel {
     );
   }
 
-  Map<String, dynamic> toFirestore({bool exceptNull = false}) {
+  Map<String, dynamic> toFirestore({bool exceptNull = true}) {
     final Map<String, dynamic> jsonMap = {
       'id': id,
       'user_id': userId,
@@ -72,7 +75,7 @@ class StudentAdmissionModel {
       'note': note,
       'name': name,
       'className': className,
-      'student_image': studentImage, // Updated
+      'student_image': studentImage,
       'search_index': searchIndex,
       'faculty_id': facultyId,
       'department_id': departmentId,
@@ -88,12 +91,12 @@ class StudentAdmissionModel {
   }
 
   static StudentAdmissionStatus? studentAdmissionStatusEnum(String? value) {
-    Map data = EnumHelper.mapStringKey(StudentAdmissionStatus.values);
+    final Map data = EnumHelper.mapStringKey(StudentAdmissionStatus.values);
     return data[value];
   }
 
   static String? studentAdmissionStatusString(StudentAdmissionStatus? value) {
-    Map data = EnumHelper.mapEnumKey(StudentAdmissionStatus.values);
+    final Map data = EnumHelper.mapEnumKey(StudentAdmissionStatus.values);
     return data[value];
   }
 
@@ -106,7 +109,7 @@ class StudentAdmissionModel {
     String? note,
     String? name,
     String? className,
-    String? studentImage, // Updated
+    String? studentImage,
     List<String>? searchIndex,
     String? facultyId,
     String? departmentId,
@@ -124,7 +127,7 @@ class StudentAdmissionModel {
       note: note ?? this.note,
       name: name ?? this.name,
       className: className ?? this.className,
-      studentImage: studentImage ?? this.studentImage, // Updated
+      studentImage: studentImage ?? this.studentImage,
       searchIndex: searchIndex ?? this.searchIndex,
       facultyId: facultyId ?? this.facultyId,
       departmentId: departmentId ?? this.departmentId,

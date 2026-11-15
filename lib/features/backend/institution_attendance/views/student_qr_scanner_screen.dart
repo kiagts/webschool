@@ -383,6 +383,47 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
 
           const SizedBox(height: 11),
 
+          if (session.hasActivePermissionToday && !session.hasCheckedIn) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEC4899).withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: const Color(0xFFEC4899).withValues(alpha: 0.25),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Remix.heart_pulse_line,
+                    size: 15,
+                    color: Color(0xFFEC4899),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      AppHelper.translate(
+                        'student_qr_active_permission_hint',
+                        args: [
+                          session.activePermissionBannerText ?? AppHelper.translate('filter_permission'),
+                        ],
+                      ),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: _textMain,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+
           // 3. TOMBOL AKSI COMPACT
           if (!session.allowsStudentScan)
             _buildTeacherScanOnlyStrip(session)
@@ -390,7 +431,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
             SizedBox(
               width: double.infinity,
               child: _buildMinimalActionBtn(
-                title: session.hasCheckedIn ? "Kehadiran Tercatat" : "Scan Kehadiran",
+                title: session.hasCheckedIn ? "Kehadiran Tercatat" : (session.hasActivePermissionToday ? AppHelper.translate('scan_qr_end_permission_and_attend') : "Scan Kehadiran"),
                 icon: session.hasCheckedIn ? Remix.checkbox_circle_line : Remix.qr_scan_2_line,
                 color: _emeraldSoft,
                 isDisabled: session.hasCheckedIn,
@@ -407,7 +448,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
               children: [
                 Expanded(
                   child: _buildMinimalActionBtn(
-                    title: session.hasCheckedIn ? "Sudah Masuk" : "Scan Masuk",
+                    title: session.hasCheckedIn ? "Sudah Masuk" : (session.hasActivePermissionToday ? AppHelper.translate('scan_qr_end_permission_and_attend') : "Scan Masuk"),
                     icon: session.hasCheckedIn ? Remix.checkbox_circle_line : Remix.login_circle_line,
                     color: _emeraldSoft,
                     isDisabled: session.hasCheckedIn,

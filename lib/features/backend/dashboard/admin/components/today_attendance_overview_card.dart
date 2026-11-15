@@ -21,7 +21,6 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../../../institution_attendance/views/attendance_records_screen.dart';
-import '../../../institution_attendance/views/custom_attendance_report_screen.dart';
 
 class TodaySessionTab {
   final String id;
@@ -226,13 +225,18 @@ class TodayAttendanceOverviewController extends GetxController {
         );
       }
 
-      // Mendukung Single Date, Date Range, & Recurring
+      // Mendukung Single Date, Date Range, & Recurring (diurutkan secara lokal)
+      final List<CustomAttendanceSessionModel> activeEvents = [];
       for (var doc in eventSnap.docs) {
         final event = CustomAttendanceSessionModel.fromFirestore(doc);
 
         if (!event.isActiveOnDate(today)) continue;
         if (event.targetParticipants == 'teacher') continue;
+        activeEvents.add(event);
+      }
+      activeEvents.sort((a, b) => a.startTime.compareTo(b.startTime));
 
+      for (final event in activeEvents) {
         tabs.add(
           TodaySessionTab(
             id: event.id,
@@ -498,12 +502,20 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
               onTap: () {
                 final activeEvent = controller.currentTab?.eventModel;
                 if (activeEvent != null) {
+                  // Jika sedang berada di tab Event / Custom Attendance, arahkan ke AttendanceRecordsScreen khusus mode Event
                   AppRoutes.pushGlobalScreen(
-                    child: CustomAttendanceReportScreen(session: activeEvent),
+                    child: AttendanceRecordsScreen(
+                      isEventMode: true,
+                      initialSession: activeEvent,
+                      initialSessionId: activeEvent.id,
+                    ),
                   );
                 } else {
+                  // Jika sedang berada di tab Daily Attendance, arahkan ke AttendanceRecordsScreen khusus mode Daily
                   AppRoutes.pushGlobalScreen(
-                    child: const AttendanceRecordsScreen(),
+                    child: const AttendanceRecordsScreen(
+                      isEventMode: false,
+                    ),
                   );
                 }
               },

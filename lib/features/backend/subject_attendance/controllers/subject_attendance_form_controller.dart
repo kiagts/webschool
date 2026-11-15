@@ -10,6 +10,7 @@ import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/models/schedule/academic_schedule_model.dart';
+import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -29,12 +30,22 @@ class SubjectAttendanceFormController extends GetxController {
   final String teacherId;
   final BuildContext context;
 
+  /// Optional preloaded data dari Admin View Controller untuk memangkas pembacaan Firestore berulang (0 extra reads)
+  final List<UserModel>? initialStudents;
+  final List<DayConfig>? initialDayConfigs;
+  final List<ScheduleSlot>? initialTeacherSlots;
+  final List<SubjectAttendanceModel>? existingSubjectAttendances;
+
   SubjectAttendanceFormController({
     required this.classroom,
     required this.subject,
     this.attendance,
     required this.context,
     required this.teacherId,
+    this.initialStudents,
+    this.initialDayConfigs,
+    this.initialTeacherSlots,
+    this.existingSubjectAttendances,
   });
 
   final firestoreRefs = FirestoreReferences.instance;
@@ -69,11 +80,23 @@ class SubjectAttendanceFormController extends GetxController {
   final studentSearchQuery = ''.obs;
   final studentStatusFilter = 'all'.obs; // 'all' | 'warning' | 'present' | 'absent' | 'sick' | 'permission'
 
-  // --- In-Memory Cache for Instant Slot Toggling on the Same Date ---
+  // --- In-Memory Cache for Instant Slot Toggling & Permission Modal ---
   String? _cachedValidationDateStr;
   Map<String, AttendanceRecordModel> _cachedRecordsMap = {};
   bool _cachedIsMachineWorking = false;
   Map<String, List<StudentPermissionModel>> _cachedPermissionsByStudent = {};
+
+  /// Mengambil daftar izin siswa dari cache memori (0 pembacaan Firestore saat membuka modal detail izin)
+  List<StudentPermissionModel> getCachedPermissionsForStudent(String? studentId) {
+    if (studentId == null || studentId.isEmpty) return const [];
+    return _cachedPermissionsByStudent[studentId] ?? const [];
+  }
+
+  bool get hasPermissionCacheForCurrentDate {
+    if (dateTime.value == null) return false;
+    final dateStr = DateFormat('dd-MM-yyyy').format(dateTime.value!.toDate());
+    return _cachedValidationDateStr == dateStr;
+  }
 
   Map<String, int> get liveStats {
     int p = 0, a = 0, s = 0, perm = 0, warn = 0;
@@ -108,7 +131,7 @@ class SubjectAttendanceFormController extends GetxController {
 
     return listStudent.where((student) {
       final sid = student.id ?? '';
-      final attData = studentAttendanceStatus[sid] ?? {};
+      final attData = studentAttendanceStatus[sid] ?? const {};
       final status = (attData['status'] ?? 'present').toLowerCase();
       final note = (attData['note'] ?? '').toLowerCase();
       final warnReason = (attData['warning_reason'] ?? '').toLowerCase();
@@ -151,6 +174,10 @@ class SubjectAttendanceFormController extends GetxController {
   }
 
   Future<void> fetchDayConfigs() async {
+    if (initialDayConfigs != null && initialDayConfigs!.isNotEmpty) {
+      dayConfigs.assignAll(initialDayConfigs!);
+      return;
+    }
     if (runningYear == null || runningYear!.isEmpty) return;
     try {
       final DocumentSnapshot settingsDoc = await firestoreRefs.scheduleRef.doc(runningYear).get();
@@ -176,6 +203,13 @@ class SubjectAttendanceFormController extends GetxController {
   }
 
   Future<void> fetchTeacherSchedule() async {
+    if (initialTeacherSlots != null && initialTeacherSlots!.isNotEmpty) {
+      final filtered = initialTeacherSlots!.where((s) => s.teacherId == null || s.teacherId!.isEmpty || s.teacherId == teacherId).toList();
+      if (filtered.isNotEmpty) {
+        teacherSlots.assignAll(filtered);
+        return;
+      }
+    }
     if (runningYear == null || runningYear!.isEmpty) return;
     try {
       final QuerySnapshot scheduleSnapshot = await firestoreRefs.scheduleRef.doc(runningYear).collection('timeslot').where('teacherId', isEqualTo: teacherId).get();
@@ -192,10 +226,10 @@ class SubjectAttendanceFormController extends GetxController {
 
   Future<void> fetchAvailableSlots(
     String currentDay,
-    DateTime attendanceDate,
-  ) async {
+    DateTime attendanceDate, {
+    List<SubjectAttendanceModel>? preloadedAttendances,
+  }) async {
     try {
-      isLoading.value = true;
       availableSlots.clear();
       noSlotsScheduled.value = false;
       slotsExhausted.value = false;
@@ -207,24 +241,46 @@ class SubjectAttendanceFormController extends GetxController {
       }
 
       final attendanceDateOnly = DateTime(attendanceDate.year, attendanceDate.month, attendanceDate.day);
-      final startOfDay = Timestamp.fromDate(attendanceDateOnly);
-      final endOfDay = Timestamp.fromDate(attendanceDateOnly.add(const Duration(days: 1)));
+      final nextDayOnly = attendanceDateOnly.add(const Duration(days: 1));
 
-      final Query query = firestoreRefs.subjectAttendanceRef
-          .where('teacher_id', isEqualTo: teacherId)
-          .where('classroom_id', isEqualTo: classroom.id)
-          .where('subject_id', isEqualTo: subject.id)
-          .where('running_year', isEqualTo: runningYear)
-          .where('date_time', isGreaterThanOrEqualTo: startOfDay)
-          .where('date_time', isLessThan: endOfDay);
-
-      final QuerySnapshot existingAttendance = await query.get();
       final List<int> usedSlots = [];
-      for (var doc in existingAttendance.docs) {
-        if (attendance != null && doc.id == attendance!.id) continue;
-        final SubjectAttendanceModel att = SubjectAttendanceModel.fromFirestore(doc);
-        if (att.slotNumbers != null) {
-          usedSlots.addAll(att.slotNumbers!);
+
+      // Gunakan daftar sesi yang sudah ada di memori jika tersedia (hemat 1 query Firestore)
+      if (preloadedAttendances != null) {
+        for (final att in preloadedAttendances) {
+          if (attendance != null && att.id == attendance!.id) continue;
+          if (att.teacherId != teacherId || att.classroomId != classroom.id || att.subjectId != subject.id) {
+            continue;
+          }
+          final dt = att.dateTime?.toDate();
+          if (dt != null && !dt.isBefore(attendanceDateOnly) && dt.isBefore(nextDayOnly)) {
+            if (att.slotNumbers != null) {
+              usedSlots.addAll(att.slotNumbers!);
+            }
+          }
+        }
+      } else {
+        final startOfDay = Timestamp.fromDate(attendanceDateOnly);
+        final endOfDay = Timestamp.fromDate(nextDayOnly);
+
+        final Query query = firestoreRefs.subjectAttendanceRef
+            .where('teacher_id', isEqualTo: teacherId)
+            .where('classroom_id', isEqualTo: classroom.id)
+            .where('subject_id', isEqualTo: subject.id)
+            .where('running_year', isEqualTo: runningYear)
+            .where('date_time', isGreaterThanOrEqualTo: startOfDay)
+            .where('date_time', isLessThan: endOfDay);
+
+        final QuerySnapshot existingAttendance = await query.get();
+        for (var doc in existingAttendance.docs) {
+          if (attendance != null && doc.id == attendance!.id) continue;
+          final data = doc.data() as Map<String, dynamic>?;
+          if (data != null && data['slot_numbers'] is List) {
+            for (final s in (data['slot_numbers'] as List)) {
+              final parsed = s is int ? s : int.tryParse('$s');
+              if (parsed != null) usedSlots.add(parsed);
+            }
+          }
         }
       }
 
@@ -270,8 +326,6 @@ class SubjectAttendanceFormController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error fetching available slots: $e');
-    } finally {
-      isLoading.value = false;
     }
   }
 
@@ -280,6 +334,7 @@ class SubjectAttendanceFormController extends GetxController {
   // ===========================================================================
   Future<void> applyAttendanceValidation({
     bool forceRefreshNetwork = true,
+    bool manageLoadingState = true,
   }) async {
     if (dateTime.value == null) return;
 
@@ -290,19 +345,19 @@ class SubjectAttendanceFormController extends GetxController {
 
     final bool needNetworkFetch = forceRefreshNetwork || _cachedValidationDateStr != dateStr;
 
-    if (needNetworkFetch) {
+    if (needNetworkFetch && manageLoadingState) {
       isLoading.value = true;
     }
 
     try {
       if (needNetworkFetch) {
-        final validationResults = await Future.wait([
+        final validationResults = await Future.wait<QuerySnapshot>([
           firestoreRefs.dailyAttendanceRecordsRef(dateId: dateStr).get(),
           firestoreRefs.studentPermissionRef.where('classroom_id', isEqualTo: classroom.id).where('end_date', isGreaterThanOrEqualTo: startOfDay).get(),
         ]);
 
-        final recordsSnap = validationResults[0] as QuerySnapshot;
-        final permissionSnap = validationResults[1] as QuerySnapshot;
+        final recordsSnap = validationResults[0];
+        final permissionSnap = validationResults[1];
 
         _cachedRecordsMap = {
           for (var doc in recordsSnap.docs) doc.id: AttendanceRecordModel.fromFirestore(doc),
@@ -327,6 +382,8 @@ class SubjectAttendanceFormController extends GetxController {
         }
       }
       currentFormSlots.sort();
+
+      final Map<String, Map<String, String>> nextStatusMap = {};
 
       for (var student in listStudent) {
         String computedStatus = 'present';
@@ -447,18 +504,14 @@ class SubjectAttendanceFormController extends GetxController {
         }
 
         if (attendance != null && attendance!.attendanceData != null && attendance!.attendanceData![student.id] != null) {
-          final oldData = attendance!.attendanceData![student.id];
-          if (oldData is Map) {
-            computedStatus = oldData['status']?.toString() ?? computedStatus;
-            if (oldData['note'] != null && oldData['note']!.toString().isNotEmpty) {
-              computedNote = oldData['note']!.toString();
-            } else if (oldData['notes'] != null && oldData['notes']!.toString().isNotEmpty) {
-              computedNote = oldData['notes']!.toString();
-            }
+          final parsedOld = SubjectAttendanceModel.parseStudentEntry(attendance!.attendanceData![student.id]);
+          computedStatus = parsedOld.status;
+          if (parsedOld.note.isNotEmpty) {
+            computedNote = parsedOld.note;
           }
         }
 
-        studentAttendanceStatus[student.id!] = {
+        nextStatusMap[student.id!] = {
           'status': computedStatus,
           'note': computedNote,
           'system_status': systemStatus,
@@ -466,11 +519,11 @@ class SubjectAttendanceFormController extends GetxController {
           'warning_reason': warningReason,
         };
       }
-      studentAttendanceStatus.refresh();
+      studentAttendanceStatus.assignAll(nextStatusMap);
     } catch (e) {
       debugPrint("Gagal menerapkan validasi absen: $e");
     } finally {
-      if (needNetworkFetch) {
+      if (needNetworkFetch && manageLoadingState) {
         isLoading.value = false;
       }
     }
@@ -479,39 +532,43 @@ class SubjectAttendanceFormController extends GetxController {
   Future<void> checkCurrentSlot(
     BuildContext context, {
     DateTime? currentServerTime,
+    List<SubjectAttendanceModel>? preloadedAttendances,
   }) async {
-    try {
-      isLoading.value = true;
-      final serverTime = currentServerTime ?? (await AppService.getInternetTime() ?? DateTime.now());
-      final now = serverTime;
-      final currentDay = DateFormat('EEEE', 'en_US').format(now);
+    final serverTime = currentServerTime ?? DateTime.now();
+    final now = serverTime;
+    final currentDay = DateFormat('EEEE', 'en_US').format(now);
 
-      if (attendance != null) {
-        final attendanceDate = attendance!.dateTime!.toDate();
-        final attendanceDay = DateFormat('EEEE', 'en_US').format(attendanceDate);
+    if (attendance != null) {
+      final attendanceDate = attendance!.dateTime!.toDate();
+      final attendanceDay = DateFormat('EEEE', 'en_US').format(attendanceDate);
 
-        if (attendance!.slotNumbers != null && attendance!.slotNumbers!.isNotEmpty && !isAdmin.value) {
-          final currentSlotNumbers = attendance!.slotNumbers!;
-          final validSlots = teacherSlots.where((slot) => slot.day == attendanceDay && slot.classroomId == classroom.id && slot.subjectId == subject.id && slot.slotNumber != null && currentSlotNumbers.contains(slot.slotNumber)).map((slot) => slot.slotNumber!).toSet();
+      if (attendance!.slotNumbers != null && attendance!.slotNumbers!.isNotEmpty && !isAdmin.value) {
+        final currentSlotNumbers = attendance!.slotNumbers!;
+        final validSlots = teacherSlots.where((slot) => slot.day == attendanceDay && slot.classroomId == classroom.id && slot.subjectId == subject.id && slot.slotNumber != null && currentSlotNumbers.contains(slot.slotNumber)).map((slot) => slot.slotNumber!).toSet();
 
-          if (currentSlotNumbers.any((slotNumber) => !validSlots.contains(slotNumber))) {
-            hasInvalidSlots.value = true;
-            canEditAttendance.value = false;
-            AppSnackbar.error(context, AppHelper.translate('invalid_slots_detected'));
-            return;
-          }
+        if (currentSlotNumbers.any((slotNumber) => !validSlots.contains(slotNumber))) {
+          hasInvalidSlots.value = true;
+          canEditAttendance.value = false;
+          AppSnackbar.error(context, AppHelper.translate('invalid_slots_detected'));
+          return;
         }
-        await fetchAvailableSlots(attendanceDay, attendanceDate);
-        canEditAttendance.value = true;
-        return;
       }
-
-      await fetchAvailableSlots(currentDay, now);
-      dateTime.value = Timestamp.fromDate(serverTime);
+      await fetchAvailableSlots(
+        attendanceDay,
+        attendanceDate,
+        preloadedAttendances: preloadedAttendances,
+      );
       canEditAttendance.value = true;
-    } finally {
-      isLoading.value = false;
+      return;
     }
+
+    await fetchAvailableSlots(
+      currentDay,
+      now,
+      preloadedAttendances: preloadedAttendances,
+    );
+    dateTime.value = Timestamp.fromDate(serverTime);
+    canEditAttendance.value = true;
   }
 
   Future<void> deleteAttendance(BuildContext context) async {
@@ -520,7 +577,7 @@ class SubjectAttendanceFormController extends GetxController {
       saving.value = true;
       await firestoreRefs.subjectAttendanceRef.doc(attendance!.id).delete();
       AppSnackbar.success(context, AppHelper.translate('attendance_deleted'));
-      Navigator.pop(context);
+      Navigator.pop(context, 'deleted');
     } catch (e) {
       debugPrint('Error deleting attendance: $e');
       AppSnackbar.error(context, AppHelper.translate('error_deleting_attendance'));
@@ -569,8 +626,22 @@ class SubjectAttendanceFormController extends GetxController {
     final currentDay = DateFormat('EEEE', 'en_US').format(newDateTime);
 
     selectedSlotNumbers.clear();
-    await fetchAvailableSlots(currentDay, newDateTime);
-    await applyAttendanceValidation(forceRefreshNetwork: true);
+    isLoading.value = true;
+    try {
+      await Future.wait<dynamic>([
+        fetchAvailableSlots(
+          currentDay,
+          newDateTime,
+          preloadedAttendances: existingSubjectAttendances,
+        ),
+        applyAttendanceValidation(
+          forceRefreshNetwork: true,
+          manageLoadingState: false,
+        ),
+      ]);
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   void changeStatusAll(String status) {
@@ -636,7 +707,10 @@ class SubjectAttendanceFormController extends GetxController {
 
   void _applyBulkStatus(String status) {
     for (var student in listStudent) {
-      studentAttendanceStatus[student.id ?? '']!['status'] = status;
+      final sid = student.id ?? '';
+      if (studentAttendanceStatus.containsKey(sid)) {
+        studentAttendanceStatus[sid]!['status'] = status;
+      }
     }
     studentAttendanceStatus.refresh();
   }
@@ -702,6 +776,7 @@ class SubjectAttendanceFormController extends GetxController {
   }
 
   void _applyStatus(String studentId, String status) {
+    if (studentAttendanceStatus[studentId]?['status'] == status) return;
     studentAttendanceStatus[studentId]!['status'] = status;
     studentAttendanceStatus.refresh();
   }
@@ -717,7 +792,7 @@ class SubjectAttendanceFormController extends GetxController {
       return;
     }
 
-    studentAttendanceStatus[studentId]!['note'] = note;
+    studentAttendanceStatus[studentId]!['note'] = note.trim();
     studentAttendanceStatus.refresh();
   }
 
@@ -738,14 +813,15 @@ class SubjectAttendanceFormController extends GetxController {
     }
 
     try {
-      isLoading.value = true;
       saving.value = true;
 
-      final Map<String, dynamic> cleanAttendanceData = {};
+      // Bangun map penuh untuk model di memori aplikasi (agar layar sebelumnya langsung ter-update),
+      // sedangkan `data.toFirestore()` secara otomatis mengompresi payload yang dikirim ke Firestore!
+      final Map<String, dynamic> inMemoryAttendanceData = {};
       studentAttendanceStatus.forEach((key, value) {
-        cleanAttendanceData[key] = {
-          'status': value['status'],
-          'note': value['note'],
+        inMemoryAttendanceData[key] = <String, String>{
+          'status': SubjectAttendanceModel.normalizeStatus(value['status']),
+          'note': (value['note'] ?? '').trim(),
         };
       });
 
@@ -755,30 +831,71 @@ class SubjectAttendanceFormController extends GetxController {
         title: titleTX.text.trim(),
         listStudentId: listStudent.map((element) => element.id!).toSet().toList(),
         classroomId: classroom.id,
-        attendanceData: cleanAttendanceData,
+        attendanceData: inMemoryAttendanceData,
         subjectId: subject.id ?? '',
+        lessonId: attendance?.lessonId,
         note: attNoteTX.text.trim(),
         teacherId: teacherId,
         dateTime: dateTime.value,
-        runningYear: institutionSettingController.schoolSetting.value?.runningYear ?? '',
+        runningYear: institutionSettingController.schoolSetting.value?.runningYear ?? runningYear ?? '',
         slotNumbers: selectedSlotNumbers.toList(),
       );
 
-      await ref.set(data.toFirestore(), SetOptions(merge: true));
-      Navigator.pop(context, data);
+      // Tulis dokumen penuh secara atomik tanpa SetOptions(merge: true)
+      // agar map `attendance_data` yang sudah dikompresi menggantikan map lama secara bersih & cepat.
+      await ref.set(data.toFirestore(exceptNull: true, compactStorage: true));
+      if (context.mounted) {
+        Navigator.pop(context, data);
+      }
+    } catch (e) {
+      debugPrint('Error saving attendance: $e');
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('error_saving_attendance'));
+      }
     } finally {
-      isLoading.value = false;
       saving.value = false;
     }
   }
 
+  /// Mengambil daftar siswa menggunakan field denormalisasi pada `StudentAdmissionModel`
+  /// sehingga tidak perlu membaca puluhan dokumen `UserModel` di koleksi `users`.
   Future<void> getStudent() async {
     try {
-      listStudent.value = await UserService.getStudentByClass(classroom.id ?? 'xxx');
-      listStudent.sort((a, b) => (a.name?.toLowerCase() ?? '').compareTo(b.name?.toLowerCase() ?? ''));
+      if (initialStudents != null && initialStudents!.isNotEmpty) {
+        listStudent.assignAll(initialStudents!);
+      } else {
+        final String classId = classroom.id ?? '';
+        if (classId.isEmpty) return;
+
+        final QuerySnapshot admissionSnap = await firestoreRefs.studentAdmissionRef.where('classroom_id', isEqualTo: classId).where('admission_status', isEqualTo: 'active').get();
+
+        if (admissionSnap.docs.isNotEmpty) {
+          final List<StudentAdmissionModel> admissions = admissionSnap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).where((adm) => runningYear == null || runningYear!.isEmpty || adm.runningYear == null || adm.runningYear!.isEmpty || adm.runningYear == runningYear).toList();
+
+          // Gunakan data denormalisasi langsung jika semua siswa sudah memiliki nama di StudentAdmissionModel
+          if (admissions.isNotEmpty && admissions.every((a) => a.hasDenormalizedProfile)) {
+            final Map<String, UserModel> uniqueStudents = {};
+            for (final adm in admissions) {
+              uniqueStudents[adm.userId!] = UserModel.fromStudentAdmission(adm);
+            }
+            final sorted = uniqueStudents.values.toList()..sort((a, b) => (a.name?.toLowerCase() ?? '').compareTo(b.name?.toLowerCase() ?? ''));
+            listStudent.assignAll(sorted);
+          } else {
+            final fetched = await UserService.getStudentByClass(classId);
+            fetched.sort((a, b) => (a.name?.toLowerCase() ?? '').compareTo(b.name?.toLowerCase() ?? ''));
+            listStudent.assignAll(fetched);
+          }
+        } else {
+          final fetched = await UserService.getStudentByClass(classId);
+          fetched.sort((a, b) => (a.name?.toLowerCase() ?? '').compareTo(b.name?.toLowerCase() ?? ''));
+          listStudent.assignAll(fetched);
+        }
+      }
+
       if (attendance == null) {
+        final Map<String, Map<String, String>> initialMap = {};
         for (var student in listStudent) {
-          studentAttendanceStatus[student.id ?? ''] = {
+          initialMap[student.id ?? ''] = {
             'status': 'present',
             'note': '',
             'system_status': 'not_set',
@@ -786,6 +903,7 @@ class SubjectAttendanceFormController extends GetxController {
             'warning_reason': '',
           };
         }
+        studentAttendanceStatus.assignAll(initialMap);
       }
     } catch (e) {
       debugPrint('Error fetching students: $e');
@@ -799,14 +917,9 @@ class SubjectAttendanceFormController extends GetxController {
       final role = user.value?.role ?? '';
       isAdmin.value = role == 'admin' || role == 'principal';
 
-      final initResults = await Future.wait([
-        getStudent(),
-        fetchDayConfigs(),
-        fetchTeacherSchedule(),
-        AppService.getInternetTime(),
-      ]);
-
-      final DateTime serverNow = (initResults[3] as DateTime?) ?? DateTime.now();
+      // Gunakan waktu perangkat secara instan atau batasi getInternetTime maksimal 1.2 detik
+      // agar form tidak pernah tertahan oleh timeout HTTP eksternal.
+      final DateTime targetDateTime = attendance?.dateTime?.toDate() ?? DateTime.now();
 
       if (attendance != null) {
         titleTX.text = attendance!.title ?? '';
@@ -816,39 +929,89 @@ class SubjectAttendanceFormController extends GetxController {
         selectedSlotNumbers.assignAll(attendance!.slotNumbers ?? []);
         selectedSlotNumbers.sort();
 
-        if (attendance!.attendanceData != null && attendance!.attendanceData is Map) {
+        if (attendance!.attendanceData != null) {
           studentAttendanceStatus.value = Map<String, Map<String, String>>.from(
             attendance!.attendanceData!.map(
-              (key, value) => MapEntry(
-                key,
-                value is Map
-                    ? {
-                        'status': value['status']?.toString() ?? 'present',
-                        'note': value['note']?.toString() ?? '',
-                        'system_status': 'not_set',
-                        'needs_warning': 'false',
-                        'warning_reason': '',
-                      }
-                    : {
-                        'status': 'present',
-                        'note': '',
-                        'system_status': 'not_set',
-                        'needs_warning': 'false',
-                        'warning_reason': '',
-                      },
-              ),
+              (key, value) {
+                final parsed = SubjectAttendanceModel.parseStudentEntry(value);
+                return MapEntry(
+                  key,
+                  {
+                    'status': parsed.status,
+                    'note': parsed.note,
+                    'system_status': 'not_set',
+                    'needs_warning': 'false',
+                    'warning_reason': '',
+                  },
+                );
+              },
             ),
           );
         }
       } else {
-        dateTime.value = Timestamp.fromDate(serverNow);
+        dateTime.value = Timestamp.fromDate(targetDateTime);
         if (titleTX.text.isEmpty) {
-          titleTX.text = 'Pertemuan ${subject.name ?? ""} - ${DateFormat('d MMM yyyy').format(serverNow)}';
+          titleTX.text = 'Pertemuan ${subject.name ?? ""} - ${DateFormat('d MMM yyyy').format(targetDateTime)}';
         }
       }
 
-      await checkCurrentSlot(context, currentServerTime: serverNow);
-      await applyAttendanceValidation(forceRefreshNetwork: true);
+      final dateStr = DateFormat('dd-MM-yyyy').format(targetDateTime);
+      final attendanceDateOnly = DateTime(targetDateTime.year, targetDateTime.month, targetDateTime.day);
+      final startOfDay = Timestamp.fromDate(attendanceDateOnly);
+
+      // Siapkan Future bertipe kuat (strongly-typed) lalu jalankan secara paralel dalam 1 gelombang
+      final Future<QuerySnapshot> recordsFuture = firestoreRefs.dailyAttendanceRecordsRef(dateId: dateStr).get();
+      final Future<QuerySnapshot> permissionFuture = firestoreRefs.studentPermissionRef.where('classroom_id', isEqualTo: classroom.id).where('end_date', isGreaterThanOrEqualTo: startOfDay).get();
+      final Future<DateTime?>? serverTimeFuture = attendance == null
+          ? AppService.getInternetTime()
+                .timeout(
+                  const Duration(milliseconds: 1200),
+                  onTimeout: () => targetDateTime,
+                )
+                .catchError((_) => targetDateTime)
+          : null;
+
+      await Future.wait<dynamic>([
+        getStudent(),
+        fetchDayConfigs(),
+        fetchTeacherSchedule(),
+        recordsFuture,
+        permissionFuture,
+        if (serverTimeFuture != null) serverTimeFuture,
+      ]);
+
+      // Simpan hasil query validasi yang sudah selesai ke dalam cache
+      final QuerySnapshot recordsSnap = await recordsFuture;
+      final QuerySnapshot permissionSnap = await permissionFuture;
+
+      _cachedRecordsMap = {
+        for (var doc in recordsSnap.docs) doc.id: AttendanceRecordModel.fromFirestore(doc),
+      };
+      _cachedIsMachineWorking = recordsSnap.docs.isNotEmpty;
+
+      final Map<String, List<StudentPermissionModel>> permsMap = {};
+      for (var doc in permissionSnap.docs) {
+        final perm = StudentPermissionModel.fromFirestore(doc);
+        if (perm.appliesToDate(attendanceDateOnly)) {
+          permsMap.putIfAbsent(perm.studentId, () => []).add(perm);
+        }
+      }
+      _cachedPermissionsByStudent = permsMap;
+      _cachedValidationDateStr = dateStr;
+
+      final DateTime resolvedNow = (serverTimeFuture != null ? await serverTimeFuture : null) ?? targetDateTime;
+
+      await checkCurrentSlot(
+        context,
+        currentServerTime: resolvedNow,
+        preloadedAttendances: existingSubjectAttendances,
+      );
+
+      // Karena data validasi sudah di-cache di atas, evaluasi status siswa berjalan instan di memori (0ms)
+      await applyAttendanceValidation(
+        forceRefreshNetwork: false,
+        manageLoadingState: false,
+      );
     } catch (e) {
       debugPrint('Error in initData: $e');
     } finally {

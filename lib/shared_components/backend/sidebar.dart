@@ -63,7 +63,7 @@ class _SidebarState extends State<Sidebar> {
   bool _isAdminExpanded = false;
   bool _isReportsExpanded = false;
   bool _isAttendanceExpanded = false;
-  bool _isManageLeaveExpanded = false;
+  bool _isStudentAffairsExpanded = false;
   bool _isStudentMarksExpanded = false;
   String _appVersion = '';
 
@@ -85,7 +85,7 @@ class _SidebarState extends State<Sidebar> {
   void _syncWithRoute(String location, {required bool notify}) {
     bool nextReports = _isReportsExpanded;
     bool nextAttendance = _isAttendanceExpanded;
-    bool nextManageLeave = _isManageLeaveExpanded;
+    bool nextStudentAffairs = _isStudentAffairsExpanded;
     bool nextStudentMarks = _isStudentMarksExpanded;
     bool nextAdmin = _isAdminExpanded;
 
@@ -102,8 +102,8 @@ class _SidebarState extends State<Sidebar> {
       nextAttendance = true;
     }
 
-    if (location.startsWith(AppUrl.studentPermission)) {
-      nextManageLeave = true;
+    if (location.startsWith(AppUrl.studentPermission) || location.startsWith(AppUrl.studentPoint)) {
+      nextStudentAffairs = true;
     }
 
     if (location.startsWith(AppUrl.studentMarksManagement)) {
@@ -115,14 +115,14 @@ class _SidebarState extends State<Sidebar> {
       nextAdmin = true;
     }
 
-    final bool hasChanged = nextReports != _isReportsExpanded || nextAttendance != _isAttendanceExpanded || nextManageLeave != _isManageLeaveExpanded || nextStudentMarks != _isStudentMarksExpanded || nextAdmin != _isAdminExpanded;
+    final bool hasChanged = nextReports != _isReportsExpanded || nextAttendance != _isAttendanceExpanded || nextStudentAffairs != _isStudentAffairsExpanded || nextStudentMarks != _isStudentMarksExpanded || nextAdmin != _isAdminExpanded;
 
     if (!hasChanged) return;
 
     void applyChanges() {
       _isReportsExpanded = nextReports;
       _isAttendanceExpanded = nextAttendance;
-      _isManageLeaveExpanded = nextManageLeave;
+      _isStudentAffairsExpanded = nextStudentAffairs;
       _isStudentMarksExpanded = nextStudentMarks;
       _isAdminExpanded = nextAdmin;
     }
@@ -202,6 +202,8 @@ class _SidebarState extends State<Sidebar> {
                           userController.canAccessRoute(AppUrl.manageTeacherAttendance) ||
                           userController.canAccessRoute(AppUrl.subjectAttendanceTeacherReport) ||
                           userController.canAccessRoute(AppUrl.subjectAttendanceStudentReport));
+
+                  final bool canShowStudentAffairsDropdown = userController.canAccessRoute(AppUrl.studentPermission) || userController.canAccessRoute(AppUrl.studentPoint) || userController.canAccessRoute(AppUrl.institutionAttendanceReport);
 
                   final bool canShowStudentMarksAdminDropdown = !isPrincipal && userController.canAccessRoute(AppUrl.studentMarksManagement);
 
@@ -442,7 +444,13 @@ class _SidebarState extends State<Sidebar> {
 
                       if (isAdmin || isPrincipal || isTeacher || isStaff) ...[
                         if (canShowAttendanceAdminDropdown) _buildAttendanceDropdown(context, primaryColor, primarySoft, textInactive),
-                        if (userController.canAccessRoute(AppUrl.studentPermission)) _buildManageLeaveDropdown(context, primaryColor, primarySoft, textInactive),
+                        if (canShowStudentAffairsDropdown)
+                          _buildStudentAffairsAndDisciplineDropdown(
+                            context,
+                            primaryColor,
+                            primarySoft,
+                            textInactive,
+                          ),
                         if (canShowStudentMarksAdminDropdown)
                           _buildStudentMarksDropdown(
                             context,
@@ -839,22 +847,38 @@ class _SidebarState extends State<Sidebar> {
     );
   }
 
-  Widget _buildManageLeaveDropdown(
+  /// Grup Kesiswaan & Disiplin (`student_affairs_and_discipline`)
+  /// Menggantikan `manage_leave` yang terlalu sempit sehingga dapat menampung:
+  /// 1. Perizinan Siswa (`student_permission`)
+  /// 2. Poin & Prestasi Siswa (`student_points_menu`)
+  Widget _buildStudentAffairsAndDisciplineDropdown(
     BuildContext context,
     Color primaryColor,
     Color primarySoft,
     Color textInactive,
   ) {
+    final bool canAccessPerm = userController.canAccessRoute(AppUrl.studentPermission);
+    final bool canAccessPoints = userController.canAccessRoute(AppUrl.studentPoint) || canAccessPerm || userController.canAccessRoute(AppUrl.institutionAttendanceReport);
+
     final List<_SubMenuItemData> items = [
-      if (userController.canAccessRoute(AppUrl.studentPermission)) const _SubMenuItemData(label: "student_permission", route: AppUrl.studentPermission),
+      if (canAccessPerm)
+        const _SubMenuItemData(
+          label: "student_permission",
+          route: AppUrl.studentPermission,
+        ),
+      if (canAccessPoints)
+        const _SubMenuItemData(
+          label: "student_points_menu",
+          route: AppUrl.studentPoint,
+        ),
     ];
 
     return _buildCollapsibleGroup(
       context: context,
-      label: "manage_leave",
-      icon: Remix.file_paper_2_line,
-      isExpanded: _isManageLeaveExpanded,
-      onToggle: () => setState(() => _isManageLeaveExpanded = !_isManageLeaveExpanded),
+      label: "student_affairs_and_discipline",
+      icon: Remix.shield_user_line,
+      isExpanded: _isStudentAffairsExpanded,
+      onToggle: () => setState(() => _isStudentAffairsExpanded = !_isStudentAffairsExpanded),
       items: items,
       primaryColor: primaryColor,
       primarySoft: primarySoft,

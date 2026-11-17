@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
@@ -228,8 +227,13 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         children: [
           Expanded(child: _buildLiveClockContent(context)),
 
-          // --- LOGIKA TOMBOL: HANYA MUNCUL JIKA STATUS BISA ABSEN ---
-          if (controller.canTakeAttendance) _buildScannerLauncherButton(context),
+          // --- LOGIKA TOMBOL: MUNCUL JIKA PETUGAS ABSENSI HARIAN ATAU CUSTOM ATTENDANCE ---
+          Obx(() {
+            if (controller.canTakeAttendance) {
+              return _buildScannerLauncherButton(context);
+            }
+            return const SizedBox.shrink();
+          }),
         ],
       ),
     );
@@ -243,7 +247,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         final dateString = DateFormat('dd MMMM yyyy').format(timeNow);
         final timeString = DateFormat('HH:mm:ss').format(timeNow);
         final dayString = DateFormat('EEEE', 'en_US').format(timeNow);
-        final softAccent = const Color(0xFF6C91F2);
+        const softAccent = Color(0xFF6C91F2);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -258,11 +262,11 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(EvaIcons.clockOutline, color: softAccent, size: 10),
+                  const Icon(EvaIcons.clockOutline, color: softAccent, size: 10),
                   const SizedBox(width: 4),
                   Text(
                     AppHelper.translate("system_time_label"),
-                    style: TextStyle(color: softAccent, fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
+                    style: const TextStyle(color: softAccent, fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5),
                   ),
                 ],
               ),
@@ -286,7 +290,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   }
 
   Widget _buildScannerLauncherButton(BuildContext context) {
-    final softAccent = const Color(0xFF6C91F2);
+    const softAccent = Color(0xFF6C91F2);
 
     return Material(
       color: Colors.transparent,
@@ -306,11 +310,11 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.qr_code_scanner_rounded, color: softAccent, size: 14),
+              const Icon(Icons.qr_code_scanner_rounded, color: softAccent, size: 14),
               const SizedBox(width: 6),
               Text(
                 AppHelper.translate("open_scanner"),
-                style: TextStyle(color: softAccent, fontWeight: FontWeight.w500, fontSize: 11),
+                style: const TextStyle(color: softAccent, fontWeight: FontWeight.w500, fontSize: 11),
               ),
             ],
           ),

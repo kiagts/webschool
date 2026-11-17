@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:animate_do/animate_do.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +10,7 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/features/backend/subject_attendance/views/subject_attendance_detail_screen.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
+import 'package:skulhub/models/classroom/classroom_journal_model.dart';
 import 'package:skulhub/models/schedule/academic_schedule_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -61,7 +61,11 @@ class StudentSlotAbsenceItem {
 class ClassTodaySlots extends StatefulWidget {
   final String classroomId;
   final UserModel user;
-  const ClassTodaySlots({super.key, required this.classroomId, required this.user});
+  const ClassTodaySlots({
+    super.key,
+    required this.classroomId,
+    required this.user,
+  });
 
   @override
   State<ClassTodaySlots> createState() => _ClassTodaySlotsState();
@@ -69,6 +73,8 @@ class ClassTodaySlots extends StatefulWidget {
 
 class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   Timer? _timer;
+  late String _tag;
+  late ClassTodaySlotsController controller;
 
   final Color liveColor = const Color(0xFF3B82F6);
   final Color urgentColor = const Color(0xFFE56A63);
@@ -76,21 +82,46 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   final Color amberColor = const Color(0xFFF59E0B);
   final Color indigoColor = const Color(0xFF6366F1);
 
-  String get _tag => '${widget.classroomId}_${widget.user.id ?? "anon"}';
-
-  ClassTodaySlotsController get controller => Get.put(
-    ClassTodaySlotsController(classroomId: widget.classroomId, user: widget.user),
-    tag: _tag,
-  );
+  String _buildTag(String classroomId, String? userId) => '${classroomId}_${userId ?? "anon"}';
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 15), (timer) {
+    _tag = _buildTag(widget.classroomId, widget.user.id);
+    controller = Get.put(
+      ClassTodaySlotsController(
+        classroomId: widget.classroomId,
+        user: widget.user,
+      ),
+      tag: _tag,
+    );
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted && controller.isSelectedDateToday) {
-        setState(() {});
+        controller.refreshNowMinutes();
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant ClassTodaySlots oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final newTag = _buildTag(widget.classroomId, widget.user.id);
+    if (newTag != _tag) {
+      final oldTag = _tag;
+      _tag = newTag;
+      controller = Get.put(
+        ClassTodaySlotsController(
+          classroomId: widget.classroomId,
+          user: widget.user,
+        ),
+        tag: _tag,
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (Get.isRegistered<ClassTodaySlotsController>(tag: oldTag)) {
+          Get.delete<ClassTodaySlotsController>(tag: oldTag);
+        }
+      });
+    }
   }
 
   @override
@@ -109,35 +140,59 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(
-      () => Column(
+    return Obx(() {
+      final bool isLoading = controller.isSlotsLoading.value;
+      final List<TodayRoutineEntry> entries = controller.todayEntries.toList();
+      final DateTime selDate = controller.selectedDate.value;
+      final int nowMins = controller.nowMinutes.value;
+      final bool isToday = controller.isSelectedDateToday;
+      final List<StudentSlotAbsenceItem> nonPresentList = controller.dailyNonPresentStudents.toList();
+      final int totalStudentsCount = controller.classStudents.length;
+
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 1. SECTION HEADER + SUMMARY PILLS
-          _buildSectionHeader(context),
+          _buildSectionHeader(context, entries, isToday),
           const SizedBox(height: 10),
 
           // 2. COMPACT DATE NAVIGATOR WITH "HARI INI" JUMP
-          _buildDateNavigator(context),
+          _buildDateNavigator(context, selDate, isToday),
           const SizedBox(height: 12),
 
           // 3. DAILY ABSENCE & PERMISSION MONITOR BANNER (For Teachers / Admin / Principal)
-          if (!_isStudentOrParentView && !controller.isSlotsLoading.value) _buildDailyAbsenceMonitorBanner(context),
+          if (!_isStudentOrParentView && !isLoading)
+            _buildDailyAbsenceMonitorBanner(
+              context,
+              nonPresentList,
+              totalStudentsCount,
+            ),
 
           // 4. CONTENT TIMELINE
-          controller.isSlotsLoading.value
-              ? _buildLoadingState(context)
-              : controller.todayEntries.isEmpty
-              ? _buildEmptyState(context)
-              : _buildModernTimeline(context),
+          if (isLoading)
+            _buildLoadingState(context)
+          else if (entries.isEmpty)
+            _buildEmptyState(context)
+          else
+            _buildModernTimeline(
+              context,
+              entries: entries,
+              selectedDate: selDate,
+              isToday: isToday,
+              nowMinutes: nowMins,
+            ),
         ],
-      ),
-    );
+      );
+    });
   }
 
-  Widget _buildSectionHeader(BuildContext context) {
+  Widget _buildSectionHeader(
+    BuildContext context,
+    List<TodayRoutineEntry> entries,
+    bool isToday,
+  ) {
     final theme = Theme.of(context);
-    final classEntries = controller.todayEntries.where((e) => e.isClass).toList();
+    final classEntries = entries.where((e) => e.isClass).toList();
     final attendedCount = classEntries.where((e) {
       if (_isStudentOrParentView) {
         return e.slotData?.studentStatus != null;
@@ -181,7 +236,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
             ],
           ),
         ),
-        if (!controller.isSelectedDateToday)
+        if (!isToday)
           InkWell(
             onTap: () => controller.changeDate(DateTime.now()),
             borderRadius: BorderRadius.circular(8),
@@ -212,7 +267,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     );
   }
 
-  Widget _buildDateNavigator(BuildContext context) {
+  Widget _buildDateNavigator(
+    BuildContext context,
+    DateTime selectedDate,
+    bool isToday,
+  ) {
     final theme = Theme.of(context);
 
     return Container(
@@ -243,7 +302,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (controller.isSelectedDateToday) ...[
+                        if (isToday) ...[
                           Container(
                             width: 6,
                             height: 6,
@@ -256,7 +315,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                         ],
                         Flexible(
                           child: Text(
-                            controller.isSelectedDateToday ? AppHelper.translate('today') : DateFormat('EEEE', 'en_US').format(controller.selectedDate.value),
+                            isToday ? AppHelper.translate('today') : DateFormat('EEEE', 'en_US').format(selectedDate),
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
                               fontSize: 12.5,
@@ -270,7 +329,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                     ),
                     const SizedBox(height: 1),
                     Text(
-                      DateFormat('d MMMM yyyy').format(controller.selectedDate.value),
+                      DateFormat('d MMMM yyyy').format(selectedDate),
                       style: TextStyle(
                         fontSize: 11,
                         color: theme.hintColor,
@@ -296,9 +355,12 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   // ===========================================================================
   // DAILY ABSENCE & PERMISSION BANNER FOR TEACHERS / ADMIN / PRINCIPAL
   // ===========================================================================
-  Widget _buildDailyAbsenceMonitorBanner(BuildContext context) {
+  Widget _buildDailyAbsenceMonitorBanner(
+    BuildContext context,
+    List<StudentSlotAbsenceItem> nonPresentList,
+    int totalStudentsCount,
+  ) {
     final theme = Theme.of(context);
-    final nonPresentList = controller.dailyNonPresentStudents;
 
     final int sickCount = nonPresentList.where((e) => e.status == 'sick').length;
     final int permCount = nonPresentList.where((e) => e.status == 'permission').length;
@@ -353,7 +415,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                       Text(
                         nonPresentList.isNotEmpty
                             ? nonPresentList.take(3).map((e) => '${e.student.name ?? "Siswa"} (${_statusShortLabel(e.status)})').join(', ') + (nonPresentList.length > 3 ? ' +${nonPresentList.length - 3} lainnya' : '')
-                            : 'Ketuk untuk memeriksa daftar kehadiran seluruh siswa kelas (${controller.classStudents.length} siswa)',
+                            : 'Ketuk untuk memeriksa daftar kehadiran seluruh siswa kelas ($totalStudentsCount siswa)',
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w400,
@@ -471,23 +533,26 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   }
 
   // --- SHEET 1: TEACHER / ADMIN / PRINCIPAL SLOT ATTENDANCE INSPECTOR ---
-  void _showTeacherSlotAttendanceSheet(BuildContext context, ScheduleSlotData slot) {
+  void _showTeacherSlotAttendanceSheet(
+    BuildContext context,
+    ScheduleSlotData slot,
+  ) {
     final theme = Theme.of(context);
     final RxString filterStatus = 'attention'.obs; // 'attention' | 'all' | 'present'
     final RxString searchQuery = ''.obs;
 
-    // Build student list for this slot (or fallback to daily recap if slot not yet attended)
     final bool hasSlotAttendance = slot.attendanceModel != null;
+    final bool hasJournalAttendance = slot.journalModel != null;
     final List<StudentSlotAbsenceItem> slotStudents = controller.getStudentsForSlot(slot);
     final int nonPresentCount = slotStudents.where((s) => s.status == 'absent' || s.status == 'sick' || s.status == 'permission').length;
 
-    // Default to 'all' if nobody is absent/sick/permission
     if (nonPresentCount == 0) {
       filterStatus.value = 'all';
     }
 
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
@@ -529,7 +594,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                             color: liveColor.withOpacity(0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Icon(Remix.calendar_check_line, color: liveColor, size: 20),
+                          child: Icon(
+                            Remix.calendar_check_line,
+                            color: liveColor,
+                            size: 20,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -539,7 +608,10 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                               Row(
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: liveColor.withOpacity(0.1),
                                       borderRadius: BorderRadius.circular(6),
@@ -587,7 +659,10 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                             },
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 7,
+                              ),
                               decoration: BoxDecoration(
                                 color: liveColor.withOpacity(0.1),
                                 borderRadius: BorderRadius.circular(10),
@@ -595,7 +670,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Remix.external_link_line, size: 13, color: liveColor),
+                                  Icon(
+                                    Remix.external_link_line,
+                                    size: 13,
+                                    color: liveColor,
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
                                     'Layar Penuh',
@@ -618,19 +697,30 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
-                          color: amberColor.withOpacity(0.08),
+                          color: (hasJournalAttendance ? liveColor : amberColor).withOpacity(0.08),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: amberColor.withOpacity(0.25)),
+                          border: Border.all(
+                            color: (hasJournalAttendance ? liveColor : amberColor).withOpacity(0.25),
+                          ),
                         ),
                         child: Row(
                           children: [
-                            Icon(Remix.information_line, size: 15, color: amberColor),
+                            Icon(
+                              Remix.information_line,
+                              size: 15,
+                              color: hasJournalAttendance ? liveColor : amberColor,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Guru mapel belum menginput absensi pada slot ini. Menampilkan status kehadiran harian / izin siswa.',
+                                hasJournalAttendance
+                                    ? 'Guru mapel belum menginput absensi. Menampilkan data dari Jurnal Kelas (${slot.journalModel!.lastEditedByName.isNotEmpty ? slot.journalModel!.lastEditedByName : slot.journalModel!.createdByName}).'
+                                    : 'Guru mapel belum menginput absensi pada slot ini. Menampilkan status kehadiran harian / izin siswa.',
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: theme.colorScheme.onSurface.withOpacity(0.85),
@@ -686,21 +776,35 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                       height: 38,
                       child: TextField(
                         onChanged: (v) => searchQuery.value = v,
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurface,
+                        ),
                         decoration: InputDecoration(
                           hintText: 'Cari nama siswa...',
-                          hintStyle: TextStyle(fontSize: 12, color: theme.hintColor),
-                          prefixIcon: Icon(Remix.search_line, size: 15, color: theme.hintColor),
+                          hintStyle: TextStyle(
+                            fontSize: 12,
+                            color: theme.hintColor,
+                          ),
+                          prefixIcon: Icon(
+                            Remix.search_line,
+                            size: 15,
+                            color: theme.hintColor,
+                          ),
                           filled: true,
                           fillColor: theme.scaffoldBackgroundColor,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide(color: theme.dividerColor.withOpacity(0.08)),
+                            borderSide: BorderSide(
+                              color: theme.dividerColor.withOpacity(0.08),
+                            ),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide(color: theme.dividerColor.withOpacity(0.08)),
+                            borderSide: BorderSide(
+                              color: theme.dividerColor.withOpacity(0.08),
+                            ),
                           ),
                         ),
                       ),
@@ -734,7 +838,10 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                             padding: const EdgeInsets.all(24.0),
                             child: Text(
                               f == 'attention' ? 'Tidak ada siswa yang Alpha, Sakit, atau Izin pada sesi ini.' : 'Data siswa tidak ditemukan.',
-                              style: TextStyle(fontSize: 12.5, color: theme.hintColor),
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: theme.hintColor,
+                              ),
                               textAlign: TextAlign.center,
                             ),
                           ),
@@ -750,11 +857,16 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                           final item = filtered[idx];
                           final sColor = _statusColor(item.status);
                           return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
                             decoration: BoxDecoration(
                               color: theme.scaffoldBackgroundColor.withOpacity(0.45),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: theme.dividerColor.withOpacity(0.07)),
+                              border: Border.all(
+                                color: theme.dividerColor.withOpacity(0.07),
+                              ),
                             ),
                             child: Row(
                               children: [
@@ -763,8 +875,12 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                                   height: 34,
                                   borderRadius: 17,
                                   imageUrl: item.student.image,
-                                  initial: AppHelper.getInitials(item.student.name),
-                                  bgColor: AppHelper.getBgImageColor(item.student.id),
+                                  initial: AppHelper.getInitials(
+                                    item.student.name,
+                                  ),
+                                  bgColor: AppHelper.getBgImageColor(
+                                    item.student.id,
+                                  ),
                                   initialFontSize: 11,
                                 ),
                                 const SizedBox(width: 10),
@@ -799,7 +915,10 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                                 ),
                                 const SizedBox(width: 8),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: sColor.withOpacity(0.12),
                                     borderRadius: BorderRadius.circular(7),
@@ -842,6 +961,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
 
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
@@ -881,7 +1001,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                             color: amberColor.withOpacity(0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Icon(Remix.user_search_line, color: amberColor, size: 20),
+                          child: Icon(
+                            Remix.user_search_line,
+                            color: amberColor,
+                            size: 20,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -898,7 +1022,10 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                               ),
                               Text(
                                 DateFormat('EEEE, d MMMM yyyy').format(controller.selectedDate.value),
-                                style: TextStyle(fontSize: 11.5, color: theme.hintColor),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: theme.hintColor,
+                                ),
                               ),
                             ],
                           ),
@@ -942,7 +1069,10 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                             padding: const EdgeInsets.all(24.0),
                             child: Text(
                               'Tidak ada siswa yang tercatat Alpha, Sakit, atau Izin pada tanggal ini.',
-                              style: TextStyle(fontSize: 12.5, color: theme.hintColor),
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: theme.hintColor,
+                              ),
                               textAlign: TextAlign.center,
                             ),
                           ),
@@ -958,11 +1088,16 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                           final item = items[idx];
                           final sColor = _statusColor(item.status);
                           return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
                             decoration: BoxDecoration(
                               color: theme.scaffoldBackgroundColor.withOpacity(0.45),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: theme.dividerColor.withOpacity(0.07)),
+                              border: Border.all(
+                                color: theme.dividerColor.withOpacity(0.07),
+                              ),
                             ),
                             child: Row(
                               children: [
@@ -971,8 +1106,12 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                                   height: 34,
                                   borderRadius: 17,
                                   imageUrl: item.student.image,
-                                  initial: AppHelper.getInitials(item.student.name),
-                                  bgColor: AppHelper.getBgImageColor(item.student.id),
+                                  initial: AppHelper.getInitials(
+                                    item.student.name,
+                                  ),
+                                  bgColor: AppHelper.getBgImageColor(
+                                    item.student.id,
+                                  ),
                                   initialFontSize: 11,
                                 ),
                                 const SizedBox(width: 10),
@@ -1030,7 +1169,10 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                                 ),
                                 const SizedBox(width: 8),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: sColor.withOpacity(0.12),
                                     borderRadius: BorderRadius.circular(7),
@@ -1092,11 +1234,15 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   }
 
   // --- DIALOG DETAIL ABSENSI (STUDENT / PARENT VIEW) ---
-  void _showStudentAttendanceDialog(BuildContext context, ScheduleSlotData slot) {
+  void _showStudentAttendanceDialog(
+    BuildContext context,
+    ScheduleSlotData slot,
+  ) {
     if (!_isStudentOrParentView) return;
 
     showDialog(
       context: context,
+      useRootNavigator: true,
       builder: (context) {
         final theme = Theme.of(context);
         final hasAttendance = slot.studentStatus != null;
@@ -1137,7 +1283,9 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
         }
 
         return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           backgroundColor: theme.cardColor,
           insetPadding: const EdgeInsets.all(20),
           child: ConstrainedBox(
@@ -1175,7 +1323,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                         color: theme.dividerColor.withOpacity(0.05),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(EvaIcons.calendarOutline, size: 34, color: theme.hintColor),
+                      child: Icon(
+                        EvaIcons.calendarOutline,
+                        size: 34,
+                        color: theme.hintColor,
+                      ),
                     ),
                     const SizedBox(height: 14),
                     Text(
@@ -1195,11 +1347,16 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                     ),
                   ] else ...[
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 9,
+                      ),
                       decoration: BoxDecoration(
                         color: statusColor.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: statusColor.withOpacity(0.22)),
+                        border: Border.all(
+                          color: statusColor.withOpacity(0.22),
+                        ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1224,7 +1381,9 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                       decoration: BoxDecoration(
                         color: theme.scaffoldBackgroundColor.withOpacity(0.5),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
+                        border: Border.all(
+                          color: theme.dividerColor.withOpacity(0.08),
+                        ),
                       ),
                       child: Column(
                         children: [
@@ -1258,11 +1417,17 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                       style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         backgroundColor: liveColor.withOpacity(0.1),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                       child: Text(
                         AppHelper.translate('close'),
-                        style: TextStyle(fontWeight: FontWeight.w600, color: liveColor, fontSize: 13),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: liveColor,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                   ),
@@ -1275,7 +1440,12 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     );
   }
 
-  Widget _buildDetailRow(BuildContext context, String label, String value, {bool isNote = false}) {
+  Widget _buildDetailRow(
+    BuildContext context,
+    String label,
+    String value, {
+    bool isNote = false,
+  }) {
     final theme = Theme.of(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1284,7 +1454,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
           width: 105,
           child: Text(
             label,
-            style: TextStyle(fontSize: 11.5, color: theme.hintColor, fontWeight: FontWeight.w500),
+            style: TextStyle(
+              fontSize: 11.5,
+              color: theme.hintColor,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
         Expanded(
@@ -1303,22 +1477,32 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     );
   }
 
-  Widget _buildModernTimeline(BuildContext context) {
-    final currentTime = TimeOfDay.now();
-    final nowMinutes = currentTime.hour * 60 + currentTime.minute;
-    final isToday = controller.isSelectedDateToday;
-
+  // ===========================================================================
+  // TIMELINE GRID (100% BEBAS RE-LAYOUT ASSERTION & TANPA FADEINUP FLICKER)
+  // ===========================================================================
+  Widget _buildModernTimeline(
+    BuildContext context, {
+    required List<TodayRoutineEntry> entries,
+    required DateTime selectedDate,
+    required bool isToday,
+    required int nowMinutes,
+  }) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth;
+        final double width = constraints.hasBoundedWidth && constraints.maxWidth > 0 ? constraints.maxWidth : MediaQuery.sizeOf(context).width - 32;
         final int columns = width > 640 ? (width > 920 ? 4 : 3) : 2;
         const double spacing = 10.0;
-        final double itemWidth = (width - ((columns - 1) * spacing)) / columns;
+        final double itemWidth = ((width - ((columns - 1) * spacing)) / columns).clamp(120.0, width);
+
+        final bool isBeforeToday = selectedDate.isBefore(
+          DateTime.now().subtract(const Duration(days: 1)),
+        );
 
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
-          children: controller.todayEntries.map((entry) {
+          children: List.generate(entries.length, (idx) {
+            final entry = entries[idx];
             final timeRange = entry.timeRange;
             bool isCurrent = false;
             bool isPast = false;
@@ -1334,36 +1518,53 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                 if (isCurrent) {
                   final totalDuration = endMinutes - startMinutes;
                   final elapsed = nowMinutes - startMinutes;
-                  if (totalDuration > 0) progress = (elapsed / totalDuration).clamp(0.0, 1.0);
+                  if (totalDuration > 0) {
+                    progress = (elapsed / totalDuration).clamp(0.0, 1.0);
+                  }
                 }
-              } else {
-                if (controller.selectedDate.value.isBefore(DateTime.now().subtract(const Duration(days: 1)))) {
-                  isPast = true;
-                }
+              } else if (isBeforeToday) {
+                isPast = true;
               }
             }
 
-            return FadeInUp(
-              duration: const Duration(milliseconds: 220),
-              child: SizedBox(
-                width: (entry.isBreak || (isCurrent && entry.slotData != null && width < 600)) ? width : itemWidth,
-                child: entry.isBreak
-                    ? _buildCompactBreak(context, entry.breakConfig!, isPast)
-                    : (isCurrent && entry.slotData != null)
-                    ? _buildLiveClassCard(context, entry, progress)
-                    : (entry.isFreePeriod ? _buildCompactEmptySlot(context, entry.slotNumber, isPast) : _buildCompactClassCard(context, entry.slotData!, isPast)),
+            final bool spanFullWidth = entry.isBreak || (isCurrent && entry.slotData != null && width < 600);
+
+            return SizedBox(
+              key: ValueKey(
+                'slot_item_${entry.slotNumber ?? "brk"}_$idx',
               ),
+              width: spanFullWidth ? width : itemWidth,
+              child: entry.isBreak
+                  ? _buildCompactBreak(context, entry.breakConfig!, isPast)
+                  : (isCurrent && entry.slotData != null)
+                  ? _buildLiveClassCard(context, entry, progress)
+                  : (entry.isFreePeriod
+                        ? _buildCompactEmptySlot(
+                            context,
+                            entry.slotNumber,
+                            isPast,
+                          )
+                        : _buildCompactClassCard(
+                            context,
+                            entry.slotData!,
+                            isPast,
+                          )),
             );
-          }).toList(),
+          }),
         );
       },
     );
   }
 
-  // --- CARD 1: LIVE CLASS ---
-  Widget _buildLiveClassCard(BuildContext context, TodayRoutineEntry entry, double progress) {
+  // --- CARD 1: LIVE CLASS (TANPA NESTED LAYOUTBUILDER / ANIMATE_DO) ---
+  Widget _buildLiveClassCard(
+    BuildContext context,
+    TodayRoutineEntry entry,
+    double progress,
+  ) {
     final slot = entry.slotData!;
     final theme = Theme.of(context);
+    final clampedProgress = progress.clamp(0.0, 1.0);
 
     return InkWell(
       onTap: () => _handleSlotCardTap(context, slot),
@@ -1382,7 +1583,10 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: urgentColor.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(7),
@@ -1390,9 +1594,10 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Pulse(
-                        infinite: true,
-                        child: Icon(EvaIcons.radioOutline, color: urgentColor, size: 12),
+                      Icon(
+                        EvaIcons.radioOutline,
+                        color: urgentColor,
+                        size: 12,
                       ),
                       const SizedBox(width: 5),
                       Text(
@@ -1409,14 +1614,21 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                 ),
                 Flexible(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: liveColor.withOpacity(0.09),
                       borderRadius: BorderRadius.circular(7),
                     ),
                     child: Text(
                       "${entry.timeRange!.startTime.format(context)} - ${entry.timeRange!.endTime.format(context)}",
-                      style: TextStyle(fontWeight: FontWeight.w600, color: liveColor, fontSize: 10.5),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: liveColor,
+                        fontSize: 10.5,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1438,44 +1650,35 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
             const SizedBox(height: 2),
             Text(
               slot.teacher,
-              style: TextStyle(color: theme.hintColor, fontSize: 12, fontWeight: FontWeight.w400),
+              style: TextStyle(
+                color: theme.hintColor,
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 14),
-            LayoutBuilder(
-              builder: (context, barConstraints) {
-                return Stack(
-                  children: [
-                    Container(
-                      height: 6,
-                      width: barConstraints.maxWidth,
-                      decoration: BoxDecoration(
-                        color: theme.dividerColor.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 500),
-                      curve: Curves.easeOutCubic,
-                      height: 6,
-                      width: (barConstraints.maxWidth * progress).clamp(0.0, barConstraints.maxWidth),
-                      decoration: BoxDecoration(
-                        color: liveColor,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                  ],
-                );
-              },
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: clampedProgress,
+                minHeight: 6,
+                backgroundColor: theme.dividerColor.withOpacity(0.1),
+                valueColor: AlwaysStoppedAnimation<Color>(liveColor),
+              ),
             ),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  "${(progress * 100).toStringAsFixed(0)}% ${AppHelper.translate('completed')}",
-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: liveColor),
+                  "${(clampedProgress * 100).toStringAsFixed(0)}% ${AppHelper.translate('completed')}",
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    color: liveColor,
+                  ),
                 ),
                 if (_isStudentOrParentView) _buildStudentAttendanceStatus(slot.studentStatus) else _buildTeacherAttendanceStatus(slot, false),
               ],
@@ -1486,8 +1689,12 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     );
   }
 
-  // --- CARD 2: COMPACT SLOT (Clickable for All Roles to Inspect Attendance) ---
-  Widget _buildCompactClassCard(BuildContext context, ScheduleSlotData slot, bool isPast) {
+  // --- CARD 2: COMPACT SLOT ---
+  Widget _buildCompactClassCard(
+    BuildContext context,
+    ScheduleSlotData slot,
+    bool isPast,
+  ) {
     final bool isTeacherMissed = !_isStudentOrParentView && isPast && (slot.status == 'N/A' || slot.status == null);
     final theme = Theme.of(context);
 
@@ -1512,7 +1719,10 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1.5,
+                    ),
                     decoration: BoxDecoration(
                       color: theme.primaryColor.withOpacity(0.08),
                       borderRadius: BorderRadius.circular(5),
@@ -1596,7 +1806,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(EvaIcons.moreHorizontalOutline, size: 11, color: theme.hintColor),
+            Icon(
+              EvaIcons.moreHorizontalOutline,
+              size: 11,
+              color: theme.hintColor,
+            ),
             const SizedBox(width: 4),
             Flexible(
               child: Text(
@@ -1661,7 +1875,10 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 3.5, horizontal: 7),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1670,7 +1887,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
           Flexible(
             child: Text(
               label,
-              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: text),
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w600,
+                color: text,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1686,7 +1907,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
       return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _buildTinyStat(EvaIcons.checkmarkCircle2, emeraldColor, stats['present'] ?? 0),
+          _buildTinyStat(
+            EvaIcons.checkmarkCircle2,
+            emeraldColor,
+            stats['present'] ?? 0,
+          ),
           _buildTinyStat(EvaIcons.thermometer, amberColor, stats['sick'] ?? 0),
           _buildTinyStat(EvaIcons.info, liveColor, stats['permission'] ?? 0),
           _buildTinyStat(EvaIcons.closeCircle, urgentColor, stats['absent'] ?? 0),
@@ -1709,7 +1934,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
             Flexible(
               child: Text(
                 '${AppHelper.translate('no_attendance')} • Cek Izin',
-                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: urgentColor),
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w600,
+                  color: urgentColor,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1721,7 +1950,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
 
     return Row(
       children: [
-        Icon(Remix.information_line, size: 11, color: Theme.of(context).hintColor),
+        Icon(
+          Remix.information_line,
+          size: 11,
+          color: Theme.of(context).hintColor,
+        ),
         const SizedBox(width: 4),
         Flexible(
           child: Text(
@@ -1753,14 +1986,22 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
           const SizedBox(width: 2.5),
           Text(
             "$count",
-            style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: color),
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildCompactEmptySlot(BuildContext context, int? slotNumber, bool isPast) {
+  Widget _buildCompactEmptySlot(
+    BuildContext context,
+    int? slotNumber,
+    bool isPast,
+  ) {
     final theme = Theme.of(context);
     return Opacity(
       opacity: isPast ? 0.38 : 0.65,
@@ -1791,7 +2032,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     );
   }
 
-  Widget _buildCompactBreak(BuildContext context, BreakConfig config, bool isPast) {
+  Widget _buildCompactBreak(
+    BuildContext context,
+    BreakConfig config,
+    bool isPast,
+  ) {
     final separatorColor = Theme.of(context).dividerColor.withOpacity(0.07);
 
     return Opacity(
@@ -1869,7 +2114,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
               color: theme.dividerColor.withOpacity(0.06),
               shape: BoxShape.circle,
             ),
-            child: Icon(EvaIcons.calendarOutline, size: 20, color: theme.hintColor),
+            child: Icon(
+              EvaIcons.calendarOutline,
+              size: 20,
+              color: theme.hintColor,
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -1889,17 +2138,21 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
 }
 
 // ---------------------------------------------------------------------------
-// CONTROLLER (Optimized with Parallel Queries & Full Slot Attendance Details)
+// CONTROLLER (Optimized with Parallel Queries, Class Journal Fallback & Zero setState)
 // ---------------------------------------------------------------------------
 class ClassTodaySlotsController extends GetxController {
   final String classroomId;
   final UserModel user;
-  ClassTodaySlotsController({required this.classroomId, required this.user});
+  ClassTodaySlotsController({
+    required this.classroomId,
+    required this.user,
+  });
 
   final dbRefs = Get.find<FirestoreReferences>();
   final institutionSettingController = Get.find<InstitutionSettingController>();
 
   final selectedDate = Rx<DateTime>(DateTime.now());
+  final nowMinutes = RxInt(TimeOfDay.now().hour * 60 + TimeOfDay.now().minute);
   final RxList<DayConfig> _dayConfigs = <DayConfig>[].obs;
   final todayEntries = RxList<TodayRoutineEntry>([]);
   final isSlotsLoading = RxBool(true);
@@ -1916,6 +2169,14 @@ class ClassTodaySlotsController extends GetxController {
     return selectedDate.value.year == now.year && selectedDate.value.month == now.month && selectedDate.value.day == now.day;
   }
 
+  void refreshNowMinutes() {
+    final current = TimeOfDay.now();
+    final mins = current.hour * 60 + current.minute;
+    if (nowMinutes.value != mins) {
+      nowMinutes.value = mins;
+    }
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -1926,9 +2187,10 @@ class ClassTodaySlotsController extends GetxController {
     try {
       final internetTime = await AppService.getInternetTime();
       selectedDate.value = internetTime ?? DateTime.now();
+      refreshNowMinutes();
       await _fetchData();
     } catch (e) {
-      debugPrint('Error initializing: $e');
+      debugPrint('Error initializing ClassTodaySlotsController: $e');
     }
   }
 
@@ -1949,6 +2211,7 @@ class ClassTodaySlotsController extends GetxController {
 
   List<StudentSlotAbsenceItem> getStudentsForSlot(ScheduleSlotData slot) {
     final attData = slot.attendanceModel?.attendanceData ?? {};
+    final journalData = slot.journalModel?.attendanceData ?? {};
     final List<StudentSlotAbsenceItem> result = [];
 
     for (final student in classStudents) {
@@ -1965,7 +2228,14 @@ class ClassTodaySlotsController extends GetxController {
         } else if (raw is String) {
           status = raw.toLowerCase();
         }
-        source = 'Absensi Mapel';
+        source = 'Absensi Guru Mapel';
+      } else if (journalData.containsKey(uid)) {
+        final jRaw = journalData[uid];
+        if (jRaw != null) {
+          status = (jRaw['status'] ?? 'unknown').toString().toLowerCase();
+          note = (jRaw['note'] ?? '').toString();
+          source = 'Jurnal Kelas';
+        }
       } else if (_dailyRecapMap.containsKey(uid)) {
         final recapRaw = _dailyRecapMap[uid];
         if (recapRaw is Map) {
@@ -1986,7 +2256,6 @@ class ClassTodaySlotsController extends GetxController {
       );
     }
 
-    // Sort: non-present first, then alphabetically
     int priority(String s) {
       if (s == 'absent' || s == 'alpha') return 0;
       if (s == 'sick') return 1;
@@ -2002,6 +2271,19 @@ class ClassTodaySlotsController extends GetxController {
     });
 
     return result;
+  }
+
+  static bool _missingJournalCompositeIndex = false;
+
+  Future<QuerySnapshot> _queryClassJournalsForDate(String dateStr) async {
+    if (!_missingJournalCompositeIndex) {
+      try {
+        return await dbRefs.classroomJournalRef.where('classroom_id', isEqualTo: classroomId).where('date_str', isEqualTo: dateStr).get();
+      } catch (_) {
+        _missingJournalCompositeIndex = true;
+      }
+    }
+    return await dbRefs.classroomJournalRef.where('date_str', isEqualTo: dateStr).get();
   }
 
   Future<void> _fetchData() async {
@@ -2024,26 +2306,42 @@ class ClassTodaySlotsController extends GetxController {
         }
       }
 
-      final dayConfig = _dayConfigs.firstWhereOrNull((c) => c.day == selectedDayName) ?? DayConfig(day: selectedDayName, isActive: false);
+      final dayConfig =
+          _dayConfigs.firstWhereOrNull(
+            (c) => c.day == selectedDayName,
+          ) ??
+          DayConfig(day: selectedDayName, isActive: false);
 
-      final startOfDay = DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day);
-      final endOfDay = DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day, 23, 59, 59);
+      final startOfDay = DateTime(
+        selectedDate.value.year,
+        selectedDate.value.month,
+        selectedDate.value.day,
+      );
+      final endOfDay = DateTime(
+        selectedDate.value.year,
+        selectedDate.value.month,
+        selectedDate.value.day,
+        23,
+        59,
+        59,
+      );
       final dateStr = DateFormat('dd-MM-yyyy').format(selectedDate.value);
       final recapDocId = '${dateStr}_$classroomId';
 
-      // Parallelize timeslot, daily subject attendance, daily institution recap, and class students
       final initialResults = await Future.wait([
         dbRefs.scheduleRef.doc(runningYear).collection('timeslot').where('day', isEqualTo: selectedDayName).where('classroomId', isEqualTo: classroomId).get(),
         dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay)).where('date_time', isLessThan: Timestamp.fromDate(endOfDay)).where('running_year', isEqualTo: runningYear).get(),
         dbRefs.institutionAttendanceRecapRef.doc(recapDocId).get(),
+        _queryClassJournalsForDate(dateStr),
         if (classStudents.isEmpty) UserService.getStudentByClass(classroomId),
       ]);
 
       final snapshot = initialResults[0] as QuerySnapshot;
       final attendanceSnap = initialResults[1] as QuerySnapshot;
       final recapDoc = initialResults[2] as DocumentSnapshot;
-      if (initialResults.length > 3) {
-        final fetchedStudents = initialResults[3] as List<UserModel>;
+      final journalSnap = initialResults[3] as QuerySnapshot;
+      if (initialResults.length > 4) {
+        final fetchedStudents = initialResults[4] as List<UserModel>;
         fetchedStudents.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
         classStudents.assignAll(fetchedStudents);
       }
@@ -2057,8 +2355,9 @@ class ClassTodaySlotsController extends GetxController {
 
       final List<SubjectAttendanceModel> dailyAttendance = attendanceSnap.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
 
-      // Build daily summary of students across institution recap & all subject slots
-      _buildDailyStudentAbsenceSummary(dailyAttendance);
+      final List<ClassroomJournalModel> dailyJournals = journalSnap.docs.map((doc) => ClassroomJournalModel.fromFirestore(doc)).where((j) => !j.isDeleted && (j.classroomId.isEmpty || j.classroomId == classroomId)).toList();
+
+      _buildDailyStudentAbsenceSummary(dailyAttendance, dailyJournals);
 
       if (!dayConfig.isActive || dayConfig.slots == 0) {
         isSlotsLoading.value = false;
@@ -2069,7 +2368,9 @@ class ClassTodaySlotsController extends GetxController {
       for (var doc in snapshot.docs) {
         final data = doc.data() as Map<String, dynamic>;
         final int? slotNum = data['slotNumber'] is int ? data['slotNumber'] as int : int.tryParse(data['slotNumber']?.toString() ?? '');
-        if (slotNum != null) slotDataMap[slotNum] = ScheduleSlot.fromJson(data);
+        if (slotNum != null) {
+          slotDataMap[slotNum] = ScheduleSlot.fromJson(data);
+        }
       }
 
       final subjectIds = slotDataMap.values.map((s) => s.subjectId).whereType<String>().toSet().toList();
@@ -2096,6 +2397,8 @@ class ClassTodaySlotsController extends GetxController {
 
       final bool isStudentOrParent = user.role == 'student' || user.role == 'parent';
 
+      final List<TodayRoutineEntry> builtEntries = [];
+
       for (int i = 1; i <= dayConfig.slots; i++) {
         final timeRange = _getTimeRangeForSlot(i, dayConfig);
         final rawSlot = slotDataMap[i];
@@ -2112,6 +2415,10 @@ class ClassTodaySlotsController extends GetxController {
 
           final matchingAttendance = dailyAttendance.firstWhereOrNull(
             (att) => att.subjectId == rawSlot.subjectId && (att.slotNumbers?.contains(i) ?? false),
+          );
+
+          final matchingJournal = dailyJournals.firstWhereOrNull(
+            (j) => (j.subjectId.isEmpty || j.subjectId == rawSlot.subjectId) && j.slotNumbers.contains(i),
           );
 
           if (matchingAttendance != null) {
@@ -2141,7 +2448,12 @@ class ClassTodaySlotsController extends GetxController {
                   absent++;
                 }
               });
-              teacherStats = {'present': present, 'sick': sick, 'permission': perm, 'absent': absent};
+              teacherStats = {
+                'present': present,
+                'sick': sick,
+                'permission': perm,
+                'absent': absent,
+              };
             }
 
             if (isStudentOrParent && matchingAttendance.attendanceData != null) {
@@ -2155,9 +2467,28 @@ class ClassTodaySlotsController extends GetxController {
                 }
               }
             }
+          } else if (matchingJournal != null) {
+            // Fallback ke Jurnal Kelas jika Guru belum menginput SubjectAttendance
+            slotStatus = AppHelper.translate("already_set");
+            attendanceTime = matchingJournal.dateTime.toDate();
+
+            if (!isStudentOrParent) {
+              teacherStats = {
+                'present': matchingJournal.presentCount,
+                'sick': matchingJournal.sickCount,
+                'permission': matchingJournal.permissionCount,
+                'absent': matchingJournal.absentCount,
+              };
+            } else {
+              final myJData = matchingJournal.attendanceData[user.id];
+              if (myJData != null) {
+                studentStatus = myJData['status'];
+                studentNote = myJData['note'];
+              }
+            }
           }
 
-          todayEntries.add(
+          builtEntries.add(
             TodayRoutineEntry(
               timeRange: timeRange,
               slotNumber: i,
@@ -2173,11 +2504,18 @@ class ClassTodaySlotsController extends GetxController {
                 attendanceNote: studentNote,
                 attendanceTime: attendanceTime,
                 attendanceModel: matchingAttendance,
+                journalModel: matchingJournal,
               ),
             ),
           );
         } else {
-          todayEntries.add(TodayRoutineEntry(timeRange: timeRange, slotNumber: i, isFreePeriod: true));
+          builtEntries.add(
+            TodayRoutineEntry(
+              timeRange: timeRange,
+              slotNumber: i,
+              isFreePeriod: true,
+            ),
+          );
         }
 
         final breakConfig = dayConfig.breaks.firstWhereOrNull((b) {
@@ -2186,19 +2524,22 @@ class ClassTodaySlotsController extends GetxController {
         });
 
         if (breakConfig != null) {
-          todayEntries.add(TodayRoutineEntry(breakConfig: breakConfig));
+          builtEntries.add(TodayRoutineEntry(breakConfig: breakConfig));
         }
       }
 
-      todayEntries.refresh();
+      todayEntries.assignAll(builtEntries);
     } catch (e, stackTrace) {
-      debugPrint('Error: $e\n$stackTrace');
+      debugPrint('Error in ClassTodaySlotsController._fetchData: $e\n$stackTrace');
     } finally {
       isSlotsLoading.value = false;
     }
   }
 
-  void _buildDailyStudentAbsenceSummary(List<SubjectAttendanceModel> dailyAttendance) {
+  void _buildDailyStudentAbsenceSummary(
+    List<SubjectAttendanceModel> dailyAttendance,
+    List<ClassroomJournalModel> dailyJournals,
+  ) {
     final List<StudentSlotAbsenceItem> allSummary = [];
     final List<StudentSlotAbsenceItem> nonPresent = [];
 
@@ -2224,8 +2565,12 @@ class ClassTodaySlotsController extends GetxController {
         }
       }
 
-      // 2. Check all Subject Attendance records on this date
+      // 2. Check all Subject Attendance records on this date (Teacher Priority)
+      final Set<int> teacherCoveredSlots = {};
       for (final att in dailyAttendance) {
+        if (att.slotNumbers != null) {
+          teacherCoveredSlots.addAll(att.slotNumbers!);
+        }
         final sData = att.attendanceData?[uid];
         if (sData != null) {
           String st = '';
@@ -2254,6 +2599,35 @@ class ClassTodaySlotsController extends GetxController {
           } else if (st == 'present' && worstStatus == 'unknown') {
             worstStatus = 'present';
             if (sourceLabel.isEmpty) sourceLabel = 'Absensi Mapel';
+          }
+        }
+      }
+
+      // 3. Check Class Journals for slots not yet covered by Teacher Attendance
+      for (final j in dailyJournals) {
+        final jData = j.attendanceData[uid];
+        if (jData != null) {
+          String st = (jData['status'] ?? '').trim().toLowerCase();
+          final String nt = (jData['note'] ?? '').trim();
+          if (st == 'alpha') st = 'absent';
+
+          final uncoveredSlots = j.slotNumbers.where((sn) => !teacherCoveredSlots.contains(sn)).toList();
+          if (uncoveredSlots.isEmpty) continue;
+
+          if (st == 'absent' || st == 'sick' || st == 'permission') {
+            missedSlots.addAll(uncoveredSlots);
+            if (worstStatus == 'unknown' || worstStatus == 'present' || st == 'absent') {
+              worstStatus = st;
+            }
+            if (nt.isNotEmpty && combinedNote.isEmpty) {
+              combinedNote = nt;
+            }
+            if (sourceLabel.isEmpty) {
+              sourceLabel = 'Jurnal Kelas';
+            }
+          } else if (st == 'present' && worstStatus == 'unknown') {
+            worstStatus = 'present';
+            if (sourceLabel.isEmpty) sourceLabel = 'Jurnal Kelas';
           }
         }
       }
@@ -2311,6 +2685,7 @@ class ScheduleSlotData {
   final String? attendanceNote;
   final DateTime? attendanceTime;
   final SubjectAttendanceModel? attendanceModel;
+  final ClassroomJournalModel? journalModel;
 
   ScheduleSlotData({
     required this.subject,
@@ -2324,5 +2699,6 @@ class ScheduleSlotData {
     this.attendanceNote,
     this.attendanceTime,
     this.attendanceModel,
+    this.journalModel,
   });
 }

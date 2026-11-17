@@ -327,7 +327,9 @@ class _StudentPointRecapScreenState extends State<StudentPointRecapScreen> {
                 top: Radius.circular(24),
               ),
               child: Obx(() {
-                final visibleList = controller.visibleStudentSummaries;
+                final visibleList = controller.displayedStudentSummaries.toList();
+                final totalSummariesCount = controller.studentSummaries.length;
+                final hasMore = totalSummariesCount > visibleList.length;
                 final isGroupedMode = controller.smartViewMode.value == 'by_class';
 
                 return NotificationListener<ScrollNotification>(
@@ -392,7 +394,7 @@ class _StudentPointRecapScreenState extends State<StudentPointRecapScreen> {
                             child: LoadingAnimationWidget(),
                           ),
                         )
-                      else if (controller.studentSummaries.isEmpty)
+                      else if (visibleList.isEmpty)
                         SliverToBoxAdapter(child: _buildEmptyState())
                       else if (isGroupedMode)
                         _buildSmartGroupedClassSliver(isMobile)
@@ -404,6 +406,53 @@ class _StudentPointRecapScreenState extends State<StudentPointRecapScreen> {
                               return isMobile ? _buildMobileRow(item) : _buildDesktopTableRow(item);
                             },
                             childCount: visibleList.length,
+                          ),
+                        ),
+                      if (!controller.isLoading.value && hasMore)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              isMobile ? 16 : 24,
+                              12,
+                              isMobile ? 16 : 24,
+                              4,
+                            ),
+                            child: Center(
+                              child: InkWell(
+                                onTap: controller.loadMoreSummaries,
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _scaffoldBg,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: _borderColor),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Remix.arrow_down_circle_line,
+                                        size: 15,
+                                        color: _primarySoft,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Text(
+                                        "${AppHelper.translate('load_more_students_btn')} (${visibleList.length}/$totalSummariesCount)",
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: _primarySoft,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       if (controller.isLoadingMore.value)
@@ -882,9 +931,19 @@ class _StudentPointRecapScreenState extends State<StudentPointRecapScreen> {
                   color: _borderColor,
                 ),
                 _buildFilterPill(
-                  label: AppHelper.translate('all'),
-                  isSelected: dirFilter == null && subFilter == 'all',
+                  label: AppHelper.translate('all_students_filter_pill'),
+                  isSelected: dirFilter == null && subFilter == 'all' && controller.showAllActiveStudents.value,
                   onTap: () {
+                    controller.showAllActiveStudents.value = true;
+                    controller.setDirectionFilter(null);
+                    controller.setSubTypeFilter('all');
+                  },
+                ),
+                _buildFilterPill(
+                  label: AppHelper.translate('only_students_with_points_pill'),
+                  isSelected: dirFilter == null && subFilter == 'all' && !controller.showAllActiveStudents.value,
+                  onTap: () {
+                    controller.showAllActiveStudents.value = false;
                     controller.setDirectionFilter(null);
                     controller.setSubTypeFilter('all');
                   },
@@ -1651,151 +1710,480 @@ class _StudentPointRecapScreenState extends State<StudentPointRecapScreen> {
   }
 
   // ===========================================================================
-  // 7. DIALOG KONFIRMASI & PANDUAN EVALUASI STREAK REWARD
+  // 7. DIALOG INTERAKTIF 2-TAHAP EVALUASI STREAK & KONFIRMASI DAFTAR SISWA
   // ===========================================================================
   void _showStreakEvaluationConfirmDialog() {
-    final classScope = controller.selectedClassNameLabel ?? AppHelper.translate('all_classes');
-    final dateScope = controller.formattedDateRangeLabel;
+    controller.loadAvailableStreakSources();
+    final RxBool isPreviewStep = false.obs;
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: _cardBg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-        contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: _colorPositive,
+      barrierDismissible: false,
+      builder: (ctx) => Obx(() {
+        final bool inPreview = isPreviewStep.value;
+        final bool isBusy = controller.isLoadingStreakSources.value || controller.isEvaluatingStreaks.value;
+        final classScope = controller.selectedClassNameLabel ?? AppHelper.translate('all_classes');
+        final dateScope = controller.formattedDateRangeLabel;
+
+        return AlertDialog(
+          backgroundColor: _cardBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+          contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: _colorPositive,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Remix.sparkling_2_line,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      inPreview
+                          ? AppHelper.translate(
+                              'streak_confirm_students_dialog_title',
+                            )
+                          : AppHelper.translate(
+                              'streak_eval_confirm_dialog_title',
+                            ),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: _textPrimary,
+                      ),
+                    ),
+                    Text(
+                      inPreview
+                          ? AppHelper.translate(
+                              'streak_confirm_students_dialog_subtitle',
+                            )
+                          : AppHelper.translate(
+                              'streak_eval_confirm_dialog_subtitle',
+                            ),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w400,
+                        color: _textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: isBusy ? null : () => Navigator.pop(ctx),
+                icon: Icon(Remix.close_line, size: 18, color: _textSecondary),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520, maxHeight: 520),
+            child: isBusy
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 40),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const LoadingAnimationWidget(),
+                        const SizedBox(height: 12),
+                        Text(
+                          controller.isLoadingStreakSources.value
+                              ? AppHelper.translate(
+                                  'loading_active_attendance_sources_msg',
+                                )
+                              : AppHelper.translate(
+                                  'calculating_student_streak_candidates_msg',
+                                ),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: _textSecondary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  )
+                : (inPreview
+                      ? _buildStreakCandidatesPreviewContent(
+                          dateScope: dateScope,
+                          classScope: classScope,
+                        )
+                      : _buildStreakSetupSourcesContent(
+                          dateScope: dateScope,
+                          classScope: classScope,
+                        )),
+          ),
+          actions: [
+            if (inPreview) ...[
+              TextButton(
+                onPressed: isBusy ? null : () => isPreviewStep.value = false,
+                child: Text(
+                  AppHelper.translate('back_to_source_selection_btn'),
+                  style: TextStyle(
+                    color: _textSecondary,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              DynamicButton(
+                onTap: (isBusy || controller.selectedCandidateDocIds.isEmpty)
+                    ? null
+                    : () async {
+                        final granted = await controller.confirmAndGrantStreakRewards();
+                        if (ctx.mounted) {
+                          Navigator.pop(ctx);
+                        }
+                        if (granted > 0 && mounted) {
+                          setState(() {});
+                        }
+                      },
+                backgroundColor: controller.selectedCandidateDocIds.isEmpty ? _borderColor : _colorPositive,
                 borderRadius: BorderRadius.circular(10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
+                ),
+                builder: (_) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    const Icon(
+                      Remix.check_double_line,
+                      size: 14,
+                      color: Colors.white,
+                    ),
+                    Text(
+                      "${AppHelper.translate('confirm_grant_streak_points_btn')} (${controller.selectedCandidateDocIds.length})",
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              child: const Icon(
-                Remix.sparkling_2_line,
-                color: Colors.white,
-                size: 18,
+            ] else ...[
+              TextButton(
+                onPressed: isBusy ? null : () => Navigator.pop(ctx),
+                child: Text(
+                  AppHelper.translate('cancel'),
+                  style: TextStyle(color: _textSecondary, fontSize: 12),
+                ),
               ),
+              DynamicButton(
+                onTap: (isBusy || controller.selectedStreakSourceIds.isEmpty)
+                    ? null
+                    : () async {
+                        await controller.computeStreakEvaluationPreview();
+                        isPreviewStep.value = true;
+                      },
+                backgroundColor: controller.selectedStreakSourceIds.isEmpty ? _borderColor : _colorPositive,
+                borderRadius: BorderRadius.circular(10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
+                ),
+                builder: (_) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    const Icon(
+                      Remix.search_eye_line,
+                      size: 14,
+                      color: Colors.white,
+                    ),
+                    Text(
+                      AppHelper.translate('preview_streak_students_btn'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      }),
+    );
+  }
+
+  /// Tahap 1 Dialog: Pilih Sumber Kehadiran (Daily Attendance & Custom Attendance Aktif) + Mode Evaluasi
+  Widget _buildStreakSetupSourcesContent({
+    required String dateScope,
+    required String classScope,
+  }) {
+    final sources = controller.availableStreakSources;
+    final selectedIds = controller.selectedStreakSourceIds;
+    final isRolling = controller.streakEvaluationMode.value == 'rolling';
+    final allSelected = sources.isNotEmpty && sources.every((s) => selectedIds.contains(s.id));
+
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Banner Cakupan Filter Tanggal & Kelas
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: _scaffoldBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: _borderColor),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    AppHelper.translate('streak_eval_confirm_dialog_title'),
+            child: Row(
+              children: [
+                Icon(
+                  Remix.calendar_check_line,
+                  size: 15,
+                  color: _primarySoft,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    "${AppHelper.translate('streak_eval_scope_label')}: $dateScope • $classScope",
                     style: TextStyle(
-                      fontSize: 14.5,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: _textPrimary,
                     ),
                   ),
-                  Text(
-                    AppHelper.translate('streak_eval_confirm_dialog_subtitle'),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w400,
-                      color: _textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: _scaffoldBg,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: _borderColor),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Remix.calendar_check_line,
-                        size: 15,
-                        color: _primarySoft,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          "${AppHelper.translate('streak_eval_scope_label')}: $dateScope • $classScope",
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: _textPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _buildDialogInfoRow(
-                  icon: Remix.sun_line,
-                  color: _colorPositive,
-                  title: AppHelper.translate('streak_eval_daily_rule_title'),
-                  desc: AppHelper.translate('streak_eval_daily_rule_desc'),
-                ),
-                const SizedBox(height: 10),
-                _buildDialogInfoRow(
-                  icon: Remix.calendar_event_line,
-                  color: _primarySoft,
-                  title: AppHelper.translate('streak_eval_custom_rule_title'),
-                  desc: AppHelper.translate('streak_eval_custom_rule_desc'),
-                ),
-                const SizedBox(height: 10),
-                _buildDialogInfoRow(
-                  icon: Remix.shield_keyhole_line,
-                  color: _colorSkipping,
-                  title: AppHelper.translate('streak_eval_idempotent_title'),
-                  desc: AppHelper.translate('streak_eval_idempotent_desc'),
                 ),
               ],
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              AppHelper.translate('cancel'),
-              style: TextStyle(color: _textSecondary, fontSize: 12),
+          const SizedBox(height: 12),
+
+          // Pilihan Mode Evaluasi Streak (Menjawab Kasus Tanggal 1-10 & 11-20 -> Bagaimana Nasib 9-15?)
+          Text(
+            AppHelper.translate('streak_evaluation_period_mode_label'),
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: _textPrimary,
             ),
           ),
-          DynamicButton(
-            onTap: () {
-              Navigator.pop(ctx);
-              controller.evaluateAndGrantStreakRewards();
-            },
-            backgroundColor: _colorPositive,
-            borderRadius: BorderRadius.circular(10),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            builder: (_) => Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                const Icon(
-                  Remix.sparkling_2_line,
-                  size: 14,
-                  color: Colors.white,
-                ),
-                Text(
-                  AppHelper.translate('start_streak_evaluation_btn'),
-                  style: const TextStyle(
-                    color: Colors.white,
+          const SizedBox(height: 6),
+          _buildStreakModeOptionCard(
+            active: isRolling,
+            icon: Remix.links_line,
+            title: AppHelper.translate('streak_mode_rolling_continuous_title'),
+            desc: AppHelper.translate('streak_mode_rolling_continuous_desc'),
+            onTap: () => controller.streakEvaluationMode.value = 'rolling',
+          ),
+          const SizedBox(height: 6),
+          _buildStreakModeOptionCard(
+            active: !isRolling,
+            icon: Remix.calendar_todo_line,
+            title: AppHelper.translate('streak_mode_strict_monthly_title'),
+            desc: AppHelper.translate('streak_mode_strict_monthly_desc'),
+            onTap: () => controller.streakEvaluationMode.value = 'strict_range',
+          ),
+          const SizedBox(height: 14),
+
+          // Header Pilih Sumber Kehadiran (Daily Attendance & Custom Attendance Aktif)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  "${AppHelper.translate('select_attendance_sources_for_streak_label')} (${selectedIds.length}/${sources.length})",
+                  style: TextStyle(
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    fontSize: 12,
+                    color: _textPrimary,
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: () => controller.selectAllStreakSources(!allSelected),
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  child: Text(
+                    allSelected ? AppHelper.translate('clear_all') : AppHelper.translate('select_all'),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: _primarySoft,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+
+          if (sources.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: _scaffoldBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _borderColor),
+              ),
+              child: Text(
+                AppHelper.translate('no_active_streak_sources_found'),
+                style: TextStyle(fontSize: 11.5, color: _textSecondary),
+              ),
+            )
+          else
+            ...sources.map((src) {
+              final isSelected = selectedIds.contains(src.id);
+              final accent = src.isDaily ? _colorPositive : _primarySoft;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 7),
+                child: InkWell(
+                  onTap: () => controller.toggleStreakSourceSelection(src.id),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isSelected ? accent.withAlpha(18) : _scaffoldBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isSelected ? accent : _borderColor,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isSelected ? Remix.checkbox_circle_fill : Remix.checkbox_blank_circle_line,
+                          size: 17,
+                          color: isSelected ? accent : _textSecondary,
+                        ),
+                        const SizedBox(width: 9),
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: _cardBg,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: _borderColor),
+                          ),
+                          child: Icon(
+                            src.isDaily ? Remix.sun_line : Remix.calendar_event_line,
+                            size: 14,
+                            color: accent,
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      src.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: _textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _colorPositive.withAlpha(24),
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                    child: Text(
+                                      "+${_fmtNum(src.rewardPoints)} ${AppHelper.translate('points_short')}",
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: _colorPositive,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                src.subtitle,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: _textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 1.5),
+                              Text(
+                                "${AppHelper.translate('streak_point_setting_ref_label')}: ${src.settingOriginLabel}",
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w500,
+                                  color: accent,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+
+          const SizedBox(height: 6),
+          // Catatan Aturan Ketat Hadir vs Izin/Freeze vs Alpha
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: _scaffoldBg,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: _borderColor),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Remix.shield_check_line,
+                  size: 14,
+                  color: _colorPositive,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    AppHelper.translate('streak_strict_freeze_and_absent_rule_note'),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: _textSecondary,
+                      height: 1.35,
+                    ),
                   ),
                 ),
               ],
@@ -1806,49 +2194,351 @@ class _StudentPointRecapScreenState extends State<StudentPointRecapScreen> {
     );
   }
 
-  Widget _buildDialogInfoRow({
+  Widget _buildStreakModeOptionCard({
+    required bool active,
     required IconData icon,
-    required Color color,
     required String title,
     required String desc,
+    required VoidCallback onTap,
   }) {
-    return Row(
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+        decoration: BoxDecoration(
+          color: active ? _primarySoft.withAlpha(18) : _scaffoldBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: active ? _primarySoft : _borderColor,
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(
+                active ? Remix.radio_button_line : Remix.checkbox_blank_circle_line,
+                size: 15,
+                color: active ? _primarySoft : _textSecondary,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(icon, size: 13, color: _primarySoft),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: _textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    desc,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: _textSecondary,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Tahap 2 Dialog: Pratinjau & Konfirmasi Daftar Siswa Penerima Streak
+  Widget _buildStreakCandidatesPreviewContent({
+    required String dateScope,
+    required String classScope,
+  }) {
+    final candidates = controller.previewStreakCandidates;
+    final selectedDocIds = controller.selectedCandidateDocIds;
+    final alreadyClaimed = controller.alreadyClaimedStreakCount.value;
+    final allSelected = candidates.isNotEmpty && candidates.every((c) => selectedDocIds.contains(c.deterministicDocId));
+
+    final double totalPointsToGrant = candidates.where((c) => selectedDocIds.contains(c.deterministicDocId)).fold(0.0, (sum, item) => sum + item.rewardPoints);
+
+    if (candidates.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Remix.award_line,
+              size: 38,
+              color: Theme.of(context).disabledColor,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              AppHelper.translate('no_new_streak_rewards_found_msg'),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: _textPrimary,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              alreadyClaimed > 0
+                  ? AppHelper.translate(
+                      'streak_already_claimed_info_msg',
+                      args: [alreadyClaimed.toString()],
+                    )
+                  : AppHelper.translate(
+                      'no_students_reached_streak_target_desc',
+                    ),
+              style: TextStyle(
+                fontSize: 11,
+                color: _textSecondary,
+                height: 1.35,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Ringkasan Total Siswa & Poin yang Akan Diberikan
         Container(
-          margin: const EdgeInsets.only(top: 2),
-          padding: const EdgeInsets.all(6),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
           decoration: BoxDecoration(
             color: _scaffoldBg,
-            borderRadius: BorderRadius.circular(7),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(color: _borderColor),
           ),
-          child: Icon(icon, size: 13.5, color: color),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: _textPrimary,
+              InkWell(
+                onTap: () => controller.toggleSelectAllStreakCandidates(!allSelected),
+                borderRadius: BorderRadius.circular(6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      allSelected ? Remix.checkbox_fill : Remix.checkbox_blank_line,
+                      size: 16,
+                      color: allSelected ? _colorPositive : _textSecondary,
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      "${selectedDocIds.length}/${candidates.length} ${AppHelper.translate('students')}",
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: _textPrimary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                desc,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w400,
-                  color: _textSecondary,
-                  height: 1.35,
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _colorPositive.withAlpha(24),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  "Total +${_fmtNum(totalPointsToGrant)} ${AppHelper.translate('points_short')}",
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: _colorPositive,
+                  ),
                 ),
               ),
             ],
+          ),
+        ),
+        if (alreadyClaimed > 0) ...[
+          const SizedBox(height: 6),
+          Text(
+            AppHelper.translate(
+              'streak_already_claimed_info_msg',
+              args: [alreadyClaimed.toString()],
+            ),
+            style: TextStyle(fontSize: 10.5, color: _textSecondary),
+          ),
+        ],
+        const SizedBox(height: 8),
+
+        // Daftar Siswa Calon Penerima Streak
+        Flexible(
+          child: Container(
+            decoration: BoxDecoration(
+              color: _scaffoldBg,
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: _borderColor),
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.all(8),
+              itemCount: candidates.length,
+              separatorBuilder: (_, __) => Divider(height: 1, color: _borderColor),
+              itemBuilder: (_, idx) {
+                final item = candidates[idx];
+                final isSel = selectedDocIds.contains(item.deterministicDocId);
+                final badgeColor = item.isDaily ? _colorPositive : _primarySoft;
+
+                return InkWell(
+                  onTap: () => controller.toggleStreakCandidateSelection(
+                    item.deterministicDocId,
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Icon(
+                            isSel ? Remix.checkbox_circle_fill : Remix.checkbox_blank_circle_line,
+                            size: 16,
+                            color: isSel ? _colorPositive : _textSecondary,
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      item.studentName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: _textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _cardBg,
+                                      borderRadius: BorderRadius.circular(5),
+                                      border: Border.all(color: _borderColor),
+                                    ),
+                                    child: Text(
+                                      item.className,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w500,
+                                        color: _textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: badgeColor.withAlpha(22),
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                    child: Text(
+                                      item.sourceTitle,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: badgeColor,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    "${item.presentStreakCount}/${item.targetCount} ${item.isDaily ? AppHelper.translate('days_present_short') : AppHelper.translate('sessions_present_short')}",
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: _colorPositive,
+                                    ),
+                                  ),
+                                  if (item.frozenExcusedCount > 0)
+                                    Text(
+                                      "• ❄️ ${item.frozenExcusedCount} Freeze",
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: _textSecondary,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                "${AppHelper.translate('streak_period_window_label')}: ${item.formattedWindowLabel}${item.formattedLastClaimedLabel != null ? ' • ${AppHelper.translate("last_streak_cutoff_label")}: ${item.formattedLastClaimedLabel}' : ''}",
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: _textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                "${AppHelper.translate('streak_point_setting_ref_label')}: ${item.settingOriginLabel}",
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  color: _textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _buildMinimalStatusPill(
+                          "+${_fmtNum(item.rewardPoints)}",
+                          _colorPositive,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ],
@@ -2314,6 +3004,17 @@ class _StudentPointRecapScreenState extends State<StudentPointRecapScreen> {
                                 ),
                               ],
                               const SizedBox(height: 4),
+                              if (rec.isStreakReward && rec.formattedStreakWindow != null) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  "${AppHelper.translate('streak_period_window_label')}: ${rec.formattedStreakWindow}${rec.settingOrigin != null && rec.settingOrigin!.isNotEmpty ? ' • ${rec.settingOrigin}' : ''}",
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: _colorPositive,
+                                  ),
+                                ),
+                              ],
                               Text(
                                 "${DateFormat('dd MMM yyyy').format(rec.date.toDate())} • ${_typeLabel(rec.type)}${rec.recordedByName != null ? ' • ${rec.recordedByName}' : ''}",
                                 style: TextStyle(

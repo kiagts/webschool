@@ -462,7 +462,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             children: [
               Expanded(child: _buildLiveClockContent(context)),
               Obx(() {
-                if (controller.userController.isAttendanceOfficer) {
+                if (controller.canTakeAttendance) {
                   return _buildScannerLauncherButton(context);
                 }
                 return const SizedBox.shrink();
@@ -797,7 +797,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       builder: (context, constraints) {
         bool isDesktop = ResponsiveBuilder.isDesktop(context);
         bool isTablet = ResponsiveBuilder.isTablet(context);
-
         int crossAxisCount = isDesktop ? 4 : (isTablet ? 3 : 2);
         double gridSpacing = 10.0;
         double itemWidth = (constraints.maxWidth - (gridSpacing * (crossAxisCount - 1))) / crossAxisCount;

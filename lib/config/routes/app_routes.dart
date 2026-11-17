@@ -224,6 +224,7 @@ class AppRoutes {
         // 🔹 BACK END SHELL ROUTE (DYNAMICALLY REGISTERED BY USER ROLE)
         // =====================================================================
         ShellRoute(
+          navigatorKey: backendNavigatorKey,
           redirect: (context, state) => _checkRoleAccess(state),
           builder: (context, state, child) {
             return GlobalWrapper(
@@ -307,7 +308,7 @@ class AppRoutes {
                 builder: (context, state, child) {
                   final uri = Uri.parse(state.matchedLocation);
                   if (uri.pathSegments.length > 1) {}
-                  return ClassroomScreen();
+                  return const ClassroomScreen();
                 },
                 routes: [
                   GoRoute(
@@ -512,7 +513,10 @@ class AppRoutes {
                     path: ':id',
                     parentNavigatorKey: rootNavigatorKey,
                     pageBuilder: (context, state) => buildPageWithTransition(
-                      OnlineExamEventDetailScreen(eventId: state.pathParameters['id']!, key: ValueKey(state.pathParameters['id']!)),
+                      OnlineExamEventDetailScreen(
+                        eventId: state.pathParameters['id']!,
+                        key: ValueKey(state.pathParameters['id']!),
+                      ),
                       state,
                     ),
                     routes: [
@@ -1005,7 +1009,9 @@ class AppRoutes {
             );
           case TransitionType.scale:
             return ScaleTransition(
-              scale: animation.drive(Tween(begin: 0.9, end: 1.0).chain(CurveTween(curve: curve))),
+              scale: animation.drive(
+                Tween(begin: 0.9, end: 1.0).chain(CurveTween(curve: curve)),
+              ),
               child: FadeTransition(opacity: animation, child: child),
             );
         }

@@ -121,7 +121,7 @@ class StudentTodayAttendanceController extends GetxController {
 
       // Jalankan query ke Firestore secara paralel (Mengambil seluruh event aktif
       // agar mendukung Satu Tanggal, Rentang Tanggal / Date Range, dan Jadwal Rutin / Recurring)
-      final results = await Future.wait([
+      final results = await Future.wait<dynamic>([
         AcademyService.getStudentClassroom(studentId),
         dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get(),
         dbRefs.attendanceRuleRef.get(),
@@ -526,7 +526,10 @@ class _StudentTodayAttendanceCardState extends State<StudentTodayAttendanceCard>
           physics: const BouncingScrollPhysics(),
           itemCount: controller.availableSessions.length,
           separatorBuilder: (_, __) => const SizedBox(width: 6),
-          itemBuilder: (context, index) => _buildTabItem(context, controller.availableSessions[index]),
+          itemBuilder: (context, index) => _buildTabItem(
+            context,
+            controller.availableSessions[index],
+          ),
         ),
       ),
     );

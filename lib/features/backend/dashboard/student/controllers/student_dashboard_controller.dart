@@ -12,6 +12,7 @@ import 'package:skulhub/models/activity/task_submission_model.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
+import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
 import 'package:skulhub/models/institution_attendance/institution_attendance_recap_model.dart';
 import 'package:skulhub/models/schedule/academic_schedule_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
@@ -188,6 +189,20 @@ class StudentDashboardController extends GetxController {
   final RxList<StudentSubjectAttendanceSummary> subjectAttendanceSummaries = <StudentSubjectAttendanceSummary>[].obs;
   final RxList<DayConfig> _dayConfigs = <DayConfig>[].obs;
 
+  // --- Penugasan Petugas Custom Attendance untuk Siswa ---
+  final RxList<CustomAttendanceSessionModel> assignedOfficerSessions = <CustomAttendanceSessionModel>[].obs;
+  final RxList<CustomAttendanceSessionModel> todayOfficerSessions = <CustomAttendanceSessionModel>[].obs;
+
+  bool get isCustomAttendanceOfficer => userController.isAttendanceOfficer || assignedOfficerSessions.isNotEmpty;
+
+  bool get hasTodayOfficerSession => userController.isAttendanceOfficer || todayOfficerSessions.isNotEmpty;
+
+  bool canRecapCustomSession(CustomAttendanceSessionModel session) {
+    final uid = userController.userData.value?.id;
+    final role = userController.userData.value?.role;
+    return session.canUserOverrideOrRecap(uid, role);
+  }
+
   // --- Caches for Instant 0ms Filtering ---
   final Map<String, String> _subjectNameMap = {};
   StudentAdmissionModel? _currentAdmission;
@@ -334,10 +349,15 @@ class StudentDashboardController extends GetxController {
     }
 
     try {
-      // Gelombang 1: Ambil admission siswa & konfigurasi jam secara paralel
-      await Future.wait([
-        _fetchStudentAdmission(year, studentId),
-        _ensureDayConfigs(year),
+      // Gelombang 1: Ambil admission siswa, konfigurasi jam, & sesi petugas custom attendance secara paralel
+      final Future<void> admissionFuture = _fetchStudentAdmission(year, studentId);
+      final Future<void> dayConfigFuture = _ensureDayConfigs(year);
+      final Future<void> officerSessionsFuture = _fetchAssignedOfficerSessions(studentId);
+
+      await Future.wait<dynamic>([
+        admissionFuture,
+        dayConfigFuture,
+        officerSessionsFuture,
       ]);
 
       if (_currentAdmission != null && _currentClassroomId.isNotEmpty) {
@@ -345,18 +365,22 @@ class StudentDashboardController extends GetxController {
         await _fetchClassroomAndSubjects(year, _currentClassroomId);
 
         // Gelombang 2: Ambil jadwal+absensi mapel, tugas/kuis+nilai, dan absensi sekolah bulanan secara PARALEL (Tanpa duplikasi!)
-        await Future.wait([
-          _fetchUnifiedScheduleAndSubjectAttendance(
-            year,
-            _currentClassroomId,
-            studentId,
-          ),
-          _fetchUnifiedActivitiesAndPerformance(
-            year,
-            studentId,
-            _currentClassroomId,
-          ),
-          _fetchMonthlySchoolAttendance(studentId),
+        final Future<void> schedFuture = _fetchUnifiedScheduleAndSubjectAttendance(
+          year,
+          _currentClassroomId,
+          studentId,
+        );
+        final Future<void> actFuture = _fetchUnifiedActivitiesAndPerformance(
+          year,
+          studentId,
+          _currentClassroomId,
+        );
+        final Future<void> schoolAttFuture = _fetchMonthlySchoolAttendance(studentId);
+
+        await Future.wait<dynamic>([
+          schedFuture,
+          actFuture,
+          schoolAttFuture,
         ]);
       } else {
         await _fetchMonthlySchoolAttendance(studentId);
@@ -365,6 +389,33 @@ class StudentDashboardController extends GetxController {
       debugPrint("Error loading student dashboard: $e");
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  Future<void> _fetchAssignedOfficerSessions(String studentId) async {
+    try {
+      final snap = await dbRefs.customAttendancesRef.where('is_closed', isEqualTo: false).get();
+
+      final today = DateTime.now();
+      final List<CustomAttendanceSessionModel> allAssigned = [];
+      final List<CustomAttendanceSessionModel> activeToday = [];
+
+      for (final doc in snap.docs) {
+        final session = CustomAttendanceSessionModel.fromFirestore(
+          doc as DocumentSnapshot<Map<String, dynamic>>,
+        );
+        if (session.isAssignedOfficer(studentId)) {
+          allAssigned.add(session);
+          if (session.isActiveOnDate(today)) {
+            activeToday.add(session);
+          }
+        }
+      }
+
+      assignedOfficerSessions.assignAll(allAssigned);
+      todayOfficerSessions.assignAll(activeToday);
+    } catch (e) {
+      debugPrint("Error fetching student assigned officer sessions: $e");
     }
   }
 
@@ -425,7 +476,7 @@ class StudentDashboardController extends GetxController {
   ) async {
     _subjectNameMap.clear();
 
-    final results = await Future.wait([
+    final results = await Future.wait<dynamic>([
       dbRefs.classroomRef.doc(classroomId).get(),
       dbRefs.teachingAssignmentRef.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: year).get(),
     ]);
@@ -470,13 +521,13 @@ class StudentDashboardController extends GetxController {
     String studentId,
   ) async {
     try {
-      final results = await Future.wait([
+      final results = await Future.wait<dynamic>([
         dbRefs.scheduleRef.doc(year).collection('timeslot').where('classroomId', isEqualTo: classroomId).get(),
         dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: year).get(),
       ]);
 
-      final schedSnap = results[0];
-      final attSnap = results[1];
+      final schedSnap = results[0] as QuerySnapshot;
+      final attSnap = results[1] as QuerySnapshot;
 
       _cachedClassroomTimetable = schedSnap.docs
           .map((doc) {
@@ -488,7 +539,13 @@ class StudentDashboardController extends GetxController {
           .where((s) => !s.isEmpty)
           .toList();
 
-      _cachedAttendanceDocs = attSnap.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
+      _cachedAttendanceDocs = attSnap.docs
+          .map(
+            (doc) => SubjectAttendanceModel.fromFirestore(
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            ),
+          )
+          .toList();
 
       // 1. Bangun Jadwal Hari Terpilih (0ms)
       _buildScheduleSlotsFromCache(studentId);
@@ -706,7 +763,7 @@ class StudentDashboardController extends GetxController {
       activeActivities.clear();
 
       // Jalankan 3 query secara paralel sekaligus (Tanpa N+1 loop per kartu!)
-      final results = await Future.wait([
+      final results = await Future.wait<dynamic>([
         dbRefs.activityRef
             .where('assignedClassIds', arrayContains: classroomId)
             .where(
@@ -721,14 +778,16 @@ class StudentDashboardController extends GetxController {
         dbRefs.taskSubmissionsRef.where('studentIds', arrayContains: studentId).get(),
       ]);
 
-      final activitySnapshot = results[0];
-      final quizResultsSnapshot = results[1];
-      final taskSubSnapshot = results[2];
+      final activitySnapshot = results[0] as QuerySnapshot;
+      final quizResultsSnapshot = results[1] as QuerySnapshot;
+      final taskSubSnapshot = results[2] as QuerySnapshot;
 
       final Map<String, QuizResultModel> bestQuizAttemptMap = {};
       final Map<String, double> bestQuizPercentageMap = {};
       for (var doc in quizResultsSnapshot.docs) {
-        final result = QuizResultModel.fromFirestore(doc);
+        final result = QuizResultModel.fromFirestore(
+          doc as DocumentSnapshot<Map<String, dynamic>>,
+        );
         final actId = result.activityId ?? '';
         if (actId.isEmpty) continue;
 
@@ -744,14 +803,22 @@ class StudentDashboardController extends GetxController {
 
       final Map<String, TaskSubmission> taskSubmissionMap = {};
       for (var doc in taskSubSnapshot.docs) {
-        final sub = TaskSubmission.fromFirestore(doc);
+        final sub = TaskSubmission.fromFirestore(
+          doc as DocumentSnapshot<Map<String, dynamic>>,
+        );
         final actId = sub.activityId ?? '';
         if (actId.isNotEmpty) {
           taskSubmissionMap[actId] = sub;
         }
       }
 
-      final List<Activity> activities = activitySnapshot.docs.map((doc) => Activity.fromFirebase(doc)).toList();
+      final List<Activity> activities = activitySnapshot.docs
+          .map(
+            (doc) => Activity.fromFirebase(
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            ),
+          )
+          .toList();
 
       final Set<String> studyProgramIds = activities.map((a) => a.studyProgramId).where((id) => id.isNotEmpty).toSet();
       final Map<String, StudyProgram> studyProgramMap = {};

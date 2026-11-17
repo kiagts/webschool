@@ -84,9 +84,13 @@ class StudentPointFormController extends GetxController {
   final classStudents = RxList<StudentAdmissionModel>([]);
   final filteredStudents = RxList<StudentAdmissionModel>([]);
 
-  /// Smart Lazy Load pada daftar pemilih siswa agar tidak lag saat ribuan siswa
+  /// Key preset cepat yang sedang dipilih agar UI & deskripsi selalu sinkron saat berganti preset
+  final selectedPresetKey = RxnString();
+
+  /// Smart Lazy Load reaktif pada daftar pemilih siswa agar tidak lag saat ribuan siswa
   static const int _studentPageStep = 40;
   final visibleStudentLimit = 40.obs;
+  final displayedFilteredStudents = RxList<StudentAdmissionModel>([]);
 
   final selectedStudentIds = <String>[].obs;
   final selectedStudentNamesMap = <String, String>{}.obs;
@@ -111,24 +115,28 @@ class StudentPointFormController extends GetxController {
   static const List<Map<String, dynamic>> positivePresets = [
     {
       'labelKey': 'preset_achievement_contest_winner',
+      'descKey': 'preset_achievement_contest_winner_desc',
       'points': 50.0,
       'type': StudentPointType.competition,
       'subType': StudentPointSubType.competitionWinner,
     },
     {
       'labelKey': 'preset_achievement_active_officer',
+      'descKey': 'preset_achievement_active_officer_desc',
       'points': 15.0,
       'type': StudentPointType.extracurricular,
       'subType': StudentPointSubType.extracurricularActive,
     },
     {
       'labelKey': 'preset_achievement_tahfidz_progress',
+      'descKey': 'preset_achievement_tahfidz_progress_desc',
       'points': 20.0,
       'type': StudentPointType.academic,
       'subType': StudentPointSubType.academicExcellence,
     },
     {
       'labelKey': 'preset_achievement_good_conduct',
+      'descKey': 'preset_achievement_good_conduct_desc',
       'points': 10.0,
       'type': StudentPointType.achievement,
       'subType': StudentPointSubType.manualAchievement,
@@ -139,42 +147,52 @@ class StudentPointFormController extends GetxController {
   static const List<Map<String, dynamic>> negativePresets = [
     {
       'labelKey': 'preset_sanction_incomplete_uniform',
+      'descKey': 'preset_sanction_incomplete_uniform_desc',
       'points': 5.0,
       'type': StudentPointType.sanction,
       'subType': StudentPointSubType.manualSanction,
     },
     {
       'labelKey': 'preset_sanction_leaving_school_area',
+      'descKey': 'preset_sanction_leaving_school_area_desc',
       'points': 15.0,
       'type': StudentPointType.sanction,
       'subType': StudentPointSubType.manualSanction,
     },
     {
       'labelKey': 'preset_sanction_disrupting_class',
+      'descKey': 'preset_sanction_disrupting_class_desc',
       'points': 10.0,
       'type': StudentPointType.sanction,
       'subType': StudentPointSubType.manualSanction,
     },
     {
       'labelKey': 'preset_sanction_heavy_violation',
+      'descKey': 'preset_sanction_heavy_violation_desc',
       'points': 25.0,
       'type': StudentPointType.sanction,
       'subType': StudentPointSubType.manualSanction,
     },
   ];
 
-  List<StudentAdmissionModel> get visibleFilteredStudents {
+  List<StudentAdmissionModel> get visibleFilteredStudents => displayedFilteredStudents;
+
+  bool get hasMoreStudentsToShow => filteredStudents.length > displayedFilteredStudents.length;
+
+  void _syncDisplayedStudents() {
     final total = filteredStudents.length;
     final limit = visibleStudentLimit.value;
-    if (total <= limit) return filteredStudents;
-    return filteredStudents.sublist(0, limit);
+    if (total <= limit) {
+      displayedFilteredStudents.assignAll(filteredStudents);
+    } else {
+      displayedFilteredStudents.assignAll(filteredStudents.sublist(0, limit));
+    }
   }
 
-  bool get hasMoreStudentsToShow => filteredStudents.length > visibleStudentLimit.value;
-
   void loadMoreStudentsInPicker() {
-    if (hasMoreStudentsToShow) {
-      visibleStudentLimit.value += _studentPageStep;
+    if (filteredStudents.length > visibleStudentLimit.value) {
+      visibleStudentLimit.value = (visibleStudentLimit.value + _studentPageStep).clamp(0, filteredStudents.length + _studentPageStep);
+      _syncDisplayedStudents();
     }
   }
 
@@ -351,10 +369,12 @@ class StudentPointFormController extends GetxController {
         }).toList(),
       );
     }
+    _syncDisplayedStudents();
   }
 
   void setDirection(StudentPointDirection dir) {
     selectedDirection.value = dir;
+    selectedPresetKey.value = null;
     if (dir == StudentPointDirection.positive) {
       if (selectedType.value == StudentPointType.sanction) {
         selectedType.value = StudentPointType.achievement;
@@ -389,19 +409,25 @@ class StudentPointFormController extends GetxController {
     }
   }
 
+  /// Menerapkan Preset Cepat dan selalu memperbarui Judul, Poin, serta Deskripsi/Alasan
+  /// saat berpindah dari satu preset ke preset lainnya.
   void applyPreset(Map<String, dynamic> preset) {
-    final label = AppHelper.translate(preset['labelKey'] as String);
+    final labelKey = preset['labelKey'] as String;
+    final descKey = (preset['descKey'] as String?) ?? labelKey;
+    final label = AppHelper.translate(labelKey);
+    final rawDesc = AppHelper.translate(descKey);
+    final resolvedDesc = (rawDesc.trim().isNotEmpty && rawDesc != descKey) ? rawDesc : label;
+
     final pts = (preset['points'] as num).toDouble();
     final presetType = preset['type'] as StudentPointType;
     final presetSubType = preset['subType'] as StudentPointSubType;
 
+    selectedPresetKey.value = labelKey;
     selectedType.value = presetType;
     selectedSubType.value = presetSubType;
     titleController.text = label;
     pointsController.text = pts.toStringAsFixed(1);
-    if (reasonController.text.trim().isEmpty) {
-      reasonController.text = label;
-    }
+    reasonController.text = resolvedDesc;
   }
 
   void setDate(DateTime picked) {

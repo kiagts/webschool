@@ -289,6 +289,11 @@ class FirestoreReferences extends GetxController {
   CollectionReference get quizResultRef => _getSubcollectionRef('quiz_result');
   CollectionReference get chatRoomRef => _getSubcollectionRef('chat_room');
   CollectionReference get subjectAttendanceRef => _getSubcollectionRef('subject_attendance');
+
+  /// Koleksi Jurnal Kelas & Absensi Per Jam Mata Pelajaran oleh Petugas Kelas
+  /// Path: `school/{schoolId}/classroom_journals`
+  CollectionReference get classroomJournalRef => _getSubcollectionRef('classroom_journals');
+
   CollectionReference get teacherAttendanceRef => _getSubcollectionRef('teacher_attendance');
   CollectionReference get courseRef => _getSubcollectionRef('course');
   CollectionReference get courseSectionRef => _getSubcollectionRef('course_section');

@@ -231,10 +231,10 @@ enum StudentPointSubType {
 /// Model Pencatatan Pemberian Poin Siswa (`StudentPointModel`) yang Bersifat General & Dinamis.
 /// Disimpan di koleksi: `school/{schoolId}/student_points/{docId}`
 ///
-/// Tidak mengandung field khusus absensi secara langsung; seluruh sumber poin (Kehadiran,
-/// Prestasi, Sanksi, Akademik, Ekskul, Lomba, dll.) dibedakan secara dinamis melalui
-/// enum [type] (`StudentPointType`), [subType] (`StudentPointSubType`), dan [direction] (`StudentPointDirection`).
-/// Data kontekstual tambahan dari modul tertentu disimpan secara fleksibel di [metadata].
+/// Mendukung penuh pelacakan **Rentang Tanggal Streak (`streakStartDate` s/d `streakEndDate`)**
+/// serta **Tanggal Terakhir Siswa Di-Streak (`previousStreakEndDate` / `effectiveStreakEndDate`)**
+/// sehingga evaluasi streak berikutnya pasti dimulai setelah tanggal terakhir siswa di-streak
+/// (misal: jika sudah di-streak 05–11 Nov, maka streak berikutnya dihitung mulai 12 Nov, tidak pernah tumpang tindih ke 09–15 Nov).
 class StudentPointModel {
   final String id;
   final String studentId;
@@ -267,8 +267,31 @@ class StudentPointModel {
   /// Tanggal pencatatan poin
   final Timestamp date;
 
-  /// Kunci tanggal format `'dd-MM-yyyy'` atau kunci periode evaluasi
+  /// Kunci tanggal format `'dd-MM-yyyy'` atau kunci periode evaluasi (`'yyyyMMdd_yyyyMMdd'`)
   final String dateKey;
+
+  // --- FIELD PELACAKAN RENTANG & RIWAYAT TERAKHIR STREAK (UNTUK ANTI TUMPANG-TINDIH) ---
+  /// Tanggal mulai rentang streak yang berhasil dicapai (contoh: `05 Nov 2026`)
+  final Timestamp? streakStartDate;
+
+  /// Tanggal berakhir rentang streak yang berhasil dicapai (contoh: `11 Nov 2026`).
+  /// Menjadi batas cutoff (`lastStreakEndDate`) sehingga perhitungan streak berikutnya wajib dimulai setelah tanggal ini.
+  final Timestamp? streakEndDate;
+
+  /// Tanggal berakhir streak periode sebelumnya (sebelum streak ini diraih), bila ada.
+  final Timestamp? previousStreakEndDate;
+
+  /// Jumlah hari/sesi hadir murni berturut-turut yang dicapai pada streak ini (contoh: `7`)
+  final int? streakPresentCount;
+
+  /// Target hari/sesi berturut-turut sesuai setting yang berlaku saat evaluasi (contoh: `7` atau `20`)
+  final int? streakTargetCount;
+
+  /// Jumlah hari/sesi izin/sakit/haid/dispensasi yang membekukan (Freeze) streak selama rentang ini
+  final int? streakFrozenCount;
+
+  /// Keterangan sumber setting poin streak yang menjadi acuan (misal: `'Pengaturan Kehadiran Harian Sekolah'`, `'Override Kelas'`, atau `'Pengaturan Kegiatan'`)
+  final String? settingOrigin;
 
   /// Map opsional untuk menyimpan konteks tambahan dari modul asal secara fleksibel
   /// (misal: `{'absent_slots_count': 2, 'daily_presence_state': 'present_in_school'}`)
@@ -295,6 +318,13 @@ class StudentPointModel {
     required this.points,
     required this.date,
     required this.dateKey,
+    this.streakStartDate,
+    this.streakEndDate,
+    this.previousStreakEndDate,
+    this.streakPresentCount,
+    this.streakTargetCount,
+    this.streakFrozenCount,
+    this.settingOrigin,
     this.metadata,
     this.recordedById,
     this.recordedByName,
@@ -343,7 +373,8 @@ class StudentPointModel {
           subType == StudentPointSubType.dailyEarlyLeave ||
           subType == StudentPointSubType.dailyOnTimeReward ||
           subType == StudentPointSubType.dailyStreakReward ||
-          referenceId == 'daily');
+          referenceId == 'daily' ||
+          referenceId == 'daily_attendance');
 
   bool get isCustomActivityAttendance => type == StudentPointType.attendance && !isDailyAttendance;
 
@@ -365,6 +396,112 @@ class StudentPointModel {
     return 0;
   }
 
+  /// Mendapatkan ID sumber streak secara konsisten (`'daily'` untuk harian atau `sessionId` untuk kegiatan)
+  String get normalizedStreakSourceId {
+    if (subType == StudentPointSubType.dailyStreakReward || referenceId == 'daily' || referenceId == 'daily_attendance') {
+      return 'daily';
+    }
+    final ref = (referenceId ?? metadata?['source_id']?.toString() ?? metadata?['session_id']?.toString() ?? '').trim();
+    return ref.isNotEmpty ? ref : 'custom';
+  }
+
+  static DateTime? _parseFlexibleDate(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is Timestamp) {
+      final d = raw.toDate();
+      return DateTime(d.year, d.month, d.day);
+    }
+    if (raw is DateTime) {
+      return DateTime(raw.year, raw.month, raw.day);
+    }
+    final s = raw.toString().trim();
+    if (s.isEmpty) return null;
+    final iso = DateTime.tryParse(s);
+    if (iso != null) return DateTime(iso.year, iso.month, iso.day);
+    if (s.length == 8 && int.tryParse(s) != null) {
+      final y = int.parse(s.substring(0, 4));
+      final m = int.parse(s.substring(4, 6));
+      final d = int.parse(s.substring(6, 8));
+      return DateTime(y, m, d);
+    }
+    return null;
+  }
+
+  /// Tanggal mulai rentang streak (`effectiveStreakStartDate`), mendukung pembacaan dari field
+  /// `streakStartDate`, `metadata['streak_start_date']`, maupun format `dateKey` (`yyyyMMdd_yyyyMMdd`).
+  DateTime? get effectiveStreakStartDate {
+    if (!isStreakReward) return null;
+    if (streakStartDate != null) {
+      final d = streakStartDate!.toDate();
+      return DateTime(d.year, d.month, d.day);
+    }
+    final fromMeta = _parseFlexibleDate(metadata?['streak_start_date']);
+    if (fromMeta != null) return fromMeta;
+
+    final periodRaw = (metadata?['period_key']?.toString() ?? dateKey).trim();
+    if (periodRaw.contains('_')) {
+      final parts = periodRaw.split('_');
+      if (parts.isNotEmpty) {
+        final parsed = _parseFlexibleDate(parts.first);
+        if (parsed != null) return parsed;
+      }
+    }
+    final d = date.toDate();
+    return DateTime(d.year, d.month, d.day);
+  }
+
+  /// Tanggal akhir rentang streak (`effectiveStreakEndDate` / batas tanggal terakhir siswa di-streak).
+  /// Digunakan sebagai cutoff: jika siswa sudah di-streak sampai `11 Nov`, maka seluruh tanggal `<= 11 Nov`
+  /// terkunci dan perhitungan streak baru wajib dimulai dari `12 Nov`.
+  DateTime? get effectiveStreakEndDate {
+    if (!isStreakReward) return null;
+    if (streakEndDate != null) {
+      final d = streakEndDate!.toDate();
+      return DateTime(d.year, d.month, d.day);
+    }
+    final fromMeta = _parseFlexibleDate(metadata?['streak_end_date']);
+    if (fromMeta != null) return fromMeta;
+
+    final periodRaw = (metadata?['period_key']?.toString() ?? dateKey).trim();
+    if (periodRaw.contains('_')) {
+      final parts = periodRaw.split('_');
+      if (parts.length >= 2) {
+        final parsed = _parseFlexibleDate(parts[1]);
+        if (parsed != null) return parsed;
+      }
+    }
+    final d = date.toDate();
+    return DateTime(d.year, d.month, d.day);
+  }
+
+  DateTime? get effectivePreviousStreakEndDate {
+    if (previousStreakEndDate != null) {
+      final d = previousStreakEndDate!.toDate();
+      return DateTime(d.year, d.month, d.day);
+    }
+    return _parseFlexibleDate(metadata?['previous_streak_end_date']);
+  }
+
+  /// Label rentang tanggal streak (misal: `'05 Nov 2026 - 11 Nov 2026'`)
+  String? get formattedStreakWindow {
+    final s = effectiveStreakStartDate;
+    final e = effectiveStreakEndDate;
+    if (s == null || e == null) return null;
+    final fmt = DateFormat('dd MMM yyyy');
+    final sStr = fmt.format(s);
+    final eStr = fmt.format(e);
+    return sStr == eStr ? sStr : '$sStr - $eStr';
+  }
+
+  /// Mengecek apakah tanggal `checkDate` sudah terkunci oleh catatan streak ini (`checkDate <= effectiveStreakEndDate`).
+  bool locksDateForNextStreak(DateTime checkDate) {
+    if (!isStreakReward) return false;
+    final endCutoff = effectiveStreakEndDate;
+    if (endCutoff == null) return false;
+    final c = DateTime(checkDate.year, checkDate.month, checkDate.day);
+    return !c.isAfter(endCutoff);
+  }
+
   factory StudentPointModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
 
@@ -372,6 +509,19 @@ class StudentPointModel {
       if (v is num) return v.toDouble().abs();
       if (v != null) return (double.tryParse(v.toString()) ?? 0.0).abs();
       return 0.0;
+    }
+
+    int? parseOptInt(dynamic v) {
+      if (v is int) return v;
+      if (v is num) return v.toInt();
+      if (v != null) return int.tryParse(v.toString());
+      return null;
+    }
+
+    Timestamp? parseOptTimestamp(dynamic v) {
+      if (v is Timestamp) return v;
+      final d = _parseFlexibleDate(v);
+      return d != null ? Timestamp.fromDate(d) : null;
     }
 
     final rawType = (data['type'] ?? data['category'] ?? data['source_type'])?.toString();
@@ -395,6 +545,26 @@ class StudentPointModel {
       };
     }
 
+    final Timestamp? parsedStreakStart = parseOptTimestamp(
+      data['streak_start_date'] ?? parsedMeta?['streak_start_date'],
+    );
+    final Timestamp? parsedStreakEnd = parseOptTimestamp(
+      data['streak_end_date'] ?? parsedMeta?['streak_end_date'],
+    );
+    final Timestamp? parsedPrevStreakEnd = parseOptTimestamp(
+      data['previous_streak_end_date'] ?? parsedMeta?['previous_streak_end_date'],
+    );
+    final int? parsedStreakPresent = parseOptInt(
+      data['streak_present_count'] ?? parsedMeta?['present_streak_count'],
+    );
+    final int? parsedStreakTarget = parseOptInt(
+      data['streak_target_count'] ?? parsedMeta?['target_count'],
+    );
+    final int? parsedStreakFrozen = parseOptInt(
+      data['streak_frozen_count'] ?? parsedMeta?['frozen_excused_count'],
+    );
+    final String? parsedSettingOrigin = (data['setting_origin'] ?? parsedMeta?['setting_origin'])?.toString();
+
     return StudentPointModel(
       id: doc.id,
       studentId: data['student_id']?.toString() ?? '',
@@ -411,6 +581,13 @@ class StudentPointModel {
       points: parsePts(data['points']),
       date: data['date'] is Timestamp ? data['date'] as Timestamp : Timestamp.now(),
       dateKey: data['date_key']?.toString() ?? '',
+      streakStartDate: parsedStreakStart,
+      streakEndDate: parsedStreakEnd,
+      previousStreakEndDate: parsedPrevStreakEnd,
+      streakPresentCount: parsedStreakPresent,
+      streakTargetCount: parsedStreakTarget,
+      streakFrozenCount: parsedStreakFrozen,
+      settingOrigin: parsedSettingOrigin,
       metadata: parsedMeta,
       recordedById: data['recorded_by_id']?.toString(),
       recordedByName: data['recorded_by_name']?.toString(),
@@ -435,6 +612,13 @@ class StudentPointModel {
       'points': points,
       'date': date,
       'date_key': dateKey,
+      'streak_start_date': streakStartDate,
+      'streak_end_date': streakEndDate,
+      'previous_streak_end_date': previousStreakEndDate,
+      'streak_present_count': streakPresentCount,
+      'streak_target_count': streakTargetCount,
+      'streak_frozen_count': streakFrozenCount,
+      'setting_origin': settingOrigin,
       'metadata': metadata,
       'recorded_by_id': recordedById,
       'recorded_by_name': recordedByName,
@@ -461,6 +645,13 @@ class StudentPointModel {
     double? points,
     Timestamp? date,
     String? dateKey,
+    Timestamp? streakStartDate,
+    Timestamp? streakEndDate,
+    Timestamp? previousStreakEndDate,
+    int? streakPresentCount,
+    int? streakTargetCount,
+    int? streakFrozenCount,
+    String? settingOrigin,
     Map<String, dynamic>? metadata,
     String? recordedById,
     String? recordedByName,
@@ -483,6 +674,13 @@ class StudentPointModel {
       points: points ?? this.points,
       date: date ?? this.date,
       dateKey: dateKey ?? this.dateKey,
+      streakStartDate: streakStartDate ?? this.streakStartDate,
+      streakEndDate: streakEndDate ?? this.streakEndDate,
+      previousStreakEndDate: previousStreakEndDate ?? this.previousStreakEndDate,
+      streakPresentCount: streakPresentCount ?? this.streakPresentCount,
+      streakTargetCount: streakTargetCount ?? this.streakTargetCount,
+      streakFrozenCount: streakFrozenCount ?? this.streakFrozenCount,
+      settingOrigin: settingOrigin ?? this.settingOrigin,
       metadata: metadata ?? this.metadata,
       recordedById: recordedById ?? this.recordedById,
       recordedByName: recordedByName ?? this.recordedByName,
@@ -530,6 +728,13 @@ class StudentPointSummaryItem {
   /// Jumlah penghargaan streak / prestasi yang diraih
   final int rewardCount;
 
+  /// Jumlah khusus reward streak kehadiran yang pernah diraih
+  final int streakRewardCount;
+
+  /// Tanggal mulai & berakhir dari streak terakhir yang diraih siswa (`lastStreakStartDate` s/d `lastStreakEndDate`)
+  final DateTime? lastStreakStartDate;
+  final DateTime? lastStreakEndDate;
+
   /// Kode status evaluasi (`'exemplary'` | `'discipline_star'` | `'safe'` | `'warning'` | `'sp1'` | `'sp2'` | `'sp3'`)
   final String statusCode;
   final String statusLabel;
@@ -555,8 +760,24 @@ class StudentPointSummaryItem {
     required this.totalAbsentSlotsCount,
     required this.lateOrEarlyCount,
     this.rewardCount = 0,
+    this.streakRewardCount = 0,
+    this.lastStreakStartDate,
+    this.lastStreakEndDate,
     this.statusCode = 'safe',
     this.statusLabel = 'Aman',
     required this.records,
   });
+
+  String? get formattedLastStreakEndDate {
+    if (lastStreakEndDate == null) return null;
+    return DateFormat('dd MMM yyyy').format(lastStreakEndDate!);
+  }
+
+  String? get formattedLastStreakWindow {
+    if (lastStreakStartDate == null || lastStreakEndDate == null) return null;
+    final fmt = DateFormat('dd MMM yyyy');
+    final s = fmt.format(lastStreakStartDate!);
+    final e = fmt.format(lastStreakEndDate!);
+    return s == e ? s : '$s - $e';
+  }
 }

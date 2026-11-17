@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
+import 'package:skulhub/models/classroom/classroom_journal_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
 import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
@@ -18,6 +19,129 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+
+/// Ringkasan per jam pelajaran (slot) untuk menampilkan status kehadiran guru & jurnal kelas di Rekap Institusi
+class SlotTeacherJournalSummary {
+  final int slotNumber;
+  final String classroomId;
+  final String className;
+  final String subjectId;
+  final String subjectName;
+  final String teacherId;
+  final String teacherName;
+  final String timeRange;
+
+  /// Apakah Guru Mapel sudah melakukan absensi (`subject_attendances`) pada jam ini
+  final bool hasTeacherAttendance;
+
+  /// Apakah Petugas Jurnal Kelas sudah mengisi jurnal (`classroom_journals`) pada jam ini
+  final bool hasClassJournal;
+
+  /// Sumber data utama yang dipakai rekap pada jam ini: `'teacher'` | `'journal'` | `'none'`
+  final String effectiveSource;
+
+  /// Status kehadiran guru dari Jurnal Kelas:
+  /// `'present'` | `'late'` | `'substitute'` | `'assignment_only'` | `'absent_no_info'` | `'not_recorded'`
+  final String teacherPresenceStatus;
+  final String teacherArrivalTime;
+  final String substituteTeacherName;
+  final String lessonTopic;
+  final String teacherJournalNote;
+  final String journalOfficerName;
+  final String journalOfficerRole;
+
+  final int journalPresentCount;
+  final int journalSickCount;
+  final int journalPermCount;
+  final int journalAbsentCount;
+
+  /// Jumlah siswa yang memiliki perbedaan status antara Absensi Guru vs Jurnal Kelas pada jam ini
+  final int discrepancyCount;
+
+  final ClassroomJournalModel? journalModel;
+
+  const SlotTeacherJournalSummary({
+    required this.slotNumber,
+    required this.classroomId,
+    required this.className,
+    required this.subjectId,
+    required this.subjectName,
+    required this.teacherId,
+    required this.teacherName,
+    required this.timeRange,
+    required this.hasTeacherAttendance,
+    required this.hasClassJournal,
+    required this.effectiveSource,
+    this.teacherPresenceStatus = 'not_recorded',
+    this.teacherArrivalTime = '',
+    this.substituteTeacherName = '',
+    this.lessonTopic = '',
+    this.teacherJournalNote = '',
+    this.journalOfficerName = '',
+    this.journalOfficerRole = '',
+    this.journalPresentCount = 0,
+    this.journalSickCount = 0,
+    this.journalPermCount = 0,
+    this.journalAbsentCount = 0,
+    this.discrepancyCount = 0,
+    this.journalModel,
+  });
+}
+
+/// Data pembanding kehadiran per siswa per jam pelajaran (Guru Mapel vs Jurnal Kelas Sekretaris)
+class StudentSlotComparatorInfo {
+  final int slotNumber;
+  final String effectiveStatus; // 'present' | 'sick' | 'permission' | 'absent' | 'none'
+  final String effectiveSource; // 'manual' | 'permission' | 'teacher' | 'journal' | 'none'
+  final String teacherStatus; // 'present' | 'sick' | 'permission' | 'absent' | 'none'
+  final String? teacherNote;
+  final String journalStatus; // 'present' | 'sick' | 'permission' | 'absent' | 'none'
+  final String? journalNote;
+  final String journalOfficerName;
+  final String journalOfficerRole;
+  final String teacherPresenceStatus; // 'present' | 'late' | 'substitute' | 'assignment_only' | 'absent_no_info' | 'not_recorded'
+  final String lessonTopic;
+
+  /// True jika Guru Mapel sudah absen DAN Jurnal Kelas sudah diisi, tetapi status siswa berbeda (indikasi kecurangan/kesalahan sekretaris)
+  final bool hasTeacherVsJournalMismatch;
+
+  /// True jika Guru belum absen, siswa tercatat Alpa/Belum Tap di gerbang tanpa izin, tetapi di Jurnal Kelas ditulis Hadir
+  final bool hasGateVsJournalMismatch;
+
+  const StudentSlotComparatorInfo({
+    required this.slotNumber,
+    required this.effectiveStatus,
+    required this.effectiveSource,
+    this.teacherStatus = 'none',
+    this.teacherNote,
+    this.journalStatus = 'none',
+    this.journalNote,
+    this.journalOfficerName = '',
+    this.journalOfficerRole = '',
+    this.teacherPresenceStatus = 'not_recorded',
+    this.lessonTopic = '',
+    this.hasTeacherVsJournalMismatch = false,
+    this.hasGateVsJournalMismatch = false,
+  });
+
+  bool get hasAnyAnomaly => hasTeacherVsJournalMismatch || hasGateVsJournalMismatch;
+
+  static String shortCode(String status) {
+    switch (status.trim().toLowerCase()) {
+      case 'present':
+        return 'H';
+      case 'sick':
+        return 'S';
+      case 'permission':
+        return 'I';
+      case 'absent':
+      case 'alpha':
+        return 'A';
+      default:
+        return '-';
+    }
+  }
+}
 
 class InstitutionAttendanceRecapController extends GetxController {
   final BuildContext context;
@@ -63,6 +187,16 @@ class InstitutionAttendanceRecapController extends GetxController {
   final allClassRecapsMap = <String, InstitutionAttendanceRecapModel>{}.obs;
   final dirtyClassIds = <String>{}.obs;
 
+  // --- DATA JURNAL KELAS & PEMBANDING GURU VS JURNAL ---
+  /// Ringkasan status kehadiran guru & jurnal kelas per jam pelajaran untuk kelas aktif
+  final currentSlotJournalSummaries = <SlotTeacherJournalSummary>[].obs;
+
+  /// Peta pembanding per siswa -> per nomor slot (`studentId -> { slotNumber -> StudentSlotComparatorInfo }`)
+  final studentSlotComparisonsMap = <String, Map<int, StudentSlotComparatorInfo>>{}.obs;
+
+  /// Jumlah total siswa yang memiliki anomali/perbedaan status antara Guru vs Jurnal Kelas pada tampilan saat ini
+  final totalStudentsWithJournalAnomaly = 0.obs;
+
   bool get hasClassOrAllSelected => isAllClassesMode.value || selectedClass.value != null;
 
   bool get canAccessStudentPointRecap {
@@ -100,11 +234,37 @@ class InstitutionAttendanceRecapController extends GetxController {
   List<StudentAdmissionModel>? _cachedAllActiveStudents;
   final Map<String, List<ScheduleSlot>> _cachedTimeslotsByDay = {};
 
-  /// Menyimpan daftar kunci Composite Index yang belum dibuat di Firebase Console pada sesi ini.
-  /// Saat pertama kali error index terjadi, link pembuatan index (`https://console.firebase.google.com/...`)
-  /// akan dicetak dengan jelas di console log, lalu query selanjutnya otomatis memakai fallback cepat
-  /// tanpa mengulang request gagal yang membuat sinkronisasi lemot.
+  /// Cache memori untuk SubjectAttendance & ClassroomJournal pada tanggal terpilih
+  Map<String, List<SubjectAttendanceModel>> _lastSubjectAttByClassId = {};
+  Map<String, List<ClassroomJournalModel>> _lastJournalsByClassId = {};
+
   static final Set<String> _missingCompositeIndexKeys = <String>{};
+
+  static String normalizeSlotStatus(String? raw) {
+    final s = (raw ?? 'none').trim().toLowerCase();
+    if (s.isEmpty || s == 'not_set' || s == 'unknown') return 'none';
+    if (s == 'alpha') return 'absent';
+    return s;
+  }
+
+  StudentSlotComparatorInfo? getSlotComparator(
+    String studentId,
+    int slotNumber,
+  ) {
+    return studentSlotComparisonsMap[studentId]?[slotNumber];
+  }
+
+  int getStudentAnomalyCount(String studentId) {
+    final map = studentSlotComparisonsMap[studentId];
+    if (map == null || map.isEmpty) return 0;
+    int count = 0;
+    for (final info in map.values) {
+      if (info.hasAnyAnomaly) count++;
+    }
+    return count;
+  }
+
+  bool studentHasJournalAnomaly(String studentId) => getStudentAnomalyCount(studentId) > 0;
 
   void _logRecapError(
     String label,
@@ -121,7 +281,6 @@ class InstitutionAttendanceRecapController extends GetxController {
       "================================================================================",
       wrapWidth: 2048,
     );
-    // Hanya cetak stackTrace jika bukan error missing index (agar tidak membekukan DDC Flutter Web)
     if (stackTrace != null && urlMatch == null) {
       debugPrintStack(
         label: "StackTrace [$label]",
@@ -200,8 +359,39 @@ class InstitutionAttendanceRecapController extends GetxController {
     return await dbRefs.subjectAttendanceRef.where('date_time', isGreaterThanOrEqualTo: startOfDay).where('date_time', isLessThan: endOfDay).get();
   }
 
-  /// Mengambil daftar seluruh siswa aktif dari cache memori (0 read Firestore jika sudah dimuat),
-  /// hanya melakukan query ulang ke Firestore saat pertama kali atau saat `forceRefresh == true`.
+  /// Mengambil dokumen Jurnal Kelas (`classroom_journals`) pada tanggal tertentu (otomatis fallback jika belum ada composite index)
+  Future<List<ClassroomJournalModel>> _queryClassroomJournalsByDate({
+    required String dateStr,
+    String? classId,
+  }) async {
+    const idxKey = 'cls_journal_class_date';
+    QuerySnapshot? snap;
+    if (classId != null && classId.isNotEmpty && !_missingCompositeIndexKeys.contains(idxKey)) {
+      try {
+        snap = await dbRefs.classroomJournalRef.where('classroom_id', isEqualTo: classId).where('date_str', isEqualTo: dateStr).get();
+      } catch (e, st) {
+        _missingCompositeIndexKeys.add(idxKey);
+        _logRecapError(
+          'Query Classroom Journals (classroom_id + date_str) butuh Composite Index',
+          e,
+          st,
+        );
+      }
+    }
+    snap ??= await dbRefs.classroomJournalRef.where('date_str', isEqualTo: dateStr).get();
+
+    final List<ClassroomJournalModel> list = [];
+    for (final doc in snap.docs) {
+      final j = ClassroomJournalModel.fromFirestore(doc);
+      if (j.isDeleted) continue;
+      if (classId != null && classId.isNotEmpty && j.classroomId.isNotEmpty && j.classroomId != classId) {
+        continue;
+      }
+      list.add(j);
+    }
+    return list;
+  }
+
   Future<List<StudentAdmissionModel>> _getOrFetchAllActiveStudents(
     String runningYear, {
     bool forceRefresh = false,
@@ -216,7 +406,6 @@ class InstitutionAttendanceRecapController extends GetxController {
     return list;
   }
 
-  /// Mengambil jadwal timeslot harian dari cache memori per hari (`Monday`, `Tuesday`, dst.)
   Future<List<ScheduleSlot>> _getOrFetchTimeslotsForDay(
     String runningYear,
     String dayNameEn, {
@@ -230,6 +419,46 @@ class InstitutionAttendanceRecapController extends GetxController {
     final slots = snap.docs.map((d) => ScheduleSlot.fromJson(d.data() as Map<String, dynamic>)).toList();
     _cachedTimeslotsByDay[cacheKey] = slots;
     return slots;
+  }
+
+  Future<void> _ensureScheduleAndMetadataLoaded(
+    String runningYear,
+    String currentDay, {
+    bool forceRefresh = false,
+  }) async {
+    final futures = <Future<dynamic>>[
+      if (_cachedDayConfigs == null || forceRefresh) dbRefs.scheduleRef.doc(runningYear).get() else Future.value(null),
+      _getOrFetchTimeslotsForDay(
+        runningYear,
+        currentDay,
+        forceRefresh: forceRefresh,
+      ),
+      if (_cachedSubjectMap == null || forceRefresh) AcademyService.getSubject('') else Future.value(null),
+      if (_cachedTeacherMap == null || forceRefresh) UserService.getUserByType('teacher') else Future.value(null),
+    ];
+
+    final res = await Future.wait(futures);
+    final scheduleDocSnap = res[0] as DocumentSnapshot?;
+    final activeSubjects = res[2] as List?;
+    final teachersList = res[3] as List?;
+
+    if (scheduleDocSnap != null) {
+      if (scheduleDocSnap.exists && (scheduleDocSnap.data() as Map).containsKey('dayConfigs')) {
+        _cachedDayConfigs = ((scheduleDocSnap.data() as Map)['dayConfigs'] as List).map((e) => DayConfig.fromJson(e)).toList();
+      } else {
+        _cachedDayConfigs = [];
+      }
+    }
+    if (activeSubjects != null) {
+      _cachedSubjectMap = {
+        for (var subj in activeSubjects) subj.id!: subj.name ?? AppHelper.translate('unknown'),
+      };
+    }
+    if (teachersList != null) {
+      _cachedTeacherMap = {
+        for (var teacher in teachersList) teacher.id!: teacher.name ?? AppHelper.translate('unknown'),
+      };
+    }
   }
 
   @override
@@ -283,7 +512,6 @@ class InstitutionAttendanceRecapController extends GetxController {
     }
   }
 
-  /// Memilih 1 kelas tertentu atau `null` untuk mode **Semua Kelas**
   Future<void> changeClass(ClassroomModel? newClass) async {
     if (hasUnsavedChanges.value) {
       AppSnackbar.warning(context, AppHelper.translate('save_changes_first'));
@@ -334,7 +562,6 @@ class InstitutionAttendanceRecapController extends GetxController {
     applyFilters();
   }
 
-  /// Mengecek status hari libur / special case hanya untuk Absensi Harian Institusi
   Future<void> _evaluateDailyScheduleStatus() async {
     isHolidayState.value = false;
     holidayMessageState.value = '';
@@ -464,6 +691,427 @@ class InstitutionAttendanceRecapController extends GetxController {
     );
   }
 
+  /// Memperbarui rekap yang dimuat dengan data live `SubjectAttendanceModel` (Guru) & `ClassroomJournalModel` (Jurnal Kelas)
+  /// serta membangun tabel pembanding `studentSlotComparisonsMap` dan `currentSlotJournalSummaries`.
+  InstitutionAttendanceRecapModel _overlayLiveTeacherAndJournalOnRecap({
+    required InstitutionAttendanceRecapModel recap,
+    required List<ScheduleSlot> classSlots,
+    required List<SubjectAttendanceModel> classSubjectAtts,
+    required List<ClassroomJournalModel> classJournals,
+    required DayConfig? todayConfig,
+  }) {
+    final subjectMap = _cachedSubjectMap ?? {};
+    final teacherMap = _cachedTeacherMap ?? {};
+
+    // Gabungkan semua nomor slot dari jadwal, absensi guru, dan jurnal kelas
+    final Set<int> allSlotNums = {
+      for (final k in recap.slotMetadata.keys)
+        if ((int.tryParse(k) ?? 0) > 0) int.parse(k),
+      for (final s in classSlots)
+        if ((s.slotNumber ?? 0) > 0) s.slotNumber!,
+      for (final a in classSubjectAtts)
+        for (final sn in (a.slotNumbers ?? const <int>[]))
+          if (sn > 0) sn,
+      for (final j in classJournals)
+        for (final sn in j.slotNumbers)
+          if (sn > 0) sn,
+    };
+    final sortedSlotNums = allSlotNums.toList()..sort();
+
+    final Map<String, ClassSlotMetadata> mergedSlotMeta = Map<String, ClassSlotMetadata>.from(recap.slotMetadata);
+
+    for (final sNum in sortedSlotNums) {
+      final sKey = sNum.toString();
+      final schedSlot = classSlots.firstWhereOrNull((s) => s.slotNumber == sNum);
+      final matchingAtt = _findMatchingSubjectAttendance(
+        classSubjectAtts,
+        sNum,
+        schedSlot?.subjectId,
+      );
+      final matchingJournal = _findMatchingClassJournal(
+        classJournals,
+        sNum,
+        schedSlot?.subjectId ?? matchingAtt?.subjectId,
+      );
+
+      String timeRangeStr = mergedSlotMeta[sKey]?.timeRange ?? '';
+      if (timeRangeStr.isEmpty && todayConfig != null && sNum > 0 && sNum <= todayConfig.timeRanges.length) {
+        timeRangeStr = todayConfig.timeRanges[sNum - 1].format(context);
+      }
+
+      final String subjId = schedSlot?.subjectId ?? matchingAtt?.subjectId ?? matchingJournal?.subjectId ?? '';
+      final String teachId = schedSlot?.teacherId ?? matchingAtt?.teacherId ?? matchingJournal?.teacherId ?? '';
+
+      String subjName = subjectMap[subjId] ?? (matchingJournal?.subjectName.isNotEmpty == true ? matchingJournal!.subjectName : (mergedSlotMeta[sKey]?.subjectName ?? '-'));
+      String teachName = teacherMap[teachId] ?? (matchingJournal?.teacherName.isNotEmpty == true ? matchingJournal!.teacherName : (mergedSlotMeta[sKey]?.teacherName ?? '-'));
+
+      final bool hasTAtt = matchingAtt != null && (matchingAtt.attendanceData?.isNotEmpty ?? false);
+      final bool hasJ = matchingJournal != null;
+      mergedSlotMeta[sKey] = ClassSlotMetadata(
+        subjectName: subjName,
+        teacherName: teachName,
+        timeRange: timeRangeStr,
+        subjectId: subjId.isNotEmpty ? subjId : mergedSlotMeta[sKey]?.subjectId,
+        teacherId: teachId.isNotEmpty ? teachId : mergedSlotMeta[sKey]?.teacherId,
+        teacherPresenceStatus: matchingJournal?.teacherPresenceStatus ?? mergedSlotMeta[sKey]?.teacherPresenceStatus,
+        teacherArrivalTime: matchingJournal?.teacherArrivalTime ?? mergedSlotMeta[sKey]?.teacherArrivalTime,
+        substituteTeacherName: matchingJournal?.substituteTeacherName ?? mergedSlotMeta[sKey]?.substituteTeacherName,
+        lessonTopic: matchingJournal?.lessonTopic ?? mergedSlotMeta[sKey]?.lessonTopic,
+        effectiveSource: hasTAtt ? 'teacher' : (hasJ ? 'journal' : (mergedSlotMeta[sKey]?.effectiveSource ?? 'none')),
+      );
+    }
+
+    // Jika rekap belum difinalisasi, perbarui slot yang belum di-override manual menggunakan prioritas:
+    // 1. Absensi Guru Mapel (jika ada)
+    // 2. Jurnal Kelas (jika Guru belum absen)
+    final Map<String, AttendanceStudentDetail> updatedAttData = {};
+    recap.attendanceData.forEach((studentId, detail) {
+      final Map<String, SlotAttendanceDetail> updatedSlots = Map<String, SlotAttendanceDetail>.from(detail.slots);
+
+      for (final sNum in sortedSlotNums) {
+        final sKey = sNum.toString();
+        final existingSlot = updatedSlots[sKey];
+        final bool isManual = existingSlot?.isManualOverride ?? false;
+
+        final schedSlot = classSlots.firstWhereOrNull((s) => s.slotNumber == sNum);
+        final matchingAtt = _findMatchingSubjectAttendance(
+          classSubjectAtts,
+          sNum,
+          schedSlot?.subjectId,
+        );
+        final matchingJournal = _findMatchingClassJournal(
+          classJournals,
+          sNum,
+          schedSlot?.subjectId ?? matchingAtt?.subjectId,
+        );
+
+        final tInfo = _extractTeacherStudentSlot(matchingAtt, studentId);
+        final jInfo = _extractJournalStudentSlot(matchingJournal, studentId);
+
+        if (!recap.isFinalized && !isManual) {
+          String effectiveStatus = existingSlot?.status ?? 'none';
+          Timestamp? effectiveTime = existingSlot?.time;
+          String? effectiveNote = existingSlot?.notes;
+
+          if (tInfo.status != 'none') {
+            effectiveStatus = tInfo.status;
+            effectiveTime = matchingAtt?.dateTime ?? effectiveTime;
+            effectiveNote = (tInfo.note != null && tInfo.note!.isNotEmpty) ? tInfo.note : jInfo.note;
+          } else if (jInfo.status != 'none') {
+            effectiveStatus = jInfo.status;
+            effectiveTime = matchingJournal?.dateTime ?? effectiveTime;
+            effectiveNote = jInfo.note;
+          }
+
+          updatedSlots[sKey] = SlotAttendanceDetail(
+            slotNumber: sNum,
+            status: effectiveStatus,
+            time: effectiveTime,
+            subjectId: existingSlot?.subjectId ?? schedSlot?.subjectId ?? matchingAtt?.subjectId ?? matchingJournal?.subjectId,
+            teacherId: existingSlot?.teacherId ?? schedSlot?.teacherId ?? matchingAtt?.teacherId ?? matchingJournal?.teacherId,
+            notes: effectiveNote,
+            isManualOverride: false,
+            source: tInfo.status != 'none' ? 'teacher' : (jInfo.status != 'none' ? 'journal' : 'none'),
+            teacherStatus: tInfo.status != 'none' ? tInfo.status : null,
+            journalStatus: jInfo.status != 'none' ? jInfo.status : null,
+            journalNote: jInfo.note,
+          );
+        } else if (existingSlot == null) {
+          final String fallbackSt = tInfo.status != 'none' ? tInfo.status : jInfo.status;
+          updatedSlots[sKey] = SlotAttendanceDetail(
+            slotNumber: sNum,
+            status: fallbackSt,
+            time: matchingAtt?.dateTime ?? matchingJournal?.dateTime,
+            subjectId: schedSlot?.subjectId ?? matchingAtt?.subjectId ?? matchingJournal?.subjectId,
+            teacherId: schedSlot?.teacherId ?? matchingAtt?.teacherId ?? matchingJournal?.teacherId,
+            notes: tInfo.note ?? jInfo.note,
+            isManualOverride: false,
+            source: tInfo.status != 'none' ? 'teacher' : (jInfo.status != 'none' ? 'journal' : 'none'),
+            teacherStatus: tInfo.status != 'none' ? tInfo.status : null,
+            journalStatus: jInfo.status != 'none' ? jInfo.status : null,
+            journalNote: jInfo.note,
+          );
+        }
+      }
+
+      updatedAttData[studentId] = AttendanceStudentDetail(
+        name: detail.name,
+        nisn: detail.nisn,
+        className: detail.className,
+        classroomId: detail.classroomId,
+        checkIn: detail.checkIn,
+        checkOut: detail.checkOut,
+        finalStatus: detail.finalStatus,
+        notes: detail.notes,
+        slots: updatedSlots,
+        isManualOverride: detail.isManualOverride,
+        editedById: detail.editedById,
+        editedByName: detail.editedByName,
+      );
+    });
+
+    return recap.copyWith(
+      slotMetadata: mergedSlotMeta,
+      attendanceData: updatedAttData,
+    );
+  }
+
+  SubjectAttendanceModel? _findMatchingSubjectAttendance(
+    List<SubjectAttendanceModel> list,
+    int slotNumber,
+    String? preferredSubjectId,
+  ) {
+    if (list.isEmpty) return null;
+    if (preferredSubjectId != null && preferredSubjectId.isNotEmpty) {
+      final exact = list.firstWhereOrNull(
+        (a) => a.subjectId == preferredSubjectId && (a.slotNumbers?.contains(slotNumber) ?? false),
+      );
+      if (exact != null) return exact;
+    }
+    return list.firstWhereOrNull(
+      (a) => a.slotNumbers?.contains(slotNumber) ?? false,
+    );
+  }
+
+  ClassroomJournalModel? _findMatchingClassJournal(
+    List<ClassroomJournalModel> list,
+    int slotNumber,
+    String? preferredSubjectId,
+  ) {
+    if (list.isEmpty) return null;
+    if (preferredSubjectId != null && preferredSubjectId.isNotEmpty) {
+      final exact = list.firstWhereOrNull(
+        (j) => !j.isDeleted && j.subjectId == preferredSubjectId && j.slotNumbers.contains(slotNumber),
+      );
+      if (exact != null) return exact;
+    }
+    return list.firstWhereOrNull(
+      (j) => !j.isDeleted && j.slotNumbers.contains(slotNumber),
+    );
+  }
+
+  ({String status, String? note}) _extractTeacherStudentSlot(
+    SubjectAttendanceModel? att,
+    String? studentId,
+  ) {
+    if (att == null || studentId == null || att.attendanceData == null || !att.attendanceData!.containsKey(studentId)) {
+      return (status: 'none', note: null);
+    }
+    final raw = att.attendanceData![studentId];
+    if (raw is Map) {
+      final st = normalizeSlotStatus(raw['status']?.toString());
+      final nt = (raw['note'] ?? raw['remarks'])?.toString().trim();
+      return (
+        status: st,
+        note: (nt != null && nt.isNotEmpty) ? nt : null,
+      );
+    } else if (raw is String) {
+      return (status: normalizeSlotStatus(raw), note: null);
+    }
+    return (status: 'none', note: null);
+  }
+
+  ({String status, String? note}) _extractJournalStudentSlot(
+    ClassroomJournalModel? journal,
+    String? studentId,
+  ) {
+    if (journal == null || studentId == null || !journal.attendanceData.containsKey(studentId)) {
+      return (status: 'none', note: null);
+    }
+    final raw = journal.attendanceData[studentId];
+    if (raw == null) return (status: 'none', note: null);
+    final st = normalizeSlotStatus(raw['status']);
+    final nt = raw['note']?.trim();
+    return (
+      status: st,
+      note: (nt != null && nt.isNotEmpty) ? nt : null,
+    );
+  }
+
+  /// Membangun struktur pembanding `currentSlotJournalSummaries` dan `studentSlotComparisonsMap`
+  void _rebuildJournalComparisonsState() {
+    final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
+    final attendanceDateOnly = DateTime(
+      selectedDate.value.year,
+      selectedDate.value.month,
+      selectedDate.value.day,
+    );
+    final currentDay = DateFormat('EEEE', 'en_US').format(attendanceDateOnly);
+    final DayConfig? todayConfig = _cachedDayConfigs?.firstWhereOrNull(
+      (c) => c.day == currentDay && c.isActive,
+    );
+    todayConfig?.ensureTimeRanges();
+
+    final allTimeslots = _cachedTimeslotsByDay['${runningYear}_$currentDay'] ?? const [];
+    final subjectMap = _cachedSubjectMap ?? {};
+    final teacherMap = _cachedTeacherMap ?? {};
+
+    final Map<String, Map<int, StudentSlotComparatorInfo>> nextStudentCompMap = {};
+    final List<SlotTeacherJournalSummary> nextSlotSummaries = [];
+
+    final List<String> targetClassIds = isAllClassesMode.value ? availableClasses.map((c) => c.id).whereType<String>().toList() : (selectedClass.value?.id != null ? [selectedClass.value!.id!] : const <String>[]);
+
+    for (final clsId in targetClassIds) {
+      final clsObj = availableClasses.firstWhereOrNull((c) => c.id == clsId);
+      final String clsName = clsObj?.name ?? '-';
+      final classRecap = isAllClassesMode.value ? allClassRecapsMap[clsId] : currentRecap.value;
+      final classSlots = allTimeslots.where((s) => s.classroomId == clsId).toList();
+      final classSubjectAtts = _lastSubjectAttByClassId[clsId] ?? const [];
+      final classJournals = _lastJournalsByClassId[clsId] ?? const [];
+
+      final Set<int> allSlotNums = {
+        if (classRecap != null)
+          for (final k in classRecap.slotMetadata.keys)
+            if ((int.tryParse(k) ?? 0) > 0) int.parse(k),
+        for (final s in classSlots)
+          if ((s.slotNumber ?? 0) > 0) s.slotNumber!,
+        for (final a in classSubjectAtts)
+          for (final sn in (a.slotNumbers ?? const <int>[]))
+            if (sn > 0) sn,
+        for (final j in classJournals)
+          for (final sn in j.slotNumbers)
+            if (sn > 0) sn,
+      };
+      final sortedSlots = allSlotNums.toList()..sort();
+
+      for (final sNum in sortedSlots) {
+        final sKey = sNum.toString();
+        final schedSlot = classSlots.firstWhereOrNull((s) => s.slotNumber == sNum);
+        final matchingAtt = _findMatchingSubjectAttendance(
+          classSubjectAtts,
+          sNum,
+          schedSlot?.subjectId,
+        );
+        final matchingJournal = _findMatchingClassJournal(
+          classJournals,
+          sNum,
+          schedSlot?.subjectId ?? matchingAtt?.subjectId,
+        );
+
+        final bool hasTeacherAtt = matchingAtt != null && (matchingAtt.attendanceData?.isNotEmpty ?? false);
+        final bool hasJournal = matchingJournal != null;
+
+        int slotMismatchCount = 0;
+
+        if (classRecap != null) {
+          classRecap.attendanceData.forEach((studentId, detail) {
+            final slotDetail = detail.slots[sKey];
+            final tInfo = _extractTeacherStudentSlot(matchingAtt, studentId);
+            final jInfo = _extractJournalStudentSlot(matchingJournal, studentId);
+
+            final String effSt = normalizeSlotStatus(
+              slotDetail?.status ?? (tInfo.status != 'none' ? tInfo.status : jInfo.status),
+            );
+
+            String effSource = 'none';
+            if (slotDetail?.isManualOverride == true) {
+              effSource = 'manual';
+            } else if (tInfo.status != 'none') {
+              effSource = 'teacher';
+            } else if (jInfo.status != 'none') {
+              effSource = 'journal';
+            }
+
+            final bool teacherVsJournalDiff = tInfo.status != 'none' && jInfo.status != 'none' && tInfo.status != jInfo.status;
+
+            final bool gateVsJournalDiff = tInfo.status == 'none' && jInfo.status == 'present' && detail.checkIn.time == null && detail.finalStatus == 'absent' && !detail.isManualOverride;
+
+            if (teacherVsJournalDiff || gateVsJournalDiff) {
+              slotMismatchCount++;
+            }
+
+            final officerName = matchingJournal != null ? (matchingJournal.lastEditedByName.isNotEmpty ? matchingJournal.lastEditedByName : matchingJournal.createdByName) : '';
+            final officerRole = matchingJournal != null ? (matchingJournal.lastEditedByClassRole.isNotEmpty ? matchingJournal.lastEditedByClassRole : matchingJournal.createdByClassRole) : '';
+
+            nextStudentCompMap.putIfAbsent(studentId, () => {})[sNum] = StudentSlotComparatorInfo(
+              slotNumber: sNum,
+              effectiveStatus: effSt,
+              effectiveSource: effSource,
+              teacherStatus: tInfo.status,
+              teacherNote: tInfo.note,
+              journalStatus: jInfo.status,
+              journalNote: jInfo.note,
+              journalOfficerName: officerName,
+              journalOfficerRole: officerRole,
+              teacherPresenceStatus: matchingJournal?.teacherPresenceStatus ?? 'not_recorded',
+              lessonTopic: matchingJournal?.lessonTopic ?? '',
+              hasTeacherVsJournalMismatch: teacherVsJournalDiff,
+              hasGateVsJournalMismatch: gateVsJournalDiff,
+            );
+          });
+        } else if (matchingJournal != null || matchingAtt != null) {
+          // Bahkan jika dokumen rekap belum di-generate hari ini, hitung potensi perbedaan Guru vs Jurnal
+          if (matchingAtt != null && matchingJournal != null && matchingAtt.attendanceData != null) {
+            matchingJournal.attendanceData.forEach((studentId, jMap) {
+              final tInfo = _extractTeacherStudentSlot(matchingAtt, studentId);
+              final jSt = normalizeSlotStatus(jMap['status']);
+              if (tInfo.status != 'none' && jSt != 'none' && tInfo.status != jSt) {
+                slotMismatchCount++;
+              }
+            });
+          }
+        }
+
+        // Hanya masukkan ke strip ringkasan atas jika mode 1 kelas, atau jika mode semua kelas dan memiliki jurnal / absen guru
+        if (!isAllClassesMode.value || hasJournal || hasTeacherAtt) {
+          String timeRangeStr = classRecap?.slotMetadata[sKey]?.timeRange ?? '';
+          if (timeRangeStr.isEmpty && todayConfig != null && sNum > 0 && sNum <= todayConfig.timeRanges.length) {
+            timeRangeStr = todayConfig.timeRanges[sNum - 1].format(context);
+          }
+
+          final String subjId = schedSlot?.subjectId ?? matchingAtt?.subjectId ?? matchingJournal?.subjectId ?? '';
+          final String teachId = schedSlot?.teacherId ?? matchingAtt?.teacherId ?? matchingJournal?.teacherId ?? '';
+
+          final String subjName = subjectMap[subjId] ?? (matchingJournal?.subjectName.isNotEmpty == true ? matchingJournal!.subjectName : (classRecap?.slotMetadata[sKey]?.subjectName ?? '-'));
+          final String teachName = teacherMap[teachId] ?? (matchingJournal?.teacherName.isNotEmpty == true ? matchingJournal!.teacherName : (classRecap?.slotMetadata[sKey]?.teacherName ?? '-'));
+
+          final String officerName = matchingJournal != null ? (matchingJournal.lastEditedByName.isNotEmpty ? matchingJournal.lastEditedByName : matchingJournal.createdByName) : '';
+          final String officerRole = matchingJournal != null ? (matchingJournal.lastEditedByClassRole.isNotEmpty ? matchingJournal.lastEditedByClassRole : matchingJournal.createdByClassRole) : '';
+
+          nextSlotSummaries.add(
+            SlotTeacherJournalSummary(
+              slotNumber: sNum,
+              classroomId: clsId,
+              className: clsName,
+              subjectId: subjId,
+              subjectName: subjName,
+              teacherId: teachId,
+              teacherName: teachName,
+              timeRange: timeRangeStr,
+              hasTeacherAttendance: hasTeacherAtt,
+              hasClassJournal: hasJournal,
+              effectiveSource: hasTeacherAtt ? 'teacher' : (hasJournal ? 'journal' : 'none'),
+              teacherPresenceStatus: matchingJournal?.teacherPresenceStatus ?? 'not_recorded',
+              teacherArrivalTime: matchingJournal?.teacherArrivalTime ?? '',
+              substituteTeacherName: matchingJournal?.substituteTeacherName ?? '',
+              lessonTopic: matchingJournal?.lessonTopic ?? '',
+              teacherJournalNote: matchingJournal?.teacherJournalNote ?? '',
+              journalOfficerName: officerName,
+              journalOfficerRole: officerRole,
+              journalPresentCount: matchingJournal?.presentCount ?? 0,
+              journalSickCount: matchingJournal?.sickCount ?? 0,
+              journalPermCount: matchingJournal?.permissionCount ?? 0,
+              journalAbsentCount: matchingJournal?.absentCount ?? 0,
+              discrepancyCount: slotMismatchCount,
+              journalModel: matchingJournal,
+            ),
+          );
+        }
+      }
+    }
+
+    studentSlotComparisonsMap.assignAll(nextStudentCompMap);
+    currentSlotJournalSummaries.assignAll(nextSlotSummaries);
+
+    int anomalyStudents = 0;
+    nextStudentCompMap.forEach((_, slotMap) {
+      if (slotMap.values.any((info) => info.hasAnyAnomaly)) {
+        anomalyStudents++;
+      }
+    });
+    totalStudentsWithJournalAnomaly.value = anomalyStudents;
+  }
+
   Future<void> _fetchRecapDataOnly() async {
     if (!hasClassOrAllSelected) return;
 
@@ -472,47 +1120,126 @@ class InstitutionAttendanceRecapController extends GetxController {
       allClassRecapsMap.clear();
       dirtyClassIds.clear();
       filteredStudentDetails.clear();
+      currentSlotJournalSummaries.clear();
+      studentSlotComparisonsMap.clear();
+      totalStudentsWithJournalAnomaly.value = 0;
       return;
     }
 
+    final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
+    final attendanceDateOnly = DateTime(
+      selectedDate.value.year,
+      selectedDate.value.month,
+      selectedDate.value.day,
+    );
+    final startOfDay = Timestamp.fromDate(attendanceDateOnly);
+    final endOfDay = Timestamp.fromDate(attendanceDateOnly.add(const Duration(days: 1)));
+    final dateStr = DateFormat('dd-MM-yyyy').format(attendanceDateOnly);
+    final currentDay = DateFormat('EEEE', 'en_US').format(attendanceDateOnly);
+
+    await _ensureScheduleAndMetadataLoaded(runningYear, currentDay);
+    final allTimeslots = _cachedTimeslotsByDay['${runningYear}_$currentDay'] ?? const [];
+    final DayConfig? todayConfig = _cachedDayConfigs?.firstWhereOrNull(
+      (c) => c.day == currentDay && c.isActive,
+    );
+    todayConfig?.ensureTimeRanges();
+
     if (isAllClassesMode.value) {
-      final attendanceDateOnly = DateTime(
-        selectedDate.value.year,
-        selectedDate.value.month,
-        selectedDate.value.day,
-      );
-      final startOfDay = Timestamp.fromDate(attendanceDateOnly);
-      final endOfDay = Timestamp.fromDate(
-        attendanceDateOnly.add(const Duration(days: 1)),
-      );
       final allowedClassIds = availableClasses.map((c) => c.id).whereType<String>().toSet();
 
-      // Satu query range pada field tunggal 'date' (otomatis terindeks tanpa composite index)
-      // jauh lebih cepat & hemat read dibanding 30 request .doc().get() terpisah!
-      final querySnap = await dbRefs.institutionAttendanceRecapRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThan: endOfDay).get();
+      final parallelRes = await Future.wait([
+        dbRefs.institutionAttendanceRecapRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThan: endOfDay).get(),
+        _querySubjectAttendanceByDateRange(
+          runningYear: runningYear,
+          startOfDay: startOfDay,
+          endOfDay: endOfDay,
+        ),
+        _queryClassroomJournalsByDate(dateStr: dateStr),
+      ]);
+
+      final querySnap = parallelRes[0] as QuerySnapshot;
+      final subjAttSnap = parallelRes[1] as QuerySnapshot;
+      final journalsList = parallelRes[2] as List<ClassroomJournalModel>;
+
+      final Map<String, List<SubjectAttendanceModel>> sAttByClass = {};
+      for (final d in subjAttSnap.docs) {
+        final att = SubjectAttendanceModel.fromFirestore(d);
+        final cid = att.classroomId ?? '';
+        if (cid.isNotEmpty) {
+          sAttByClass.putIfAbsent(cid, () => []).add(att);
+        }
+      }
+      _lastSubjectAttByClassId = sAttByClass;
+
+      final Map<String, List<ClassroomJournalModel>> jByClass = {};
+      for (final j in journalsList) {
+        if (j.classroomId.isNotEmpty) {
+          jByClass.putIfAbsent(j.classroomId, () => []).add(j);
+        }
+      }
+      _lastJournalsByClassId = jByClass;
 
       final Map<String, InstitutionAttendanceRecapModel> map = {};
       for (final doc in querySnap.docs) {
         final parsed = InstitutionAttendanceRecapModel.fromFirestore(doc);
         if (parsed.attendanceType == 'daily' && parsed.classroomId.isNotEmpty && (allowedClassIds.isEmpty || allowedClassIds.contains(parsed.classroomId))) {
-          map[parsed.classroomId] = parsed;
+          final cid = parsed.classroomId;
+          map[cid] = _overlayLiveTeacherAndJournalOnRecap(
+            recap: parsed,
+            classSlots: allTimeslots.where((s) => s.classroomId == cid).toList(),
+            classSubjectAtts: sAttByClass[cid] ?? const [],
+            classJournals: jByClass[cid] ?? const [],
+            todayConfig: todayConfig,
+          );
         }
       }
       allClassRecapsMap.assignAll(map);
       dirtyClassIds.clear();
       currentRecap.value = _buildCombinedAllClassesRecap();
       hasUnsavedChanges.value = false;
+      _rebuildJournalComparisonsState();
       applyFilters();
       return;
     }
 
+    final clsId = selectedClass.value?.id ?? '';
     final docId = _generateDocId();
-    final docSnap = await dbRefs.institutionAttendanceRecapRef.doc(docId).get();
+
+    final parallelSingle = await Future.wait([
+      dbRefs.institutionAttendanceRecapRef.doc(docId).get(),
+      _querySubjectAttendanceByDateRange(
+        runningYear: runningYear,
+        startOfDay: startOfDay,
+        endOfDay: endOfDay,
+        classId: clsId,
+      ),
+      _queryClassroomJournalsByDate(dateStr: dateStr, classId: clsId),
+    ]);
+
+    final docSnap = parallelSingle[0] as DocumentSnapshot;
+    final subjAttSnap = parallelSingle[1] as QuerySnapshot;
+    final classJournals = parallelSingle[2] as List<ClassroomJournalModel>;
+
+    final List<SubjectAttendanceModel> classSubjectAtts = [];
+    for (final d in subjAttSnap.docs) {
+      final att = SubjectAttendanceModel.fromFirestore(d);
+      if (att.classroomId == clsId) {
+        classSubjectAtts.add(att);
+      }
+    }
+    _lastSubjectAttByClassId = {clsId: classSubjectAtts};
+    _lastJournalsByClassId = {clsId: classJournals};
 
     if (docSnap.exists) {
       final parsed = InstitutionAttendanceRecapModel.fromFirestore(docSnap);
       if (parsed.attendanceType == 'daily') {
-        currentRecap.value = parsed;
+        currentRecap.value = _overlayLiveTeacherAndJournalOnRecap(
+          recap: parsed,
+          classSlots: allTimeslots.where((s) => s.classroomId == clsId).toList(),
+          classSubjectAtts: classSubjectAtts,
+          classJournals: classJournals,
+          todayConfig: todayConfig,
+        );
       } else {
         currentRecap.value = null;
       }
@@ -521,6 +1248,7 @@ class InstitutionAttendanceRecapController extends GetxController {
     }
 
     hasUnsavedChanges.value = false;
+    _rebuildJournalComparisonsState();
     applyFilters();
   }
 
@@ -567,10 +1295,6 @@ class InstitutionAttendanceRecapController extends GetxController {
     studentAbsentSlotsCountMap.assignAll(absentSlotsMap);
   }
 
-  /// Menyimpan satu atau banyak dokumen rekap kelas sekaligus dalam `WriteBatch` terpadu
-  /// dan menyinkronkan `student_points` secara **Delta-Only** (hanya menulis dokumen poin yang berubah
-  /// dan hanya menghapus dokumen poin yang benar-benar ada di Firestore), sehingga menghemat >90%
-  /// biaya write Firestore dan mempercepat proses Rekap Semua Kelas hingga 10x lipat.
   Future<void> _persistDailyRecapsAndSyncPointsBatch(
     List<InstitutionAttendanceRecapModel> recaps, {
     required bool syncOnFinalize,
@@ -587,8 +1311,6 @@ class InstitutionAttendanceRecapController extends GetxController {
       final adminName = userController.userData.value?.name ?? 'Admin';
       final nowTs = Timestamp.now();
 
-      // Ambil dokumen student_points yang sudah ada pada tanggal ini dalam 1 query ringan
-      // agar kita TIDAK melakukan ribuan batch.delete() buta pada siswa yang memang memiliki 0 poin!
       final Map<String, Map<String, dynamic>> existingPointDocsMap = {};
       if (syncOnFinalize || removeOnUnfinalize) {
         try {
@@ -662,7 +1384,6 @@ class InstitutionAttendanceRecapController extends GetxController {
           final bool shouldSavePoint = calc.points > 0 && (calc.subType == StudentPointSubType.dailyAbsent || calc.subType == StudentPointSubType.dailySkippedSlot || calc.points > 0);
 
           if (shouldSavePoint) {
-            // Skip write jika dokumen poin sudah ada dengan nilai & status yang persis sama
             if (existingPt != null) {
               final oldPts = (existingPt['points'] as num?)?.toDouble() ?? -1.0;
               final oldSub = existingPt['sub_type']?.toString() ?? '';
@@ -706,7 +1427,6 @@ class InstitutionAttendanceRecapController extends GetxController {
               SetOptions(merge: true),
             );
           } else if (existingPt != null) {
-            // HANYA hapus jika dokumen poin memang sebelumnya ada di Firestore!
             activeBatch().delete(docRef);
           }
         }
@@ -740,8 +1460,11 @@ class InstitutionAttendanceRecapController extends GetxController {
     }
 
     final query = searchQuery.value.toLowerCase().trim();
+    final bool filterAnomalyOnly = activeFilters.contains('journal_anomaly');
+    final Set<String> statusFilters = activeFilters.where((f) => f != 'journal_anomaly').toSet();
 
     final results = currentRecap.value!.attendanceData.entries.where((entry) {
+      final studentId = entry.key;
       final detail = entry.value;
       if (query.isNotEmpty) {
         final matchName = detail.name.toLowerCase().contains(query);
@@ -749,8 +1472,12 @@ class InstitutionAttendanceRecapController extends GetxController {
         if (!matchName && !matchClass) return false;
       }
 
-      if (activeFilters.isNotEmpty) {
-        if (!activeFilters.contains(detail.finalStatus)) return false;
+      if (filterAnomalyOnly && !studentHasJournalAnomaly(studentId)) {
+        return false;
+      }
+
+      if (statusFilters.isNotEmpty) {
+        if (!statusFilters.contains(detail.finalStatus)) return false;
       }
 
       return true;
@@ -890,6 +1617,7 @@ class InstitutionAttendanceRecapController extends GetxController {
       }
 
       hasUnsavedChanges.value = true;
+      _rebuildJournalComparisonsState();
       applyFilters();
     } catch (e) {
       AppSnackbar.error(
@@ -914,7 +1642,13 @@ class InstitutionAttendanceRecapController extends GetxController {
     String? rawNote;
     final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
 
-    final permSnap = await dbRefs.studentPermissionRef.where('student_id', isEqualTo: studentId).where('end_date', isGreaterThanOrEqualTo: Timestamp.fromDate(attendanceDateOnly)).get();
+    final permSnap = await dbRefs.studentPermissionRef
+        .where('student_id', isEqualTo: studentId)
+        .where(
+          'end_date',
+          isGreaterThanOrEqualTo: Timestamp.fromDate(attendanceDateOnly),
+        )
+        .get();
 
     final List<StudentPermissionModel> activePerms = [];
     for (var doc in permSnap.docs) {
@@ -970,25 +1704,48 @@ class InstitutionAttendanceRecapController extends GetxController {
         final targetClsId = currentRecap.value?.attendanceData[studentId]?.classroomId ?? selectedClass.value?.id;
         final startOfDay = Timestamp.fromDate(attendanceDateOnly);
         final endOfDay = Timestamp.fromDate(attendanceDateOnly.add(const Duration(days: 1)));
-        final subjectAttSnap = await _querySubjectAttendanceByDateRange(
-          runningYear: runningYear,
-          startOfDay: startOfDay,
-          endOfDay: endOfDay,
-          classId: targetClsId,
-        );
 
+        final parallelSlotRaw = await Future.wait([
+          _querySubjectAttendanceByDateRange(
+            runningYear: runningYear,
+            startOfDay: startOfDay,
+            endOfDay: endOfDay,
+            classId: targetClsId,
+          ),
+          _queryClassroomJournalsByDate(
+            dateStr: dateStr,
+            classId: targetClsId,
+          ),
+        ]);
+
+        final subjectAttSnap = parallelSlotRaw[0] as QuerySnapshot;
+        final journalsList = parallelSlotRaw[1] as List<ClassroomJournalModel>;
+
+        // Prioritas 1: Absensi Guru Mapel
         for (var doc in subjectAttSnap.docs) {
           final att = SubjectAttendanceModel.fromFirestore(doc);
           if (att.classroomId != targetClsId) continue;
           if (att.slotNumbers != null && att.slotNumbers!.contains(slotNumber)) {
-            if (att.attendanceData != null && att.attendanceData![studentId] != null) {
-              final sData = att.attendanceData![studentId];
-              if (sData is Map) {
-                rawStatus = sData['status'] ?? 'none';
-                rawNote = sData['note'];
+            final tInfo = _extractTeacherStudentSlot(att, studentId);
+            if (tInfo.status != 'none') {
+              rawStatus = tInfo.status;
+              rawNote = tInfo.note;
+              break;
+            }
+          }
+        }
+
+        // Prioritas 2: Fallback ke Jurnal Kelas jika Guru belum melakukan absensi
+        if (rawStatus == 'none') {
+          for (final j in journalsList) {
+            if (j.slotNumbers.contains(slotNumber)) {
+              final jInfo = _extractJournalStudentSlot(j, studentId);
+              if (jInfo.status != 'none') {
+                rawStatus = jInfo.status;
+                rawNote = jInfo.note;
+                break;
               }
             }
-            break;
           }
         }
       }
@@ -1057,7 +1814,10 @@ class InstitutionAttendanceRecapController extends GetxController {
         );
         currentRecap.value = updatedRecap;
       }
-      AppSnackbar.success(context, AppHelper.translate('finalization_canceled'));
+      AppSnackbar.success(
+        context,
+        AppHelper.translate('finalization_canceled'),
+      );
     } catch (e) {
       AppSnackbar.error(
         context,
@@ -1109,11 +1869,6 @@ class InstitutionAttendanceRecapController extends GetxController {
     }
   }
 
-  /// Merekap & memfinalisasi **Semua Kelas Sekaligus** (atau menarik draft semua kelas)
-  /// secara super cepat & hemat biaya Firestore:
-  /// - Memakai cache memori `_getOrFetchAllActiveStudents` & `_getOrFetchTimeslotsForDay` (0 read berulang)
-  /// - Mengambil draf rekap yang belum ada di memori secara paralel (`Future.wait`), BUKAN sekuensial per kelas
-  /// - Menyimpan seluruh kelas & poin perubahan dalam **1 gelombang `WriteBatch` terpadu** (Delta-Only Point Sync)
   Future<void> compileAndSaveAllClassesRecap({
     required bool isFinal,
     required bool isHardSync,
@@ -1151,6 +1906,7 @@ class InstitutionAttendanceRecapController extends GetxController {
         if (_cachedSubjectMap == null) AcademyService.getSubject('') else Future.value(null),
         if (_cachedTeacherMap == null) UserService.getUserByType('teacher') else Future.value(null),
         if (needFetchExistingRecaps) dbRefs.institutionAttendanceRecapRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThan: endOfDay).get() else Future.value(null),
+        _queryClassroomJournalsByDate(dateStr: dateStr),
       ]);
 
       final allActiveStudents = parallelQueries[0] as List<StudentAdmissionModel>;
@@ -1162,6 +1918,7 @@ class InstitutionAttendanceRecapController extends GetxController {
       final activeSubjects = parallelQueries[6] as List?;
       final teachersList = parallelQueries[7] as List?;
       final existingRecapsQuerySnap = parallelQueries[8] as QuerySnapshot?;
+      final allJournalsList = parallelQueries[9] as List<ClassroomJournalModel>;
 
       final Map<String, InstitutionAttendanceRecapModel> existingRecapsLookup = {
         ...allClassRecapsMap,
@@ -1226,8 +1983,16 @@ class InstitutionAttendanceRecapController extends GetxController {
           subjectAttByClassId.putIfAbsent(clsId, () => []).add(att);
         }
       }
+      _lastSubjectAttByClassId = subjectAttByClassId;
 
-      // Grupkan siswa per kelas terlebih dahulu dalam O(N)
+      final Map<String, List<ClassroomJournalModel>> journalsByClassId = {};
+      for (final j in allJournalsList) {
+        if (j.classroomId.isNotEmpty) {
+          journalsByClassId.putIfAbsent(j.classroomId, () => []).add(j);
+        }
+      }
+      _lastJournalsByClassId = journalsByClassId;
+
       final Map<String, List<StudentAdmissionModel>> studentsByClassId = {};
       for (final st in allActiveStudents) {
         final cid = st.classroomId ?? '';
@@ -1254,6 +2019,7 @@ class InstitutionAttendanceRecapController extends GetxController {
           classStudents: classStudents,
           classSlots: slotsByClassId[clsId] ?? const [],
           todaySubjectAttendances: subjectAttByClassId[clsId] ?? const [],
+          todayJournals: journalsByClassId[clsId] ?? const [],
           todayConfig: todayConfig,
           activePermissionsByStudent: activePermissionsByStudent,
           recordsMap: recordsMap,
@@ -1282,11 +2048,10 @@ class InstitutionAttendanceRecapController extends GetxController {
         );
         hasUnsavedChanges.value = false;
       } else {
-        // Soft Sync / Hard Sync (Draft): instan di memori tanpa menunggu write 30 kelas ke Firestore!
-        // Akan ditulis secara batch saat petugas menekan tombol Simpan atau Finalisasi.
         dirtyClassIds.assignAll(compiledRecapsByClass.keys);
         hasUnsavedChanges.value = true;
       }
+      _rebuildJournalComparisonsState();
       applyFilters();
 
       AppSnackbar.success(
@@ -1317,6 +2082,7 @@ class InstitutionAttendanceRecapController extends GetxController {
     required List<StudentAdmissionModel> classStudents,
     required List<ScheduleSlot> classSlots,
     required List<SubjectAttendanceModel> todaySubjectAttendances,
+    required List<ClassroomJournalModel> todayJournals,
     required DayConfig? todayConfig,
     required Map<String, List<StudentPermissionModel>> activePermissionsByStudent,
     required Map<String, Map<String, dynamic>> recordsMap,
@@ -1329,22 +2095,59 @@ class InstitutionAttendanceRecapController extends GetxController {
     final subjectMap = _cachedSubjectMap ?? {};
     final teacherMap = _cachedTeacherMap ?? {};
 
+    // Kumpulkan semua nomor slot dari jadwal, absensi guru, dan jurnal kelas
+    final Set<int> allSlotNums = {
+      for (final s in classSlots)
+        if ((s.slotNumber ?? 0) > 0) s.slotNumber!,
+      for (final a in todaySubjectAttendances)
+        for (final sn in (a.slotNumbers ?? const <int>[]))
+          if (sn > 0) sn,
+      for (final j in todayJournals)
+        if (!j.isDeleted)
+          for (final sn in j.slotNumbers)
+            if (sn > 0) sn,
+    };
+    final sortedSlotNums = allSlotNums.toList()..sort();
+
     final Map<String, ClassSlotMetadata> compiledSlotMetadata = {};
-    for (var slot in classSlots) {
-      if (slot.slotNumber == null) continue;
-      final sNumStr = slot.slotNumber.toString();
+    for (final sNum in sortedSlotNums) {
+      final sNumStr = sNum.toString();
+      final schedSlot = classSlots.firstWhereOrNull((s) => s.slotNumber == sNum);
+      final matchingAtt = _findMatchingSubjectAttendance(
+        todaySubjectAttendances,
+        sNum,
+        schedSlot?.subjectId,
+      );
+      final matchingJournal = _findMatchingClassJournal(
+        todayJournals,
+        sNum,
+        schedSlot?.subjectId ?? matchingAtt?.subjectId,
+      );
 
       String timeRangeStr = '';
-      if (todayConfig != null && slot.slotNumber! > 0 && slot.slotNumber! <= todayConfig.slots) {
-        timeRangeStr = todayConfig.timeRanges[slot.slotNumber! - 1].format(
-          context,
-        );
+      if (todayConfig != null && sNum > 0 && sNum <= todayConfig.timeRanges.length) {
+        timeRangeStr = todayConfig.timeRanges[sNum - 1].format(context);
       }
 
+      final String subjId = schedSlot?.subjectId ?? matchingAtt?.subjectId ?? matchingJournal?.subjectId ?? '';
+      final String teachId = schedSlot?.teacherId ?? matchingAtt?.teacherId ?? matchingJournal?.teacherId ?? '';
+
+      final String subjName = subjectMap[subjId] ?? (matchingJournal?.subjectName.isNotEmpty == true ? matchingJournal!.subjectName : '-');
+      final String teachName = teacherMap[teachId] ?? (matchingJournal?.teacherName.isNotEmpty == true ? matchingJournal!.teacherName : '-');
+
+      final bool hasTAtt = matchingAtt != null && (matchingAtt.attendanceData?.isNotEmpty ?? false);
+      final bool hasJ = matchingJournal != null;
       compiledSlotMetadata[sNumStr] = ClassSlotMetadata(
-        subjectName: subjectMap[slot.subjectId] ?? '-',
-        teacherName: teacherMap[slot.teacherId] ?? '-',
+        subjectName: subjName,
+        teacherName: teachName,
         timeRange: timeRangeStr,
+        subjectId: subjId.isNotEmpty ? subjId : null,
+        teacherId: teachId.isNotEmpty ? teachId : null,
+        teacherPresenceStatus: matchingJournal?.teacherPresenceStatus,
+        teacherArrivalTime: matchingJournal?.teacherArrivalTime,
+        substituteTeacherName: matchingJournal?.substituteTeacherName,
+        lessonTopic: matchingJournal?.lessonTopic,
+        effectiveSource: hasTAtt ? 'teacher' : (hasJ ? 'journal' : 'none'),
       );
     }
 
@@ -1354,8 +2157,11 @@ class InstitutionAttendanceRecapController extends GetxController {
     }
 
     for (var student in classStudents) {
-      final rec = recordsMap[student.userId];
-      final existingDetail = compiledData[student.userId];
+      final sid = student.userId;
+      if (sid == null || sid.isEmpty) continue;
+
+      final rec = recordsMap[sid];
+      final existingDetail = compiledData[sid];
 
       Timestamp? inTime, outTime;
       String inStatus = 'none', outStatus = 'none';
@@ -1375,36 +2181,52 @@ class InstitutionAttendanceRecapController extends GetxController {
       String computedFinalStatus = rec != null ? (rec['status'] ?? 'absent') : 'absent';
       String? computedNotes = existingDetail?.notes;
 
-      for (var slot in classSlots) {
-        if (slot.slotNumber == null || slot.subjectId == null) continue;
-        final sNum = slot.slotNumber!;
+      for (final sNum in sortedSlotNums) {
         final sNumStr = sNum.toString();
-
-        final matchingAtt = todaySubjectAttendances.firstWhereOrNull(
-          (att) => att.subjectId == slot.subjectId && att.slotNumbers != null && att.slotNumbers!.contains(sNum),
+        final schedSlot = classSlots.firstWhereOrNull((s) => s.slotNumber == sNum);
+        final matchingAtt = _findMatchingSubjectAttendance(
+          todaySubjectAttendances,
+          sNum,
+          schedSlot?.subjectId,
+        );
+        final matchingJournal = _findMatchingClassJournal(
+          todayJournals,
+          sNum,
+          schedSlot?.subjectId ?? matchingAtt?.subjectId,
         );
 
+        final tInfo = _extractTeacherStudentSlot(matchingAtt, sid);
+        final jInfo = _extractJournalStudentSlot(matchingJournal, sid);
+
+        // Prioritas Utama:
+        // 1. Jika Guru Mapel sudah melakukan absensi -> gunakan data kehadiran dari Guru
+        // 2. Jika Guru Mapel belum melakukan absensi -> gunakan status dari Jurnal Kelas
         String originalSlotStatus = 'none';
         Timestamp? slotTime;
         String? slotNotes;
 
-        if (matchingAtt != null && matchingAtt.attendanceData != null) {
-          final studentAtt = matchingAtt.attendanceData![student.userId];
-          if (studentAtt != null && studentAtt is Map) {
-            originalSlotStatus = studentAtt['status'] ?? 'none';
-            slotTime = matchingAtt.dateTime;
-            slotNotes = studentAtt['note'];
-          }
+        if (tInfo.status != 'none') {
+          originalSlotStatus = tInfo.status;
+          slotTime = matchingAtt?.dateTime;
+          slotNotes = (tInfo.note != null && tInfo.note!.isNotEmpty) ? tInfo.note : jInfo.note;
+        } else if (jInfo.status != 'none') {
+          originalSlotStatus = jInfo.status;
+          slotTime = matchingJournal?.dateTime;
+          slotNotes = jInfo.note;
         }
 
         final newSlotDetail = SlotAttendanceDetail(
           slotNumber: sNum,
           status: originalSlotStatus,
           time: slotTime,
-          subjectId: slot.subjectId,
-          teacherId: slot.teacherId,
+          subjectId: schedSlot?.subjectId ?? matchingAtt?.subjectId ?? matchingJournal?.subjectId,
+          teacherId: schedSlot?.teacherId ?? matchingAtt?.teacherId ?? matchingJournal?.teacherId,
           notes: slotNotes,
           isManualOverride: false,
+          source: tInfo.status != 'none' ? 'teacher' : (jInfo.status != 'none' ? 'journal' : 'none'),
+          teacherStatus: tInfo.status != 'none' ? tInfo.status : null,
+          journalStatus: jInfo.status != 'none' ? jInfo.status : null,
+          journalNote: jInfo.note,
         );
 
         if (isHardSync) {
@@ -1412,7 +2234,7 @@ class InstitutionAttendanceRecapController extends GetxController {
         } else {
           final isManualSlot = compiledSlots[sNumStr]?.isManualOverride ?? false;
           if (!isManualSlot) {
-            if (matchingAtt != null && originalSlotStatus != 'none' && originalSlotStatus != 'not_set') {
+            if (originalSlotStatus != 'none' && originalSlotStatus != 'not_set') {
               compiledSlots[sNumStr] = newSlotDetail;
             } else if (compiledSlots[sNumStr] == null || compiledSlots[sNumStr]!.status == 'none' || compiledSlots[sNumStr]!.status == 'not_set') {
               compiledSlots[sNumStr] = newSlotDetail;
@@ -1421,7 +2243,7 @@ class InstitutionAttendanceRecapController extends GetxController {
         }
       }
 
-      final List<StudentPermissionModel> studentPerms = activePermissionsByStudent[student.userId] ?? const [];
+      final List<StudentPermissionModel> studentPerms = activePermissionsByStudent[sid] ?? const [];
 
       final StudentPermissionModel? fullDayPerm = studentPerms.firstWhereOrNull((p) => p.isFullDay);
       final List<StudentPermissionModel> perSlotPerms = studentPerms.where((p) => !p.isFullDay).toList();
@@ -1510,7 +2332,7 @@ class InstitutionAttendanceRecapController extends GetxController {
         globalEditedByName = existingDetail.editedByName;
       }
 
-      compiledData[student.userId!] = AttendanceStudentDetail(
+      compiledData[sid] = AttendanceStudentDetail(
         name: student.name ?? existingDetail?.name ?? AppHelper.translate('unknown'),
         className: targetClass.name ?? existingDetail?.className ?? '-',
         classroomId: clsId,
@@ -1637,6 +2459,10 @@ class InstitutionAttendanceRecapController extends GetxController {
         ),
         if (_cachedSubjectMap == null) AcademyService.getSubject('') else Future.value(null),
         if (_cachedTeacherMap == null) UserService.getUserByType('teacher') else Future.value(null),
+        _queryClassroomJournalsByDate(
+          dateStr: dateStr,
+          classId: targetClass.id,
+        ),
       ]);
 
       final allActiveStudents = parallelQueries[0] as List<StudentAdmissionModel>;
@@ -1672,6 +2498,7 @@ class InstitutionAttendanceRecapController extends GetxController {
           }
         }
       }
+      _lastSubjectAttByClassId = {targetClass.id!: todaySubjectAttendances};
 
       final activeSubjects = parallelQueries[6] as List?;
       if (activeSubjects != null) {
@@ -1686,6 +2513,9 @@ class InstitutionAttendanceRecapController extends GetxController {
           for (var teacher in teachersList) teacher.id!: teacher.name ?? AppHelper.translate('unknown'),
         };
       }
+
+      final todayJournals = parallelQueries[8] as List<ClassroomJournalModel>;
+      _lastJournalsByClassId = {targetClass.id!: todayJournals};
 
       final Map<String, List<StudentPermissionModel>> activePermissionsByStudent = {};
       for (var doc in permissionSnap.docs) {
@@ -1704,6 +2534,7 @@ class InstitutionAttendanceRecapController extends GetxController {
         classStudents: classStudents,
         classSlots: classSlots,
         todaySubjectAttendances: todaySubjectAttendances,
+        todayJournals: todayJournals,
         todayConfig: todayConfig,
         activePermissionsByStudent: activePermissionsByStudent,
         recordsMap: recordsMap,
@@ -1714,19 +2545,28 @@ class InstitutionAttendanceRecapController extends GetxController {
 
       currentRecap.value = recapModel;
       if (isFinal) {
-        await dbRefs.institutionAttendanceRecapRef.doc(recapModel.id).set(recapModel.toFirestore(exceptNull: true), SetOptions(merge: true));
+        await dbRefs.institutionAttendanceRecapRef
+            .doc(recapModel.id)
+            .set(
+              recapModel.toFirestore(exceptNull: true),
+              SetOptions(merge: true),
+            );
         await _syncDailyPointsToFirestore(recapModel, syncOnFinalize: true);
         hasUnsavedChanges.value = false;
       } else {
         hasUnsavedChanges.value = true;
       }
+      _rebuildJournalComparisonsState();
       applyFilters();
 
       final String message = isFinal ? AppHelper.translate('attendance_data_finalized_and_points_synced') : (isHardSync ? "Hard Sync ${targetClass.name} berhasil diterapkan ke Draft!" : "Soft Sync ${targetClass.name} berhasil diterapkan ke Draft!");
       AppSnackbar.success(context, message);
     } catch (e, st) {
       _logRecapError("compileAndSaveRecap", e, st);
-      AppSnackbar.error(context, "${AppHelper.translate('failed_to_sync')}: $e");
+      AppSnackbar.error(
+        context,
+        "${AppHelper.translate('failed_to_sync')}: $e",
+      );
     } finally {
       isProcessingRecap.value = false;
     }
@@ -1756,6 +2596,7 @@ class InstitutionAttendanceRecapController extends GetxController {
       currentRecap.value = null;
       filteredStudentDetails.clear();
       hasUnsavedChanges.value = false;
+      _rebuildJournalComparisonsState();
       AppSnackbar.success(context, AppHelper.translate('recap_data_deleted'));
     } catch (e) {
       AppSnackbar.error(
@@ -1835,26 +2676,49 @@ class InstitutionAttendanceRecapController extends GetxController {
             final endOfDay = Timestamp.fromDate(
               attendanceDateOnly.add(const Duration(days: 1)),
             );
-            final subjectAttSnap = await _querySubjectAttendanceByDateRange(
-              runningYear: runningYear,
-              startOfDay: startOfDay,
-              endOfDay: endOfDay,
-              classId: targetClassId,
-            );
+            final parallelReset = await Future.wait([
+              _querySubjectAttendanceByDateRange(
+                runningYear: runningYear,
+                startOfDay: startOfDay,
+                endOfDay: endOfDay,
+                classId: targetClassId,
+              ),
+              _queryClassroomJournalsByDate(
+                dateStr: dateStr,
+                classId: targetClassId,
+              ),
+            ]);
 
+            final subjectAttSnap = parallelReset[0] as QuerySnapshot;
+            final journalsList = parallelReset[1] as List<ClassroomJournalModel>;
+
+            // Prioritas 1: Absensi Guru Mapel
             for (var doc in subjectAttSnap.docs) {
               final att = SubjectAttendanceModel.fromFirestore(doc);
               if (att.classroomId != targetClassId) continue;
               if (att.slotNumbers != null && att.slotNumbers!.contains(resetSlot)) {
-                if (att.attendanceData != null && att.attendanceData![studentId] != null) {
-                  final sData = att.attendanceData![studentId];
-                  if (sData is Map) {
-                    rawSlotStatus = sData['status'] ?? 'none';
-                    rawTime = att.dateTime;
-                    rawNote = sData['note'];
+                final tInfo = _extractTeacherStudentSlot(att, studentId);
+                if (tInfo.status != 'none') {
+                  rawSlotStatus = tInfo.status;
+                  rawTime = att.dateTime;
+                  rawNote = tInfo.note;
+                  break;
+                }
+              }
+            }
+
+            // Prioritas 2: Fallback ke Jurnal Kelas jika Guru belum absen
+            if (rawSlotStatus == 'none') {
+              for (final j in journalsList) {
+                if (j.slotNumbers.contains(resetSlot)) {
+                  final jInfo = _extractJournalStudentSlot(j, studentId);
+                  if (jInfo.status != 'none') {
+                    rawSlotStatus = jInfo.status;
+                    rawTime = j.dateTime;
+                    rawNote = jInfo.note;
+                    break;
                   }
                 }
-                break;
               }
             }
           }
@@ -1968,6 +2832,7 @@ class InstitutionAttendanceRecapController extends GetxController {
       }
 
       hasUnsavedChanges.value = true;
+      _rebuildJournalComparisonsState();
       applyFilters();
 
       AppSnackbar.success(

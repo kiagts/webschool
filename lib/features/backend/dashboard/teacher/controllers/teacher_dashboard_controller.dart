@@ -12,6 +12,7 @@ import 'package:skulhub/models/activity/task_submission_model.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
+import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
 import 'package:skulhub/models/schedule/academic_schedule_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
@@ -172,6 +173,16 @@ class TeacherDashboardController extends GetxController {
     return null;
   }
 
+  // --- Status Penugasan Petugas Absensi (Harian maupun Custom Attendance Hari Ini) ---
+  final hasCustomAttendanceOfficerAssignmentToday = false.obs;
+
+  bool get canTakeAttendance =>
+      userController.isAttendanceOfficer ||
+      CustomAttendanceSessionModel.isAdminOrPrincipalRole(
+        userController.userData.value?.role,
+      ) ||
+      hasCustomAttendanceOfficerAssignmentToday.value;
+
   // --- Mode Fokus Seksi di Layar ---
   // 'all' | 'schedule_attendance' | 'activities_grading' | 'class_insights'
   final activeDashboardSection = 'all'.obs;
@@ -310,21 +321,51 @@ class TeacherDashboardController extends GetxController {
     }
 
     try {
-      // Gelombang 1: Ambil penugasan mengajar & konfigurasi jam secara paralel
-      await Future.wait([
-        _fetchTeacherStatsAndCaches(year, teacherId),
-        _ensureDayConfigs(year),
+      // Gelombang 1: Ambil penugasan mengajar, konfigurasi jam, & cek penugasan petugas Custom Attendance secara paralel
+      final Future<void> statsFuture = _fetchTeacherStatsAndCaches(year, teacherId);
+      final Future<void> dayConfigsFuture = _ensureDayConfigs(year);
+      final Future<void> customOfficerFuture = _checkTodayCustomAttendanceOfficer(teacherId);
+
+      await Future.wait<dynamic>([
+        statsFuture,
+        dayConfigsFuture,
+        customOfficerFuture,
       ]);
 
       // Gelombang 2: Ambil jadwal + rekap absensi kelas & aktivitas/penilaian secara paralel
-      await Future.wait([
-        _fetchUnifiedScheduleAndAttendance(year, teacherId),
-        _fetchUnifiedActivitiesAndGrading(year, teacherId),
+      final Future<void> schedFuture = _fetchUnifiedScheduleAndAttendance(year, teacherId);
+      final Future<void> actFuture = _fetchUnifiedActivitiesAndGrading(year, teacherId);
+
+      await Future.wait<dynamic>([
+        schedFuture,
+        actFuture,
       ]);
     } catch (e) {
       debugPrint("Error loading teacher dashboard: $e");
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  Future<void> _checkTodayCustomAttendanceOfficer(String teacherId) async {
+    try {
+      final today = DateTime.now();
+      final role = userController.userData.value?.role;
+      final snap = await dbRefs.customAttendancesRef.where('is_closed', isEqualTo: false).get();
+
+      bool hasAssigned = false;
+      for (final doc in snap.docs) {
+        final ev = CustomAttendanceSessionModel.fromFirestore(
+          doc as DocumentSnapshot<Map<String, dynamic>>,
+        );
+        if (ev.isActiveOnDate(today) && ev.canUserActAsOfficer(teacherId, role)) {
+          hasAssigned = true;
+          break;
+        }
+      }
+      hasCustomAttendanceOfficerAssignmentToday.value = hasAssigned;
+    } catch (e) {
+      debugPrint("Error checking teacher custom attendance officer status: $e");
     }
   }
 
@@ -429,10 +470,10 @@ class TeacherDashboardController extends GetxController {
       );
     }
 
-    final results = await Future.wait([
+    final results = await Future.wait<dynamic>([
       classroomsFuture,
       subjectsFuture,
-      Future.wait(admissionFutures),
+      Future.wait<QuerySnapshot>(admissionFutures),
     ]);
 
     final classrooms = results[0] as List<ClassroomModel>;
@@ -479,13 +520,13 @@ class TeacherDashboardController extends GetxController {
   ) async {
     try {
       // Ambil seluruh slot jadwal mengajar guru & seluruh riwayat absensi mapel guru secara paralel (1x saja!)
-      final results = await Future.wait([
+      final results = await Future.wait<dynamic>([
         dbRefs.scheduleRef.doc(year).collection('timeslot').where('teacherId', isEqualTo: teacherId).get(),
         dbRefs.subjectAttendanceRef.where('teacher_id', isEqualTo: teacherId).where('running_year', isEqualTo: year).get(),
       ]);
 
-      final schedSnap = results[0];
-      final attSnap = results[1];
+      final schedSnap = results[0] as QuerySnapshot;
+      final attSnap = results[1] as QuerySnapshot;
 
       _cachedTeacherTimetable = schedSnap.docs
           .map((doc) {
@@ -497,7 +538,13 @@ class TeacherDashboardController extends GetxController {
           .where((s) => !s.isEmpty)
           .toList();
 
-      _cachedTeacherSubjectAttendances = attSnap.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
+      _cachedTeacherSubjectAttendances = attSnap.docs
+          .map(
+            (doc) => SubjectAttendanceModel.fromFirestore(
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            ),
+          )
+          .toList();
 
       // 1. Bangun Jadwal pada Tanggal Terpilih (0ms)
       _buildScheduleSlotsFromCache();
@@ -806,7 +853,13 @@ class TeacherDashboardController extends GetxController {
           .where('userId', isEqualTo: teacherId)
           .get();
 
-      final List<Activity> activities = snapshot.docs.map((doc) => Activity.fromFirebase(doc)).toList();
+      final List<Activity> activities = snapshot.docs
+          .map(
+            (doc) => Activity.fromFirebase(
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            ),
+          )
+          .toList();
       if (activities.isEmpty) return;
 
       final now = DateTime.now();
@@ -920,10 +973,10 @@ class TeacherDashboardController extends GetxController {
         );
       }
 
-      final batchRes = await Future.wait([
+      final batchRes = await Future.wait<dynamic>([
         studyProgramFuture,
-        Future.wait(quizChunks),
-        Future.wait(taskChunks),
+        Future.wait<QuerySnapshot>(quizChunks),
+        Future.wait<QuerySnapshot>(taskChunks),
       ]);
 
       final studyPrograms = batchRes[0] as List<StudyProgram>;

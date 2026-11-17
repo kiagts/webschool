@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/classroom/components/class_organization_component.dart';
 import 'package:skulhub/features/backend/classroom/components/class_study_program.dart';
 import 'package:skulhub/features/backend/classroom/components/class_today_slots.dart';
 import 'package:skulhub/features/backend/classroom/views/class_subject_screen.dart';
+import 'package:skulhub/features/backend/classroom/views/classroom_journal_screen.dart';
 import 'package:skulhub/features/backend/report/views/student_report_view_screen.dart';
 import 'package:skulhub/features/backend/report/views/student_subject_report_screen.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
@@ -54,8 +55,12 @@ class ClassroomDetailScreen extends StatefulWidget {
 
 class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
   final Rxn<UserModel> user = Get.find<UserController>().userData;
+  ClassroomController get _classroomController => Get.find<ClassroomController>();
 
-  List<_QuickMenuItem> _buildMenuItems() {
+  ClassroomModel get _activeClassroom => _classroomController.selectedClassroom.value?.id == widget.classroom.id ? (_classroomController.selectedClassroom.value ?? widget.classroom) : widget.classroom;
+
+  List<_QuickMenuItem> _buildMenuItems(ClassroomModel room) {
+    final bool canAccessJournal = room.canAccessClassJournal(user.value?.id, user.value?.role);
     return [
       _QuickMenuItem(
         title: AppHelper.translate('subject').toTitleCase(),
@@ -63,7 +68,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
         icon: Remix.book_open_line,
         color: const Color(0xFF3B82F6),
         onTap: () => AppRoutes.pushGlobalScreen(
-          child: ClassSubjectScreen(classroom: widget.classroom),
+          child: ClassSubjectScreen(classroom: room),
         ),
       ),
       _QuickMenuItem(
@@ -80,13 +85,23 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
         color: const Color(0xFF10B981),
         onTap: _handleAttendanceNavigation,
       ),
+      if (canAccessJournal)
+        _QuickMenuItem(
+          title: AppHelper.translate('class_journal').toTitleCase(),
+          subtitle: AppHelper.translate('per_period_and_teacher_log'),
+          icon: Remix.book_read_line,
+          color: const Color(0xFF0EA5E9),
+          onTap: () => AppRoutes.pushGlobalScreen(
+            child: ClassroomJournalScreen(classroom: room),
+          ),
+        ),
       _QuickMenuItem(
         title: AppHelper.translate('timetable').toTitleCase(),
         subtitle: AppHelper.translate('timetable').toTitleCase(),
         icon: Remix.time_line,
         color: const Color(0xFF8B5CF6),
         onTap: () => AppRoutes.pushGlobalScreen(
-          child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx'),
+          child: ClassRoutineScreen(classroomId: room.id ?? 'xxx'),
         ),
       ),
       _QuickMenuItem(
@@ -117,7 +132,6 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
 
   Widget _buildContentLayout({required bool isMobile, required bool isTablet}) {
     final double horizontalPadding = isMobile ? 16.0 : (isTablet ? 24.0 : 28.0);
-    final menuItems = _buildMenuItems();
 
     return ListView(
       cacheExtent: 10000,
@@ -130,25 +144,37 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
       ),
       children: [
         // 1. Clean Minimalist Classroom Header
-        _buildMinimalistHeader(isMobile: isMobile),
+        Obx(() => _buildMinimalistHeader(_activeClassroom, isMobile: isMobile)),
         const SizedBox(height: 12),
 
-        // 2. Clean Modern Class Statistics & Catchy Gradient Graph
+        // 2. Modular Classroom Organization Structure, Teams & Journal Component
+        Obx(
+          () => ClassOrganizationComponent(
+            classroom: _activeClassroom,
+            isMobile: isMobile,
+            isTablet: isTablet,
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // 3. Clean Modern Class Statistics & Catchy Gradient Graph
         ClassStatisticComponent(
           classroomId: widget.classroom.id ?? '',
           key: ValueKey('stat_${widget.classroom.id}'),
         ),
         const SizedBox(height: 16),
 
-        // 3. Quick Navigation Menu Grid (Icon in front of label, soft border)
-        _buildResponsiveMenuGrid(
-          menuItems,
-          isMobile: isMobile,
-          isTablet: isTablet,
+        // 4. Quick Navigation Menu Grid (Desktop 4 Columns)
+        Obx(
+          () => _buildResponsiveMenuGrid(
+            _buildMenuItems(_activeClassroom),
+            isMobile: isMobile,
+            isTablet: isTablet,
+          ),
         ),
         const SizedBox(height: 22),
 
-        // 4. Active Quizzes & Tasks Section
+        // 5. Active Quizzes & Tasks Section
         ClassActiveTaskQuizComponent(
           classroomId: widget.classroom.id ?? '',
           user: user.value,
@@ -158,7 +184,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
         ),
         const SizedBox(height: 22),
 
-        // 5. Today's Schedule Slots & Live Progress
+        // 6. Today's Schedule Slots & Live Progress
         ClassTodaySlots(
           classroomId: widget.classroom.id ?? '',
           user: user.value ?? UserModel(),
@@ -171,7 +197,10 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
   // ===========================================================================
   // HEADER & MENU WIDGETS (SOFT SUBTLE BORDERS)
   // ===========================================================================
-  Widget _buildMinimalistHeader({required bool isMobile}) {
+  Widget _buildMinimalistHeader(
+    ClassroomModel room, {
+    required bool isMobile,
+  }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final subtleBorder = isDark ? Colors.white.withOpacity(0.06) : theme.dividerColor.withOpacity(0.06);
@@ -216,9 +245,9 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
             width: isMobile ? 44 : 48,
             height: isMobile ? 44 : 48,
             borderRadius: 12,
-            imageUrl: widget.classroom.image,
-            initial: AppHelper.getInitials(widget.classroom.name),
-            bgColor: AppHelper.getBgImageColor(widget.classroom.id),
+            imageUrl: room.image,
+            initial: AppHelper.getInitials(room.name),
+            bgColor: AppHelper.getBgImageColor(room.id),
             initialFontSize: isMobile ? 16 : 18,
           ),
           const SizedBox(width: 12),
@@ -253,7 +282,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            widget.classroom.runningYear ?? AppHelper.translate('academic_year'),
+                            room.runningYear ?? AppHelper.translate('academic_year'),
                             style: TextStyle(
                               fontSize: 10,
                               color: theme.primaryColor,
@@ -263,7 +292,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                         ],
                       ),
                     ),
-                    if (widget.classroom.code != null && widget.classroom.code!.isNotEmpty)
+                    if (room.code != null && room.code!.isNotEmpty)
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 7,
@@ -274,7 +303,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          '#${widget.classroom.code}',
+                          '#${room.code}',
                           style: TextStyle(
                             fontSize: 10,
                             color: theme.hintColor,
@@ -292,7 +321,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                           ClassroomSelectBottomSheet.show(
                             context,
                             classrooms: classroomController.classrooms,
-                            selectedClassroom: widget.classroom,
+                            selectedClassroom: room,
                             onClassroomSelected: (newClassroom) {
                               classroomController.selectClassroom(newClassroom);
                             },
@@ -304,7 +333,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                     children: [
                       Flexible(
                         child: Text(
-                          widget.classroom.name ?? AppHelper.translate('classroom'),
+                          room.name ?? AppHelper.translate('classroom'),
                           style: TextStyle(
                             fontSize: isMobile ? 15.5 : 17,
                             fontWeight: FontWeight.w600,
@@ -337,7 +366,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                 ClassroomSelectBottomSheet.show(
                   context,
                   classrooms: classroomController.classrooms,
-                  selectedClassroom: widget.classroom,
+                  selectedClassroom: room,
                   onClassroomSelected: (newClassroom) {
                     classroomController.selectClassroom(newClassroom);
                   },
@@ -381,29 +410,42 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
     );
   }
 
+  /// Quick Menu Grid: Tampilan Desktop = 4 Kolom, Tablet = 3 Kolom, Mobile = 2 Kolom
   Widget _buildResponsiveMenuGrid(
     List<_QuickMenuItem> items, {
     required bool isMobile,
     required bool isTablet,
   }) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final int cols = width >= 900 ? 6 : (width >= 560 ? 3 : 2);
-        const double spacing = 10.0;
-        final double itemWidth = (width - (spacing * (cols - 1))) / cols;
+    final int cols = isMobile ? 2 : (isTablet ? 3 : 4);
+    final List<Widget> cards = items.map((item) => _buildCompactMenuCard(item)).toList();
 
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: items.map((item) {
-            return SizedBox(
-              width: itemWidth,
-              child: _buildCompactMenuCard(item),
-            );
-          }).toList(),
-        );
-      },
+    final List<Widget> rows = [];
+    for (int i = 0; i < cards.length; i += cols) {
+      final int end = (i + cols < cards.length) ? i + cols : cards.length;
+      final List<Widget> rowChildren = [];
+      for (int j = i; j < i + cols; j++) {
+        if (j > i) {
+          rowChildren.add(const SizedBox(width: 10));
+        }
+        if (j < end) {
+          rowChildren.add(Expanded(child: cards[j]));
+        } else {
+          rowChildren.add(const Expanded(child: SizedBox.shrink()));
+        }
+      }
+      if (rows.isNotEmpty) {
+        rows.add(const SizedBox(height: 10));
+      }
+      rows.add(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: rowChildren,
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: rows,
     );
   }
 
@@ -479,11 +521,12 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
 
   void _handleStudyProgramNavigation() {
     AppRoutes.pushGlobalScreen(
-      child: ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
+      child: ClassStudyProgram(classroomId: _activeClassroom.id ?? ''),
     );
   }
 
   void _openMembersSheet() {
+    final room = _activeClassroom;
     SideSheet.right(
       context: context,
       useRootNavigator: true,
@@ -492,8 +535,8 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
       body: (BuildContext modalContext) => SafeArea(
         bottom: false,
         child: ClassMembers(
-          classroom: widget.classroom,
-          key: ValueKey(widget.classroom),
+          classroom: room,
+          key: ValueKey(room),
         ),
       ),
     );
@@ -501,15 +544,16 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
 
   void _handleAttendanceNavigation() {
     if (user.value == null) return;
+    final room = _activeClassroom;
     final role = user.value?.role ?? '';
     if (role == 'admin' || role == 'principal' || role == 'teacher') {
       AppRoutes.pushGlobalScreen(
-        child: SubjectAttendanceAdminViewScreen(classroom: widget.classroom),
+        child: SubjectAttendanceAdminViewScreen(classroom: room),
       );
     } else {
       AppRoutes.pushGlobalScreen(
         child: SubjectAttendanceStudentViewScreen(
-          classroom: widget.classroom,
+          classroom: room,
           user: user.value!,
         ),
       );
@@ -517,15 +561,16 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
   }
 
   void _handleReportNavigation() {
+    final room = _activeClassroom;
     final role = user.value?.role ?? '';
     if (role == 'admin' || role == 'principal' || role == 'teacher') {
       AppRoutes.pushGlobalScreen(
-        child: StudentSubjectReportScreen(classroom: widget.classroom),
+        child: StudentSubjectReportScreen(classroom: room),
       );
     } else if (role == 'student' && user.value != null) {
       AppRoutes.pushGlobalScreen(
         child: StudentReportViewScreen(
-          classroom: widget.classroom,
+          classroom: room,
           student: user.value!,
         ),
       );

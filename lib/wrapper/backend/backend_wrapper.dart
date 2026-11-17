@@ -33,12 +33,9 @@ class BackendWrapper extends StatefulWidget {
   State<BackendWrapper> createState() => _BackendWrapperState();
 }
 
-class _BackendWrapperState extends State<BackendWrapper>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
-  final LearningCenterController learningCenterController =
-  Get.put<LearningCenterController>(LearningCenterController());
-  final NotificationController notificationController =
-  Get.put<NotificationController>(NotificationController());
+class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  late final LearningCenterController learningCenterController;
+  late final NotificationController notificationController;
   final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
 
   final GlobalController globalController = Get.find<GlobalController>();
@@ -62,12 +59,24 @@ class _BackendWrapperState extends State<BackendWrapper>
   static const double _topSnapThreshold = 10.0;
   static const double _minScrollableExtent = 48.0;
 
+  void _initBackendControllers() {
+    learningCenterController = Get.isRegistered<LearningCenterController>() ? Get.find<LearningCenterController>() : Get.put<LearningCenterController>(LearningCenterController());
+
+    notificationController = Get.isRegistered<NotificationController>() ? Get.find<NotificationController>() : Get.put<NotificationController>(NotificationController());
+
+    if (!Get.isRegistered<ForumController>()) {
+      Get.lazyPut<ForumController>(() => ForumController(), fenix: true);
+    }
+    if (!Get.isRegistered<ClassroomController>()) {
+      Get.lazyPut<ClassroomController>(() => ClassroomController(), fenix: true);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    Get.lazyPut(() => ForumController(), fenix: true);
-    Get.lazyPut(() => ClassroomController(context: context), fenix: true);
+    _initBackendControllers();
 
     _bottomNavAnimController = AnimationController(
       vsync: this,
@@ -103,10 +112,22 @@ class _BackendWrapperState extends State<BackendWrapper>
     _bottomNavAnimController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Get.delete<ForumController>();
-      Get.delete<LearningCenterController>();
-      Get.delete<ClassroomController>();
-      Get.delete<NotificationController>();
+      // Hanya hapus controller beserta fenix builder-nya jika user benar-benar sudah logout,
+      // agar saat BackendWrapper hanya ter-rebuild di tengah sesi aktif, controller baru tidak ikut terhapus.
+      if (userController.userData.value == null) {
+        if (Get.isRegistered<ForumController>()) {
+          Get.delete<ForumController>(force: true);
+        }
+        if (Get.isRegistered<LearningCenterController>()) {
+          Get.delete<LearningCenterController>(force: true);
+        }
+        if (Get.isRegistered<ClassroomController>()) {
+          Get.delete<ClassroomController>(force: true);
+        }
+        if (Get.isRegistered<NotificationController>()) {
+          Get.delete<NotificationController>(force: true);
+        }
+      }
     });
     super.dispose();
   }
@@ -115,9 +136,7 @@ class _BackendWrapperState extends State<BackendWrapper>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     final bool newResume = state == AppLifecycleState.resumed;
-    final bool newInactive = state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.hidden;
+    final bool newInactive = state == AppLifecycleState.paused || state == AppLifecycleState.inactive || state == AppLifecycleState.hidden;
     final bool newDetached = state == AppLifecycleState.detached;
 
     final String userId = userController.userData.value?.id ?? fiEqualSafety;
@@ -129,8 +148,7 @@ class _BackendWrapperState extends State<BackendWrapper>
       }, SetOptions(merge: true));
     }
 
-    if ((newInactive && isInactive != newInactive) ||
-        (newDetached && isDetached != newDetached)) {
+    if ((newInactive && isInactive != newInactive) || (newDetached && isDetached != newDetached)) {
       firestoreRefs.userRef.doc(userId).set({
         'online': false,
         'last_activity': FieldValue.serverTimestamp(),
@@ -142,23 +160,21 @@ class _BackendWrapperState extends State<BackendWrapper>
   }
 
   void _showBottomNav() {
-    if (!_bottomNavAnimController.isCompleted &&
-        _bottomNavAnimController.status != AnimationStatus.forward) {
+    if (!_bottomNavAnimController.isCompleted && _bottomNavAnimController.status != AnimationStatus.forward) {
       _bottomNavAnimController.forward();
     }
   }
 
   void _hideBottomNav() {
-    if (_bottomNavAnimController.isCompleted ||
-        _bottomNavAnimController.status == AnimationStatus.forward) {
+    if (_bottomNavAnimController.isCompleted || _bottomNavAnimController.status == AnimationStatus.forward) {
       _bottomNavAnimController.reverse();
     }
   }
 
   bool _handleScrollNotification(
-      ScrollNotification notification,
-      bool isMobile,
-      ) {
+    ScrollNotification notification,
+    bool isMobile,
+  ) {
     if (!isMobile) return false;
 
     // 1. Hanya proses scroll dari scrollable utama (depth == 0) dan vertikal.
@@ -198,8 +214,7 @@ class _BackendWrapperState extends State<BackendWrapper>
       if (delta == 0.0) return false;
 
       // Reset akumulator jika arah scroll vertikal berbalik
-      if ((delta > 0 && _accumulatedVerticalDelta < 0) ||
-          (delta < 0 && _accumulatedVerticalDelta > 0)) {
+      if ((delta > 0 && _accumulatedVerticalDelta < 0) || (delta < 0 && _accumulatedVerticalDelta > 0)) {
         _accumulatedVerticalDelta = 0.0;
       }
 
@@ -240,8 +255,7 @@ class _BackendWrapperState extends State<BackendWrapper>
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         systemNavigationBarColor: isDark ? theme.cardColor : Colors.white,
-        systemNavigationBarIconBrightness:
-        isDark ? Brightness.light : Brightness.dark,
+        systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
       ),
@@ -250,25 +264,24 @@ class _BackendWrapperState extends State<BackendWrapper>
         // extendBody menjaga tinggi viewport body tetap konstan 100% saat
         // BottomNavigation beranimasi, sehingga tidak ada relayout / kedipan.
         extendBody: isMobile,
-        backgroundColor:
-        isDesktop ? theme.scaffoldBackgroundColor : theme.cardColor,
+        backgroundColor: isDesktop ? theme.scaffoldBackgroundColor : theme.cardColor,
         drawer: isDesktop
             ? null
             : Drawer(
-          width: 276,
-          backgroundColor: theme.cardColor,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.zero,
-          ),
-          child: SafeArea(
-            child: Sidebar(
-              currentLocation: currentPath,
-              insideDrawer: true,
-            ),
-          ),
-        ),
+                width: 276,
+                backgroundColor: theme.cardColor,
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.zero,
+                ),
+                child: SafeArea(
+                  child: Sidebar(
+                    currentLocation: currentPath,
+                    insideDrawer: true,
+                  ),
+                ),
+              ),
         appBar: BackendAppBar(currentLocation: currentPath),
         body: Padding(
           padding: EdgeInsets.only(top: isDesktop ? 8 : 0),
@@ -280,8 +293,7 @@ class _BackendWrapperState extends State<BackendWrapper>
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: isDesktop ? 8 : 0),
                   child: NotificationListener<ScrollNotification>(
-                    onNotification: (notification) =>
-                        _handleScrollNotification(notification, isMobile),
+                    onNotification: (notification) => _handleScrollNotification(notification, isMobile),
                     child: widget.child,
                   ),
                 ),
@@ -291,16 +303,16 @@ class _BackendWrapperState extends State<BackendWrapper>
         ),
         bottomNavigationBar: isMobile
             ? RepaintBoundary(
-          child: ClipRect(
-            child: SlideTransition(
-              position: _bottomNavSlideAnim,
-              child: FadeTransition(
-                opacity: _bottomNavCurvedAnim,
-                child: BottomNavigation(currentLocation: currentPath),
-              ),
-            ),
-          ),
-        )
+                child: ClipRect(
+                  child: SlideTransition(
+                    position: _bottomNavSlideAnim,
+                    child: FadeTransition(
+                      opacity: _bottomNavCurvedAnim,
+                      child: BottomNavigation(currentLocation: currentPath),
+                    ),
+                  ),
+                ),
+              )
             : const SizedBox.shrink(),
       ),
     );

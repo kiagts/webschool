@@ -8,6 +8,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart' hide TextDirection;
+import 'package:remixicon_updated/remixicon_updated.dart';
 
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -15,8 +16,10 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
+import '../../../institution_attendance/components/scanner_launcher_bottom_sheet.dart';
 import '../../../institution_attendance/views/attendance_records_screen.dart';
-import '../../../institution_attendance/views/custom_attendance_report_screen.dart';
+import '../../../institution_attendance/views/barcode_attendance_screen.dart';
+import '../../../institution_attendance/views/dynamic_qr_attendance_screen.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
@@ -77,6 +80,37 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
   TeacherTodaySessionTab? get currentTab => availableSessions.firstWhereOrNull(
     (tab) => tab.id == selectedSessionId.value,
   );
+
+  String? get currentUserId => Get.isRegistered<UserController>() ? Get.find<UserController>().userData.value?.id : null;
+
+  String? get currentUserRole => Get.isRegistered<UserController>() ? Get.find<UserController>().userData.value?.role : null;
+
+  bool get canAccessDailyAttendance {
+    if (CustomAttendanceSessionModel.isAdminOrPrincipalRole(currentUserRole)) {
+      return true;
+    }
+    if (!Get.isRegistered<UserController>()) return false;
+    return Get.find<UserController>().isAttendanceOfficer;
+  }
+
+  bool get canTakeAttendanceOnCurrentTab {
+    final tab = currentTab;
+    if (tab == null || tab.isHoliday) return false;
+    if (tab.id == 'daily') {
+      return canAccessDailyAttendance;
+    }
+    final ev = tab.eventModel;
+    if (ev == null || ev.isClosed) return false;
+    return ev.canUserActAsOfficer(currentUserId, currentUserRole);
+  }
+
+  bool get canTakeAnyAttendanceToday {
+    if (canAccessDailyAttendance) return true;
+    return availableSessions.any((t) {
+      final ev = t.eventModel;
+      return ev != null && !ev.isClosed && ev.canUserActAsOfficer(currentUserId, currentUserRole);
+    });
+  }
 
   int get absentCount {
     int count = totalTargetStudents.value - (presentCount.value + lateCount.value + sickPermitCount.value);
@@ -145,7 +179,7 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
 
       // Jalankan query ke Firestore secara paralel (Mengambil semua event yang belum ditutup
       // agar mendukung Satu Tanggal, Rentang Tanggal / Date Range, dan Jadwal Rutin / Recurring)
-      final results = await Future.wait([
+      final results = await Future.wait<dynamic>([
         dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get(),
         dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get(),
         dbRefs.attendanceRuleRef.get(),
@@ -472,6 +506,9 @@ class _TeacherTodayAttendanceOverviewCardState extends State<TeacherTodayAttenda
 
   Widget _buildCardHeader(BuildContext context) {
     final theme = Theme.of(context);
+    final activeEvent = controller.currentTab?.eventModel;
+    final bool showAttendanceBtn = controller.canTakeAttendanceOnCurrentTab || controller.canTakeAnyAttendanceToday;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
       child: Row(
@@ -504,49 +541,104 @@ class _TeacherTodayAttendanceOverviewCardState extends State<TeacherTodayAttenda
             ),
           ),
           const SizedBox(width: 8),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () {
-                final activeEvent = controller.currentTab?.eventModel;
-                if (activeEvent != null) {
-                  AppRoutes.pushGlobalScreen(
-                    child: CustomAttendanceReportScreen(session: activeEvent),
-                  );
-                } else {
-                  AppRoutes.pushGlobalScreen(
-                    child: const AttendanceRecordsScreen(),
-                  );
-                }
-              },
-              borderRadius: BorderRadius.circular(6),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _accentBlue.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      EvaIcons.fileTextOutline,
-                      size: 11,
-                      color: _accentBlue,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showAttendanceBtn) ...[
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => ScannerLauncher.showOptions(
+                      context,
+                      initialEvent: activeEvent,
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      AppHelper.translate("records_label"),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                        color: _accentBlue,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _emeraldSoft.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.qr_code_scanner_rounded,
+                            size: 11,
+                            color: _emeraldSoft,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            AppHelper.translate("open_scanner"),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w500,
+                              color: _emeraldSoft,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () {
+                    if (activeEvent != null) {
+                      AppRoutes.pushGlobalScreen(
+                        child: AttendanceRecordsScreen(
+                          isEventMode: true,
+                          initialSession: activeEvent,
+                          initialSessionId: activeEvent.id,
+                        ),
+                      );
+                    } else {
+                      AppRoutes.pushGlobalScreen(
+                        child: const AttendanceRecordsScreen(
+                          isEventMode: false,
+                        ),
+                      );
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _accentBlue.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          EvaIcons.fileTextOutline,
+                          size: 11,
+                          color: _accentBlue,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          AppHelper.translate("records_label"),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w500,
+                            color: _accentBlue,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
         ],
       ),
@@ -669,6 +761,8 @@ class _TeacherTodayAttendanceOverviewCardState extends State<TeacherTodayAttenda
   Widget _buildStatsContent(BuildContext context) {
     final theme = Theme.of(context);
     final isMobile = ResponsiveBuilder.isMobile(context);
+    final activeEvent = controller.currentTab?.eventModel;
+    final bool canActOnActiveEvent = activeEvent != null && !activeEvent.isClosed && controller.canTakeAttendanceOnCurrentTab;
 
     return Container(
       width: double.infinity,
@@ -781,62 +875,151 @@ class _TeacherTodayAttendanceOverviewCardState extends State<TeacherTodayAttenda
                   }
                 }
 
-                return Row(
+                return Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    SizedBox(
-                      width: isMobile ? 64 : 72,
-                      height: isMobile ? 64 : 72,
-                      child: Stack(
-                        alignment: Alignment.center,
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: isMobile ? 64 : 72,
+                          height: isMobile ? 64 : 72,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              PieChart(
+                                PieChartData(
+                                  sectionsSpace: 2,
+                                  centerSpaceRadius: isMobile ? 20 : 23,
+                                  sections: sections,
+                                ),
+                              ),
+                              Text(
+                                '${pct.toStringAsFixed(0)}%',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              _buildStatItem(
+                                context,
+                                AppHelper.translate("present_status"),
+                                pres,
+                                _emeraldSoft,
+                              ),
+                              _buildStatItem(
+                                context,
+                                AppHelper.translate("late_status"),
+                                lateC,
+                                _amberSoft,
+                              ),
+                              _buildStatItem(
+                                context,
+                                AppHelper.translate("absent_status"),
+                                abs,
+                                _roseSoft,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (canActOnActiveEvent && (activeEvent.allowsTeacherScan || activeEvent.allowsStudentScan)) ...[
+                      const SizedBox(height: 10),
+                      Divider(
+                        height: 1,
+                        color: theme.dividerColor.withOpacity(0.08),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
                         children: [
-                          PieChart(
-                            PieChartData(
-                              sectionsSpace: 2,
-                              centerSpaceRadius: isMobile ? 20 : 23,
-                              sections: sections,
+                          if (activeEvent.allowsTeacherScan)
+                            Expanded(
+                              child: _buildEventQuickActionBtn(
+                                label: AppHelper.translate(
+                                  "teacher_scans_student_btn",
+                                ),
+                                icon: Remix.qr_scan_2_line,
+                                color: controller.currentTab?.color ?? _accentBlue,
+                                onTap: () => AppRoutes.pushGlobalScreen(
+                                  child: BarcodeAttendanceScreen(
+                                    eventId: activeEvent.id,
+                                    eventTitle: activeEvent.title,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          Text(
-                            '${pct.toStringAsFixed(0)}%',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurface,
+                          if (activeEvent.allowsTeacherScan && activeEvent.allowsStudentScan) const SizedBox(width: 6),
+                          if (activeEvent.allowsStudentScan)
+                            Expanded(
+                              child: _buildEventQuickActionBtn(
+                                label: AppHelper.translate(
+                                  "show_qr_for_student_btn",
+                                ),
+                                icon: Remix.qr_code_line,
+                                color: _emeraldSoft,
+                                onTap: () => AppRoutes.pushGlobalScreen(
+                                  child: DynamicQrAttendanceScreen(
+                                    eventId: activeEvent.id,
+                                    eventTitle: activeEvent.title,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          _buildStatItem(
-                            context,
-                            AppHelper.translate("present_status"),
-                            pres,
-                            _emeraldSoft,
-                          ),
-                          _buildStatItem(
-                            context,
-                            AppHelper.translate("late_status"),
-                            lateC,
-                            _amberSoft,
-                          ),
-                          _buildStatItem(
-                            context,
-                            AppHelper.translate("absent_status"),
-                            abs,
-                            _roseSoft,
-                          ),
-                        ],
-                      ),
-                    ),
+                    ],
                   ],
                 );
               },
             ),
+    );
+  }
+
+  Widget _buildEventQuickActionBtn({
+    required String label,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(7),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 12.5, color: color),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

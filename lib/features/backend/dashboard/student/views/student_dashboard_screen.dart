@@ -9,18 +9,23 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
 import 'package:skulhub/models/activity/activity.dart';
+import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../../../../../utils/services/app_service.dart';
+import '../../../institution_attendance/views/attendance_records_screen.dart';
+import '../../../institution_attendance/views/barcode_attendance_screen.dart';
+import '../../../institution_attendance/views/dynamic_qr_attendance_screen.dart';
 import '../../../institution_attendance/views/student_qr_scanner_screen.dart';
 import '../../announcement_tile_component.dart';
 import '../../polling_tile_component.dart';
@@ -288,6 +293,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           ),
           const SizedBox(height: 12),
           const StudentTodayAttendanceCard(),
+          _buildCustomOfficerAssignmentSection(context),
           const SizedBox(height: 12),
           _buildSummaryGrid(crossAxisCount: 2),
           const SizedBox(height: 16),
@@ -329,6 +335,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               ],
             ),
           ),
+          _buildCustomOfficerAssignmentSection(context),
           const SizedBox(height: 16),
           _buildSummaryGrid(crossAxisCount: 4),
           const SizedBox(height: 18),
@@ -387,6 +394,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               ],
             ),
           ),
+          _buildCustomOfficerAssignmentSection(context),
           const SizedBox(height: 16),
           _buildSummaryGrid(crossAxisCount: 4),
           const SizedBox(height: 20),
@@ -595,7 +603,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => AppRoutes.pushGlobalScreen(child: const StudentQrScannerScreen()),
+        onTap: () => AppRoutes.pushGlobalScreen(
+          child: const StudentQrScannerScreen(),
+        ),
         borderRadius: BorderRadius.circular(8),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
@@ -623,6 +633,323 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // 🔹 1B. DAFTAR TUGAS PETUGAS CUSTOM ATTENDANCE DI BAWAH TODAY ATTENDANCE CARD
+  //        (Mengacu ke CustomAttendanceListScreen: Records, Scan Siswa, & Tampilkan QR)
+  // ===========================================================================
+  Widget _buildCustomOfficerAssignmentSection(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final subtleBorder = isDark ? Colors.white.withOpacity(0.06) : theme.dividerColor.withOpacity(0.06);
+
+    return Obx(() {
+      final sessions = controller.todayOfficerSessions.isNotEmpty ? controller.todayOfficerSessions : controller.assignedOfficerSessions;
+
+      if (sessions.isEmpty) {
+        return const SizedBox.shrink();
+      }
+
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: sessions.map((event) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: event == sessions.last ? 0 : 10,
+              ),
+              child: _buildOfficerEventCard(
+                context,
+                event: event,
+                theme: theme,
+                subtleBorder: subtleBorder,
+              ),
+            );
+          }).toList(),
+        ),
+      );
+    });
+  }
+
+  Widget _buildOfficerEventCard(
+    BuildContext context, {
+    required CustomAttendanceSessionModel event,
+    required ThemeData theme,
+    required Color subtleBorder,
+  }) {
+    Color accentColor = const Color(0xFF6366F1);
+    IconData categoryIcon = Remix.calendar_event_line;
+    if (event.category == 'prayer') {
+      accentColor = const Color(0xFF10B981);
+      categoryIcon = Remix.sparkling_line;
+    } else if (event.category == 'routine') {
+      accentColor = const Color(0xFF3B82F6);
+      categoryIcon = Remix.sun_line;
+    } else if (event.category == 'extracurricular') {
+      accentColor = const Color(0xFF8B5CF6);
+      categoryIcon = Remix.medal_line;
+    }
+
+    final currentUserId = controller.userController.userData.value?.id;
+    final currentUserRole = controller.userController.userData.value?.role;
+    final bool canActAsOfficer = event.canUserActAsOfficer(
+      currentUserId,
+      currentUserRole,
+    );
+    final bool canRecap = controller.canRecapCustomSession(event);
+    final String scheduleLabel = event.formattedScheduleLabel;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: _cardDecoration(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: accentColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(categoryIcon, color: accentColor, size: 18),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            event.title,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (canRecap ? _accentPurple : _accentBlue).withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                canRecap ? Remix.shield_check_line : Remix.qr_scan_2_line,
+                                size: 11,
+                                color: canRecap ? _accentPurple : _accentBlue,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                canRecap
+                                    ? AppHelper.translate(
+                                        "officer_level_scan_and_recap_short",
+                                      )
+                                    : AppHelper.translate(
+                                        "officer_level_scan_only_short",
+                                      ),
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: canRecap ? _accentPurple : _accentBlue,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Icon(
+                          event.isRecurring ? Remix.repeat_line : (event.isDateRange ? Remix.calendar_2_line : Remix.calendar_event_line),
+                          size: 12,
+                          color: accentColor,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            scheduleLabel,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: accentColor,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _buildOfficerMetaBadge(
+                          icon: Remix.time_line,
+                          label: '${event.startTime} - ${event.endTime}',
+                          theme: theme,
+                          subtleBorder: subtleBorder,
+                        ),
+                        _buildOfficerMetaBadge(
+                          icon: event.requireCheckOut ? Remix.arrow_left_right_line : Remix.checkbox_circle_line,
+                          label: event.requireCheckOut ? AppHelper.translate("in_and_out_scan") : AppHelper.translate("single_check_in_only"),
+                          theme: theme,
+                          subtleBorder: subtleBorder,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          // ── Tombol Aksi Cepat (Sesuai CustomAttendanceListScreen & TodayAttendanceOverviewCard) ──
+          const SizedBox(height: 11),
+          Divider(height: 1, color: subtleBorder),
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              Expanded(
+                child: _buildOfficerQuickActionButton(
+                  label: AppHelper.translate("records_label"),
+                  icon: Remix.bar_chart_box_line,
+                  color: const Color(0xFF0EA5E9),
+                  onTap: () => AppRoutes.pushGlobalScreen(
+                    child: AttendanceRecordsScreen(
+                      isEventMode: true,
+                      initialSession: event,
+                      initialSessionId: event.id,
+                    ),
+                  ),
+                ),
+              ),
+              if (!event.isClosed && event.allowsTeacherScan && canActAsOfficer) ...[
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _buildOfficerQuickActionButton(
+                    label: AppHelper.translate("teacher_scans_student_btn"),
+                    icon: Remix.qr_scan_2_line,
+                    color: accentColor,
+                    onTap: () => AppRoutes.pushGlobalScreen(
+                      child: BarcodeAttendanceScreen(
+                        eventId: event.id,
+                        eventTitle: event.title,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              if (!event.isClosed && event.allowsStudentScan && canActAsOfficer) ...[
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _buildOfficerQuickActionButton(
+                    label: AppHelper.translate("show_qr_for_student_btn"),
+                    icon: Remix.qr_code_line,
+                    color: theme.primaryColor,
+                    onTap: () => AppRoutes.pushGlobalScreen(
+                      child: DynamicQrAttendanceScreen(
+                        sessionId: event.id,
+                        sessionTitle: event.title,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOfficerMetaBadge({
+    required IconData icon,
+    required String label,
+    required ThemeData theme,
+    required Color subtleBorder,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: subtleBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: theme.hintColor),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+              color: theme.hintColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOfficerQuickActionButton({
+    required String label,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 13.5, color: color),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -797,7 +1124,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       builder: (context, constraints) {
         bool isDesktop = ResponsiveBuilder.isDesktop(context);
         bool isTablet = ResponsiveBuilder.isTablet(context);
-
         int crossAxisCount = isDesktop ? 5 : (isTablet ? 3 : 2);
         double gridSpacing = 10.0;
         double itemWidth = (constraints.maxWidth - (gridSpacing * (crossAxisCount - 1))) / crossAxisCount;

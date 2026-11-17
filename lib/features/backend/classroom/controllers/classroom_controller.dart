@@ -1,7 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:go_router/go_router.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
@@ -9,12 +11,15 @@ import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/student/student_parent_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
+import 'package:skulhub/utils/services/user_service.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class ClassroomController extends GetxController {
-  final BuildContext context;
-  ClassroomController({required this.context});
+  final BuildContext? context;
+  ClassroomController({this.context});
 
   final UserController _userController = Get.find<UserController>();
   final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
@@ -50,9 +55,62 @@ class ClassroomController extends GetxController {
   final RxMap<String, ClassroomModel> childClassroomMap = <String, ClassroomModel>{}.obs;
   final RxBool isLoadingParentData = false.obs;
 
+  // --- Classroom Structure, Teams & Journal Officers State ---
+  final RxList<UserModel> classroomStudents = <UserModel>[].obs;
+  final RxList<UserModel> availableTeachers = <UserModel>[].obs;
+  final RxBool isLoadingStructureMembers = false.obs;
+  final RxBool isSavingStructure = false.obs;
+
+  String? _loadedStructureClassId;
+
   // --- Workers & Tracking ---
   Worker? _userWorker;
   String? _lastUserId;
+
+  UserModel? get currentUser => _userController.userData.value;
+
+  String get activeRunningYear => selectedClassroom.value?.runningYear ?? _institutionSettingController?.schoolSetting.value?.runningYear ?? '${DateTime.now().year}-${DateTime.now().year + 1}';
+
+  /// Membaca path lokasi aktif langsung dari GoRouter tanpa menggunakan BuildContext yang berisiko unmounted
+  String get _currentRouterLocation {
+    try {
+      return AppRoutes.router.routeInformationProvider.value.uri.path;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// Mengecek apakah user saat ini sedang berada di halaman Classroom
+  bool get _isCurrentlyOnClassroomRoute {
+    final loc = _currentRouterLocation;
+    return loc == AppUrl.classroom || loc.startsWith('${AppUrl.classroom}/');
+  }
+
+  /// Mengecek apakah user yang login dapat mengedit struktur organisasi siswa, membentuk tim kelas, & mengatur daftar petugas jurnal:
+  /// - Admin & Kepala Sekolah: selalu bisa.
+  /// - Guru: HANYA Wali Kelas Utama (`homeroom_teacher`) atau Wakil Wali Kelas (`co_homeroom_teacher`) yang sudah ditetapkan di kelas tersebut.
+  /// - Guru Mapel biasa, Siswa, & Orang Tua: TIDAK BISA (hanya dapat melihat Mode Tampilan / View Mode).
+  bool canManageStructureAndOfficers(ClassroomModel? room) {
+    final u = currentUser;
+    if (u == null || room == null) return false;
+    return room.canUserEditStudentStructure(u.id, u.role);
+  }
+
+  /// Mengecek apakah user yang login boleh menambah / mengedit / menghapus Peran Guru (Wali Kelas, Co-Wali Kelas, Pembina):
+  /// - HANYA Admin & Kepala Sekolah (`admin` / `principal`).
+  /// - Wali Kelas hanya mengatur struktur pengurus siswa, tim kerja siswa, dan petugas jurnal siswa.
+  bool canManageTeacherStructureRoles(ClassroomModel? room) {
+    final u = currentUser;
+    if (u == null || room == null) return false;
+    return room.canUserEditTeacherStructure(u.id, u.role);
+  }
+
+  /// Mengecek apakah user yang login berhak membuka / mengisi Jurnal Kelas & Absensi Per Jam
+  bool canFillClassJournal(ClassroomModel? room) {
+    final u = currentUser;
+    if (u == null || room == null) return false;
+    return room.canAccessClassJournal(u.id, u.role);
+  }
 
   @override
   void onInit() {
@@ -76,6 +134,15 @@ class ClassroomController extends GetxController {
     final newId = user?.id;
 
     if (newId == null) {
+      classrooms.clear();
+      selectedClassroom.value = null;
+      myChildren.clear();
+      selectedChild.value = null;
+      childClassroomMap.clear();
+      classroomStudents.clear();
+      availableTeachers.clear();
+      _loadedStructureClassId = null;
+      searchQuery.value = '';
       isLoading.value = true;
       isLoadingParentData.value = true;
       _lastUserId = null;
@@ -87,6 +154,8 @@ class ClassroomController extends GetxController {
     }
 
     _lastUserId = newId;
+    selectedClassroom.value = null;
+    _loadedStructureClassId = null;
 
     if (user!.role == 'parent') {
       isLoading.value = false;
@@ -104,12 +173,34 @@ class ClassroomController extends GetxController {
       final user = _userController.userData.value;
       final role = user?.role ?? '';
 
+      final String uid = (user?.id ?? '').trim();
       if (role == 'admin' || role == 'principal') {
         fetchedClassrooms = await AcademyService.getClassroom();
-      } else if (role == 'teacher') {
-        fetchedClassrooms = await AcademyService.getTeacherClassroom(user?.id ?? 'xxx');
+      } else if (role == 'teacher' || role == 'staff') {
+        // Gabungkan kelas yang diajar sebagai guru mapel (jika role == 'teacher')
+        // DENGAN kelas di mana guru/staff tersebut masuk dalam Struktur Organisasi Kelas (Wali Kelas, Co-Wali Kelas, atau Advisor Level 1..6)
+        final results = await Future.wait<List<ClassroomModel>>([
+          if (role == 'teacher' && uid.isNotEmpty) AcademyService.getTeacherClassroom(uid) else Future.value(<ClassroomModel>[]),
+          AcademyService.getClassroom(),
+        ]);
+
+        final List<ClassroomModel> teachingRooms = results[0];
+        final List<ClassroomModel> allSchoolRooms = results[1];
+
+        final Map<String, ClassroomModel> mergedRoomsMap = {};
+        for (final room in teachingRooms) {
+          if (room.id != null && room.id!.isNotEmpty) {
+            mergedRoomsMap[room.id!] = room;
+          }
+        }
+        for (final room in allSchoolRooms) {
+          if (room.id != null && room.id!.isNotEmpty && room.isTeacherInClassStructure(uid)) {
+            mergedRoomsMap[room.id!] = room;
+          }
+        }
+        fetchedClassrooms = mergedRoomsMap.values.toList();
       } else if (role == 'student') {
-        fetchedClassrooms = await AcademyService.getStudentClassroom(user?.id ?? 'xxx');
+        fetchedClassrooms = await AcademyService.getStudentClassroom(uid.isEmpty ? 'xxx' : uid);
       }
 
       fetchedClassrooms.sort(
@@ -118,22 +209,44 @@ class ClassroomController extends GetxController {
       classrooms.assignAll(fetchedClassrooms);
 
       String? classId;
-      try {
-        final state = GoRouterState.of(context);
-        classId = state.pathParameters['classId'];
-      } catch (_) {}
+      final currentPath = _currentRouterLocation;
+      if (currentPath.startsWith('${AppUrl.classroom}/')) {
+        final segment = currentPath.substring('${AppUrl.classroom}/'.length).split('/').first.trim();
+        if (segment.isNotEmpty) {
+          classId = segment;
+        }
+      }
 
       if (classId != null) {
         final selected = classrooms.firstWhereOrNull((classroom) => classroom.id == classId);
         if (selected != null) {
           selectedClassroom.value = selected;
+        } else if (classrooms.length == 1) {
+          selectedClassroom.value = classrooms.first;
+          if (_isCurrentlyOnClassroomRoute) {
+            updateUrl(classrooms.first);
+          }
+        } else if (role == 'student' && classrooms.isNotEmpty) {
+          selectedClassroom.value = classrooms.first;
+          if (_isCurrentlyOnClassroomRoute) {
+            updateUrl(classrooms.first);
+          }
+        } else {
+          selectedClassroom.value = null;
+          if (_isCurrentlyOnClassroomRoute) {
+            updateUrl(null);
+          }
         }
       } else if (classrooms.length == 1) {
         selectedClassroom.value = classrooms.first;
-        updateUrl(classrooms.first);
+        if (_isCurrentlyOnClassroomRoute) {
+          updateUrl(classrooms.first);
+        }
       } else if (role == 'student' && classrooms.isNotEmpty) {
         selectedClassroom.value = classrooms.first;
-        updateUrl(classrooms.first);
+        if (_isCurrentlyOnClassroomRoute) {
+          updateUrl(classrooms.first);
+        }
       } else if (selectedClassroom.value != null) {
         final refreshed = classrooms.firstWhereOrNull((c) => c.id == selectedClassroom.value?.id);
         selectedClassroom.value = refreshed;
@@ -142,6 +255,190 @@ class ClassroomController extends GetxController {
       debugPrint('Error fetching classrooms: $e');
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  // ===========================================================================
+  // 🔹 STRUKTUR KELAS DINAMIS, TIM KELAS & PETUGAS JURNAL KELAS
+  // ===========================================================================
+  Future<void> ensureClassroomMembersLoaded(
+    String classroomId, {
+    String? runningYear,
+    bool force = false,
+  }) async {
+    if (classroomId.isEmpty) return;
+    final String activeYear = (runningYear != null && runningYear.trim().isNotEmpty) ? runningYear.trim() : (_institutionSettingController?.schoolSetting.value?.runningYear ?? selectedClassroom.value?.runningYear ?? fiEqualSafety);
+    final String cacheKey = '${classroomId}_$activeYear';
+
+    if (!force && _loadedStructureClassId == cacheKey && (classroomStudents.isNotEmpty || availableTeachers.isNotEmpty)) {
+      return;
+    }
+    isLoadingStructureMembers.value = true;
+    try {
+      Query studentQuery = dbRefs.studentAdmissionRef;
+      studentQuery = studentQuery.where('running_year', isEqualTo: activeYear);
+      studentQuery = studentQuery.where('admission_status', isEqualTo: 'active');
+      studentQuery = studentQuery.where('classroom_id', isEqualTo: classroomId);
+
+      final String schoolId = dbRefs.schoolId.value ?? '';
+
+      // Muat seluruh Guru, Staff, & Kepala Sekolah di institusi (sesuai UserListController)
+      // beserta daftar siswa aktif di kelas secara paralel
+      final parallelResults = await Future.wait<dynamic>([
+        studentQuery.get(),
+        dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'teacher').get(),
+        dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'staff').get(),
+        dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'principal').get(),
+      ]);
+
+      final QuerySnapshot studentSnap = parallelResults[0] as QuerySnapshot;
+      final QuerySnapshot teacherSnap = parallelResults[1] as QuerySnapshot;
+      final QuerySnapshot staffSnap = parallelResults[2] as QuerySnapshot;
+      final QuerySnapshot principalSnap = parallelResults[3] as QuerySnapshot;
+
+      final List<String> studentIds = studentSnap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc).userId ?? 'xxx').toSet().toList();
+
+      final List<UserModel> students = studentIds.isEmpty ? <UserModel>[] : await UserService.getUserByListId(studentIds);
+      students.sort(
+        (a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()),
+      );
+
+      final Map<String, UserModel> mergedTeachersAndStaffMap = {};
+      for (final doc in [
+        ...teacherSnap.docs,
+        ...staffSnap.docs,
+        ...principalSnap.docs,
+      ]) {
+        final u = UserModel.fromFirestore(doc);
+        final uid = (u.id ?? '').trim();
+        if (uid.isNotEmpty && u.role != 'admin') {
+          mergedTeachersAndStaffMap[uid] = u;
+        }
+      }
+
+      if (mergedTeachersAndStaffMap.isEmpty) {
+        final fallbackList = await Future.wait([
+          UserService.getUserByType('teacher'),
+          UserService.getUserByType('staff'),
+        ]);
+        for (final u in [...fallbackList[0], ...fallbackList[1]]) {
+          final uid = (u.id ?? '').trim();
+          if (uid.isNotEmpty) {
+            mergedTeachersAndStaffMap[uid] = u;
+          }
+        }
+      }
+
+      final teachersAndStaff = mergedTeachersAndStaffMap.values.toList()..sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+
+      classroomStudents.assignAll(students);
+      availableTeachers.assignAll(teachersAndStaff);
+      _loadedStructureClassId = cacheKey;
+    } catch (e) {
+      debugPrint('Error loading classroom members for structure: $e');
+    } finally {
+      isLoadingStructureMembers.value = false;
+    }
+  }
+
+  /// Menyimpan perubahan Struktur Organisasi Kelas, Tim Kelas & Petugas Jurnal Kelas langsung ke dokumen `classroom`.
+  /// Jika yang menyimpan adalah Wali Kelas / Co-Wali Kelas (bukan Admin/Principal), posisi Guru dipertahankan utuh.
+  Future<bool> saveClassroomStructureAndOfficers({
+    required ClassroomModel classroom,
+    required List<ClassroomStructureMember> updatedStructure,
+    List<ClassroomTeam>? updatedTeams,
+    required List<ClassroomJournalOfficer> updatedOfficers,
+    required BuildContext dialogContext,
+  }) async {
+    if (classroom.id == null || classroom.id!.isEmpty || isSavingStructure.value) {
+      return false;
+    }
+    if (!canManageStructureAndOfficers(classroom)) {
+      return false;
+    }
+
+    isSavingStructure.value = true;
+    try {
+      final bool allowTeacherEdit = canManageTeacherStructureRoles(classroom);
+
+      final List<ClassroomStructureMember> finalStructure;
+      if (allowTeacherEdit) {
+        finalStructure = updatedStructure.map((e) => e.copyWith()).toList();
+      } else {
+        // Wali Kelas / Co-Wali Kelas HANYA boleh mengubah struktur siswa; posisi guru tetap dikunci sesuai ketetapan Admin
+        final lockedTeachers = classroom.structureMembers.where((m) => m.memberType == 'teacher').map((e) => e.copyWith()).toList();
+        final studentOnly = updatedStructure.where((m) => m.memberType != 'teacher').map((e) => e.copyWith(memberType: 'student')).toList();
+        finalStructure = [...lockedTeachers, ...studentOnly];
+      }
+
+      for (int i = 0; i < finalStructure.length; i++) {
+        finalStructure[i].orderIndex = i;
+      }
+
+      final List<ClassroomTeam> effectiveTeams = updatedTeams ?? classroom.classroomTeams.map((e) => e.copyWith()).toList();
+      for (int i = 0; i < effectiveTeams.length; i++) {
+        effectiveTeams[i].orderIndex = i;
+      }
+
+      final teacherMember = finalStructure.firstWhereOrNull((m) => m.isPrimaryHomeroomRole) ?? finalStructure.firstWhereOrNull((m) => m.memberType == 'teacher');
+      final String? homeroomId = allowTeacherEdit ? (teacherMember?.userId ?? classroom.homeroomTeacherId) : classroom.homeroomTeacherId;
+      final String? homeroomName = allowTeacherEdit ? (teacherMember?.userName ?? classroom.homeroomTeacherName) : classroom.homeroomTeacherName;
+      final String? homeroomImage = allowTeacherEdit ? (teacherMember?.userImage ?? classroom.homeroomTeacherImage) : classroom.homeroomTeacherImage;
+
+      final Set<String> allOfficerIds = {
+        ...updatedOfficers.map((o) => o.userId.trim()).where((id) => id.isNotEmpty),
+        ...finalStructure.where((m) => m.isJournalOfficer && m.userId.trim().isNotEmpty).map((m) => m.userId.trim()),
+        for (final t in effectiveTeams)
+          if (t.isJournalOfficerTeam) ...t.members.map((m) => m.userId.trim()).where((id) => id.isNotEmpty),
+      };
+
+      final updatedModel = classroom.copyWith(
+        homeroomTeacherId: homeroomId,
+        homeroomTeacherName: homeroomName,
+        homeroomTeacherImage: homeroomImage,
+        structureMembers: finalStructure,
+        classroomTeams: effectiveTeams,
+        journalOfficerIds: allOfficerIds.toList(),
+        journalOfficers: updatedOfficers,
+      );
+
+      await dbRefs.classroomRef.doc(classroom.id).set(
+        {
+          'homeroom_teacher_id': homeroomId,
+          'homeroom_teacher_name': homeroomName,
+          'homeroom_teacher_image': homeroomImage,
+          'structure_members': finalStructure.map((m) => m.toMap()).toList(),
+          'classroom_teams': effectiveTeams.map((t) => t.toMap()).toList(),
+          'journal_officer_ids': allOfficerIds.toList(),
+          'journal_officers': updatedOfficers.map((o) => o.toMap()).toList(),
+        },
+        SetOptions(merge: true),
+      );
+
+      final idx = classrooms.indexWhere((c) => c.id == classroom.id);
+      if (idx >= 0) {
+        classrooms[idx] = updatedModel;
+        classrooms.refresh();
+      }
+      if (selectedClassroom.value?.id == classroom.id) {
+        selectedClassroom.value = updatedModel;
+      }
+
+      if (dialogContext.mounted) {
+        AppSnackbar.success(
+          dialogContext,
+          AppHelper.translate('class_structure_saved_successfully'),
+        );
+      }
+      return true;
+    } catch (e) {
+      debugPrint('Error saving classroom structure & officers: $e');
+      if (dialogContext.mounted) {
+        AppSnackbar.error(dialogContext, e.toString());
+      }
+      return false;
+    } finally {
+      isSavingStructure.value = false;
     }
   }
 
@@ -270,9 +567,12 @@ class ClassroomController extends GetxController {
   }
 
   void updateUrl(ClassroomModel? classroom) {
+    if (!_isCurrentlyOnClassroomRoute) return;
     try {
       final String path = classroom == null ? AppUrl.classroom : '${AppUrl.classroom}/${classroom.id}';
-      GoRouter.of(context).go(path);
+      if (_currentRouterLocation != path) {
+        AppRoutes.router.go(path);
+      }
     } catch (_) {}
   }
 

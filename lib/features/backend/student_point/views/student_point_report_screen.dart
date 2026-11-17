@@ -1474,21 +1474,58 @@ class _StudentPointReportScreenState extends State<StudentPointReportScreen> {
         return _buildInsightsSliver(isMobile);
       }
 
-      final visible = controller.visibleStudentSummaries;
+      final visible = controller.displayedStudentSummaries.toList();
+      final totalCount = controller.filteredStudentSummaries.length;
+      final hasMore = totalCount > visible.length;
       return SliverPadding(
         padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) {
               if (index == visible.length) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Center(child: LoadingAnimationWidget()),
+                return Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 8),
+                  child: Center(
+                    child: InkWell(
+                      onTap: controller.loadMoreStudents,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _scaffoldBg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: _borderColor),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Remix.arrow_down_circle_line,
+                              size: 15,
+                              color: _primarySoft,
+                            ),
+                            const SizedBox(width: 7),
+                            Text(
+                              "${AppHelper.translate('load_more_students_btn')} (${visible.length}/$totalCount)",
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: _primarySoft,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 );
               }
               return _buildStudentPointCard(visible[index], isMobile);
             },
-            childCount: visible.length + (controller.isLoadingMore.value ? 1 : 0),
+            childCount: visible.length + (hasMore ? 1 : 0),
           ),
         ),
       );

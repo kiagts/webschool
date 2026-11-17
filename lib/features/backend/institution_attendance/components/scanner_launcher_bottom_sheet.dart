@@ -12,12 +12,16 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
+import '../views/attendance_records_screen.dart';
 import '../views/barcode_attendance_screen.dart';
 import '../views/dynamic_qr_attendance_screen.dart';
 
 class ScannerLauncher {
-  /// Panggil fungsi ini dari tombol di Dashboard
-  static void showOptions(BuildContext context) {
+  /// Panggil fungsi ini dari tombol di Dashboard atau Kartu Overview Absensi
+  static void showOptions(
+    BuildContext context, {
+    CustomAttendanceSessionModel? initialEvent,
+  }) {
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,
@@ -26,13 +30,17 @@ class ScannerLauncher {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (context) => const _ScannerLauncherWidget(),
+      builder: (context) => _ScannerLauncherWidget(
+        initialEvent: initialEvent,
+      ),
     );
   }
 }
 
 class _ScannerLauncherWidget extends StatefulWidget {
-  const _ScannerLauncherWidget();
+  final CustomAttendanceSessionModel? initialEvent;
+
+  const _ScannerLauncherWidget({this.initialEvent});
 
   @override
   State<_ScannerLauncherWidget> createState() => _ScannerLauncherWidgetState();
@@ -48,6 +56,17 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
   String? get _currentUserId => Get.isRegistered<UserController>() ? Get.find<UserController>().userData.value?.id : null;
 
   String? get _currentUserRole => Get.isRegistered<UserController>() ? Get.find<UserController>().userData.value?.role : null;
+
+  /// Hanya bernilai true apabila user adalah Petugas Absensi Harian Sekolah (`isAttendanceOfficer`)
+  /// atau Admin / Kepala Sekolah (`isAdminOrPrincipalRole`).
+  /// Jika user hanya ditugaskan pada Custom Attendance tertentu, opsi Daily Attendance disembunyikan.
+  bool get _canAccessDailyAttendance {
+    if (CustomAttendanceSessionModel.isAdminOrPrincipalRole(_currentUserRole)) {
+      return true;
+    }
+    if (!Get.isRegistered<UserController>()) return false;
+    return Get.find<UserController>().isAttendanceOfficer;
+  }
 
   @override
   void initState() {
@@ -65,19 +84,18 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
         DateTime(today.year, today.month, today.day, 23, 59, 59),
       );
 
-      // 1. Cek Special Case
-      final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
+      // 1. Cek Special Case (Hanya diperlukan jika user berhak mengakses Daily Attendance)
+      if (_canAccessDailyAttendance) {
+        final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
 
-      if (specialSnap.docs.isNotEmpty) {
-        todaySpecialCase = AttendanceSpecialCaseModel.fromFirestore(
-          specialSnap.docs.first,
-        );
+        if (specialSnap.docs.isNotEmpty) {
+          todaySpecialCase = AttendanceSpecialCaseModel.fromFirestore(
+            specialSnap.docs.first,
+          );
+        }
       }
 
-      // 2. Cek Custom Attendance (Satu Tanggal, Rentang Tanggal, maupun Kegiatan Rutin)
-      // Aturan Akses Petugas:
-      // - Jika assignedOfficerIds kosong -> Semua Guru & Staff (serta Admin & Principal) dapat melakukan absensi.
-      // - Jika assignedOfficerIds ada isinya -> Hanya Petugas yang ditugaskan, Admin, dan Principal yang dapat melakukan absensi.
+      // 2. Cek Custom Attendance yang aktif hari ini & sesuai penugasan petugas (`canUserActAsOfficer`)
       final eventSnap = await dbRefs.customAttendancesRef.where('is_closed', isEqualTo: false).get();
 
       final activeList = <CustomAttendanceSessionModel>[];
@@ -87,6 +105,18 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
           activeList.add(ev);
         }
       }
+
+      // Jika terdapat initialEvent yang dikirim dari tab aktif, urutkan agar tampil paling atas
+      if (widget.initialEvent != null) {
+        activeList.sort((a, b) {
+          if (a.id == widget.initialEvent!.id) return -1;
+          if (b.id == widget.initialEvent!.id) return 1;
+          return a.startTime.compareTo(b.startTime);
+        });
+      } else {
+        activeList.sort((a, b) => a.startTime.compareTo(b.startTime));
+      }
+
       todayEvents = activeList;
     } catch (e) {
       debugPrint("Error fetching today's schedule: $e");
@@ -96,7 +126,16 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
   }
 
   bool _verifyEventPermission(CustomAttendanceSessionModel? event) {
-    if (event == null) return true;
+    if (event == null) {
+      if (!_canAccessDailyAttendance) {
+        AppSnackbar.error(
+          context,
+          AppHelper.translate('not_authorized_officer_scan_event'),
+        );
+        return false;
+      }
+      return true;
+    }
     if (!event.canUserActAsOfficer(_currentUserId, _currentUserRole)) {
       AppSnackbar.error(
         context,
@@ -113,6 +152,7 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
     String? eventTitle,
   }) {
     if (!_verifyEventPermission(event)) return;
+    if (event != null && !event.allowsTeacherScan) return;
     Navigator.pop(context);
     AppRoutes.pushGlobalScreen(
       child: BarcodeAttendanceScreen(
@@ -128,6 +168,7 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
     String? eventTitle,
   }) {
     if (!_verifyEventPermission(event)) return;
+    if (event != null && !event.allowsStudentScan) return;
     Navigator.pop(context);
     AppRoutes.pushGlobalScreen(
       child: DynamicQrAttendanceScreen(
@@ -137,8 +178,21 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
     );
   }
 
+  void _launchEventRecords(CustomAttendanceSessionModel event) {
+    Navigator.pop(context);
+    AppRoutes.pushGlobalScreen(
+      child: AttendanceRecordsScreen(
+        isEventMode: true,
+        initialSession: event,
+        initialSessionId: event.id,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bool canDaily = _canAccessDailyAttendance;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
       constraints: BoxConstraints(
@@ -214,22 +268,22 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                 child: Center(child: LoadingAnimationWidget()),
               )
             else ...[
-              // --- 1. METODE ABSENSI: KIOSK HARIAN ---
-              _buildOptionItem(
-                icon: EvaIcons.monitorOutline,
-                color: Colors.teal,
-                title: AppHelper.translate("qr_code_kiosk"),
-                subtitle: AppHelper.translate("open_fullscreen_scan"),
-                onTap: () => _launchDynamicQr(),
-              ),
-
-              const SizedBox(height: 6),
-              // --- 2. JADWAL ABSENSI: HARIAN ---
-              _buildDailyOption(),
+              // --- 1 & 2. METODE & JADWAL ABSENSI HARIAN (HANYA JIKA PETUGAS ABSENSI HARIAN / ADMIN) ---
+              if (canDaily) ...[
+                _buildOptionItem(
+                  icon: EvaIcons.monitorOutline,
+                  color: Colors.teal,
+                  title: AppHelper.translate("qr_code_kiosk"),
+                  subtitle: AppHelper.translate("open_fullscreen_scan"),
+                  onTap: () => _launchDynamicQr(),
+                ),
+                const SizedBox(height: 6),
+                _buildDailyOption(),
+              ],
 
               // --- 3. JADWAL ABSENSI: EVENT & KEGIATAN HARI INI ---
               if (todayEvents.isNotEmpty) ...[
-                const SizedBox(height: 20),
+                if (canDaily) const SizedBox(height: 20),
                 Text(
                   AppHelper.translate("todays_event"),
                   style: TextStyle(
@@ -242,6 +296,31 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                 ),
                 const SizedBox(height: 12),
                 ...todayEvents.map((event) => _buildEventOption(event)),
+              ] else if (!canDaily) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 28),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Remix.calendar_todo_line,
+                          size: 32,
+                          color: Theme.of(context).disabledColor.withOpacity(0.4),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          AppHelper.translate("no_attendance_schedule"),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).disabledColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ],
           ],
@@ -279,17 +358,24 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
       icon = Remix.medal_line;
     }
 
-    final bool hasOfficerAccess = event.canUserActAsOfficer(_currentUserId, _currentUserRole);
+    final bool hasOfficerAccess = event.canUserActAsOfficer(
+      _currentUserId,
+      _currentUserRole,
+    );
     final bool canTeacherScan = !event.isClosed && hasOfficerAccess && event.allowsTeacherScan;
     final bool canStudentScan = !event.isClosed && hasOfficerAccess && event.allowsStudentScan;
+    final bool isSelectedInitial = widget.initialEvent?.id == event.id;
+
+    final String officerNamesText = event.assignedOfficerNames.isNotEmpty ? event.assignedOfficerNames.join(', ') : '${event.assignedOfficerIds.length} ${AppHelper.translate("officer")}';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Container(
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.06),
+          color: color.withOpacity(isSelectedInitial ? 0.10 : 0.06),
           borderRadius: BorderRadius.circular(18),
+          border: isSelectedInitial ? Border.all(color: color.withOpacity(0.35), width: 1.2) : null,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -338,13 +424,16 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2.5,
+                              ),
                               decoration: BoxDecoration(
                                 color: color.withOpacity(0.12),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                (event.isRecurring ? 'Rutin' : (event.isDateRange ? AppHelper.translate('date_range') : AppHelper.translate('one_time_date'))),
+                                event.scheduleTypeBadgeLabel,
                                 style: TextStyle(
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w600,
@@ -364,27 +453,38 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                             ).colorScheme.onSurface.withOpacity(0.55),
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          event.assignedOfficerIds.isEmpty ? "Petugas: Semua Guru & Staff" : "Petugas: ${event.assignedOfficerNames.isNotEmpty ? event.assignedOfficerNames.join(', ') : '${event.assignedOfficerIds.length} Petugas'}",
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w500,
-                            color: color.withOpacity(0.85),
+                        if (event.assignedOfficerIds.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            "${AppHelper.translate("officer")}: $officerNamesText",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w500,
+                              color: color.withOpacity(0.85),
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-            if (canTeacherScan && canStudentScan) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildMiniActionBtn(
+                    icon: Remix.bar_chart_box_line,
+                    label: AppHelper.translate("records_label"),
+                    color: const Color(0xFF0EA5E9),
+                    onTap: () => _launchEventRecords(event),
+                  ),
+                ),
+                if (canTeacherScan) ...[
+                  const SizedBox(width: 8),
                   Expanded(
                     child: _buildMiniActionBtn(
                       icon: Remix.qr_scan_2_line,
@@ -397,6 +497,8 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                       ),
                     ),
                   ),
+                ],
+                if (canStudentScan) ...[
                   const SizedBox(width: 8),
                   Expanded(
                     child: _buildMiniActionBtn(
@@ -411,8 +513,8 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                     ),
                   ),
                 ],
-              ),
-            ],
+              ],
+            ),
           ],
         ),
       ),

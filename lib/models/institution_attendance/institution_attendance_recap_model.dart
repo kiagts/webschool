@@ -5,23 +5,83 @@ class ClassSlotMetadata {
   final String teacherName;
   final String timeRange;
 
+  /// Metadata tambahan dari Jurnal Kelas & Absensi Guru per jam pelajaran
+  final String? subjectId;
+  final String? teacherId;
+  final String? teacherPresenceStatus; // 'present' | 'late' | 'substitute' | 'assignment_only' | 'absent_no_info' | 'not_recorded'
+  final String? teacherArrivalTime;
+  final String? substituteTeacherName;
+  final String? lessonTopic;
+  final String? effectiveSource; // 'teacher' | 'journal' | 'none'
+
   ClassSlotMetadata({
     required this.subjectName,
     required this.teacherName,
     required this.timeRange,
+    this.subjectId,
+    this.teacherId,
+    this.teacherPresenceStatus,
+    this.teacherArrivalTime,
+    this.substituteTeacherName,
+    this.lessonTopic,
+    this.effectiveSource,
   });
 
   factory ClassSlotMetadata.fromMap(Map<String, dynamic> map) => ClassSlotMetadata(
     subjectName: map['subject_name'] ?? '-',
     teacherName: map['teacher_name'] ?? '-',
     timeRange: map['time_range'] ?? '-',
+    subjectId: map['subject_id'],
+    teacherId: map['teacher_id'],
+    teacherPresenceStatus: map['teacher_presence_status'],
+    teacherArrivalTime: map['teacher_arrival_time'],
+    substituteTeacherName: map['substitute_teacher_name'],
+    lessonTopic: map['lesson_topic'],
+    effectiveSource: map['effective_source'],
   );
 
-  Map<String, dynamic> toMap() => {
-    'subject_name': subjectName,
-    'teacher_name': teacherName,
-    'time_range': timeRange,
-  };
+  Map<String, dynamic> toMap() {
+    final map = <String, dynamic>{
+      'subject_name': subjectName,
+      'teacher_name': teacherName,
+      'time_range': timeRange,
+      'subject_id': subjectId,
+      'teacher_id': teacherId,
+      'teacher_presence_status': teacherPresenceStatus,
+      'teacher_arrival_time': teacherArrivalTime,
+      'substitute_teacher_name': substituteTeacherName,
+      'lesson_topic': lessonTopic,
+      'effective_source': effectiveSource,
+    };
+    map.removeWhere((_, value) => value == null);
+    return map;
+  }
+
+  ClassSlotMetadata copyWith({
+    String? subjectName,
+    String? teacherName,
+    String? timeRange,
+    String? subjectId,
+    String? teacherId,
+    String? teacherPresenceStatus,
+    String? teacherArrivalTime,
+    String? substituteTeacherName,
+    String? lessonTopic,
+    String? effectiveSource,
+  }) {
+    return ClassSlotMetadata(
+      subjectName: subjectName ?? this.subjectName,
+      teacherName: teacherName ?? this.teacherName,
+      timeRange: timeRange ?? this.timeRange,
+      subjectId: subjectId ?? this.subjectId,
+      teacherId: teacherId ?? this.teacherId,
+      teacherPresenceStatus: teacherPresenceStatus ?? this.teacherPresenceStatus,
+      teacherArrivalTime: teacherArrivalTime ?? this.teacherArrivalTime,
+      substituteTeacherName: substituteTeacherName ?? this.substituteTeacherName,
+      lessonTopic: lessonTopic ?? this.lessonTopic,
+      effectiveSource: effectiveSource ?? this.effectiveSource,
+    );
+  }
 }
 
 class SlotAttendanceDetail {
@@ -35,6 +95,12 @@ class SlotAttendanceDetail {
   final String? editedById;
   final String? editedByName;
 
+  /// Pembanding sumber data kehadiran per slot (Guru Mapel vs Jurnal Kelas Sekretaris)
+  final String? source; // 'teacher' | 'journal' | 'permission' | 'manual' | 'none'
+  final String? teacherStatus; // Status dari Guru Mapel ('present'|'sick'|'permission'|'absent'|'none')
+  final String? journalStatus; // Status dari Jurnal Kelas ('present'|'sick'|'permission'|'absent'|'none')
+  final String? journalNote;
+
   SlotAttendanceDetail({
     required this.slotNumber,
     required this.status,
@@ -45,6 +111,10 @@ class SlotAttendanceDetail {
     this.isManualOverride = false,
     this.editedById,
     this.editedByName,
+    this.source,
+    this.teacherStatus,
+    this.journalStatus,
+    this.journalNote,
   });
 
   factory SlotAttendanceDetail.fromMap(Map<String, dynamic> map) => SlotAttendanceDetail(
@@ -57,10 +127,14 @@ class SlotAttendanceDetail {
     isManualOverride: map['is_manual_override'] ?? false,
     editedById: map['edited_by_id'],
     editedByName: map['edited_by_name'],
+    source: map['source'],
+    teacherStatus: map['teacher_status'],
+    journalStatus: map['journal_status'],
+    journalNote: map['journal_note'],
   );
 
   Map<String, dynamic> toMap() {
-    final map = {
+    final map = <String, dynamic>{
       'slot_number': slotNumber,
       'status': status,
       'time': time,
@@ -70,9 +144,45 @@ class SlotAttendanceDetail {
       'is_manual_override': isManualOverride,
       'edited_by_id': editedById,
       'edited_by_name': editedByName,
+      'source': source,
+      'teacher_status': teacherStatus,
+      'journal_status': journalStatus,
+      'journal_note': journalNote,
     };
     map.removeWhere((key, value) => value == null);
     return map;
+  }
+
+  SlotAttendanceDetail copyWith({
+    int? slotNumber,
+    String? status,
+    Timestamp? time,
+    String? subjectId,
+    String? teacherId,
+    String? notes,
+    bool? isManualOverride,
+    String? editedById,
+    String? editedByName,
+    String? source,
+    String? teacherStatus,
+    String? journalStatus,
+    String? journalNote,
+  }) {
+    return SlotAttendanceDetail(
+      slotNumber: slotNumber ?? this.slotNumber,
+      status: status ?? this.status,
+      time: time ?? this.time,
+      subjectId: subjectId ?? this.subjectId,
+      teacherId: teacherId ?? this.teacherId,
+      notes: notes ?? this.notes,
+      isManualOverride: isManualOverride ?? this.isManualOverride,
+      editedById: editedById ?? this.editedById,
+      editedByName: editedByName ?? this.editedByName,
+      source: source ?? this.source,
+      teacherStatus: teacherStatus ?? this.teacherStatus,
+      journalStatus: journalStatus ?? this.journalStatus,
+      journalNote: journalNote ?? this.journalNote,
+    );
   }
 }
 
@@ -89,7 +199,11 @@ class CheckProcessDetail {
     scanned: map['scanned'] ?? false,
   );
 
-  Map<String, dynamic> toMap() => {'time': time, 'status': status, 'scanned': scanned};
+  Map<String, dynamic> toMap() => {
+    'time': time,
+    'status': status,
+    'scanned': scanned,
+  };
 }
 
 class AttendanceStudentDetail {
@@ -127,7 +241,11 @@ class AttendanceStudentDetail {
     final slotsData = <String, SlotAttendanceDetail>{};
     if (map['slots'] != null) {
       (map['slots'] as Map<String, dynamic>).forEach((key, value) {
-        slotsData[key] = SlotAttendanceDetail.fromMap(value);
+        if (value is Map) {
+          slotsData[key] = SlotAttendanceDetail.fromMap(
+            Map<String, dynamic>.from(value),
+          );
+        }
       });
     }
 
@@ -136,8 +254,12 @@ class AttendanceStudentDetail {
       nisn: map['nisn'],
       className: map['class'] ?? '-',
       classroomId: map['classroom_id'] ?? '',
-      checkIn: CheckProcessDetail.fromMap(map['check_in'] ?? {}),
-      checkOut: CheckProcessDetail.fromMap(map['check_out'] ?? {}),
+      checkIn: CheckProcessDetail.fromMap(
+        map['check_in'] is Map ? Map<String, dynamic>.from(map['check_in']) : {},
+      ),
+      checkOut: CheckProcessDetail.fromMap(
+        map['check_out'] is Map ? Map<String, dynamic>.from(map['check_out']) : {},
+      ),
       finalStatus: map['final_status'] ?? 'absent',
       notes: map['notes'],
       slots: slotsData,
@@ -151,7 +273,7 @@ class AttendanceStudentDetail {
     final slotsMap = <String, dynamic>{};
     slots.forEach((key, value) => slotsMap[key] = value.toMap());
 
-    final map = {
+    final map = <String, dynamic>{
       'name': name,
       'nisn': nisn,
       'class': className,
@@ -168,6 +290,36 @@ class AttendanceStudentDetail {
     map.removeWhere((key, value) => value == null);
     return map;
   }
+
+  AttendanceStudentDetail copyWith({
+    String? name,
+    String? nisn,
+    String? className,
+    String? classroomId,
+    CheckProcessDetail? checkIn,
+    CheckProcessDetail? checkOut,
+    String? finalStatus,
+    String? notes,
+    Map<String, SlotAttendanceDetail>? slots,
+    bool? isManualOverride,
+    String? editedById,
+    String? editedByName,
+  }) {
+    return AttendanceStudentDetail(
+      name: name ?? this.name,
+      nisn: nisn ?? this.nisn,
+      className: className ?? this.className,
+      classroomId: classroomId ?? this.classroomId,
+      checkIn: checkIn ?? this.checkIn,
+      checkOut: checkOut ?? this.checkOut,
+      finalStatus: finalStatus ?? this.finalStatus,
+      notes: notes ?? this.notes,
+      slots: slots ?? this.slots,
+      isManualOverride: isManualOverride ?? this.isManualOverride,
+      editedById: editedById ?? this.editedById,
+      editedByName: editedByName ?? this.editedByName,
+    );
+  }
 }
 
 class RecapLog {
@@ -176,7 +328,12 @@ class RecapLog {
   final String userName;
   final Timestamp timestamp;
 
-  RecapLog({required this.action, required this.userId, required this.userName, required this.timestamp});
+  RecapLog({
+    required this.action,
+    required this.userId,
+    required this.userName,
+    required this.timestamp,
+  });
 
   factory RecapLog.fromMap(Map<String, dynamic> map) => RecapLog(
     action: map['action'] ?? '',
@@ -239,14 +396,22 @@ class InstitutionAttendanceRecapModel {
     final convertedData = <String, AttendanceStudentDetail>{};
     if (data['attendance_data'] != null) {
       (data['attendance_data'] as Map<String, dynamic>).forEach((key, value) {
-        convertedData[key] = AttendanceStudentDetail.fromMap(value);
+        if (value is Map) {
+          convertedData[key] = AttendanceStudentDetail.fromMap(
+            Map<String, dynamic>.from(value),
+          );
+        }
       });
     }
 
     final convertedMetadata = <String, ClassSlotMetadata>{};
     if (data['slot_metadata'] != null) {
       (data['slot_metadata'] as Map<String, dynamic>).forEach((key, value) {
-        convertedMetadata[key] = ClassSlotMetadata.fromMap(value);
+        if (value is Map) {
+          convertedMetadata[key] = ClassSlotMetadata.fromMap(
+            Map<String, dynamic>.from(value),
+          );
+        }
       });
     }
 
@@ -268,7 +433,7 @@ class InstitutionAttendanceRecapModel {
       slotMetadata: convertedMetadata,
       attendanceData: convertedData,
       listStudentId: List<String>.from(data['list_student_id'] ?? []),
-      recapLogs: (data['recap_logs'] as List? ?? []).map((e) => RecapLog.fromMap(e)).toList(),
+      recapLogs: (data['recap_logs'] as List? ?? []).whereType<Map>().map((e) => RecapLog.fromMap(Map<String, dynamic>.from(e))).toList(),
     );
   }
 
@@ -279,7 +444,7 @@ class InstitutionAttendanceRecapModel {
     final metaMap = <String, dynamic>{};
     slotMetadata.forEach((key, value) => metaMap[key] = value.toMap());
 
-    final map = {
+    final map = <String, dynamic>{
       'classroom_id': classroomId,
       'class_name': className,
       'title': title,
@@ -304,34 +469,43 @@ class InstitutionAttendanceRecapModel {
   }
 
   InstitutionAttendanceRecapModel copyWith({
+    String? id,
+    String? classroomId,
+    String? className,
+    String? title,
+    Timestamp? date,
+    String? attendanceType,
     bool? isFinalized,
-    Map<String, AttendanceStudentDetail>? attendanceData,
+    int? totalStudents,
     int? presentCount,
     int? lateCount,
     int? sickCount,
     int? permitCount,
     int? absentCount,
     int? earlyCount,
+    Map<String, ClassSlotMetadata>? slotMetadata,
+    Map<String, AttendanceStudentDetail>? attendanceData,
+    List<String>? listStudentId,
     List<RecapLog>? recapLogs,
   }) {
     return InstitutionAttendanceRecapModel(
-      id: id,
-      classroomId: classroomId,
-      className: className,
-      title: title,
-      date: date,
-      attendanceType: attendanceType,
+      id: id ?? this.id,
+      classroomId: classroomId ?? this.classroomId,
+      className: className ?? this.className,
+      title: title ?? this.title,
+      date: date ?? this.date,
+      attendanceType: attendanceType ?? this.attendanceType,
       isFinalized: isFinalized ?? this.isFinalized,
-      totalStudents: totalStudents,
+      totalStudents: totalStudents ?? this.totalStudents,
       presentCount: presentCount ?? this.presentCount,
       lateCount: lateCount ?? this.lateCount,
       sickCount: sickCount ?? this.sickCount,
       permitCount: permitCount ?? this.permitCount,
       absentCount: absentCount ?? this.absentCount,
       earlyCount: earlyCount ?? this.earlyCount,
-      slotMetadata: slotMetadata,
+      slotMetadata: slotMetadata ?? this.slotMetadata,
       attendanceData: attendanceData ?? this.attendanceData,
-      listStudentId: listStudentId,
+      listStudentId: listStudentId ?? this.listStudentId,
       recapLogs: recapLogs ?? this.recapLogs,
     );
   }

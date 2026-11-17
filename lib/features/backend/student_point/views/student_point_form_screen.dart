@@ -463,29 +463,32 @@ class _StudentPointFormScreenState extends State<StudentPointFormScreen> {
                         spacing: 6,
                         runSpacing: 6,
                         children: presets.map((p) {
-                          final label = AppHelper.translate(p['labelKey'] as String);
+                          final key = p['labelKey'] as String;
+                          final label = AppHelper.translate(key);
                           final pts = (p['points'] as num).toDouble();
+                          final isPresetSelected = controller.selectedPresetKey.value == key;
                           return InkWell(
                             onTap: () => controller.applyPreset(p),
                             borderRadius: BorderRadius.circular(8),
-                            child: Container(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 140),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 5.5,
+                                horizontal: 10,
+                                vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: _scaffoldBg,
+                                color: isPresetSelected ? accentColor : _scaffoldBg,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: _borderColor,
+                                  color: isPresetSelected ? accentColor : _borderColor,
                                 ),
                               ),
                               child: Text(
                                 "$label (${isPos ? '+' : '-'}${pts.toStringAsFixed(0)})",
                                 style: TextStyle(
                                   fontSize: 10.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: accentColor,
+                                  fontWeight: isPresetSelected ? FontWeight.w600 : FontWeight.w500,
+                                  color: isPresetSelected ? Colors.white : accentColor,
                                 ),
                               ),
                             ),
@@ -858,9 +861,12 @@ class _StudentPointFormScreenState extends State<StudentPointFormScreen> {
                             }
                             return false;
                           },
-                          child: Builder(
-                            builder: (_) {
-                              final visibleList = controller.visibleFilteredStudents;
+                          child: Obx(
+                            () {
+                              final visibleList = controller.displayedFilteredStudents.toList();
+                              final totalFiltered = controller.filteredStudents.length;
+                              final hasMore = totalFiltered > visibleList.length;
+                              final selectedSet = controller.selectedStudentIds.toSet();
                               if (visibleList.isEmpty) {
                                 return Padding(
                                   padding: const EdgeInsets.all(24),
@@ -879,25 +885,42 @@ class _StudentPointFormScreenState extends State<StudentPointFormScreen> {
                                 shrinkWrap: true,
                                 physics: const BouncingScrollPhysics(),
                                 padding: const EdgeInsets.all(8),
-                                itemCount: visibleList.length + (controller.hasMoreStudentsToShow ? 1 : 0),
+                                itemCount: visibleList.length + (hasMore ? 1 : 0),
                                 separatorBuilder: (_, __) => Divider(height: 1, color: _borderColor),
                                 itemBuilder: (_, idx) {
                                   if (idx >= visibleList.length) {
                                     return InkWell(
                                       onTap: controller.loadMoreStudentsInPicker,
-                                      child: Padding(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Container(
+                                        margin: const EdgeInsets.only(top: 4),
                                         padding: const EdgeInsets.symmetric(
                                           vertical: 10,
+                                          horizontal: 12,
                                         ),
-                                        child: Center(
-                                          child: Text(
-                                            "${AppHelper.translate('load_more_data')} (${visibleList.length}/${controller.filteredStudents.length})",
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w500,
+                                        decoration: BoxDecoration(
+                                          color: _cardBg,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: _borderColor),
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                              Remix.arrow_down_circle_line,
+                                              size: 14,
                                               color: _primarySoft,
                                             ),
-                                          ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              "${AppHelper.translate('load_more_data')} (${visibleList.length}/$totalFiltered)",
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: _primarySoft,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     );
@@ -905,7 +928,7 @@ class _StudentPointFormScreenState extends State<StudentPointFormScreen> {
 
                                   final StudentAdmissionModel st = visibleList[idx];
                                   final uid = (st.userId ?? '').trim();
-                                  final isSel = controller.selectedStudentIds.contains(uid);
+                                  final isSel = selectedSet.contains(uid);
                                   final clsName = controller.resolveStudentClassName(st);
 
                                   return InkWell(

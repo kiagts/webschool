@@ -9,6 +9,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/routes/navigation_service.dart';
+import 'package:skulhub/controller/notification_controller.dart';
+import 'package:skulhub/features/backend/classroom/controllers/classroom_controller.dart';
+import 'package:skulhub/features/backend/forum/controllers/forum_controller.dart';
+import 'package:skulhub/features/backend/learning_center/controllers/learning_center_controller.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_officer_model.dart';
 import 'package:skulhub/utils/services/fcm_service.dart';
@@ -29,6 +33,7 @@ class UserController extends GetxController {
   /// Karena menggunakan RxString, GetX otomatis mengabaikan update jika nilainya sama
   /// (misal saat hanya `online` atau `last_activity` yang berubah di Firestore).
   final authRouteKey = ''.obs;
+  String _lastSyncedRouteKey = '';
 
   final officerData = Rxn<AttendanceOfficerModel>();
   bool get isAttendanceOfficer => officerData.value != null && officerData.value!.isActive;
@@ -67,6 +72,13 @@ class UserController extends GetxController {
     }
     // Hanya berubah jika ID user berubah atau Role (beserta izin route) berubah
     authRouteKey.value = '${u.id ?? ''}:${currentRole}:${u.canManageTeacherAttendance}:${u.canShowTeacherAttendaceReport}';
+  }
+
+  /// 🔹 Memastikan `AppRoutes.syncDynamicRoutes` hanya dipanggil sekali untuk setiap perubahan key
+  void _syncRoutesIfNeeded() {
+    if (_lastSyncedRouteKey == authRouteKey.value) return;
+    _lastSyncedRouteKey = authRouteKey.value;
+    AppRoutes.syncDynamicRoutes(this);
   }
 
   /// 🔹 Default landing route setelah login berdasarkan role
@@ -224,7 +236,7 @@ class UserController extends GetxController {
     // Gunakan addPostFrameCallback agar tidak menabrak siklus build/redirect GoRouter yang sedang berjalan.
     _routeKeyWorker = ever<String>(authRouteKey, (_) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        AppRoutes.syncDynamicRoutes(this);
+        _syncRoutesIfNeeded();
       });
     });
 
@@ -235,6 +247,7 @@ class UserController extends GetxController {
     await _loadCachedUser();
     await initData();
     _syncAuthRouteKey();
+    _syncRoutesIfNeeded();
   }
 
   @override
@@ -391,9 +404,13 @@ class UserController extends GetxController {
       userData.value = user;
       await _cacheUser(user);
 
+      // Set isLoading false sebelum sinkronisasi route dan navigasi
+      // agar guardRoute langsung aktif dan tidak memicu rebuild ganda di blok finally
+      isLoading.value = false;
+
       // Pastikan authRouteKey (id & role) langsung ter-update sebelum navigasi
       _syncAuthRouteKey();
-      AppRoutes.syncDynamicRoutes(this);
+      _syncRoutesIfNeeded();
 
       _subscribeToUserUpdates(user.id!);
       _subscribeToOfficerUpdates(user.id!);
@@ -465,14 +482,16 @@ class UserController extends GetxController {
       _clearUserData();
       await _clearCache();
 
+      // Pindahkan ke halaman login terlebih dahulu sebelum merombak pohon route
+      navigationService.replaceTo(AppUrl.login);
+
       _syncAuthRouteKey();
-      AppRoutes.syncDynamicRoutes(this);
+      _syncRoutesIfNeeded();
 
       if (UniversalPlatform.isMobile) {
         await FcmService.deleteUserFcmToken();
         await LocalNotificationService.cancelAllNotifications();
       }
-      navigationService.replaceTo(AppUrl.login);
     } catch (e) {
       debugPrint("❌ Logout error: $e");
     } finally {
@@ -559,6 +578,20 @@ class UserController extends GetxController {
     selectedStudent.value = null;
     officerData.value = null;
     isLoading.value = false;
+
+    // Bersihkan controller sesi backend beserta fenix builder-nya saat logout
+    if (Get.isRegistered<ClassroomController>()) {
+      Get.delete<ClassroomController>(force: true);
+    }
+    if (Get.isRegistered<ForumController>()) {
+      Get.delete<ForumController>(force: true);
+    }
+    if (Get.isRegistered<LearningCenterController>()) {
+      Get.delete<LearningCenterController>(force: true);
+    }
+    if (Get.isRegistered<NotificationController>()) {
+      Get.delete<NotificationController>(force: true);
+    }
   }
 
   void _showErrorNotification(BuildContext context, String message) {

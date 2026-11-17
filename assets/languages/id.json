@@ -5541,5 +5541,6 @@
   "homeroom_and_advisors_section": "Wali Kelas & Guru Pembina",
   "student_core_officers_section": "Hierarki Pengurus Inti Siswa",
   "journal_access_restricted_title": "Akses Jurnal Kelas Dibatasi",
-  "journal_access_restricted_desc": "Jurnal Kelas hanya dapat diakses oleh Petugas Jurnal Siswa, Guru yang ditugaskan di Struktur Kelas (Wali Kelas, Wakil Wali Kelas, Pembina), Admin, dan Kepala Sekolah."
+  "journal_access_restricted_desc": "Jurnal Kelas hanya dapat diakses oleh Petugas Jurnal Siswa, Guru yang ditugaskan di Struktur Kelas (Wali Kelas, Wakil Wali Kelas, Pembina), Admin, dan Kepala Sekolah.",
+  "deleted_badge": "Dihapus"
 }

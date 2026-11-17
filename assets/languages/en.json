@@ -5541,5 +5541,6 @@
   "homeroom_and_advisors_section": "Homeroom & Teacher Advisors",
   "student_core_officers_section": "Student Core Officers Hierarchy",
   "journal_access_restricted_title": "Class Journal Access Restricted",
-  "journal_access_restricted_desc": "Class Journal is only accessible to assigned Student Journal Officers, Classroom Structure Teachers (Homeroom, Co-Homeroom, Advisors), Admins, and Principals."
+  "journal_access_restricted_desc": "Class Journal is only accessible to assigned Student Journal Officers, Classroom Structure Teachers (Homeroom, Co-Homeroom, Advisors), Admins, and Principals.",
+  "deleted_badge": "Deleted"
 }

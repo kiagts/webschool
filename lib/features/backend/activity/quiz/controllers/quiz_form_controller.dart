@@ -123,9 +123,18 @@ class QuizFormController extends GetxController {
       if (classLoading.value) return;
       classLoading.value = true;
       final classIds = <String>{};
-      if (selectedLearningUnit.value != null && selectedLearningUnit.value!.assignedClassIds != null && selectedLearningUnit.value!.assignedClassIds!.isNotEmpty) {
-        classIds.addAll(selectedLearningUnit.value!.assignedClassIds!);
+      final unitClassIds = selectedLearningUnit.value?.assignedClassIds ?? [];
+      final moduleClassIds = selectedModule.value?.assignedClassIds ?? [];
+      final programClassIds = studyProgram.value?.assignedClassIds ?? [];
+
+      if (unitClassIds.isNotEmpty) {
+        classIds.addAll(
+          unitClassIds.where(
+            (id) => moduleClassIds.contains(id) && programClassIds.contains(id),
+          ),
+        );
       }
+
       if (classIds.isNotEmpty) {
         final loadedClasses = await AcademyService.getClassroomByListId(classIds.toList());
         classes.assignAll(loadedClasses);
@@ -160,31 +169,41 @@ class QuizFormController extends GetxController {
     if (activity != null) {
       isLoading.value = true;
       try {
-        if (activity!.classSchedules != null) {
-          classSchedules.value = activity!.classSchedules!.map(
-            (key, value) => MapEntry(
-              key,
-              {
-                'startTime': value['startTime'],
-                'endTime': value['endTime'],
-              },
+        Activity currentActivity = activity!;
+        if (activity!.id.isNotEmpty) {
+          final latestDoc = await dbRefs.activityRef.doc(activity!.id).get();
+          if (latestDoc.exists) {
+            currentActivity = Activity.fromFirebase(latestDoc);
+          }
+        }
+
+        if (currentActivity.classSchedules != null) {
+          classSchedules.assignAll(
+            currentActivity.classSchedules!.map(
+              (key, value) => MapEntry(
+                key,
+                {
+                  'startTime': value['startTime'],
+                  'endTime': value['endTime'],
+                },
+              ),
             ),
           );
         }
-        titleController.text = activity!.title;
-        instructionController.text = activity!.quizInstruction ?? '';
-        numberOfQuestionsController.text = activity!.quizNumberOfQuestion?.toString() ?? '';
-        durationController.text = activity!.quizDuration?.toString() ?? '';
-        numberOfAttemptsController.text = activity!.quizNumberOfAttempt?.toString() ?? '';
-        passingGradeController.text = activity!.quizPassingGrade?.toString() ?? '';
-        suspiciousToleranceController.text = activity!.quizSuspiciousTolerance?.toString() ?? '';
-        randomQuestion.value = activity!.quizRandomQuestion ?? false;
-        suspiciousProtection.value = activity!.quizSuspiciousProtection ?? false;
-        questionTimer.value = activity!.quizQuestionTimer ?? false;
-        quizQuestions.value = activity!.quizQuestions ?? [];
+        titleController.text = currentActivity.title;
+        instructionController.text = currentActivity.quizInstruction ?? '';
+        numberOfQuestionsController.text = currentActivity.quizNumberOfQuestion?.toString() ?? '';
+        durationController.text = currentActivity.quizDuration?.toString() ?? '';
+        numberOfAttemptsController.text = currentActivity.quizNumberOfAttempt?.toString() ?? '';
+        passingGradeController.text = currentActivity.quizPassingGrade?.toString() ?? '';
+        suspiciousToleranceController.text = currentActivity.quizSuspiciousTolerance?.toString() ?? '';
+        randomQuestion.value = currentActivity.quizRandomQuestion ?? false;
+        suspiciousProtection.value = currentActivity.quizSuspiciousProtection ?? false;
+        questionTimer.value = currentActivity.quizQuestionTimer ?? false;
+        quizQuestions.value = currentActivity.quizQuestions ?? [];
 
-        if (activity!.moduleId != null) {
-          final moduleDoc = await dbRefs.learningModuleRef.doc(activity!.moduleId).get();
+        if (currentActivity.moduleId != null) {
+          final moduleDoc = await dbRefs.learningModuleRef.doc(currentActivity.moduleId).get();
           if (moduleDoc.exists) {
             selectedModule.value = Module.fromFirestore(moduleDoc);
             await loadLearningUnits(isUserTriggered: false);
@@ -192,8 +211,8 @@ class QuizFormController extends GetxController {
             AppSnackbar.warning(context, 'Module not found for this quiz. Please select a new module.');
           }
         }
-        if (activity!.unitId != null) {
-          final unitDoc = await dbRefs.learningUnitRef.doc(activity!.unitId).get();
+        if (currentActivity.unitId != null) {
+          final unitDoc = await dbRefs.learningUnitRef.doc(currentActivity.unitId).get();
           if (unitDoc.exists) {
             selectedLearningUnit.value = LearningUnit.fromFirestore(unitDoc);
           } else {
@@ -239,6 +258,28 @@ class QuizFormController extends GetxController {
             (e) => (selectedModule.value?.assignedClassIds ?? []).contains(e) && (studyProgram.value?.assignedClassIds ?? []).contains(e) && (selectedLearningUnit.value?.assignedClassIds ?? []).contains(e),
           )
           .toList();
+
+      final updatedSettingsByClass = <String, ClassActivitySettings>{};
+      for (final classId in validClassIds) {
+        final schedule = classSchedules[classId];
+        final rawStart = schedule?['startTime'];
+        final rawEnd = schedule?['endTime'];
+        final startTs = rawStart is Timestamp ? rawStart : (rawStart is DateTime ? Timestamp.fromDate(rawStart) : null);
+        final endTs = rawEnd is Timestamp ? rawEnd : (rawEnd is DateTime ? Timestamp.fromDate(rawEnd) : null);
+        final existingSetting = activity?.settingsByClass[classId];
+        if (existingSetting != null) {
+          updatedSettingsByClass[classId] = existingSetting.copyWith(
+            startTime: startTs ?? existingSetting.startTime,
+            endTime: endTs ?? existingSetting.endTime,
+          );
+        } else {
+          updatedSettingsByClass[classId] = ClassActivitySettings(
+            startTime: startTs,
+            endTime: endTs,
+          );
+        }
+      }
+
       final activityData = Activity(
         id: activity?.id ?? dbRefs.activityRef.doc().id,
         code: (activity?.code ?? '') == '' ? AppHelper.generateRandomUppercaseString(4) : activity?.code,
@@ -249,11 +290,23 @@ class QuizFormController extends GetxController {
         type: ActivityType.quiz,
         title: titleController.text,
         order: activity?.order ?? 0,
-        settingsByClass: {},
+        settingsByClass: updatedSettingsByClass,
         assignedClassIds: validClassIds,
         classSchedules: classSchedules.isNotEmpty
             ? Map.fromEntries(
-                classSchedules.entries.where((entry) => validClassIds.contains(entry.key)).map((entry) => MapEntry(entry.key, {'startTime': entry.value['startTime'], 'endTime': entry.value['endTime']})),
+                classSchedules.entries.where((entry) => validClassIds.contains(entry.key)).map(
+                  (entry) {
+                    final rawStart = entry.value['startTime'];
+                    final rawEnd = entry.value['endTime'];
+                    return MapEntry(
+                      entry.key,
+                      <String, Timestamp?>{
+                        'startTime': rawStart is Timestamp ? rawStart : (rawStart is DateTime ? Timestamp.fromDate(rawStart) : null),
+                        'endTime': rawEnd is Timestamp ? rawEnd : (rawEnd is DateTime ? Timestamp.fromDate(rawEnd) : null),
+                      },
+                    );
+                  },
+                ),
               )
             : null,
         quizInstruction: instructionController.text,
@@ -271,19 +324,26 @@ class QuizFormController extends GetxController {
       // Save activity directly
       await dbRefs.activityRef.doc(activityData.id).set(activityData.toFirebase());
 
-      // Send notifications only for new quiz creation (not updates)
-      //if (activity == null) {
       final author = await UserService.getUserById(studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid);
 
       final batch = FirebaseFirestore.instance.batch();
+      bool hasNotifications = false;
       for (var classId in validClassIds) {
         final students = await UserService.getStudentByClass(classId);
+        final studentIds = students.map((student) => student.id ?? '').where((id) => id.isNotEmpty).toList();
+        if (studentIds.isEmpty) continue;
+
         final classSchedule = classSchedules[classId];
         if (classSchedule != null) {
-          final startTime = (classSchedule['startTime'] as Timestamp?)?.toDate();
-          final endTime = (classSchedule['endTime'] as Timestamp?)?.toDate();
+          final rawStart = classSchedule['startTime'];
+          final rawEnd = classSchedule['endTime'];
+          final startTime = rawStart is Timestamp ? rawStart.toDate() : (rawStart is DateTime ? rawStart : null);
+          final endTime = rawEnd is Timestamp ? rawEnd.toDate() : (rawEnd is DateTime ? rawEnd : null);
+          final startTimestamp = rawStart is Timestamp ? rawStart : (rawStart is DateTime ? Timestamp.fromDate(rawStart) : null);
+          final endTimestamp = rawEnd is Timestamp ? rawEnd : (rawEnd is DateTime ? Timestamp.fromDate(rawEnd) : null);
+
           String title = '${activity == null ? 'New' : 'Modified'} Quiz: ${activityData.title}';
-          String message = '${author?.name} ${activity == null ? 'add' : 'update'} quiz from ${AppHelper.dateFormat(timestamp: classSchedule['startTime'], format: 'dd MMM yyyy, hh:mm a')} to ${AppHelper.dateFormat(timestamp: classSchedule['endTime'], format: 'dd MMM yyyy, hh:mm a')}.';
+          String message = '${author?.name} ${activity == null ? 'add' : 'update'} quiz from ${AppHelper.dateFormat(timestamp: startTimestamp, format: 'dd MMM yyyy, hh:mm a')} to ${AppHelper.dateFormat(timestamp: endTimestamp, format: 'dd MMM yyyy, hh:mm a')}.';
 
           if (startTime != null && endTime != null) {
             final notification = NotificationItem(
@@ -300,28 +360,33 @@ class QuizFormController extends GetxController {
                 'classId': classId,
               },
               createdAt: Timestamp.now(),
-              userIds: students.map((student) => student.id ?? '').toList(),
+              userIds: studentIds,
               readByIds: [],
               classroomId: classId,
             );
             batch.set(dbRefs.notificationRef.doc(notification.id), notification.toFirebase());
+            hasNotifications = true;
 
-            final fcmTokens = await FcmService.getTokensByUsers(students.map((student) => student.id ?? '').toList());
+            final fcmTokens = await FcmService.getTokensByUsers(studentIds);
+            final tokenStrings = fcmTokens.map((fcmToken) => fcmToken.token ?? '').where((t) => t.isNotEmpty).toList();
 
-            FcmService.sendMultipleNotifications(
-              title: title,
-              message: message,
-              tokens: fcmTokens.map((fcmToken) => fcmToken.token ?? '').toList(),
-              routes: '${AppUrl.classroom}/$classId/study-program/$studyProgramId?activity=${notification.referenceId}',
-              bigPictureUrl: '',
-              largeIconUrl: 'https://example.com/image.png',
-            );
+            if (tokenStrings.isNotEmpty) {
+              FcmService.sendMultipleNotifications(
+                title: title,
+                message: message,
+                tokens: tokenStrings,
+                routes: '${AppUrl.classroom}/$classId/study-program/$studyProgramId?activity=${notification.referenceId}',
+                bigPictureUrl: '',
+                largeIconUrl: 'https://example.com/image.png',
+              );
+            }
           }
         }
       }
-      // Commit the batch for notifications
-      await batch.commit();
-      //}
+
+      if (hasNotifications) {
+        await batch.commit();
+      }
 
       AppSnackbar.success(context, AppHelper.translate('quiz_saved').toSentenceCase());
       Navigator.pop(context, activityData);

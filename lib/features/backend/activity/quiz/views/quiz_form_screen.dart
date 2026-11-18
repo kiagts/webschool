@@ -73,20 +73,33 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                DropdownSearchFieldWidget<ClassroomModel>(
-                  labelText: AppHelper.translate('select_class').toTitleCase(),
-                  hintText: AppHelper.translate('select_class').toSentenceCase(),
-                  selectedValue: selectedClass.value,
-                  asyncItems: (filter) async => controller.classes.where((c) => !controller.classSchedules.containsKey(c.id)).toList(),
-                  itemAsString: (item) => item.name ?? 'Unknown Class',
-                  dropdownBuilder: (context, selectedItem) => Text(
-                    selectedItem?.name ?? AppHelper.translate('select_class').toSentenceCase(),
-                    style: AppDecoration.inputTextStyle(context),
+                Obx(
+                  () => DropdownSearchFieldWidget<ClassroomModel>(
+                    labelText: AppHelper.translate('select_class').toTitleCase(),
+                    hintText: AppHelper.translate('select_class').toSentenceCase(),
+                    selectedValue: selectedClass.value,
+                    asyncItems: (filter) async {
+                      final moduleClassIds = controller.selectedModule.value?.assignedClassIds ?? [];
+                      final unitClassIds = controller.selectedLearningUnit.value?.assignedClassIds ?? [];
+                      final programClassIds = controller.studyProgram.value?.assignedClassIds ?? [];
+
+                      return controller.classes.where((c) {
+                        final id = c.id ?? '';
+                        if (id.isEmpty) return false;
+                        final isAvailableInHierarchy = moduleClassIds.contains(id) && unitClassIds.contains(id) && programClassIds.contains(id);
+                        return isAvailableInHierarchy && !controller.classSchedules.containsKey(id);
+                      }).toList();
+                    },
+                    itemAsString: (item) => item.name ?? 'Unknown Class',
+                    dropdownBuilder: (context, selectedItem) => Text(
+                      selectedItem?.name ?? AppHelper.translate('select_class').toSentenceCase(),
+                      style: AppDecoration.inputTextStyle(context),
+                    ),
+                    onChanged: (item) {
+                      selectedClass.value = item;
+                    },
+                    compareFn: (i, s) => i.id == s.id,
                   ),
-                  onChanged: (item) {
-                    selectedClass.value = item;
-                  },
-                  compareFn: (i, s) => i.id == s.id,
                 ),
               ],
             ),
@@ -95,14 +108,22 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(AppHelper.translate('cancel').toTitleCase(), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+            child: Text(
+              AppHelper.translate('cancel').toTitleCase(),
+              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+            ),
           ),
           DynamicButton(
             onTap: () async {
-              if (selectedClass.value != null) {
+              final chosenClass = selectedClass.value;
+              if (chosenClass != null) {
                 Navigator.pop(ctx);
                 await Future.delayed(const Duration(milliseconds: 150));
                 if (!context.mounted) return;
+
+                final existingSchedule = controller.classSchedules[chosenClass.id ?? ''];
+                final rawStart = existingSchedule?['startTime'];
+                final rawEnd = existingSchedule?['endTime'];
 
                 AppRoutes.pushScreen(
                   context: context,
@@ -116,9 +137,9 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                         );
                       });
                     },
-                    classroom: selectedClass.value!,
-                    initialStartTime: controller.classSchedules[selectedClass.value!.id!]?['startTime']?.toDate(),
-                    initialEndTime: controller.classSchedules[selectedClass.value!.id!]?['endTime']?.toDate(),
+                    classroom: chosenClass,
+                    initialStartTime: rawStart is Timestamp ? rawStart.toDate() : (rawStart is DateTime ? rawStart : null),
+                    initialEndTime: rawEnd is Timestamp ? rawEnd.toDate() : (rawEnd is DateTime ? rawEnd : null),
                   ),
                 );
               } else {
@@ -128,7 +149,10 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
             backgroundColor: Theme.of(context).primaryColor,
             borderRadius: BorderRadius.circular(6),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            builder: (_) => Text(AppHelper.translate('select').toTitleCase(), style: const TextStyle(color: Colors.white, fontSize: 12)),
+            builder: (_) => Text(
+              AppHelper.translate('select').toTitleCase(),
+              style: const TextStyle(color: Colors.white, fontSize: 12),
+            ),
           ),
         ],
       ),
@@ -293,13 +317,13 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                                 selectedValue: controller.selectedModule.value,
                                 asyncItems: (filter) async => controller.modules,
                                 itemAsString: (item) => item.title ?? 'Unknown Module',
-                                dropdownBuilder: (context, selectedItem) => Text(selectedItem?.title ?? AppHelper.translate('select_module'), style: AppDecoration.inputTextStyle(context)),
+                                dropdownBuilder: (context, selectedItem) => Text(
+                                  selectedItem?.title ?? AppHelper.translate('select_module'),
+                                  style: AppDecoration.inputTextStyle(context),
+                                ),
                                 onChanged: (item) async {
                                   controller.selectedModule.value = item;
-                                  await controller.loadLearningUnits();
-                                  controller.selectedLearningUnit.value = null;
-                                  controller.classes.clear();
-                                  controller.classSchedules.clear();
+                                  await controller.loadLearningUnits(isUserTriggered: true);
                                 },
                                 compareFn: (i, s) => i.id == s.id,
                               ),
@@ -327,7 +351,10 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                                 selectedValue: controller.selectedLearningUnit.value,
                                 asyncItems: (filter) async => controller.learningUnits,
                                 itemAsString: (item) => item.title ?? 'Unknown Unit',
-                                dropdownBuilder: (context, selectedItem) => Text(selectedItem?.title ?? AppHelper.translate('select_learning_unit'), style: AppDecoration.inputTextStyle(context)),
+                                dropdownBuilder: (context, selectedItem) => Text(
+                                  selectedItem?.title ?? AppHelper.translate('select_learning_unit'),
+                                  style: AppDecoration.inputTextStyle(context),
+                                ),
                                 onChanged: (item) async {
                                   controller.selectedLearningUnit.value = item;
                                   await controller.loadClasses();
@@ -361,13 +388,13 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                               selectedValue: controller.selectedModule.value,
                               asyncItems: (filter) async => controller.modules,
                               itemAsString: (item) => item.title ?? 'Unknown Module',
-                              dropdownBuilder: (context, selectedItem) => Text(selectedItem?.title ?? AppHelper.translate('select_module'), style: AppDecoration.inputTextStyle(context)),
+                              dropdownBuilder: (context, selectedItem) => Text(
+                                selectedItem?.title ?? AppHelper.translate('select_module'),
+                                style: AppDecoration.inputTextStyle(context),
+                              ),
                               onChanged: (item) async {
                                 controller.selectedModule.value = item;
-                                await controller.loadLearningUnits();
-                                controller.selectedLearningUnit.value = null;
-                                controller.classes.clear();
-                                controller.classSchedules.clear();
+                                await controller.loadLearningUnits(isUserTriggered: true);
                               },
                               compareFn: (i, s) => i.id == s.id,
                             ),
@@ -393,7 +420,10 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                               selectedValue: controller.selectedLearningUnit.value,
                               asyncItems: (filter) async => controller.learningUnits,
                               itemAsString: (item) => item.title ?? 'Unknown Unit',
-                              dropdownBuilder: (context, selectedItem) => Text(selectedItem?.title ?? AppHelper.translate('select_learning_unit'), style: AppDecoration.inputTextStyle(context)),
+                              dropdownBuilder: (context, selectedItem) => Text(
+                                selectedItem?.title ?? AppHelper.translate('select_learning_unit'),
+                                style: AppDecoration.inputTextStyle(context),
+                              ),
                               onChanged: (item) async {
                                 controller.selectedLearningUnit.value = item;
                                 await controller.loadClasses();
@@ -663,6 +693,8 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                                       (c) => c.id == entry.key,
                                       orElse: () => ClassroomModel(id: entry.key, name: 'Unknown Class'),
                                     );
+                                    final rawStart = entry.value['startTime'];
+                                    final rawEnd = entry.value['endTime'];
                                     AppRoutes.pushScreen(
                                       context: context,
                                       child: ClassQuizConfigScreen(
@@ -672,8 +704,8 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                                           });
                                         },
                                         classroom: selectedClass,
-                                        initialStartTime: (entry.value['startTime'] as Timestamp?)?.toDate(),
-                                        initialEndTime: (entry.value['endTime'] as Timestamp?)?.toDate(),
+                                        initialStartTime: rawStart is Timestamp ? rawStart.toDate() : (rawStart is DateTime ? rawStart : null),
+                                        initialEndTime: rawEnd is Timestamp ? rawEnd.toDate() : (rawEnd is DateTime ? rawEnd : null),
                                       ),
                                     );
                                   },
@@ -684,6 +716,7 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                                   onTap: () {
                                     WidgetsBinding.instance.addPostFrameCallback((_) {
                                       controller.classSchedules.remove(entry.key);
+                                      controller.classSchedules.refresh();
                                     });
                                   },
                                   child: const Icon(Remix.delete_bin_line, color: Colors.redAccent, size: 16),

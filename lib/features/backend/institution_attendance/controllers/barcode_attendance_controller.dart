@@ -51,6 +51,9 @@ class BarcodeAttendanceController extends GetxController {
   final useFrontCamera = true.obs;
   final supportsCheckOutRx = true.obs;
 
+  /// Indikator apakah perangkat saat ini menggunakan cache siswa lokal karena internet terputus
+  final isOfflineCacheMode = false.obs;
+
   /// Hak akses scan sesi (pada Custom Attendance: Hanya Petugas yang ditugaskan, Admin, atau Kepala Sekolah)
   final canScanSession = true.obs;
 
@@ -79,6 +82,10 @@ class BarcodeAttendanceController extends GetxController {
 
   final Map<String, Map<String, String>> studentCache = {};
   final Map<String, UserFaceModel> faceCache = {};
+
+  /// Antrean offline menggunakan Composite Key: `${targetDate}__${studentId}`
+  /// agar data absen hari sebelumnya yang belum sempat tersinkron TIDAK PERNAH tertimpa
+  /// saat siswa yang sama melakukan scan di hari berikutnya.
   final unsyncedQueue = <String, Map<String, dynamic>>{}.obs;
 
   InstitutionAttendanceModel? dailyRules;
@@ -91,8 +98,15 @@ class BarcodeAttendanceController extends GetxController {
   String _lastScannedCode = '';
   DateTime? _lastScannedTime;
   late final String _queueStorageKey;
+  late final String _studentCacheStorageKey;
+
+  /// Mutex sederhana untuk memastikan penulisan ke SharedPreferences berurutan (anti-race condition)
+  Future<void> _localWriteChain = Future.value();
 
   Duration _timeOffset = Duration.zero;
+
+  static const Duration _networkTimeout = Duration(seconds: 8);
+  static const Duration _initFetchTimeout = Duration(seconds: 6);
 
   int get _schoolGmtOffset => settingController.schoolSetting.value?.gmtOffset ?? 7;
   DateTime get _trueNowUtc => DateTime.now().toUtc().add(_timeOffset);
@@ -109,6 +123,20 @@ class BarcodeAttendanceController extends GetxController {
     );
   }
 
+  String get todayDateString => DateFormat('dd-MM-yyyy').format(_trueSchoolTime);
+
+  /// Membentuk composite key `${targetDate}__${studentId}` untuk mencegah tabrakan lintas tanggal
+  String buildQueueKey(String targetDate, String studentId) => '${targetDate}__$studentId';
+
+  /// Mengambil data antrean offline untuk siswa tertentu pada hari ini (mendukung key baru & migrasi key lama)
+  Map<String, dynamic>? getTodayQueueEntry(String studentId) {
+    final compositeKey = buildQueueKey(todayDateString, studentId);
+    return unsyncedQueue[compositeKey] ?? unsyncedQueue[studentId];
+  }
+
+  /// Mengecek apakah siswa tertentu memiliki data yang belum tersinkron hari ini
+  bool isStudentUnsyncedToday(String studentId) => getTodayQueueEntry(studentId) != null;
+
   bool get supportsCheckOut => supportsCheckOutRx.value;
 
   String get _currentScannerName {
@@ -124,7 +152,9 @@ class BarcodeAttendanceController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _queueStorageKey = 'unsynced_attendance_${eventId ?? 'daily'}';
+    final schoolId = settingController.schoolSetting.value?.id ?? 'default';
+    _queueStorageKey = 'unsynced_attendance_${schoolId}_${eventId ?? 'daily'}';
+    _studentCacheStorageKey = 'offline_student_cache_$schoolId';
     _audioPlayer.setReleaseMode(ReleaseMode.stop);
 
     cameraController = MobileScannerController(
@@ -150,6 +180,15 @@ class BarcodeAttendanceController extends GetxController {
   void onClose() {
     _syncTimer?.cancel();
     _quickSyncDebounce?.cancel();
+
+    // Pastikan jika masih ada antrean saat layar ditutup, tetap paksa flush ke local & coba kirim di background
+    if (unsyncedQueue.isNotEmpty) {
+      _saveQueueToLocal();
+      if (!isSyncing.value) {
+        unawaited(syncPendingData(showNotification: false));
+      }
+    }
+
     cameraController.dispose();
     externalScannerController.dispose();
     externalScannerFocus.dispose();
@@ -185,7 +224,7 @@ class BarcodeAttendanceController extends GetxController {
   }
 
   // ===========================================================================
-  // DATA INITIALIZATION (PRE-LOAD CACHE & OFFICER PERMISSION)
+  // DATA INITIALIZATION (PRE-LOAD CACHE, LOCAL FALLBACK & OFFICER PERMISSION)
   // ===========================================================================
 
   List<AttendanceRecordModel> get filteredScans {
@@ -211,8 +250,14 @@ class BarcodeAttendanceController extends GetxController {
 
   Future<void> _initializeSystem() async {
     isInitializingData.value = true;
+
+    // 1. Muat antrean offline lokal terlebih dahulu agar data lokal hari ini langsung terlindungi
+    await _loadUnsyncedQueue();
+
+    // 2. Sinkronisasi waktu internet dengan batas timeout ketat agar tidak menggantung saat offline
     await _syncInternetTime();
 
+    // 3. Muat aturan, daftar siswa (dengan fallback cache lokal), dan setting perangkat
     await Future.wait([
       _loadAttendanceRules(),
       _loadActiveStudentsAndFacesToCache(),
@@ -221,17 +266,23 @@ class BarcodeAttendanceController extends GetxController {
 
     await _checkOfficerRecapPermission();
     await _fetchExistingRecords();
-    await _loadUnsyncedQueue();
+
+    // 4. Pastikan data antrean offline hari ini tetap tergabung di daftar riwayat UI
+    // meskipun _fetchExistingRecords() baru saja selesai
+    _rehydrateTodayScansFromQueue();
 
     isInitializingData.value = false;
     if (!isCameraMode.value) externalScannerFocus.requestFocus();
 
     if (unsyncedQueue.isNotEmpty && !isSyncing.value) {
-      syncPendingData();
+      unawaited(syncPendingData());
     }
 
-    _syncTimer = Timer.periodic(const Duration(minutes: 1), (timer) {
-      if (unsyncedQueue.isNotEmpty && !isSyncing.value) syncPendingData();
+    // Retry otomatis setiap 15 detik selama masih ada data di antrean offline
+    _syncTimer = Timer.periodic(const Duration(seconds: 15), (timer) {
+      if (unsyncedQueue.isNotEmpty && !isSyncing.value) {
+        syncPendingData();
+      }
     });
   }
 
@@ -292,7 +343,7 @@ class BarcodeAttendanceController extends GetxController {
       }
 
       if (CustomAttendanceSessionModel.isTeacherOrStaffRole(role)) {
-        final officerDoc = await dbRefs.attendanceOfficerRef.doc(currentUser.id).get();
+        final officerDoc = await dbRefs.attendanceOfficerRef.doc(currentUser.id).get().timeout(_initFetchTimeout);
         if (officerDoc.exists) {
           final officer = AttendanceOfficerModel.fromFirestore(officerDoc);
           canOverrideStatus.value = officer.canRecapAttendance;
@@ -306,7 +357,7 @@ class BarcodeAttendanceController extends GetxController {
 
   Future<void> _loadDeviceSettings() async {
     try {
-      final settingDoc = await dbRefs.attendanceDeviceSettingRef.get();
+      final settingDoc = await dbRefs.attendanceDeviceSettingRef.get().timeout(_initFetchTimeout);
       if (settingDoc.exists) {
         deviceSettings = AttendanceDeviceSettingModel.fromFirestore(settingDoc);
       }
@@ -316,18 +367,19 @@ class BarcodeAttendanceController extends GetxController {
   }
 
   Future<void> _loadActiveStudentsAndFacesToCache() async {
+    final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
+
     try {
-      final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
+      QuerySnapshot admissionSnap = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get().timeout(_initFetchTimeout);
 
-      QuerySnapshot admissionSnap = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get();
-
+      final Map<String, Map<String, String>> freshCache = {};
       for (var doc in admissionSnap.docs) {
         StudentAdmissionModel admission = StudentAdmissionModel.fromFirestore(
           doc,
         );
         if ((admission.userId ?? '').isNotEmpty) {
           final uid = admission.userId!.trim();
-          studentCache[uid] = {
+          freshCache[uid] = {
             'id': uid,
             'name': admission.name ?? 'Unknown Student',
             'class_name': admission.className ?? '-',
@@ -336,7 +388,22 @@ class BarcodeAttendanceController extends GetxController {
         }
       }
 
-      QuerySnapshot faceSnap = await dbRefs.userFacesRef.where('running_year', isEqualTo: runningYear).where('status', isEqualTo: FaceStatus.confirmed.name).get();
+      if (freshCache.isNotEmpty) {
+        studentCache
+          ..clear()
+          ..addAll(freshCache);
+        isOfflineCacheMode.value = false;
+        unawaited(_saveStudentCacheToLocal(freshCache));
+      } else {
+        await _restoreStudentCacheFromLocal();
+      }
+    } catch (e) {
+      debugPrint("Gagal memuat siswa dari cloud, menggunakan cache lokal: $e");
+      await _restoreStudentCacheFromLocal();
+    }
+
+    try {
+      QuerySnapshot faceSnap = await dbRefs.userFacesRef.where('running_year', isEqualTo: runningYear).where('status', isEqualTo: FaceStatus.confirmed.name).get().timeout(_initFetchTimeout);
 
       for (var doc in faceSnap.docs) {
         UserFaceModel face = UserFaceModel.fromFirestore(doc);
@@ -345,16 +412,54 @@ class BarcodeAttendanceController extends GetxController {
         }
       }
     } catch (e) {
-      debugPrint("Error loading cache: $e");
+      debugPrint("Error loading face cache: $e");
+    }
+  }
+
+  Future<void> _saveStudentCacheToLocal(
+    Map<String, Map<String, String>> cacheMap,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_studentCacheStorageKey, jsonEncode(cacheMap));
+    } catch (e) {
+      debugPrint("Gagal menyimpan cache siswa lokal: $e");
+    }
+  }
+
+  Future<void> _restoreStudentCacheFromLocal() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_studentCacheStorageKey);
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw) as Map<String, dynamic>;
+        studentCache.clear();
+        decoded.forEach((k, v) {
+          if (v is Map) {
+            studentCache[k] = v.map(
+              (key, val) => MapEntry(key.toString(), (val ?? '').toString()),
+            );
+          }
+        });
+        if (studentCache.isNotEmpty) {
+          isOfflineCacheMode.value = true;
+        }
+      }
+    } catch (e) {
+      debugPrint("Gagal memulihkan cache siswa lokal: $e");
     }
   }
 
   Future<void> _syncInternetTime() async {
-    DateTime? internetTimeUtc = await AppService.getInternetTime(
-      returnUtc: true,
-    );
-    if (internetTimeUtc != null) {
-      _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc());
+    try {
+      DateTime? internetTimeUtc = await AppService.getInternetTime(
+        returnUtc: true,
+      ).timeout(const Duration(seconds: 4));
+      if (internetTimeUtc != null) {
+        _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc());
+      }
+    } catch (_) {
+      // Gunakan waktu perangkat jika offline
     }
   }
 
@@ -380,7 +485,7 @@ class BarcodeAttendanceController extends GetxController {
   Future<void> _loadAttendanceRules() async {
     try {
       if (eventId != null) {
-        final doc = await dbRefs.customAttendancesRef.doc(eventId).get();
+        final doc = await dbRefs.customAttendancesRef.doc(eventId).get().timeout(_initFetchTimeout);
         if (doc.exists) {
           eventRules = CustomAttendanceSessionModel.fromFirestore(doc);
           supportsCheckOutRx.value = eventRules!.requireCheckOut;
@@ -393,7 +498,7 @@ class BarcodeAttendanceController extends GetxController {
         }
       } else {
         supportsCheckOutRx.value = true;
-        final ruleDoc = await dbRefs.attendanceRuleRef.get();
+        final ruleDoc = await dbRefs.attendanceRuleRef.get().timeout(_initFetchTimeout);
         if (ruleDoc.exists) {
           dailyRules = InstitutionAttendanceModel.fromFirestore(ruleDoc);
         }
@@ -406,7 +511,7 @@ class BarcodeAttendanceController extends GetxController {
           DateTime(today.year, today.month, today.day, 23, 59, 59),
         );
 
-        final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
+        final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get().timeout(_initFetchTimeout);
         if (specialSnap.docs.isNotEmpty) {
           todaySpecialCase = AttendanceSpecialCaseModel.fromFirestore(
             specialSnap.docs.first,
@@ -430,10 +535,10 @@ class BarcodeAttendanceController extends GetxController {
 
   Future<void> _fetchExistingRecords() async {
     try {
-      final targetDate = DateFormat('dd-MM-yyyy').format(_trueSchoolTime);
+      final targetDate = todayDateString;
       final QuerySnapshot snap = await _getTargetCollectionRef(
         targetDate,
-      ).get();
+      ).get().timeout(_initFetchTimeout);
 
       final existingRecords = snap.docs.map((d) => AttendanceRecordModel.fromFirestore(d)).toList();
       List<AttendanceRecordModel> checkIns = [];
@@ -463,7 +568,7 @@ class BarcodeAttendanceController extends GetxController {
       // Muat daftar perizinan aktif pada sesi Custom Attendance untuk mencegah data double saat scan
       activePermissionsByStudent.clear();
       if (eventId != null && eventRules != null) {
-        final permSnap = await eventRules!.getPermissionsCollection(dbRefs).get();
+        final permSnap = await eventRules!.getPermissionsCollection(dbRefs).get().timeout(_initFetchTimeout);
         final todaySchool = _trueSchoolTime;
         for (final doc in permSnap.docs) {
           final perm = CustomAttendancePermissionModel.fromFirestore(doc);
@@ -729,7 +834,7 @@ class BarcodeAttendanceController extends GetxController {
       return;
     }
     final isOut = supportsCheckOutRx.value ? isCheckOutMode.value : false;
-    final targetDate = DateFormat('dd-MM-yyyy').format(_trueSchoolTime);
+    final targetDate = todayDateString;
 
     try {
       final inIdx = recentCheckInScans.indexWhere((r) => r.id == studentId);
@@ -746,74 +851,41 @@ class BarcodeAttendanceController extends GetxController {
         newOutStatus,
       );
 
-      if (baseRec != null) {
-        final updated = AttendanceRecordModel(
-          id: baseRec.id,
-          studentName: baseRec.studentName,
-          barcode: baseRec.barcode,
-          checkInTime: inRec?.checkInTime ?? outRec?.checkInTime,
-          checkOutTime: outRec?.checkOutTime ?? inRec?.checkOutTime,
-          checkInStatus: newInStatus,
-          checkOutStatus: newOutStatus,
-          status: newGlobal,
-          scannedBy: baseRec.scannedBy,
-        );
+      final modelToSave = AttendanceRecordModel(
+        id: studentId,
+        studentName: baseRec?.studentName ?? studentCache[studentId]?['name'] ?? 'Unknown',
+        barcode: baseRec?.barcode ?? studentId,
+        checkInTime: inRec?.checkInTime ?? outRec?.checkInTime,
+        checkOutTime: outRec?.checkOutTime ?? inRec?.checkOutTime,
+        checkInStatus: newInStatus,
+        checkOutStatus: newOutStatus,
+        status: newGlobal,
+        scannedBy: baseRec?.scannedBy ?? _currentScannerName,
+      );
 
-        if (inIdx >= 0) {
-          recentCheckInScans[inIdx] = updated;
-          recentCheckInScans.refresh();
-        }
-        if (outIdx >= 0) {
-          recentCheckOutScans[outIdx] = updated;
-          recentCheckOutScans.refresh();
-        }
+      if (inIdx >= 0) {
+        recentCheckInScans[inIdx] = modelToSave;
+        recentCheckInScans.refresh();
+      }
+      if (outIdx >= 0) {
+        recentCheckOutScans[outIdx] = modelToSave;
+        recentCheckOutScans.refresh();
       }
 
-      if (unsyncedQueue.containsKey(studentId)) {
-        final recData = Map<String, dynamic>.from(
-          unsyncedQueue[studentId]!['record_data'],
-        );
-        if (isOut) {
-          recData['check_out_status'] = newStatus;
-        } else {
-          recData['check_in_status'] = newStatus;
-        }
-        recData['status'] = newGlobal;
-        unsyncedQueue[studentId]!['record_data'] = recData;
-        unsyncedQueue.refresh();
-        await _saveQueueToLocal();
-      }
+      // Write-Ahead: Simpan dulu perubahan ke antrean lokal (SharedPreferences)
+      // dengan timestamp versi terbaru agar bila offline / gagal kirim tidak pernah hilang
+      await _addRecordToLocalQueue(
+        modelToSave,
+        isOut,
+        newStatus,
+        newGlobal,
+        modelToSave.checkInTime,
+        newInStatus,
+      );
 
-      try {
-        final colRef = _getTargetCollectionRef(targetDate);
-        final modelToSave = AttendanceRecordModel(
-          id: studentId,
-          studentName: baseRec?.studentName ?? studentCache[studentId]?['name'] ?? 'Unknown',
-          barcode: baseRec?.barcode ?? studentId,
-          checkInTime: inRec?.checkInTime ?? outRec?.checkInTime,
-          checkOutTime: outRec?.checkOutTime ?? inRec?.checkOutTime,
-          checkInStatus: newInStatus,
-          checkOutStatus: newOutStatus,
-          status: newGlobal,
-          scannedBy: baseRec?.scannedBy ?? _currentScannerName,
-        );
-        await colRef
-            .doc(studentId)
-            .set(
-              modelToSave.toFirestore(exceptNull: true),
-              SetOptions(merge: true),
-            );
-      } catch (_) {
-        if (!unsyncedQueue.containsKey(studentId) && baseRec != null) {
-          _addRecordToLocalQueue(
-            baseRec,
-            isOut,
-            newStatus,
-            newGlobal,
-            baseRec.checkInTime,
-            newInStatus,
-          );
-        }
+      // Coba sinkronkan langsung di background
+      if (!isSyncing.value) {
+        unawaited(syncPendingData(showNotification: false));
       }
 
       if (context.mounted) {
@@ -825,11 +897,11 @@ class BarcodeAttendanceController extends GetxController {
   }
 
   // ===========================================================================
-  // CORE SCAN LOGIC DENGAN SEAMLESS & CONDITIONAL FACE VERIFICATION
+  // CORE SCAN LOGIC DENGAN WRITE-AHEAD LOCAL PERSISTENCE & FACE VERIFICATION
   // ===========================================================================
 
   /// Mengakhiri masa izin multi-hari/haid lebih awal secara otomatis saat siswi melakukan scan kartu QR
-  /// sehingga langsung tercatat Hadir hari ini tanpa dialog konfirmasi yang menghambat antrean scan.
+  /// Berjalan non-blocking dengan timeout ketat agar TIDAK PERNAH menahan pencatatan absen saat perangkat offline.
   Future<void> _autoEndPermissionEarlyOnScan({
     required Map<String, String> studentData,
     required CustomAttendancePermissionModel activePerm,
@@ -837,6 +909,11 @@ class BarcodeAttendanceController extends GetxController {
   }) async {
     if (eventId == null || eventId!.isEmpty) return;
     final String studentId = (studentData['id'] ?? activePerm.studentId).trim();
+
+    // Hapus dari memory map terlebih dahulu agar tidak memblokir scan
+    activePermissionsByStudent.remove(studentId);
+    existingPermissionStatusByStudent.remove(studentId);
+
     final DateTime todayStart = DateTime(scanTime.year, scanTime.month, scanTime.day);
     final DateTime pStart = activePerm.startDate.toDate();
     final DateTime pStartNorm = DateTime(pStart.year, pStart.month, pStart.day);
@@ -883,7 +960,7 @@ class BarcodeAttendanceController extends GetxController {
       if (classId.isNotEmpty) {
         final CollectionReference recapsCol = eventRules != null ? eventRules!.getRecapsCollection(dbRefs, dateStr) : dbRefs.customAttendancesRef.doc(eventId!).collection('daily_records').doc(dateStr).collection('recaps');
         final DocumentReference recapRef = recapsCol.doc(classId);
-        final DocumentSnapshot recapSnap = await recapRef.get();
+        final DocumentSnapshot recapSnap = await recapRef.get().timeout(_initFetchTimeout);
         final Map<String, dynamic>? recapData = recapSnap.data() as Map<String, dynamic>?;
         if (recapSnap.exists && recapData?['is_finalized'] != true) {
           batch.update(recapRef, {
@@ -895,12 +972,12 @@ class BarcodeAttendanceController extends GetxController {
         }
       }
 
-      await batch.commit();
+      await batch.commit().timeout(_networkTimeout);
 
       // Sinkronkan durasi aktual ke koleksi student_menstruation_cycles/{studentId}
       if (activePerm.isMenstruation && studentId.isNotEmpty) {
         final DocumentReference cycleRef = dbRefs.studentMenstruationCycleDocRef(studentId);
-        final DocumentSnapshot cycleSnap = await cycleRef.get();
+        final DocumentSnapshot cycleSnap = await cycleRef.get().timeout(_initFetchTimeout);
         StudentMenstruationCycleModel cycleModel = cycleSnap.exists
             ? StudentMenstruationCycleModel.fromFirestore(cycleSnap)
             : StudentMenstruationCycleModel(
@@ -928,11 +1005,8 @@ class BarcodeAttendanceController extends GetxController {
           updatedClassName: studentData['class_name'] ?? activePerm.className,
         );
 
-        await cycleRef.set(cycleModel.toFirestore(), SetOptions(merge: true));
+        await cycleRef.set(cycleModel.toFirestore(), SetOptions(merge: true)).timeout(_networkTimeout);
       }
-
-      activePermissionsByStudent.remove(studentId);
-      existingPermissionStatusByStudent.remove(studentId);
 
       _showFastSnackbar(
         () => AppSnackbar.success(
@@ -981,16 +1055,16 @@ class BarcodeAttendanceController extends GetxController {
     final resolvedStudentId = studentData['id'] ?? cleanedCode;
     final isOut = supportsCheckOutRx.value ? isCheckOutMode.value : false;
 
-    // DETEKSI OTOMATIS SAAT SCAN QR:
-    // Jika siswi sebelumnya sedang dalam masa izin aktif (misal izin haid 7 hari tetapi hari ke-5 sudah suci)
-    // lalu melakukan scan kartu QR untuk hadir mengikuti kegiatan hari ini:
-    // -> Otomatis akhiri masa izin lebih cepat (potong endDate ke kemarin) & langsung catat HADIR hari ini!
+    // DETEKSI OTOMATIS SAAT SCAN QR (NON-BLOCKING):
+    // Jangan pernah menahan jalannya scan absen jika jaringan sedang mati!
     final activePerm = activePermissionsByStudent[resolvedStudentId];
     if (activePerm != null) {
-      await _autoEndPermissionEarlyOnScan(
-        studentData: studentData,
-        activePerm: activePerm,
-        scanTime: nowSchoolTime,
+      unawaited(
+        _autoEndPermissionEarlyOnScan(
+          studentData: studentData,
+          activePerm: activePerm,
+          scanTime: nowSchoolTime,
+        ),
       );
     } else if (existingPermissionStatusByStudent.containsKey(resolvedStudentId)) {
       existingPermissionStatusByStudent.remove(resolvedStudentId);
@@ -1116,157 +1190,164 @@ class BarcodeAttendanceController extends GetxController {
 
     isProcessing.value = true;
 
-    bool requiresFaceVerif = false;
-    if (eventId != null && eventRules != null) {
-      // Pada Custom Attendance, gunakan pengaturan verifikasi wajah mandiri per sesi & per kelas
-      requiresFaceVerif = eventRules!.requiresFacialForClass(
-        studentData['class_id'],
-      );
-    } else if (deviceSettings != null && deviceSettings!.enableFacial) {
-      // Pada Daily Attendance, gunakan pengaturan global perangkat
-      if (deviceSettings!.facialEnabledClassIds.isEmpty) {
-        requiresFaceVerif = true;
-      } else {
-        requiresFaceVerif = deviceSettings!.facialEnabledClassIds.contains(
+    try {
+      bool requiresFaceVerif = false;
+      if (eventId != null && eventRules != null) {
+        requiresFaceVerif = eventRules!.requiresFacialForClass(
           studentData['class_id'],
         );
-      }
-    }
-
-    if (requiresFaceVerif) {
-      final faceData = faceCache[resolvedStudentId];
-
-      if (faceData == null || faceData.embedding == null) {
-        _playBeep(isSuccess: false);
-        _showFastSnackbar(
-          () => AppSnackbar.error(
-            context,
-            "DITOLAK! ${studentData['name']} belum memiliki data wajah yang di-Approve Admin.",
-          ),
-        );
-        isProcessing.value = false;
-        return;
+      } else if (deviceSettings != null && deviceSettings!.enableFacial) {
+        if (deviceSettings!.facialEnabledClassIds.isEmpty) {
+          requiresFaceVerif = true;
+        } else {
+          requiresFaceVerif = deviceSettings!.facialEnabledClassIds.contains(
+            studentData['class_id'],
+          );
+        }
       }
 
-      try {
-        loadingScanner.value = true;
-        await cameraController.stop();
-        cameraController.dispose();
-      } catch (_) {}
+      if (requiresFaceVerif) {
+        final faceData = faceCache[resolvedStudentId];
 
-      final result = await Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute(
-          builder: (context) => FastFaceVerificationView(
-            referenceEmbedding: faceData.embedding!,
-            useFrontCamera: useFrontCamera.value,
-          ),
-        ),
-      );
+        if (faceData == null || faceData.embedding == null) {
+          _playBeep(isSuccess: false);
+          _showFastSnackbar(
+            () => AppSnackbar.error(
+              context,
+              "DITOLAK! ${studentData['name']} belum memiliki data wajah yang di-Approve Admin.",
+            ),
+          );
+          return;
+        }
 
-      await Future.delayed(const Duration(milliseconds: 300));
+        try {
+          loadingScanner.value = true;
+          await cameraController.stop();
+          cameraController.dispose();
+        } catch (_) {}
 
-      cameraController = MobileScannerController(
-        detectionSpeed: DetectionSpeed.normal,
-        facing: useFrontCamera.value ? CameraFacing.front : CameraFacing.back,
-      );
-
-      await Future.delayed(const Duration(milliseconds: 300));
-
-      loadingScanner.value = false;
-
-      if (result == null || result is! Map || result['isMatch'] != true) {
-        _playBeep(isSuccess: false);
-        _showFastSnackbar(
-          () => AppSnackbar.error(
-            context,
-            "Verifikasi wajah GAGAL. Absensi dibatalkan.",
+        final result = await Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute(
+            builder: (context) => FastFaceVerificationView(
+              referenceEmbedding: faceData.embedding!,
+              useFrontCamera: useFrontCamera.value,
+            ),
           ),
         );
 
-        isProcessing.value = false;
-        return;
-      }
-    }
+        await Future.delayed(const Duration(milliseconds: 300));
 
-    String? previousInStatus;
-    String? previousOutStatus;
-    Timestamp? previousInTime;
+        cameraController = MobileScannerController(
+          detectionSpeed: DetectionSpeed.normal,
+          facing: useFrontCamera.value ? CameraFacing.front : CameraFacing.back,
+        );
 
-    if (unsyncedQueue.containsKey(resolvedStudentId)) {
-      final existing = unsyncedQueue[resolvedStudentId]!['record_data'];
-      previousInStatus = existing['check_in_status'];
-      previousOutStatus = existing['check_out_status'];
-      if (existing['check_in_time'] != null) {
-        previousInTime = existing['check_in_time'] is String ? Timestamp.fromDate(DateTime.parse(existing['check_in_time'])) : existing['check_in_time'];
+        await Future.delayed(const Duration(milliseconds: 300));
+
+        loadingScanner.value = false;
+
+        if (result == null || result is! Map || result['isMatch'] != true) {
+          _playBeep(isSuccess: false);
+          _showFastSnackbar(
+            () => AppSnackbar.error(
+              context,
+              "Verifikasi wajah GAGAL. Absensi dibatalkan.",
+            ),
+          );
+          return;
+        }
       }
-    } else {
-      final existingCloudRecord = recentCheckInScans.firstWhereOrNull(
-        (r) => r.id == resolvedStudentId,
+
+      String? previousInStatus;
+      String? previousOutStatus;
+      Timestamp? previousInTime;
+
+      final existingTodayQueue = getTodayQueueEntry(resolvedStudentId);
+      if (existingTodayQueue != null) {
+        final existing = existingTodayQueue['record_data'] as Map<String, dynamic>;
+        previousInStatus = existing['check_in_status'];
+        previousOutStatus = existing['check_out_status'];
+        if (existing['check_in_time'] != null) {
+          previousInTime = existing['check_in_time'] is String ? Timestamp.fromDate(DateTime.parse(existing['check_in_time'])) : existing['check_in_time'];
+        }
+      } else {
+        final existingCloudRecord = recentCheckInScans.firstWhereOrNull(
+          (r) => r.id == resolvedStudentId,
+        );
+        if (existingCloudRecord != null) {
+          previousInStatus = existingCloudRecord.checkInStatus ?? 'present';
+          previousInTime = existingCloudRecord.checkInTime;
+        }
+      }
+
+      String globalStatus = _calculateGlobalStatus(
+        isOut ? previousInStatus : statusMentah,
+        isOut ? statusMentah : previousOutStatus,
       );
-      if (existingCloudRecord != null) {
-        previousInStatus = existingCloudRecord.checkInStatus ?? 'present';
-        previousInTime = existingCloudRecord.checkInTime;
+
+      final newRecord = AttendanceRecordModel(
+        id: resolvedStudentId,
+        studentName: studentData['name']!,
+        barcode: cleanedCode,
+        checkInTime: isOut ? previousInTime : Timestamp.fromDate(nowUtc),
+        checkOutTime: isOut ? Timestamp.fromDate(nowUtc) : null,
+        checkInStatus: isOut ? previousInStatus : statusMentah,
+        checkOutStatus: isOut ? statusMentah : previousOutStatus,
+        status: globalStatus,
+        scannedBy: _currentScannerName,
+      );
+
+      if (isOut) {
+        scannedCheckOutIds.add(resolvedStudentId);
+        recentCheckOutScans.removeWhere((r) => r.id == resolvedStudentId);
+        recentCheckOutScans.insert(0, newRecord);
+      } else {
+        scannedCheckInIds.add(resolvedStudentId);
+        recentCheckInScans.removeWhere((r) => r.id == resolvedStudentId);
+        recentCheckInScans.insert(0, newRecord);
       }
+
+      // WRITE-AHEAD GUARANTEE:
+      // Pastikan data absen benar-benar tertulis di SharedPreferences (disk lokal)
+      // SEBELUM bunyi beep sukses diputar!
+      await _addRecordToLocalQueue(
+        newRecord,
+        isOut,
+        statusMentah,
+        globalStatus,
+        previousInTime,
+        previousInStatus,
+      );
+
+      _playBeep(isSuccess: true);
+
+      _quickSyncDebounce?.cancel();
+      _quickSyncDebounce = Timer(const Duration(milliseconds: 1200), () {
+        if (unsyncedQueue.isNotEmpty && !isSyncing.value) {
+          syncPendingData();
+        }
+      });
+    } finally {
+      isProcessing.value = false;
     }
-
-    String globalStatus = _calculateGlobalStatus(
-      isOut ? previousInStatus : statusMentah,
-      isOut ? statusMentah : previousOutStatus,
-    );
-
-    final newRecord = AttendanceRecordModel(
-      id: resolvedStudentId,
-      studentName: studentData['name']!,
-      barcode: cleanedCode,
-      checkInTime: isOut ? previousInTime : Timestamp.fromDate(nowUtc),
-      checkOutTime: isOut ? Timestamp.fromDate(nowUtc) : null,
-      checkInStatus: isOut ? previousInStatus : statusMentah,
-      checkOutStatus: isOut ? statusMentah : previousOutStatus,
-      status: globalStatus,
-      scannedBy: _currentScannerName,
-    );
-
-    if (isOut) {
-      scannedCheckOutIds.add(resolvedStudentId);
-      recentCheckOutScans.insert(0, newRecord);
-    } else {
-      scannedCheckInIds.add(resolvedStudentId);
-      recentCheckInScans.insert(0, newRecord);
-    }
-
-    _addRecordToLocalQueue(
-      newRecord,
-      isOut,
-      statusMentah,
-      globalStatus,
-      previousInTime,
-      previousInStatus,
-    );
-
-    _playBeep(isSuccess: true);
-    isProcessing.value = false;
-
-    _quickSyncDebounce?.cancel();
-    _quickSyncDebounce = Timer(const Duration(seconds: 2), () {
-      if (unsyncedQueue.isNotEmpty && !isSyncing.value) {
-        syncPendingData();
-      }
-    });
   }
 
   // ===========================================================================
-  // QUEUE & SYNC LOGIC
+  // QUEUE & SYNC LOGIC (COMPOSITE KEY + VERSIONED TIMESTAMP CHECK + TIMEOUT)
   // ===========================================================================
 
-  void _addRecordToLocalQueue(
+  Future<void> _addRecordToLocalQueue(
     AttendanceRecordModel record,
     bool isOut,
     String rawStatus,
     String globalStatus,
     Timestamp? prevInTime,
     String? prevInStatus,
-  ) {
-    final targetDate = DateFormat('dd-MM-yyyy').format(_trueSchoolTime);
+  ) async {
+    final targetDate = todayDateString;
+    final queueKey = buildQueueKey(targetDate, record.id);
+    final savedAtMs = DateTime.now().millisecondsSinceEpoch;
+
     Map<String, dynamic> recordJson = record.toFirestore(exceptNull: true);
 
     if (!isOut && record.checkInTime != null) {
@@ -1276,9 +1357,12 @@ class BarcodeAttendanceController extends GetxController {
       recordJson['check_out_time'] = record.checkOutTime!.toDate().toIso8601String();
     }
 
-    if (unsyncedQueue.containsKey(record.id)) {
+    // Cek apakah sudah ada entri untuk tanggal yang sama (atau key lama yang belum dimigrasi)
+    final existingEntry = unsyncedQueue[queueKey] ?? (unsyncedQueue[record.id]?['target_date'] == targetDate ? unsyncedQueue.remove(record.id) : null);
+
+    if (existingEntry != null) {
       final existingData = Map<String, dynamic>.from(
-        unsyncedQueue[record.id]!['record_data'],
+        existingEntry['record_data'] as Map,
       );
       existingData.addAll(recordJson);
 
@@ -1289,13 +1373,14 @@ class BarcodeAttendanceController extends GetxController {
       }
       existingData['status'] = globalStatus;
 
-      unsyncedQueue[record.id] = {
+      unsyncedQueue[queueKey] = {
+        'student_id': record.id,
         'record_data': existingData,
         'target_date': targetDate,
-        'saved_at_ms': _trueNowUtc.millisecondsSinceEpoch,
+        'saved_at_ms': savedAtMs,
       };
     } else {
-      final payloadData = recordJson;
+      final payloadData = Map<String, dynamic>.from(recordJson);
       if (isOut && prevInTime != null) {
         payloadData['check_in_time'] = prevInTime.toDate().toIso8601String();
       }
@@ -1303,32 +1388,45 @@ class BarcodeAttendanceController extends GetxController {
         payloadData['check_in_status'] = prevInStatus;
       }
 
-      unsyncedQueue[record.id] = {
+      unsyncedQueue[queueKey] = {
+        'student_id': record.id,
         'record_data': payloadData,
         'target_date': targetDate,
-        'saved_at_ms': _trueNowUtc.millisecondsSinceEpoch,
+        'saved_at_ms': savedAtMs,
       };
     }
-    _saveQueueToLocal();
+
+    unsyncedQueue.refresh();
+    await _saveQueueToLocal();
   }
 
+  /// Sinkronisasi antrean lokal ke Cloud Firestore dengan:
+  /// 1. Timeout ketat (`_networkTimeout` = 8 detik) agar `isSyncing` tidak pernah nyangkut selamanya saat sinyal zombie/offline.
+  /// 2. Pengecekan versi `saved_at_ms` sebelum menghapus item dari `unsyncedQueue` agar scan baru (misal Pulang / Ubah Status)
+  ///    yang masuk saat `batch.commit()` sedang berjalan TIDAK ikut terhapus.
   Future<void> syncPendingData({bool showNotification = false}) async {
     if (unsyncedQueue.isEmpty || isSyncing.value) return;
     isSyncing.value = true;
     try {
       WriteBatch batch = FirebaseFirestore.instance.batch();
-      List<String> successfullySyncedIds = [];
+      final Map<String, int> syncedKeyToVersionMs = {};
       final Set<String> touchedSubcollectionDates = {};
       int count = 0;
 
-      final entries = Map<String, dynamic>.from(unsyncedQueue).entries.toList();
+      final entries = Map<String, Map<String, dynamic>>.from(
+        unsyncedQueue,
+      ).entries.toList();
 
       for (var entry in entries) {
         if (count >= 450) break;
-        final studentId = entry.key;
+        final queueKey = entry.key;
         final payload = entry.value;
-        final recordData = Map<String, dynamic>.from(payload['record_data']);
-        final targetDate = payload['target_date'] as String;
+        final recordData = Map<String, dynamic>.from(
+          payload['record_data'] as Map,
+        );
+        final targetDate = (payload['target_date'] ?? todayDateString).toString();
+        final studentId = (payload['student_id'] ?? (queueKey.contains('__') ? queueKey.split('__').last : queueKey)).toString();
+        final versionMs = (payload['saved_at_ms'] as num?)?.toInt() ?? 0;
 
         if (recordData.containsKey('check_in_time') && recordData['check_in_time'] is String) {
           recordData['check_in_time'] = Timestamp.fromDate(
@@ -1350,10 +1448,14 @@ class BarcodeAttendanceController extends GetxController {
         if (eventId != null && eventRules != null && eventRules!.usesDateSubcollection && !touchedSubcollectionDates.contains(targetDate)) {
           touchedSubcollectionDates.add(targetDate);
           final dateDocRef = dbRefs.customAttendancesRef.doc(eventId).collection('daily_records').doc(targetDate);
-          batch.set(dateDocRef, {
-            'date_id': targetDate,
-            'updated_at': Timestamp.now(),
-          }, SetOptions(merge: true));
+          batch.set(
+            dateDocRef,
+            {
+              'date_id': targetDate,
+              'updated_at': Timestamp.now(),
+            },
+            SetOptions(merge: true),
+          );
           count++;
         }
 
@@ -1362,32 +1464,45 @@ class BarcodeAttendanceController extends GetxController {
           recordData,
           SetOptions(merge: true),
         );
-        successfullySyncedIds.add(studentId);
+        syncedKeyToVersionMs[queueKey] = versionMs;
         count++;
       }
 
-      await batch.commit();
+      // PENTING: Gunakan timeout agar bila Wi-Fi tanpa internet (captive portal / sinyal mati),
+      // batch.commit() tidak menggantung selamanya dan bisa dicoba ulang pada siklus berikutnya.
+      await batch.commit().timeout(_networkTimeout);
 
-      for (String id in successfullySyncedIds) {
-        unsyncedQueue.remove(id);
-      }
+      int removedCount = 0;
+      syncedKeyToVersionMs.forEach((queueKey, syncedVersionMs) {
+        final currentEntry = unsyncedQueue[queueKey];
+        if (currentEntry != null) {
+          final currentVersionMs = (currentEntry['saved_at_ms'] as num?)?.toInt() ?? 0;
+          // Hanya hapus dari antrean jika tidak ada pembaruan (scan pulang / ubah status)
+          // yang lebih baru selama proses batch.commit() berlangsung!
+          if (currentVersionMs <= syncedVersionMs) {
+            unsyncedQueue.remove(queueKey);
+            removedCount++;
+          }
+        }
+      });
 
       unsyncedQueue.refresh();
       recentCheckInScans.refresh();
       recentCheckOutScans.refresh();
 
       await _saveQueueToLocal();
-      if (showNotification && context.mounted && successfullySyncedIds.isNotEmpty) {
+      if (showNotification && context.mounted && removedCount > 0) {
         AppSnackbar.success(
           context,
-          "${successfullySyncedIds.length} data berhasil disinkron.",
+          "$removedCount data berhasil disinkron ke server.",
         );
       }
     } catch (e) {
+      debugPrint("Sync tertunda (data tetap aman di memori lokal): $e");
       if (showNotification && context.mounted) {
-        AppSnackbar.error(
+        AppSnackbar.warning(
           context,
-          AppHelper.translate("failed_to_sync_check_network"),
+          "Koneksi belum stabil. ${unsyncedQueue.length} data absen tetap tersimpan aman di perangkat dan akan disinkron otomatis.",
         );
       }
     } finally {
@@ -1395,89 +1510,167 @@ class BarcodeAttendanceController extends GetxController {
     }
   }
 
+  /// Memuat antrean offline dari SharedPreferences TANPA menghapus data yang berumur > 3 hari
+  /// (mencegah hilangnya data absen hari Jumat yang baru disinkron hari Senin/setelah libur).
   Future<void> _loadUnsyncedQueue() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final String? queueJson = prefs.getString(_queueStorageKey);
-      if (queueJson != null) {
-        final decoded = jsonDecode(queueJson) as Map<String, dynamic>;
-        final nowMs = _trueNowUtc.millisecondsSinceEpoch;
-        final todayDateStr = DateFormat('dd-MM-yyyy').format(_trueSchoolTime);
-        bool hasExpiredData = false;
 
-        final Map<String, Map<String, dynamic>> tempQueue = {};
+      // Dukungan pembacaan key versi lama ('unsynced_attendance_${eventId ?? 'daily'}') agar tidak ada data tertinggal
+      final String legacyKey = 'unsynced_attendance_${eventId ?? 'daily'}';
+      final String? legacyJson = (legacyKey != _queueStorageKey) ? prefs.getString(legacyKey) : null;
 
-        decoded.forEach((key, value) {
+      final Map<String, Map<String, dynamic>> tempQueue = {};
+      bool migrated = false;
+
+      void ingestRawMap(Map<String, dynamic> decoded) {
+        decoded.forEach((rawKey, value) {
+          if (value is! Map) return;
           final payload = Map<String, dynamic>.from(value);
-          if (nowMs - (payload['saved_at_ms'] ?? nowMs) > (3 * 24 * 60 * 60 * 1000)) {
-            hasExpiredData = true;
-          } else {
-            tempQueue[key] = payload;
-
-            if (payload['target_date'] == todayDateStr) {
-              final recData = payload['record_data'] as Map<String, dynamic>;
-              Timestamp? cIn;
-              Timestamp? cOut;
-
-              if (recData['check_in_time'] != null) {
-                cIn = Timestamp.fromDate(
-                  DateTime.parse(recData['check_in_time']),
-                );
-              }
-              if (recData['check_out_time'] != null) {
-                cOut = Timestamp.fromDate(
-                  DateTime.parse(recData['check_out_time']),
-                );
-              }
-
-              final recordObj = AttendanceRecordModel(
-                id: key,
-                studentName: recData['student_name'] ?? 'Unknown',
-                barcode: recData['barcode'],
-                checkInTime: cIn,
-                checkOutTime: cOut,
-                checkInStatus: recData['check_in_status'],
-                checkOutStatus: recData['check_out_status'],
-                status: recData['status'] ?? '',
-                scannedBy: recData['scanned_by'] ?? '',
-              );
-
-              if (cIn != null) {
-                scannedCheckInIds.add(key);
-                if (!recentCheckInScans.any((r) => r.id == key)) {
-                  recentCheckInScans.insert(0, recordObj);
-                }
-              }
-              if (cOut != null) {
-                scannedCheckOutIds.add(key);
-                if (!recentCheckOutScans.any((r) => r.id == key)) {
-                  recentCheckOutScans.insert(0, recordObj);
-                }
-              }
-            }
+          final targetDate = (payload['target_date'] ?? todayDateString).toString();
+          final studentId = (payload['student_id'] ?? (rawKey.contains('__') ? rawKey.split('__').last : rawKey)).toString();
+          final normalizedKey = buildQueueKey(targetDate, studentId);
+          if (rawKey != normalizedKey || payload['student_id'] == null) {
+            migrated = true;
           }
+          payload['student_id'] = studentId;
+          payload['target_date'] = targetDate;
+          tempQueue[normalizedKey] = payload;
         });
+      }
 
-        unsyncedQueue.assignAll(tempQueue);
-        pendingSyncCount.value = unsyncedQueue.length;
-        if (hasExpiredData) await _saveQueueToLocal();
+      if (legacyJson != null && legacyJson.isNotEmpty) {
+        try {
+          ingestRawMap(jsonDecode(legacyJson) as Map<String, dynamic>);
+          await prefs.remove(legacyKey);
+          migrated = true;
+        } catch (_) {}
+      }
+
+      if (queueJson != null && queueJson.isNotEmpty) {
+        ingestRawMap(jsonDecode(queueJson) as Map<String, dynamic>);
+      }
+
+      unsyncedQueue.assignAll(tempQueue);
+      pendingSyncCount.value = unsyncedQueue.length;
+
+      _rehydrateTodayScansFromQueue();
+
+      if (migrated) {
+        await _saveQueueToLocal();
       }
     } catch (e) {
       debugPrint("Error loading unsynced queue: $e");
     }
   }
 
-  Future<void> _saveQueueToLocal() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_queueStorageKey, jsonEncode(unsyncedQueue));
-    pendingSyncCount.value = unsyncedQueue.length;
+  /// Menggabungkan data antrean offline hari ini ke dalam `recentCheckInScans` dan `recentCheckOutScans`
+  /// agar tampilan riwayat di layar selalu akurat meskipun perangkat di-restart saat offline.
+  void _rehydrateTodayScansFromQueue() {
+    final todayStr = todayDateString;
+
+    unsyncedQueue.forEach((queueKey, payload) {
+      if (payload['target_date'] != todayStr) return;
+
+      final studentId = (payload['student_id'] ?? (queueKey.contains('__') ? queueKey.split('__').last : queueKey)).toString();
+      final recData = Map<String, dynamic>.from(
+        payload['record_data'] as Map,
+      );
+
+      Timestamp? cIn;
+      Timestamp? cOut;
+
+      if (recData['check_in_time'] != null) {
+        cIn = recData['check_in_time'] is Timestamp
+            ? recData['check_in_time'] as Timestamp
+            : Timestamp.fromDate(
+                DateTime.parse(recData['check_in_time'].toString()),
+              );
+      }
+      if (recData['check_out_time'] != null) {
+        cOut = recData['check_out_time'] is Timestamp
+            ? recData['check_out_time'] as Timestamp
+            : Timestamp.fromDate(
+                DateTime.parse(recData['check_out_time'].toString()),
+              );
+      }
+
+      final recordObj = AttendanceRecordModel(
+        id: studentId,
+        studentName: recData['student_name'] ?? 'Unknown',
+        barcode: recData['barcode'],
+        checkInTime: cIn,
+        checkOutTime: cOut,
+        checkInStatus: recData['check_in_status'],
+        checkOutStatus: recData['check_out_status'],
+        status: recData['status'] ?? '',
+        scannedBy: recData['scanned_by'] ?? '',
+      );
+
+      if (cIn != null) {
+        scannedCheckInIds.add(studentId);
+        final existingIdx = recentCheckInScans.indexWhere((r) => r.id == studentId);
+        if (existingIdx >= 0) {
+          recentCheckInScans[existingIdx] = recordObj;
+        } else {
+          recentCheckInScans.insert(0, recordObj);
+        }
+      }
+      if (cOut != null) {
+        scannedCheckOutIds.add(studentId);
+        final existingIdx = recentCheckOutScans.indexWhere((r) => r.id == studentId);
+        if (existingIdx >= 0) {
+          recentCheckOutScans[existingIdx] = recordObj;
+        } else {
+          recentCheckOutScans.insert(0, recordObj);
+        }
+      }
+    });
+
+    recentCheckInScans.refresh();
+    recentCheckOutScans.refresh();
   }
 
-  Future<void> removeFromQueue(String studentId) async {
-    final queued = unsyncedQueue.remove(studentId);
+  /// Menyimpan antrean ke SharedPreferences secara serial (antrean penulisan terkunci)
+  /// agar puluhan scan cepat berturut-turut tidak saling menimpa di disk.
+  Future<void> _saveQueueToLocal() {
+    final snapshotJson = jsonEncode(
+      Map<String, Map<String, dynamic>>.from(unsyncedQueue),
+    );
+    final currentLen = unsyncedQueue.length;
+    pendingSyncCount.value = currentLen;
+
+    _localWriteChain = _localWriteChain.then((_) async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_queueStorageKey, snapshotJson);
+      } catch (e) {
+        debugPrint("Gagal menulis antrean ke SharedPreferences: $e");
+      }
+    });
+
+    return _localWriteChain;
+  }
+
+  Future<void> removeFromQueue(String queueKeyOrStudentId) async {
+    String? targetKey;
+    if (unsyncedQueue.containsKey(queueKeyOrStudentId)) {
+      targetKey = queueKeyOrStudentId;
+    } else {
+      final composite = buildQueueKey(todayDateString, queueKeyOrStudentId);
+      if (unsyncedQueue.containsKey(composite)) {
+        targetKey = composite;
+      }
+    }
+
+    if (targetKey == null) return;
+
+    final queued = unsyncedQueue.remove(targetKey);
     if (queued != null) {
+      final studentId = (queued['student_id'] ?? (targetKey.contains('__') ? targetKey.split('__').last : targetKey)).toString();
       final recData = queued['record_data'] as Map<String, dynamic>?;
-      if (recData != null) {
+      if (recData != null && queued['target_date'] == todayDateString) {
         if (recData.containsKey('check_out_time')) {
           scannedCheckOutIds.remove(studentId);
           recentCheckOutScans.removeWhere((r) => r.id == studentId);
@@ -1492,10 +1685,12 @@ class BarcodeAttendanceController extends GetxController {
   }
 
   Future<void> clearAllQueue() async {
-    final queuedIds = unsyncedQueue.keys.toList();
-    for (final studentId in queuedIds) {
-      final recData = unsyncedQueue[studentId]?['record_data'] as Map<String, dynamic>?;
-      if (recData != null) {
+    final entries = unsyncedQueue.entries.toList();
+    for (final entry in entries) {
+      final payload = entry.value;
+      final studentId = (payload['student_id'] ?? (entry.key.contains('__') ? entry.key.split('__').last : entry.key)).toString();
+      final recData = payload['record_data'] as Map<String, dynamic>?;
+      if (recData != null && payload['target_date'] == todayDateString) {
         if (recData.containsKey('check_out_time')) {
           scannedCheckOutIds.remove(studentId);
           recentCheckOutScans.removeWhere((r) => r.id == studentId);

@@ -89,7 +89,7 @@ class _SidebarState extends State<Sidebar> {
     bool nextStudentMarks = _isStudentMarksExpanded;
     bool nextAdmin = _isAdminExpanded;
 
-    if (location.startsWith(AppUrl.attendanceReport) || location.startsWith(AppUrl.learningActivityReport) || location.startsWith(AppUrl.studentMarksOverallReport) || location.startsWith(AppUrl.userSubscriptionReport)) {
+    if (location.startsWith(AppUrl.attendanceReport) || location.startsWith(AppUrl.classroomJournalReport) || location.startsWith(AppUrl.learningActivityReport) || location.startsWith(AppUrl.studentMarksOverallReport) || location.startsWith(AppUrl.userSubscriptionReport)) {
       nextReports = true;
     }
 
@@ -190,7 +190,11 @@ class _SidebarState extends State<Sidebar> {
                   final isStaff = userController.isStaff;
 
                   final bool canShowReportsGroup =
-                      userController.canAccessRoute(AppUrl.attendanceReport) || userController.canAccessRoute(AppUrl.learningActivityReport) || userController.canAccessRoute(AppUrl.studentMarksOverallReport) || userController.canAccessRoute(AppUrl.userSubscriptionReport);
+                      userController.canAccessRoute(AppUrl.attendanceReport) ||
+                      userController.canAccessRoute(AppUrl.classroomJournalReport) ||
+                      userController.canAccessRoute(AppUrl.learningActivityReport) ||
+                      userController.canAccessRoute(AppUrl.studentMarksOverallReport) ||
+                      userController.canAccessRoute(AppUrl.userSubscriptionReport);
 
                   final bool canShowAttendanceAdminDropdown =
                       !isPrincipal &&
@@ -769,6 +773,11 @@ class _SidebarState extends State<Sidebar> {
   ) {
     final List<_SubMenuItemData> items = [
       if (userController.canAccessRoute(AppUrl.attendanceReport)) const _SubMenuItemData(label: "attendance_report", route: AppUrl.attendanceReport),
+      if (userController.canAccessRoute(AppUrl.classroomJournalReport))
+        const _SubMenuItemData(
+          label: "classroom_journal_report",
+          route: AppUrl.classroomJournalReport,
+        ),
       if (userController.canAccessRoute(AppUrl.learningActivityReport))
         const _SubMenuItemData(
           label: "learning_activity_report",

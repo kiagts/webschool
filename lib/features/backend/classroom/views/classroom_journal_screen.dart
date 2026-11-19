@@ -100,41 +100,53 @@ class _ClassroomJournalScreenState extends State<ClassroomJournalScreen> {
         if (controller.isLoadingHub.value) {
           return const Center(child: LoadingAnimationWidget());
         }
-        return Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1020),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: isDesktop ? 24 : (useCompactMobile ? 12 : 16),
-                vertical: 12,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildTopControlAndTabStrip(
-                    isDesktop: isDesktop,
-                    useCompactMobile: useCompactMobile,
+        return RefreshIndicator(
+          color: _primaryColor,
+          onRefresh: () => controller.loadJournalHubData(
+            dateOverride: controller.selectedDate.value,
+            forceRefresh: true,
+          ),
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1020),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    isDesktop ? 24 : (useCompactMobile ? 12 : 16),
+                    12,
+                    isDesktop ? 24 : (useCompactMobile ? 12 : 16),
+                    36,
                   ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: Obx(() {
-                      final tab = controller.activeHubTab.value;
-                      if (tab == 1) {
-                        return _buildGateAndPermissionMonitorTab(
-                          useCompactMobile: useCompactMobile,
-                        );
-                      }
-                      if (tab == 2) {
-                        return _buildClassAuditLogsTab();
-                      }
-                      return _buildJournalPeriodsTab(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildTopControlAndTabStrip(
                         isDesktop: isDesktop,
                         useCompactMobile: useCompactMobile,
-                      );
-                    }),
+                      ),
+                      const SizedBox(height: 12),
+                      Obx(() {
+                        final tab = controller.activeHubTab.value;
+                        if (tab == 1) {
+                          return _buildGateAndPermissionMonitorTab(
+                            useCompactMobile: useCompactMobile,
+                          );
+                        }
+                        if (tab == 2) {
+                          return _buildClassAuditLogsTab();
+                        }
+                        return _buildJournalPeriodsTab(
+                          isDesktop: isDesktop,
+                          useCompactMobile: useCompactMobile,
+                        );
+                      }),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -322,8 +334,16 @@ class _ClassroomJournalScreenState extends State<ClassroomJournalScreen> {
         padding: EdgeInsets.all(useCompactMobile ? 10 : 12),
         decoration: BoxDecoration(
           color: _cardColor,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _dividerColor),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: _primaryColor.withOpacity(_isDark ? 0.25 : 0.16), width: 0.8),
+          gradient: LinearGradient(
+            colors: [
+              _primaryColor.withOpacity(_isDark ? 0.11 : 0.045),
+              Colors.transparent,
+            ],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
         ),
         child: Column(
           children: [
@@ -386,7 +406,7 @@ class _ClassroomJournalScreenState extends State<ClassroomJournalScreen> {
                   message: AppHelper.translate('refresh'),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(8),
-                    onTap: () => controller.loadJournalHubData(dateOverride: dt),
+                    onTap: () => controller.loadJournalHubData(dateOverride: dt, forceRefresh: true),
                     child: Container(
                       padding: const EdgeInsets.all(7.5),
                       decoration: BoxDecoration(
@@ -507,8 +527,12 @@ class _ClassroomJournalScreenState extends State<ClassroomJournalScreen> {
           horizontal: useCompactMobile ? 4 : 8,
         ),
         decoration: BoxDecoration(
-          color: isSelected ? _cardColor : Colors.transparent,
+          color: isSelected ? activeColor.withOpacity(_isDark ? 0.20 : 0.11) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isSelected ? activeColor.withOpacity(0.32) : Colors.transparent,
+            width: 0.7,
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -587,6 +611,15 @@ class _ClassroomJournalScreenState extends State<ClassroomJournalScreen> {
                 ],
               ),
             ),
+
+          if (journals.isNotEmpty || subjects.isNotEmpty) ...[
+            _buildDailyJournalStatsGraph(
+              journals: journals,
+              subjectsCount: subjects.length,
+              useCompactMobile: useCompactMobile,
+            ),
+            const SizedBox(height: 12),
+          ],
 
           if (canCreateNow && subjects.isNotEmpty) ...[
             Text(
@@ -703,411 +736,430 @@ class _ClassroomJournalScreenState extends State<ClassroomJournalScreen> {
             const SizedBox(height: 14),
           ],
 
-          Expanded(
-            child: journals.isEmpty
-                ? Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(28),
-                      decoration: BoxDecoration(
-                        color: _cardColor,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: _dividerColor),
+          if (journals.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 28),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.all(28),
+                  decoration: BoxDecoration(
+                    color: _cardColor,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _dividerColor),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Remix.book_2_line,
+                        size: 38,
+                        color: _subtleText.withOpacity(0.45),
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Remix.book_2_line,
-                            size: 38,
-                            color: _subtleText.withOpacity(0.45),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            AppHelper.translate('no_journal_recorded_on_date'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 12.5, color: _subtleText),
-                          ),
-                        ],
+                      const SizedBox(height: 10),
+                      Text(
+                        AppHelper.translate('no_journal_recorded_on_date'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12.5, color: _subtleText),
                       ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: journals.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (_, idx) {
+                final j = journals[idx];
+                final sortedSlots = j.slotNumbers.toSet().toList()..sort();
+                final tBadge = _teacherPresenceBadge(j.teacherPresenceStatus);
+                final String updatedTimeStr = DateFormat('HH:mm').format(
+                  DateTime.fromMillisecondsSinceEpoch(j.updatedAtMs),
+                );
+                final bool canModifyThisJournal = controller.canEditOrDeleteJournal(j);
+
+                final Widget statsBadgesWrap = Wrap(
+                  spacing: 5,
+                  runSpacing: 5,
+                  children: [
+                    _buildMiniStatBadge(
+                      'H: ${j.presentCount}',
+                      const Color(0xFF10B981),
                     ),
-                  )
-                : ListView.separated(
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: journals.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (_, idx) {
-                      final j = journals[idx];
-                      final sortedSlots = j.slotNumbers.toSet().toList()..sort();
-                      final tBadge = _teacherPresenceBadge(j.teacherPresenceStatus);
-                      final String updatedTimeStr = DateFormat('HH:mm').format(
-                        DateTime.fromMillisecondsSinceEpoch(j.updatedAtMs),
-                      );
-                      final bool canModifyThisJournal = controller.canEditOrDeleteJournal(j);
+                    _buildMiniStatBadge(
+                      'S: ${j.sickCount}',
+                      const Color(0xFFF59E0B),
+                    ),
+                    _buildMiniStatBadge(
+                      'I: ${j.permissionCount}',
+                      const Color(0xFF3B82F6),
+                    ),
+                    _buildMiniStatBadge(
+                      'A: ${j.absentCount}',
+                      const Color(0xFFF43F5E),
+                    ),
+                  ],
+                );
 
-                      final Widget statsBadgesWrap = Wrap(
-                        spacing: 5,
-                        runSpacing: 5,
-                        children: [
-                          _buildMiniStatBadge(
-                            'H: ${j.presentCount}',
-                            const Color(0xFF10B981),
+                return RepaintBoundary(
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => _showJournalDetailSheet(j),
+                      child: Container(
+                        padding: EdgeInsets.all(useCompactMobile ? 13 : 15),
+                        decoration: BoxDecoration(
+                          color: _cardColor,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: j.hasSuspiciousAudit ? const Color(0xFFF43F5E).withOpacity(0.45) : _primaryColor.withOpacity(_isDark ? 0.22 : 0.15),
+                            width: 0.8,
                           ),
-                          _buildMiniStatBadge(
-                            'S: ${j.sickCount}',
-                            const Color(0xFFF59E0B),
+                          gradient: LinearGradient(
+                            colors: [
+                              (j.hasSuspiciousAudit ? const Color(0xFFF43F5E) : _primaryColor).withOpacity(_isDark ? 0.08 : 0.03),
+                              Colors.transparent,
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
                           ),
-                          _buildMiniStatBadge(
-                            'I: ${j.permissionCount}',
-                            const Color(0xFF3B82F6),
-                          ),
-                          _buildMiniStatBadge(
-                            'A: ${j.absentCount}',
-                            const Color(0xFFF43F5E),
-                          ),
-                        ],
-                      );
-
-                      return RepaintBoundary(
-                        child: Container(
-                          padding: EdgeInsets.all(useCompactMobile ? 13 : 15),
-                          decoration: BoxDecoration(
-                            color: _cardColor,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: j.hasSuspiciousAudit ? const Color(0xFFF43F5E).withOpacity(0.45) : _dividerColor,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Wrap(
-                                      spacing: 6,
-                                      runSpacing: 6,
-                                      crossAxisAlignment: WrapCrossAlignment.center,
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8.5,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: _primaryColor.withOpacity(0.1),
-                                            borderRadius: BorderRadius.circular(6),
-                                          ),
-                                          child: Text(
-                                            'Jam ${sortedSlots.join(", ")}',
-                                            style: TextStyle(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: _primaryColor,
-                                            ),
-                                          ),
-                                        ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8.5,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: tBadge.color.withOpacity(0.12),
-                                            borderRadius: BorderRadius.circular(6),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                tBadge.icon,
-                                                size: 12,
-                                                color: tBadge.color,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Flexible(
-                                                child: Text(
-                                                  tBadge.label,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontSize: 10.5,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: tBadge.color,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        if (j.hasSuspiciousAudit)
-                                          InkWell(
-                                            borderRadius: BorderRadius.circular(6),
-                                            onTap: () => _showSingleJournalAuditSheet(j),
-                                            child: Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                horizontal: 8,
-                                                vertical: 4,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFFF43F5E).withOpacity(0.12),
-                                                borderRadius: BorderRadius.circular(6),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  const Icon(
-                                                    Remix.alarm_warning_line,
-                                                    size: 12,
-                                                    color: Color(0xFFF43F5E),
-                                                  ),
-                                                  const SizedBox(width: 4),
-                                                  Text(
-                                                    AppHelper.translate('audit_warning_badge'),
-                                                    style: const TextStyle(
-                                                      fontSize: 10.5,
-                                                      fontWeight: FontWeight.w600,
-                                                      color: Color(0xFFF43F5E),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Tooltip(
-                                    message: AppHelper.translate('anti_sabotage_audit_log_title'),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(7),
-                                      onTap: () => _showSingleJournalAuditSheet(j),
-                                      child: Padding(
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 3,
+                                          horizontal: 8.5,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _primaryColor.withOpacity(0.1),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          'Jam ${sortedSlots.join(", ")}',
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: _primaryColor,
+                                          ),
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8.5,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: tBadge.color.withOpacity(0.12),
+                                          borderRadius: BorderRadius.circular(6),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             Icon(
-                                              Remix.history_line,
-                                              size: 13.5,
-                                              color: _subtleText,
+                                              tBadge.icon,
+                                              size: 12,
+                                              color: tBadge.color,
                                             ),
                                             const SizedBox(width: 4),
-                                            Text(
-                                              useCompactMobile ? '${j.auditLogs.length}' : '${j.auditLogs.length} Log',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: _subtleText,
+                                            Flexible(
+                                              child: Text(
+                                                tBadge.label,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: tBadge.color,
+                                                ),
                                               ),
                                             ),
                                           ],
                                         ),
                                       ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          j.subjectName.isNotEmpty ? j.subjectName : AppHelper.translate('subject'),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            color: theme.colorScheme.onSurface,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '${AppHelper.translate("teacher")}: ${j.teacherName.isNotEmpty ? j.teacherName : "-"}${j.substituteTeacherName.isNotEmpty ? " (${j.substituteTeacherName})" : ""}${j.teacherArrivalTime.isNotEmpty ? " • ${j.teacherArrivalTime}" : ""}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            color: _subtleText,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          j.lessonTopic,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w500,
-                                            color: theme.colorScheme.onSurface,
-                                          ),
-                                        ),
-                                        if (j.teacherJournalNote.isNotEmpty) ...[
-                                          const SizedBox(height: 3),
-                                          Text(
-                                            j.teacherJournalNote,
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              color: theme.colorScheme.onSurface.withOpacity(0.7),
+                                      if (j.hasSuspiciousAudit)
+                                        InkWell(
+                                          borderRadius: BorderRadius.circular(6),
+                                          onTap: () => _showSingleJournalAuditSheet(j),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
                                             ),
-                                          ),
-                                        ],
-                                        if (useCompactMobile) ...[
-                                          const SizedBox(height: 8),
-                                          statsBadgesWrap,
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                  if (!useCompactMobile) ...[
-                                    const SizedBox(width: 12),
-                                    statsBadgesWrap,
-                                  ],
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Divider(height: 1, color: _dividerColor),
-                              const SizedBox(height: 8),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      '${AppHelper.translate("recorded_by")}: ${j.lastEditedByName.isNotEmpty ? j.lastEditedByName : j.createdByName} (${j.lastEditedByClassRole.isNotEmpty ? j.lastEditedByClassRole : j.createdByClassRole}) • $updatedTimeStr',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: _subtleText,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  if (canModifyThisJournal)
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Tooltip(
-                                          message: AppHelper.translate('edit_journal_and_attendance'),
-                                          child: InkWell(
-                                            borderRadius: BorderRadius.circular(8),
-                                            onTap: () => _openJournalEntryFormModal(
-                                              existingJournal: j,
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF43F5E).withOpacity(0.12),
+                                              borderRadius: BorderRadius.circular(6),
                                             ),
-                                            child: Container(
-                                              padding: EdgeInsets.symmetric(
-                                                horizontal: useCompactMobile ? 8.5 : 10,
-                                                vertical: 6,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: _primaryColor.withOpacity(0.1),
-                                                borderRadius: BorderRadius.circular(8),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(
-                                                    Remix.edit_2_line,
-                                                    size: 13.5,
-                                                    color: _primaryColor,
-                                                  ),
-                                                  if (!useCompactMobile) ...[
-                                                    const SizedBox(width: 4),
-                                                    Text(
-                                                      AppHelper.translate('edit_journal_and_attendance'),
-                                                      style: TextStyle(
-                                                        fontSize: 11,
-                                                        fontWeight: FontWeight.w600,
-                                                        color: _primaryColor,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Tooltip(
-                                          message: AppHelper.translate('delete'),
-                                          child: InkWell(
-                                            borderRadius: BorderRadius.circular(8),
-                                            onTap: () => _confirmDeleteJournalDialog(j),
-                                            child: Container(
-                                              padding: EdgeInsets.symmetric(
-                                                horizontal: useCompactMobile ? 8.5 : 9,
-                                                vertical: 6,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFFF43F5E).withOpacity(0.1),
-                                                borderRadius: BorderRadius.circular(8),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  const Icon(
-                                                    Remix.delete_bin_line,
-                                                    size: 13.5,
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Remix.alarm_warning_line,
+                                                  size: 12,
+                                                  color: Color(0xFFF43F5E),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  AppHelper.translate('audit_warning_badge'),
+                                                  style: const TextStyle(
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w600,
                                                     color: Color(0xFFF43F5E),
                                                   ),
-                                                  if (!useCompactMobile) ...[
-                                                    const SizedBox(width: 4),
-                                                    Text(
-                                                      AppHelper.translate('delete'),
-                                                      style: const TextStyle(
-                                                        fontSize: 11,
-                                                        fontWeight: FontWeight.w600,
-                                                        color: Color(0xFFF43F5E),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ],
-                                              ),
+                                                ),
+                                              ],
                                             ),
                                           ),
                                         ),
-                                      ],
-                                    )
-                                  else if (controller.canCurrentUserWriteJournal)
-                                    Tooltip(
-                                      message: AppHelper.translate('locked_past_journal'),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Tooltip(
+                                  message: AppHelper.translate('anti_sabotage_audit_log_title'),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(7),
+                                    onTap: () => _showSingleJournalAuditSheet(j),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 3,
+                                      ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(
-                                            Remix.lock_2_line,
-                                            size: 13,
+                                            Remix.history_line,
+                                            size: 13.5,
                                             color: _subtleText,
                                           ),
-                                          if (!useCompactMobile) ...[
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              AppHelper.translate('locked_past_journal'),
-                                              style: TextStyle(
-                                                fontSize: 10.5,
-                                                color: _subtleText,
-                                              ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            useCompactMobile ? '${j.auditLogs.length}' : '${j.auditLogs.length} Log',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: _subtleText,
                                             ),
-                                          ],
+                                          ),
                                         ],
                                       ),
                                     ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        j.subjectName.isNotEmpty ? j.subjectName : AppHelper.translate('subject'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: theme.colorScheme.onSurface,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${AppHelper.translate("teacher")}: ${j.teacherName.isNotEmpty ? j.teacherName : "-"}${j.substituteTeacherName.isNotEmpty ? " (${j.substituteTeacherName})" : ""}${j.teacherArrivalTime.isNotEmpty ? " • ${j.teacherArrivalTime}" : ""}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: _subtleText,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        j.lessonTopic,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                          color: theme.colorScheme.onSurface,
+                                        ),
+                                      ),
+                                      if (j.teacherJournalNote.isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          j.teacherJournalNote,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: theme.colorScheme.onSurface.withOpacity(0.7),
+                                          ),
+                                        ),
+                                      ],
+                                      if (useCompactMobile) ...[
+                                        const SizedBox(height: 8),
+                                        statsBadgesWrap,
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                if (!useCompactMobile) ...[
+                                  const SizedBox(width: 12),
+                                  statsBadgesWrap,
                                 ],
-                              ),
-                            ],
-                          ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Divider(height: 1, color: _dividerColor),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${AppHelper.translate("recorded_by")}: ${j.lastEditedByName.isNotEmpty ? j.lastEditedByName : j.createdByName} (${j.lastEditedByClassRole.isNotEmpty ? j.lastEditedByClassRole : j.createdByClassRole}) • $updatedTimeStr',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: _subtleText,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                if (canModifyThisJournal)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Tooltip(
+                                        message: AppHelper.translate('edit_journal_and_attendance'),
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(8),
+                                          onTap: () => _openJournalEntryFormModal(
+                                            existingJournal: j,
+                                          ),
+                                          child: Container(
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: useCompactMobile ? 8.5 : 10,
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: _primaryColor.withOpacity(0.1),
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Remix.edit_2_line,
+                                                  size: 13.5,
+                                                  color: _primaryColor,
+                                                ),
+                                                if (!useCompactMobile) ...[
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    AppHelper.translate('edit_journal_and_attendance'),
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: _primaryColor,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Tooltip(
+                                        message: AppHelper.translate('delete'),
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(8),
+                                          onTap: () => _confirmDeleteJournalDialog(j),
+                                          child: Container(
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: useCompactMobile ? 8.5 : 9,
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF43F5E).withOpacity(0.1),
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Remix.delete_bin_line,
+                                                  size: 13.5,
+                                                  color: Color(0xFFF43F5E),
+                                                ),
+                                                if (!useCompactMobile) ...[
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    AppHelper.translate('delete'),
+                                                    style: const TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: Color(0xFFF43F5E),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                else if (controller.canCurrentUserWriteJournal)
+                                  Tooltip(
+                                    message: AppHelper.translate('locked_past_journal'),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Remix.lock_2_line,
+                                          size: 13,
+                                          color: _subtleText,
+                                        ),
+                                        if (!useCompactMobile) ...[
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            AppHelper.translate('locked_past_journal'),
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              color: _subtleText,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
                         ),
-                      );
-                    },
+                      ),
+                    ),
                   ),
-          ),
+                );
+              },
+            ),
         ],
       );
     });
@@ -1203,6 +1255,655 @@ class _ClassroomJournalScreenState extends State<ClassroomJournalScreen> {
     );
   }
 
+  Widget _buildDailyJournalStatsGraph({
+    required List<ClassroomJournalModel> journals,
+    required int subjectsCount,
+    required bool useCompactMobile,
+  }) {
+    final theme = Theme.of(context);
+    int sumPresent = 0;
+    int sumSick = 0;
+    int sumPerm = 0;
+    int sumAbsent = 0;
+
+    int teacherOnTime = 0;
+    int teacherLate = 0;
+    int teacherSub = 0;
+    int teacherTaskOnly = 0;
+    int teacherAbsent = 0;
+
+    for (final j in journals) {
+      sumPresent += j.presentCount;
+      sumSick += j.sickCount;
+      sumPerm += j.permissionCount;
+      sumAbsent += j.absentCount;
+
+      switch (j.teacherPresenceStatus) {
+        case 'late':
+          teacherLate++;
+          break;
+        case 'substitute':
+          teacherSub++;
+          break;
+        case 'assignment_only':
+          teacherTaskOnly++;
+          break;
+        case 'absent_no_info':
+          teacherAbsent++;
+          break;
+        default:
+          teacherOnTime++;
+          break;
+      }
+    }
+
+    final int totalStudentChecks = sumPresent + sumSick + sumPerm + sumAbsent;
+    final int avgAttendPct = totalStudentChecks > 0 ? ((sumPresent / totalStudentChecks) * 100).round() : 0;
+    final int totalJournals = journals.length;
+    final int scheduledRef = subjectsCount > totalJournals ? subjectsCount : totalJournals;
+
+    const Color emerald = Color(0xFF10B981);
+    const Color amber = Color(0xFFF59E0B);
+    const Color sky = Color(0xFF3B82F6);
+    const Color rose = Color(0xFFF43F5E);
+    const Color violet = Color(0xFF8B5CF6);
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(useCompactMobile ? 13 : 15),
+      decoration: BoxDecoration(
+        color: _cardColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _dividerColor, width: 0.9),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header: Title + Coverage & Attendance Rate Pills
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: _primaryColor.withOpacity(_isDark ? 0.18 : 0.09),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  Remix.bar_chart_box_line,
+                  size: 16,
+                  color: _primaryColor,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppHelper.translate('daily_journal_stats'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    Text(
+                      '${AppHelper.translate("journal_coverage")}: $totalJournals${scheduledRef > 0 ? "/$scheduledRef" : ""}',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: _subtleText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (totalStudentChecks > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+                  decoration: BoxDecoration(
+                    color: emerald.withOpacity(_isDark ? 0.18 : 0.10),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: emerald.withOpacity(0.28), width: 0.7),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '$avgAttendPct%',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: emerald,
+                        ),
+                      ),
+                      if (!useCompactMobile) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          AppHelper.translate('student_attendance_avg'),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w500,
+                            color: emerald,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 11),
+
+          // Visual Multi-Segment Attendance Bar (Hadir / Sakit / Izin / Alpha)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: SizedBox(
+              height: 7,
+              child: totalStudentChecks == 0
+                  ? Container(color: _dividerColor)
+                  : Row(
+                      children: [
+                        if (sumPresent > 0)
+                          Expanded(
+                            flex: sumPresent,
+                            child: Container(color: emerald),
+                          ),
+                        if (sumSick > 0)
+                          Expanded(
+                            flex: sumSick,
+                            child: Container(color: amber),
+                          ),
+                        if (sumPerm > 0)
+                          Expanded(
+                            flex: sumPerm,
+                            child: Container(color: sky),
+                          ),
+                        if (sumAbsent > 0)
+                          Expanded(
+                            flex: sumAbsent,
+                            child: Container(color: rose),
+                          ),
+                      ],
+                    ),
+            ),
+          ),
+          const SizedBox(height: 9),
+
+          // Attendance & Teacher Presence Summary Wrap
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _buildMiniStatBadge('H: $sumPresent', emerald),
+              _buildMiniStatBadge('S: $sumSick', amber),
+              _buildMiniStatBadge('I: $sumPerm', sky),
+              _buildMiniStatBadge('A: $sumAbsent', rose),
+              if (totalJournals > 0) ...[
+                Container(width: 1, height: 14, color: _dividerColor),
+                if (teacherOnTime > 0) _buildMiniStatBadge('${AppHelper.translate("teacher_present_on_time")}: $teacherOnTime', emerald),
+                if (teacherLate > 0) _buildMiniStatBadge('${AppHelper.translate("teacher_present_late")}: $teacherLate', amber),
+                if (teacherSub > 0) _buildMiniStatBadge('${AppHelper.translate("teacher_substitute")}: $teacherSub', sky),
+                if (teacherTaskOnly > 0) _buildMiniStatBadge('${AppHelper.translate("teacher_assignment_only")}: $teacherTaskOnly', violet),
+                if (teacherAbsent > 0) _buildMiniStatBadge('${AppHelper.translate("teacher_absent_no_info")}: $teacherAbsent', rose),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // MODAL DETAIL JURNAL & DAFTAR ABSENSI SISWA (ZERO setState)
+  // ===========================================================================
+  void _showJournalDetailSheet(ClassroomJournalModel j) {
+    final theme = Theme.of(context);
+    final sortedSlots = j.slotNumbers.toSet().toList()..sort();
+    final tBadge = _teacherPresenceBadge(j.teacherPresenceStatus);
+    final String updatedTimeStr = DateFormat('dd MMM yyyy, HH:mm').format(
+      DateTime.fromMillisecondsSinceEpoch(j.updatedAtMs),
+    );
+
+    final students = controller.listStudents.toList();
+    final int nonPresentTotal = j.sickCount + j.permissionCount + j.absentCount;
+    final ValueNotifier<String> filterNotifier = ValueNotifier<String>(
+      nonPresentTotal > 0 ? 'attention' : 'all',
+    );
+    final ValueNotifier<String> queryNotifier = ValueNotifier<String>('');
+
+    const Color emerald = Color(0xFF10B981);
+    const Color amber = Color(0xFFF59E0B);
+    const Color sky = Color(0xFF3B82F6);
+    const Color rose = Color(0xFFF43F5E);
+
+    ({String label, Color color, IconData icon}) statusMeta(String st) {
+      switch (st.toLowerCase()) {
+        case 'sick':
+          return (label: AppHelper.translate('sick'), color: amber, icon: Remix.heart_pulse_line);
+        case 'permission':
+          return (label: AppHelper.translate('permission'), color: sky, icon: Remix.file_paper_2_line);
+        case 'absent':
+        case 'alpha':
+          return (label: AppHelper.translate('absent'), color: rose, icon: Remix.close_circle_line);
+        default:
+          return (label: AppHelper.translate('present'), color: emerald, icon: Remix.checkbox_circle_line);
+      }
+    }
+
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.82,
+          minChildSize: 0.5,
+          maxChildSize: 0.94,
+          expand: false,
+          builder: (_, scrollCtrl) {
+            final int totalChecks = j.presentCount + j.sickCount + j.permissionCount + j.absentCount;
+
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: _cardColor,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                    border: Border.all(color: _dividerColor, width: 0.9),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 10),
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: _dividerColor,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                      ),
+                      // Header
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 12, 14, 10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: _primaryColor.withOpacity(0.10),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          'Jam ${sortedSlots.join(", ")}',
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: _primaryColor,
+                                          ),
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: tBadge.color.withOpacity(0.12),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(tBadge.icon, size: 11.5, color: tBadge.color),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              tBadge.label,
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: tBadge.color,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    j.subjectName.isNotEmpty ? j.subjectName : AppHelper.translate('subject'),
+                                    style: TextStyle(
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${AppHelper.translate("teacher")}: ${j.teacherName.isNotEmpty ? j.teacherName : "-"}${j.substituteTeacherName.isNotEmpty ? " (${j.substituteTeacherName})" : ""} • $updatedTimeStr',
+                                    style: TextStyle(fontSize: 11, color: _subtleText),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => Navigator.pop(sheetCtx),
+                              icon: Icon(Remix.close_line, size: 19, color: _subtleText),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Divider(height: 1, color: _dividerColor),
+
+                      // Topic + Note + Attendance Bar
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (j.lessonTopic.isNotEmpty || j.teacherJournalNote.isNotEmpty) ...[
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(11),
+                                decoration: BoxDecoration(
+                                  color: _surfaceBg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: _dividerColor, width: 0.8),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (j.lessonTopic.isNotEmpty)
+                                      Text(
+                                        j.lessonTopic,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: theme.colorScheme.onSurface,
+                                        ),
+                                      ),
+                                    if (j.teacherJournalNote.isNotEmpty) ...[
+                                      if (j.lessonTopic.isNotEmpty) const SizedBox(height: 4),
+                                      Text(
+                                        j.teacherJournalNote,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: _subtleText,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(99),
+                              child: SizedBox(
+                                height: 6.5,
+                                child: totalChecks == 0
+                                    ? Container(color: _dividerColor)
+                                    : Row(
+                                        children: [
+                                          if (j.presentCount > 0)
+                                            Expanded(
+                                              flex: j.presentCount,
+                                              child: Container(color: emerald),
+                                            ),
+                                          if (j.sickCount > 0)
+                                            Expanded(
+                                              flex: j.sickCount,
+                                              child: Container(color: amber),
+                                            ),
+                                          if (j.permissionCount > 0)
+                                            Expanded(
+                                              flex: j.permissionCount,
+                                              child: Container(color: sky),
+                                            ),
+                                          if (j.absentCount > 0)
+                                            Expanded(
+                                              flex: j.absentCount,
+                                              child: Container(color: rose),
+                                            ),
+                                        ],
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+
+                            // Filter Pills
+                            ValueListenableBuilder<String>(
+                              valueListenable: filterNotifier,
+                              builder: (_, activeFilter, __) {
+                                Widget chip(String key, String label, Color color) {
+                                  final sel = activeFilter == key;
+                                  return InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () => filterNotifier.value = key,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
+                                      decoration: BoxDecoration(
+                                        color: sel ? color.withOpacity(_isDark ? 0.22 : 0.12) : _surfaceBg,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: sel ? color.withOpacity(0.45) : _dividerColor,
+                                          width: 0.8,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        label,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: sel ? FontWeight.w600 : FontWeight.w500,
+                                          color: sel ? color : _subtleText,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }
+
+                                return SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    children: [
+                                      chip('attention', 'S/I/A ($nonPresentTotal)', rose),
+                                      const SizedBox(width: 6),
+                                      chip('all', '${AppHelper.translate("all")} (${students.length})', _primaryColor),
+                                      const SizedBox(width: 6),
+                                      chip('present', 'Hadir (${j.presentCount})', emerald),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              height: 36,
+                              child: TextField(
+                                onChanged: (v) => queryNotifier.value = v.trim().toLowerCase(),
+                                style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
+                                decoration: InputDecoration(
+                                  hintText: AppHelper.translate('search_student'),
+                                  hintStyle: TextStyle(fontSize: 11.5, color: _subtleText),
+                                  prefixIcon: Icon(Remix.search_line, size: 15, color: _subtleText),
+                                  filled: true,
+                                  fillColor: _surfaceBg,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(9),
+                                    borderSide: BorderSide(color: _dividerColor, width: 0.8),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(9),
+                                    borderSide: BorderSide(color: _dividerColor, width: 0.8),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Student Attendance List
+                      Expanded(
+                        child: ValueListenableBuilder<String>(
+                          valueListenable: filterNotifier,
+                          builder: (_, activeFilter, __) {
+                            return ValueListenableBuilder<String>(
+                              valueListenable: queryNotifier,
+                              builder: (_, q, __) {
+                                final rows = students.where((s) {
+                                  final sid = s.id ?? '';
+                                  final saved = j.attendanceData[sid];
+                                  final st = (saved?['status'] ?? 'present').toLowerCase();
+                                  if (activeFilter == 'attention' && st == 'present') return false;
+                                  if (activeFilter == 'present' && st != 'present') return false;
+                                  if (q.isNotEmpty) {
+                                    final name = (s.name ?? '').toLowerCase();
+                                    final reg = (s.regId ?? '').toLowerCase();
+                                    if (!name.contains(q) && !reg.contains(q)) return false;
+                                  }
+                                  return true;
+                                }).toList();
+
+                                if (rows.isEmpty) {
+                                  return Center(
+                                    child: Text(
+                                      AppHelper.translate('empty_data'),
+                                      style: TextStyle(fontSize: 12, color: _subtleText),
+                                    ),
+                                  );
+                                }
+
+                                return ListView.separated(
+                                  controller: scrollCtrl,
+                                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
+                                  itemCount: rows.length,
+                                  separatorBuilder: (_, __) => const SizedBox(height: 7),
+                                  itemBuilder: (_, idx) {
+                                    final s = rows[idx];
+                                    final sid = s.id ?? '';
+                                    final saved = j.attendanceData[sid];
+                                    final st = (saved?['status'] ?? 'present').toLowerCase();
+                                    final note = (saved?['note'] ?? '').trim();
+                                    final meta = statusMeta(st);
+
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                                      decoration: BoxDecoration(
+                                        color: _surfaceBg,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: st == 'present' ? _dividerColor : meta.color.withOpacity(0.28),
+                                          width: 0.8,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          ImageWidget(
+                                            width: 32,
+                                            height: 32,
+                                            borderRadius: 16,
+                                            imageUrl: s.image,
+                                            initial: AppHelper.getInitials(s.name),
+                                            bgColor: meta.color.withOpacity(0.12),
+                                            initialFontSize: 11,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  s.name ?? '-',
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: theme.colorScheme.onSurface,
+                                                  ),
+                                                ),
+                                                if (note.isNotEmpty)
+                                                  Text(
+                                                    note,
+                                                    maxLines: 2,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(fontSize: 10.5, color: _subtleText),
+                                                  )
+                                                else if ((s.regId ?? '').isNotEmpty)
+                                                  Text(
+                                                    s.regId!,
+                                                    style: TextStyle(fontSize: 10.5, color: _subtleText),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                                            decoration: BoxDecoration(
+                                              color: meta.color.withOpacity(_isDark ? 0.18 : 0.10),
+                                              borderRadius: BorderRadius.circular(6),
+                                              border: Border.all(color: meta.color.withOpacity(0.30), width: 0.7),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(meta.icon, size: 11.5, color: meta.color),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  meta.label,
+                                                  style: TextStyle(
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: meta.color,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    ).whenComplete(() {
+      filterNotifier.dispose();
+      queryNotifier.dispose();
+    });
+  }
+
   ({String label, IconData icon, Color color}) _teacherPresenceBadge(
     String status,
   ) {
@@ -1253,241 +1954,245 @@ class _ClassroomJournalScreenState extends State<ClassroomJournalScreen> {
       final noTapList = controller.noTapStudentsToday;
       final tappedList = controller.tappedInStudentsToday;
 
-      return SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _buildMonitorKpiCard(
-                    label: AppHelper.translate('tapped_in_gate'),
-                    count: tappedList.length,
-                    color: const Color(0xFF10B981),
-                    icon: Remix.checkbox_circle_line,
-                    useCompactMobile: useCompactMobile,
-                  ),
-                ),
-                SizedBox(width: useCompactMobile ? 7 : 10),
-                Expanded(
-                  child: _buildMonitorKpiCard(
-                    label: AppHelper.translate('permitted_or_sick_today'),
-                    count: permittedList.length,
-                    color: const Color(0xFF3B82F6),
-                    icon: Remix.mail_check_line,
-                    useCompactMobile: useCompactMobile,
-                  ),
-                ),
-                SizedBox(width: useCompactMobile ? 7 : 10),
-                Expanded(
-                  child: _buildMonitorKpiCard(
-                    label: AppHelper.translate('not_tapped_in_gate'),
-                    count: noTapList.length,
-                    color: const Color(0xFFF43F5E),
-                    icon: Remix.error_warning_line,
-                    useCompactMobile: useCompactMobile,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+      if (controller.isLoadingGateMonitor.value && permittedList.isEmpty && noTapList.isEmpty && tappedList.isEmpty) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 48),
+          child: Center(child: LoadingAnimationWidget()),
+        );
+      }
 
-            // 1. Daftar Siswa Izin / Sakit Hari Ini
-            Text(
-              '${AppHelper.translate("permitted_or_sick_today")} (${permittedList.length})',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onSurface,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _buildMonitorKpiCard(
+                  label: AppHelper.translate('tapped_in_gate'),
+                  count: tappedList.length,
+                  color: const Color(0xFF10B981),
+                  icon: Remix.checkbox_circle_line,
+                  useCompactMobile: useCompactMobile,
+                ),
               ),
+              SizedBox(width: useCompactMobile ? 7 : 10),
+              Expanded(
+                child: _buildMonitorKpiCard(
+                  label: AppHelper.translate('permitted_or_sick_today'),
+                  count: permittedList.length,
+                  color: const Color(0xFF3B82F6),
+                  icon: Remix.mail_check_line,
+                  useCompactMobile: useCompactMobile,
+                ),
+              ),
+              SizedBox(width: useCompactMobile ? 7 : 10),
+              Expanded(
+                child: _buildMonitorKpiCard(
+                  label: AppHelper.translate('not_tapped_in_gate'),
+                  count: noTapList.length,
+                  color: const Color(0xFFF43F5E),
+                  icon: Remix.error_warning_line,
+                  useCompactMobile: useCompactMobile,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // 1. Daftar Siswa Izin / Sakit Hari Ini
+          Text(
+            '${AppHelper.translate("permitted_or_sick_today")} (${permittedList.length})',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.onSurface,
             ),
-            const SizedBox(height: 8),
-            if (permittedList.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
+          ),
+          const SizedBox(height: 8),
+          if (permittedList.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: _cardColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _dividerColor),
+              ),
+              child: Text(
+                AppHelper.translate('no_students_on_permission_today'),
+                style: TextStyle(fontSize: 12, color: _subtleText),
+              ),
+            )
+          else
+            ...permittedList.map((item) {
+              final bool isSick = item.status == 'sick';
+              final Color badgeColor = isSick ? const Color(0xFFF59E0B) : const Color(0xFF3B82F6);
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: _cardColor,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: _dividerColor),
                 ),
-                child: Text(
-                  AppHelper.translate('no_students_on_permission_today'),
-                  style: TextStyle(fontSize: 12, color: _subtleText),
-                ),
-              )
-            else
-              ...permittedList.map((item) {
-                final bool isSick = item.status == 'sick';
-                final Color badgeColor = isSick ? const Color(0xFFF59E0B) : const Color(0xFF3B82F6);
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: _cardColor,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _dividerColor),
-                  ),
-                  child: Row(
-                    children: [
-                      ImageWidget(
-                        width: 32,
-                        height: 32,
-                        borderRadius: 8,
-                        imageUrl: item.student.image,
-                        initial: AppHelper.getInitials(item.student.name),
-                        bgColor: badgeColor.withOpacity(0.12),
-                        initialFontSize: 11,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item.student.name ?? '-',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: theme.colorScheme.onSurface,
-                              ),
+                child: Row(
+                  children: [
+                    ImageWidget(
+                      width: 32,
+                      height: 32,
+                      borderRadius: 8,
+                      imageUrl: item.student.image,
+                      initial: AppHelper.getInitials(item.student.name),
+                      bgColor: badgeColor.withOpacity(0.12),
+                      initialFontSize: 11,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.student.name ?? '-',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurface,
                             ),
-                            Text(
-                              '${item.scopeLabel} • ${item.reason} (${item.issuer})',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 11, color: _subtleText),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: badgeColor.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          AppHelper.translate(item.status),
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: badgeColor,
                           ),
+                          Text(
+                            '${item.scopeLabel} • ${item.reason} (${item.issuer})',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11, color: _subtleText),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeColor.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        AppHelper.translate(item.status),
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: badgeColor,
                         ),
                       ),
-                    ],
-                  ),
-                );
-              }),
+                    ),
+                  ],
+                ),
+              );
+            }),
 
-            const SizedBox(height: 16),
+          const SizedBox(height: 16),
 
-            // 2. Daftar Siswa Belum Tap Masuk Gerbang Hari Ini
-            Text(
-              '${AppHelper.translate("not_tapped_in_gate")} (${noTapList.length})',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onSurface,
-              ),
+          // 2. Daftar Siswa Belum Tap Masuk Gerbang Hari Ini
+          Text(
+            '${AppHelper.translate("not_tapped_in_gate")} (${noTapList.length})',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.onSurface,
             ),
-            const SizedBox(height: 8),
-            if (noTapList.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
+          ),
+          const SizedBox(height: 8),
+          if (noTapList.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: _cardColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _dividerColor),
+              ),
+              child: Text(
+                AppHelper.translate('all_students_tapped_or_permitted'),
+                style: TextStyle(fontSize: 12, color: _subtleText),
+              ),
+            )
+          else
+            ...noTapList.map((item) {
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: _cardColor,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: _dividerColor),
                 ),
-                child: Text(
-                  AppHelper.translate('all_students_tapped_or_permitted'),
-                  style: TextStyle(fontSize: 12, color: _subtleText),
-                ),
-              )
-            else
-              ...noTapList.map((item) {
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: _cardColor,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _dividerColor),
-                  ),
-                  child: Row(
-                    children: [
-                      ImageWidget(
-                        width: 32,
-                        height: 32,
-                        borderRadius: 8,
-                        imageUrl: item.student.image,
-                        initial: AppHelper.getInitials(item.student.name),
-                        bgColor: const Color(0xFFF43F5E).withOpacity(0.12),
-                        initialFontSize: 11,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item.student.name ?? '-',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: theme.colorScheme.onSurface,
-                              ),
+                child: Row(
+                  children: [
+                    ImageWidget(
+                      width: 32,
+                      height: 32,
+                      borderRadius: 8,
+                      imageUrl: item.student.image,
+                      initial: AppHelper.getInitials(item.student.name),
+                      bgColor: const Color(0xFFF43F5E).withOpacity(0.12),
+                      initialFontSize: 11,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.student.name ?? '-',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurface,
                             ),
-                            Text(
-                              item.gateInfo,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFFF43F5E),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF43F5E).withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          AppHelper.translate('no_tap_badge'),
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFFF43F5E),
                           ),
+                          Text(
+                            item.gateInfo,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFFF43F5E),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF43F5E).withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        AppHelper.translate('no_tap_badge'),
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFF43F5E),
                         ),
                       ),
-                    ],
-                  ),
-                );
-              }),
-            const SizedBox(height: 40),
-          ],
-        ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          const SizedBox(height: 12),
+        ],
       );
     });
   }
@@ -1610,16 +2315,20 @@ class _ClassroomJournalScreenState extends State<ClassroomJournalScreen> {
     return Obx(() {
       final allLogs = controller.allAuditLogsOnSelectedDate;
       if (allLogs.isEmpty) {
-        return Center(
-          child: Text(
-            AppHelper.translate('no_audit_logs_yet'),
-            style: TextStyle(fontSize: 12.5, color: _subtleText),
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 48),
+          child: Center(
+            child: Text(
+              AppHelper.translate('no_audit_logs_yet'),
+              style: TextStyle(fontSize: 12.5, color: _subtleText),
+            ),
           ),
         );
       }
 
       return ListView.separated(
-        physics: const BouncingScrollPhysics(),
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
         itemCount: allLogs.length,
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (_, idx) {

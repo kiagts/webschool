@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/features/backend/subject_attendance/views/subject_attendance_detail_screen.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
@@ -149,39 +150,63 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
       final List<StudentSlotAbsenceItem> nonPresentList = controller.dailyNonPresentStudents.toList();
       final int totalStudentsCount = controller.classStudents.length;
 
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 1. SECTION HEADER + SUMMARY PILLS
-          _buildSectionHeader(context, entries, isToday),
-          const SizedBox(height: 10),
+      final bool isDark = AppTheme.isDark(context);
+      final Color cardBg = AppTheme.cardBg(context);
+      final Color borderColor = AppTheme.borderColor(context);
 
-          // 2. COMPACT DATE NAVIGATOR WITH "HARI INI" JUMP
-          _buildDateNavigator(context, selDate, isToday),
-          const SizedBox(height: 12),
-
-          // 3. DAILY ABSENCE & PERMISSION MONITOR BANNER (For Teachers / Admin / Principal)
-          if (!_isStudentOrParentView && !isLoading)
-            _buildDailyAbsenceMonitorBanner(
-              context,
-              nonPresentList,
-              totalStudentsCount,
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: borderColor,
+            width: 0.9,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(isDark ? 0.14 : 0.03),
+              blurRadius: 12,
+              spreadRadius: -4,
+              offset: const Offset(0, 4),
             ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 1. SECTION HEADER + SUMMARY PILLS
+            _buildSectionHeader(context, entries, isToday),
+            const SizedBox(height: 12),
 
-          // 4. CONTENT TIMELINE
-          if (isLoading)
-            _buildLoadingState(context)
-          else if (entries.isEmpty)
-            _buildEmptyState(context)
-          else
-            _buildModernTimeline(
-              context,
-              entries: entries,
-              selectedDate: selDate,
-              isToday: isToday,
-              nowMinutes: nowMins,
-            ),
-        ],
+            // 2. COMPACT DATE NAVIGATOR WITH "HARI INI" JUMP
+            _buildDateNavigator(context, selDate, isToday),
+            const SizedBox(height: 12),
+
+            // 3. DAILY ABSENCE & PERMISSION MONITOR BANNER (For Teachers / Admin / Principal)
+            if (!_isStudentOrParentView && !isLoading)
+              _buildDailyAbsenceMonitorBanner(
+                context,
+                nonPresentList,
+                totalStudentsCount,
+              ),
+
+            // 4. CONTENT TIMELINE
+            if (isLoading)
+              _buildLoadingState(context)
+            else if (entries.isEmpty)
+              _buildEmptyState(context)
+            else
+              _buildModernTimeline(
+                context,
+                entries: entries,
+                selectedDate: selDate,
+                isToday: isToday,
+                nowMinutes: nowMins,
+              ),
+          ],
+        ),
       );
     });
   }
@@ -279,7 +304,12 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: theme.dividerColor.withOpacity(0.07)),
+        border: Border.all(color: liveColor.withOpacity(theme.brightness == Brightness.dark ? 0.25 : 0.16), width: 0.8),
+        gradient: LinearGradient(
+          colors: [liveColor.withOpacity(theme.brightness == Brightness.dark ? 0.09 : 0.04), Colors.transparent],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -566,7 +596,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
               decoration: BoxDecoration(
                 color: theme.cardColor,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
+                border: Border.all(color: AppTheme.borderColor(context), width: 0.8),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -975,7 +1005,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
               decoration: BoxDecoration(
                 color: theme.cardColor,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
+                border: Border.all(color: AppTheme.borderColor(context), width: 0.8),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1574,7 +1604,24 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
         decoration: BoxDecoration(
           color: theme.cardColor,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: liveColor.withOpacity(0.35), width: 1.3),
+          border: Border.all(color: liveColor.withOpacity(0.35), width: 0.9),
+          gradient: LinearGradient(
+            colors: [
+              liveColor.withOpacity(theme.brightness == Brightness.dark ? 0.16 : 0.07),
+              const Color(0xFF38BDF8).withOpacity(theme.brightness == Brightness.dark ? 0.06 : 0.025),
+              Colors.transparent,
+            ],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: liveColor.withOpacity(theme.brightness == Brightness.dark ? 0.10 : 0.06),
+              blurRadius: 14,
+              spreadRadius: -4,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1676,11 +1723,17 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                   "${(clampedProgress * 100).toStringAsFixed(0)}% ${AppHelper.translate('completed')}",
                   style: TextStyle(
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w500,
-                    color: liveColor,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface.withOpacity(0.75),
                   ),
                 ),
-                if (_isStudentOrParentView) _buildStudentAttendanceStatus(slot.studentStatus) else _buildTeacherAttendanceStatus(slot, false),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: _isStudentOrParentView ? _buildStudentAttendanceStatus(slot.studentStatus) : _buildTeacherAttendanceStatus(slot, false),
+                  ),
+                ),
               ],
             ),
           ],
@@ -1710,7 +1763,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
             color: theme.cardColor,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isTeacherMissed ? urgentColor.withOpacity(0.32) : theme.dividerColor.withOpacity(0.07),
+              color: isTeacherMissed ? urgentColor.withOpacity(0.40) : AppTheme.borderColor(context),
             ),
           ),
           child: Column(
@@ -1904,8 +1957,9 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   Widget _buildTeacherAttendanceStatus(ScheduleSlotData slot, bool isMissed) {
     if (slot.status == AppHelper.translate("already_set") && slot.attendanceStats != null) {
       final stats = slot.attendanceStats!;
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      return Wrap(
+        spacing: 4,
+        runSpacing: 4,
         children: [
           _buildTinyStat(
             EvaIcons.checkmarkCircle2,
@@ -1923,7 +1977,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 3.5, horizontal: 7),
         decoration: BoxDecoration(
-          color: urgentColor.withOpacity(0.1),
+          color: urgentColor.withOpacity(0.08),
           borderRadius: BorderRadius.circular(6),
         ),
         child: Row(
@@ -1949,6 +2003,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     }
 
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Icon(
           Remix.information_line,
@@ -2011,7 +2066,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
         decoration: BoxDecoration(
           color: theme.cardColor.withOpacity(0.5),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
+          border: Border.all(color: AppTheme.borderColor(context), width: 0.8),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -2037,7 +2092,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     BreakConfig config,
     bool isPast,
   ) {
-    final separatorColor = Theme.of(context).dividerColor.withOpacity(0.07);
+    final separatorColor = AppTheme.borderColor(context);
 
     return Opacity(
       opacity: isPast ? 0.55 : 1.0,
@@ -2104,7 +2159,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
+        border: Border.all(color: AppTheme.borderColor(context), width: 0.8),
       ),
       child: Row(
         children: [

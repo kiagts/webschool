@@ -41,8 +41,19 @@ class HtmlTextWidget extends StatefulWidget {
 }
 
 class _HtmlTextWidgetState extends State<HtmlTextWidget> {
+  static final md.ExtensionSet _gfmLatexExtensionSet = md.ExtensionSet(
+    [
+      ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+      LatexBlockSyntax(),
+    ],
+    [
+      ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
+      LatexInlineSyntax(),
+    ],
+  );
+
   final GoogleTranslator _translator = GoogleTranslator();
-  late String _processedMarkdown;
+  late final ValueNotifier<String> _processedMarkdownNotifier;
 
   // Selection & Pointer state
   Timer? _selectionDebounce;
@@ -55,24 +66,23 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
   @override
   void initState() {
     super.initState();
-    _processedMarkdown = _prepareContent(widget.text);
+    _processedMarkdownNotifier = ValueNotifier<String>(_prepareContent(widget.text));
   }
 
   @override
   void didUpdateWidget(covariant HtmlTextWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.text != widget.text || oldWidget.isTranslatable != widget.isTranslatable || oldWidget.sourceLang != widget.sourceLang || oldWidget.targetLang != widget.targetLang) {
-      setState(() {
-        _processedMarkdown = _prepareContent(widget.text);
-        _selectedText = '';
-        _lastShownSelectionText = '';
-      });
+      _processedMarkdownNotifier.value = _prepareContent(widget.text);
+      _selectedText = '';
+      _lastShownSelectionText = '';
     }
   }
 
   @override
   void dispose() {
     _selectionDebounce?.cancel();
+    _processedMarkdownNotifier.dispose();
     super.dispose();
   }
 
@@ -81,12 +91,12 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
     if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
       try {
         jsonDecode(trimmed);
-        return QuillHelper.deltaStringToMarkdown(rawDelta);
+        return QuillHelper.stripLeadingQuestionNumber(QuillHelper.deltaStringToMarkdown(rawDelta));
       } catch (_) {
-        return rawDelta;
+        return QuillHelper.sanitizeMarkdownAndLatex(rawDelta, isQuestionStem: true);
       }
     }
-    return rawDelta;
+    return QuillHelper.sanitizeMarkdownAndLatex(rawDelta, isQuestionStem: true);
   }
 
   /// Schedules the Translate/Copy popup ONLY after the user has released their pointer/finger.
@@ -111,30 +121,28 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final markdownBody = MarkdownBody(
-      data: _processedMarkdown,
-      selectable: false,
-      fitContent: false,
-      builders: {
-        'latex': LatexElementBuilder(),
+    final styleSheet = _buildModernMinimalistStyleSheet(context);
+
+    final Widget markdownView = ValueListenableBuilder<String>(
+      valueListenable: _processedMarkdownNotifier,
+      builder: (context, processedMarkdown, _) {
+        return MarkdownBody(
+          data: processedMarkdown,
+          selectable: false,
+          fitContent: false,
+          builders: {
+            'latex': LatexElementBuilder(),
+          },
+          extensionSet: _gfmLatexExtensionSet,
+          styleSheet: styleSheet,
+        );
       },
-      extensionSet: md.ExtensionSet(
-        [
-          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
-          LatexBlockSyntax(),
-        ],
-        [
-          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
-          LatexInlineSyntax(),
-        ],
-      ),
-      styleSheet: _buildModernMinimalistStyleSheet(context),
     );
 
     if (!widget.isTranslatable) {
       return SizedBox(
         width: double.infinity,
-        child: markdownBody,
+        child: markdownView,
       );
     }
 
@@ -145,19 +153,16 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
         onPointerDown: (event) {
           _isPointerDown = true;
           _lastTapGlobalPos = event.position;
-          // Cancel any pending popup while user is pressing/dragging
           _selectionDebounce?.cancel();
         },
         onPointerMove: (event) {
           _isPointerDown = true;
           _lastTapGlobalPos = event.position;
-          // Keep cancelling while dragging so popup never interrupts active selection
           _selectionDebounce?.cancel();
         },
         onPointerUp: (event) {
           _isPointerDown = false;
           _lastTapGlobalPos = event.position;
-          // User finished selecting and lifted finger/mouse button -> trigger popup
           _scheduleTranslatePopupIfSelected();
         },
         onPointerCancel: (_) {
@@ -165,7 +170,6 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
           _selectionDebounce?.cancel();
         },
         child: SelectionArea(
-          // Suppress default browser/system context menu so only our custom Translate/Copy popup appears
           contextMenuBuilder: (_, __) => const SizedBox.shrink(),
           onSelectionChanged: (content) {
             if (!widget.isTranslatable) return;
@@ -178,12 +182,11 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
               return;
             }
 
-            // Only schedule if pointer is already up (e.g. mobile handle release or double-tap)
             if (!_isPointerDown) {
               _scheduleTranslatePopupIfSelected();
             }
           },
-          child: markdownBody,
+          child: markdownView,
         ),
       ),
     );
@@ -196,12 +199,12 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.primaryColor;
-    final double baseSize = widget.fontSize ?? 13.5;
+    final double baseSize = widget.fontSize ?? 13.0;
 
     final Color textMain = isDark ? Colors.white.withOpacity(0.92) : theme.colorScheme.onSurface.withOpacity(0.88);
     final Color textStrong = isDark ? Colors.white : theme.colorScheme.onSurface;
     final Color textMuted = isDark ? Colors.white.withOpacity(0.62) : theme.colorScheme.onSurface.withOpacity(0.60);
-    final Color borderColor = isDark ? Colors.white.withOpacity(0.08) : theme.dividerColor.withOpacity(0.12);
+    final Color borderColor = isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0);
     final Color surfaceSubtle = isDark
         ? const Color(0xFF161C2A)
         : Color.alphaBlend(
@@ -215,17 +218,17 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
       // Paragraph
       p: TextStyle(
         fontSize: baseSize,
-        height: 1.72,
+        height: 1.62,
         letterSpacing: 0.1,
         fontWeight: FontWeight.w400,
         color: textMain,
       ),
-      pPadding: const EdgeInsets.only(bottom: 10),
+      pPadding: const EdgeInsets.only(bottom: 8),
 
       // Inline formatting
       strong: TextStyle(
         fontSize: baseSize,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: textStrong,
       ),
       em: TextStyle(
@@ -240,7 +243,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
       ),
       a: TextStyle(
         fontSize: baseSize,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         color: primaryColor,
         decoration: TextDecoration.underline,
         decorationColor: primaryColor.withOpacity(0.45),
@@ -248,82 +251,81 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
 
       // Editorial Headings
       h1: TextStyle(
-        fontSize: baseSize + 7,
-        fontWeight: FontWeight.w800,
+        fontSize: baseSize + 5,
+        fontWeight: FontWeight.w600,
         height: 1.3,
-        letterSpacing: -0.4,
-        color: textStrong,
-      ),
-      h1Padding: const EdgeInsets.only(top: 14, bottom: 8),
-      h2: TextStyle(
-        fontSize: baseSize + 4.5,
-        fontWeight: FontWeight.w800,
-        height: 1.35,
         letterSpacing: -0.3,
         color: textStrong,
       ),
-      h2Padding: const EdgeInsets.only(top: 12, bottom: 6),
-      h3: TextStyle(
-        fontSize: baseSize + 2.5,
-        fontWeight: FontWeight.w700,
-        height: 1.4,
+      h1Padding: const EdgeInsets.only(top: 12, bottom: 6),
+      h2: TextStyle(
+        fontSize: baseSize + 3.5,
+        fontWeight: FontWeight.w600,
+        height: 1.35,
         letterSpacing: -0.2,
         color: textStrong,
       ),
-      h3Padding: const EdgeInsets.only(top: 10, bottom: 4),
+      h2Padding: const EdgeInsets.only(top: 10, bottom: 5),
+      h3: TextStyle(
+        fontSize: baseSize + 2,
+        fontWeight: FontWeight.w600,
+        height: 1.4,
+        color: textStrong,
+      ),
+      h3Padding: const EdgeInsets.only(top: 8, bottom: 4),
       h4: TextStyle(
         fontSize: baseSize + 1,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         height: 1.45,
         color: textStrong,
       ),
-      h4Padding: const EdgeInsets.only(top: 8, bottom: 4),
+      h4Padding: const EdgeInsets.only(top: 6, bottom: 4),
       h5: TextStyle(
         fontSize: baseSize,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: textStrong,
       ),
       h6: TextStyle(
         fontSize: baseSize - 0.5,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.4,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.3,
         color: textMuted,
       ),
 
       // Lists
-      listIndent: 20.0,
+      listIndent: 18.0,
       listBulletPadding: const EdgeInsets.only(right: 6),
       listBullet: TextStyle(
         fontSize: baseSize,
-        fontWeight: FontWeight.w700,
-        height: 1.65,
+        fontWeight: FontWeight.w600,
+        height: 1.6,
         color: primaryColor,
       ),
-      blockSpacing: 12.0,
+      blockSpacing: 10.0,
 
       // Modern Minimalist Blockquote
       blockquote: TextStyle(
         fontSize: baseSize - 0.2,
-        height: 1.65,
+        height: 1.6,
         fontStyle: FontStyle.italic,
         color: textMuted,
       ),
       blockquotePadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 12,
+        horizontal: 14,
+        vertical: 10,
       ),
       blockquoteDecoration: BoxDecoration(
         color: surfaceSubtle,
         borderRadius: const BorderRadius.only(
-          topRight: Radius.circular(12),
-          bottomRight: Radius.circular(12),
+          topRight: Radius.circular(10),
+          bottomRight: Radius.circular(10),
           topLeft: Radius.circular(4),
           bottomLeft: Radius.circular(4),
         ),
         border: Border(
           left: BorderSide(
             color: primaryColor,
-            width: 3.5,
+            width: 3,
           ),
         ),
       ),
@@ -332,36 +334,36 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
       code: TextStyle(
         fontSize: baseSize * 0.88,
         fontFamily: 'monospace',
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         backgroundColor: codeBg,
         color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
       ),
-      codeblockPadding: const EdgeInsets.all(14),
+      codeblockPadding: const EdgeInsets.all(12),
       codeblockDecoration: BoxDecoration(
         color: codeBlockBg,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: borderColor),
       ),
 
       // Clean Minimalist Tables
       tableHead: TextStyle(
         fontSize: baseSize - 1,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: textStrong,
       ),
       tableBody: TextStyle(
         fontSize: baseSize - 1,
-        height: 1.5,
+        height: 1.45,
         color: textMain,
       ),
       tableCellsPadding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 9,
+        horizontal: 11,
+        vertical: 8,
       ),
       tableBorder: TableBorder.all(
         color: borderColor,
         width: 1,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(8),
       ),
       tableCellsDecoration: BoxDecoration(
         color: isDark ? Colors.transparent : theme.cardColor,
@@ -441,7 +443,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
                   AppHelper.translate('translate_label'),
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: theme.colorScheme.onSurface,
                   ),
                 ),
@@ -471,7 +473,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
                   AppHelper.translate('copy_label'),
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: theme.colorScheme.onSurface,
                   ),
                 ),
@@ -483,11 +485,9 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
 
       if (!mounted) return;
 
-      // Use the latest exact selection if the user adjusted it, otherwise the captured selection
       final targetText = _selectedText.trim().isNotEmpty ? _selectedText.trim() : selected;
 
       if (result == 'translate') {
-        // Translate ONLY the exact selected text (never expand to whole paragraph!)
         await _translateAndShow(context, targetText);
       } else if (result == 'copy') {
         await Clipboard.setData(ClipboardData(text: targetText));
@@ -502,7 +502,6 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
       }
     } finally {
       _menuOpen = false;
-      // Allow re-triggering if user selects again
       _lastShownSelectionText = '';
     }
   }
@@ -535,7 +534,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
       );
 
       if (mounted) {
-        Navigator.pop(context); // Close loader
+        Navigator.pop(context);
         _showModernDialog(clean, translation.text.trim());
       }
     } catch (_) {
@@ -595,7 +594,6 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Top Bar: Language Pair Badge + Copy + Close
                   Row(
                     children: [
                       Container(
@@ -624,7 +622,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
                               style: TextStyle(
                                 color: primaryColor,
                                 fontSize: 11,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 letterSpacing: 0.4,
                               ),
                             ),
@@ -672,7 +670,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
                                 AppHelper.translate('copy_label'),
                                 style: TextStyle(
                                   fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                   color: textMain,
                                 ),
                               ),
@@ -702,19 +700,17 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Scrollable Original & Translated Content
                   Flexible(
                     child: SingleChildScrollView(
                       physics: const BouncingScrollPhysics(),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Original Selected Text Box
                           Text(
                             AppHelper.translate('original_text').toUpperCase(),
                             style: TextStyle(
                               fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               letterSpacing: 0.6,
                               color: textSub,
                             ),
@@ -733,19 +729,18 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
                               style: TextStyle(
                                 fontSize: 12.5,
                                 height: 1.55,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w400,
                                 color: textSub,
                               ),
                             ),
                           ),
                           const SizedBox(height: 14),
 
-                          // Translated Result Box
                           Text(
                             AppHelper.translate('translated_text').toUpperCase(),
                             style: TextStyle(
                               fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               letterSpacing: 0.6,
                               color: primaryColor,
                             ),
@@ -768,7 +763,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
                               style: TextStyle(
                                 fontSize: 13.5,
                                 height: 1.6,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: textMain,
                               ),
                             ),

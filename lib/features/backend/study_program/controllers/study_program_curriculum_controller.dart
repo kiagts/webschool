@@ -34,11 +34,9 @@ class StudyProgramCurriculumController extends GetxController {
   final studyProgram = Rxn<StudyProgram>();
   final RxSet<String> expandedNodeIds = <String>{}.obs;
 
-  // === Futuristic UI & 3D Workspace State ===
-  final RxBool show3DCanvas = true.obs;
-  // 'swap' (Chapter Swap Deck), 'board' (Clean Modular Cards), 'tree' (Classic Blueprint Tree)
+  // === Clean Minimalist Workspace State ===
+  // 'board' (Clean Modular Cards), 'tree' (Classic Blueprint Tree)
   final RxString layoutMode = 'board'.obs;
-  final RxInt activeModuleIndex = 0.obs;
   final RxString searchFilter = ''.obs;
 
   // === AI Generation States ===
@@ -137,17 +135,6 @@ class StudyProgramCurriculumController extends GetxController {
     updateSignal.value++;
   }
 
-  void selectModuleIndex(int index) {
-    if (index >= 0 && index < roots.length) {
-      activeModuleIndex.value = index;
-      final node = roots[index];
-      if (!expandedNodeIds.contains(node.id)) {
-        expandedNodeIds.add(node.id);
-      }
-      updateSignal.value++;
-    }
-  }
-
   // --- Data Loading ---
   Future<void> loadStudyProgram() async {
     try {
@@ -207,9 +194,6 @@ class StudyProgramCurriculumController extends GetxController {
       buildHierarchy(modules, units, activities);
 
       if (firstLoading.value) expandAll();
-      if (activeModuleIndex.value >= roots.length) {
-        activeModuleIndex.value = 0;
-      }
     } catch (e) {
       debugPrint('Error loading entities: $e');
     } finally {

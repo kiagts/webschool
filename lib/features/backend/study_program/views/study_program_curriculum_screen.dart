@@ -1,6 +1,4 @@
 // study_program_curriculum_screen.dart
-import 'dart:math' as math;
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +8,7 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
+import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/activity/assignment_grader/views/assignment_grader_form_screen.dart';
@@ -45,29 +44,23 @@ class StudyProgramCurriculumScreen extends StatefulWidget {
   State<StudyProgramCurriculumScreen> createState() => _StudyProgramCurriculumScreenState();
 }
 
-class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScreen> with SingleTickerProviderStateMixin {
+class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScreen> {
   StudyProgramCurriculumController get controller => Get.put(
     StudyProgramCurriculumController(widget.studyProgramId),
     tag: widget.studyProgramId,
   );
 
   late Worker _aiWorker;
-  late AnimationController _canvasAnimController;
-  late PageController _swapPageController;
-  double _currentSwapPage = 0.0;
-
-  double _rotX = 0.40;
-  double _rotY = -0.35;
   bool _isDialogShowing = false;
 
-  final Color _primarySoft = const Color(0xFF5B8DEF);
+  Color get _primarySoft => AppTheme.primary(context);
 
-  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _cardBg => Theme.of(context).cardColor;
-  Color get _scaffoldBg => Theme.of(context).scaffoldBackgroundColor;
-  Color get _borderColor => _isDark ? Colors.white.withOpacity(0.07) : Theme.of(context).dividerColor.withOpacity(0.09);
-  Color get _textMain => Theme.of(context).colorScheme.onSurface;
-  Color get _textSub => Theme.of(context).colorScheme.onSurface.withOpacity(0.55);
+  bool get _isDark => AppTheme.isDark(context);
+  Color get _cardBg => AppTheme.cardBg(context);
+  Color get _scaffoldBg => AppTheme.subtleBg(context);
+  Color get _borderColor => AppTheme.borderColor(context);
+  Color get _textMain => AppTheme.textMain(context);
+  Color get _textSub => AppTheme.textSub(context);
 
   bool get _isOwner {
     final user = Get.find<UserController>().userData.value;
@@ -77,20 +70,6 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
   @override
   void initState() {
     super.initState();
-    _canvasAnimController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 24),
-    )..repeat();
-
-    _swapPageController = PageController(viewportFraction: 0.95);
-    _swapPageController.addListener(() {
-      if (mounted && _swapPageController.hasClients) {
-        setState(() {
-          _currentSwapPage = _swapPageController.page ?? 0.0;
-        });
-      }
-    });
-
     _aiWorker = ever(controller.isGeneratingAi, (bool isGenerating) {
       if (isGenerating) {
         _isDialogShowing = true;
@@ -124,8 +103,6 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
   @override
   void dispose() {
     _aiWorker.dispose();
-    _canvasAnimController.dispose();
-    _swapPageController.dispose();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (Get.isRegistered<StudyProgramCurriculumController>(
         tag: widget.studyProgramId,
@@ -136,17 +113,6 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
       }
     });
     super.dispose();
-  }
-
-  void _jumpToSwapChapter(int index) {
-    controller.selectModuleIndex(index);
-    if (_swapPageController.hasClients) {
-      _swapPageController.animateToPage(
-        index,
-        duration: const Duration(milliseconds: 340),
-        curve: Curves.easeOutCubic,
-      );
-    }
   }
 
   // =====================================================================
@@ -197,7 +163,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: _isDark ? _scaffoldBg : const Color(0xFFF9FAFB),
+                    color: _isDark ? _scaffoldBg : AppTheme.subtleBg(context),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: _borderColor),
                   ),
@@ -426,7 +392,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: _isDark ? _scaffoldBg : const Color(0xFFF9FAFB),
+              color: _isDark ? _scaffoldBg : AppTheme.subtleBg(context),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: _borderColor),
             ),
@@ -510,7 +476,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                 return Container(
                   margin: const EdgeInsets.only(bottom: 10),
                   decoration: BoxDecoration(
-                    color: _isDark ? _scaffoldBg : const Color(0xFFF9FAFB),
+                    color: _isDark ? _scaffoldBg : AppTheme.subtleBg(context),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: _borderColor),
                   ),
@@ -712,7 +678,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
         Navigator.pop(context);
         _gotoCreateActivity(category: category);
       },
-      bgColor: _isDark ? _scaffoldBg : const Color(0xFFFAFAFA),
+      bgColor: _isDark ? _scaffoldBg : AppTheme.subtleBg(context),
       strokeColor: _borderColor,
       hoverStrokeColor: color.withOpacity(0.5),
       children: [
@@ -871,18 +837,6 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                 ),
             ],
           ),
-          actions: [
-            IconButton(
-              tooltip: AppHelper.translate('toggle_3d_view'),
-              onPressed: () => controller.show3DCanvas.value = !controller.show3DCanvas.value,
-              icon: Icon(
-                Remix.box_2_line,
-                size: 18,
-                color: controller.show3DCanvas.value ? _primarySoft : _textSub,
-              ),
-            ),
-            const SizedBox(width: 6),
-          ],
         ),
         body: Align(
           alignment: Alignment.topCenter,
@@ -917,12 +871,17 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                         isDesktop ? 24 : 12,
                         10,
                       ),
-                      child: _buildCompactControlBar(context, !isDesktop),
+                      child: Obx(() => _buildCompactControlBar(context, !isDesktop)),
                     ),
                     Divider(height: 1, color: _borderColor),
 
-                    // 2. COMPACT 3D CURRICULUM CONSTELLATION (COLLAPSIBLE, ZERO OVERFLOW)
-                    if (controller.show3DCanvas.value && !controller.firstLoading.value && controller.roots.isNotEmpty) _buildCompact3DCanvasSection(isDesktop),
+                    // 2. CLEAN MINIMALIST SUMMARY STRIP (NO 3D / NO SWIPE)
+                    Obx(() {
+                      if (controller.firstLoading.value || controller.roots.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return _buildCurriculumSummaryStrip(isDesktop);
+                    }),
 
                     // 3. MAIN WORKSPACE
                     Expanded(
@@ -936,14 +895,10 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                                 if (controller.roots.isEmpty) {
                                   return _buildEmptyState();
                                 }
-                                final mode = controller.layoutMode.value;
-                                if (mode == 'swap') {
-                                  return _buildChapterSwapWorkspace(isDesktop);
-                                } else if (mode == 'board') {
-                                  return _buildModularBoardWorkspace(isDesktop);
-                                } else {
+                                if (controller.layoutMode.value == 'tree') {
                                   return _buildClassicTreeWorkspace(isDesktop);
                                 }
+                                return _buildModularBoardWorkspace(isDesktop);
                               }),
                             ),
                     ),
@@ -965,7 +920,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
       _buildSimpleDockBtn(
         label: AppHelper.translate('module').toTitleCase(),
         icon: EvaIcons.cube,
-        color: const Color(0xFF3B82F6),
+        color: _primarySoft,
         onTap: () => AppRoutes.pushGlobalScreen(
           child: ModuleFormScreen(studyProgramId: widget.studyProgramId),
           type: TransitionType.slideFromBottom,
@@ -974,7 +929,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
       _buildSimpleDockBtn(
         label: AppHelper.translate('learning_unit').toTitleCase(),
         icon: EvaIcons.bookOpen,
-        color: const Color(0xFF10B981),
+        color: AppTheme.successColor,
         onTap: () => AppRoutes.pushGlobalScreen(
           child: LearningUnitFormScreen(studyProgramId: widget.studyProgramId),
           type: TransitionType.slideFromBottom,
@@ -983,13 +938,13 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
       _buildSimpleDockBtn(
         label: AppHelper.translate('activity').toTitleCase(),
         icon: EvaIcons.activity,
-        color: const Color(0xFFF59E0B),
+        color: AppTheme.warningColor,
         onTap: _showCreateActivityDialog,
       ),
       _buildSimpleDockBtn(
         label: AppHelper.translate('ai_generate'),
         icon: Remix.sparkling_line,
-        color: const Color(0xFF8B5CF6),
+        color: AppTheme.purple,
         isFilled: true,
         onTap: _showAiPromptDialog,
       ),
@@ -1012,12 +967,6 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
             onTap: () => controller.layoutMode.value = 'board',
           ),
           _buildModeToggleChip(
-            label: AppHelper.translate('chapter_swap_mode'),
-            icon: Remix.swap_box_line,
-            isActive: controller.layoutMode.value == 'swap',
-            onTap: () => controller.layoutMode.value = 'swap',
-          ),
-          _buildModeToggleChip(
             label: AppHelper.translate('tree_view'),
             icon: Remix.node_tree,
             isActive: controller.layoutMode.value == 'tree',
@@ -1027,7 +976,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
       ),
     );
 
-    final expandCollapseBtn = controller.layoutMode.value != 'swap'
+    final expandCollapseBtn = true
         ? InkWell(
             onTap: () {
               if (controller.areAllExpanded) {
@@ -1093,7 +1042,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
             child: Row(
               children: [
                 modeSwitcher,
-                if (controller.layoutMode.value != 'swap') ...[
+                if (true) ...[
                   const SizedBox(width: 8),
                   expandCollapseBtn,
                 ],
@@ -1127,7 +1076,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (controller.layoutMode.value != 'swap') ...[
+            if (true) ...[
               expandCollapseBtn,
               const SizedBox(width: 8),
             ],
@@ -1216,182 +1165,39 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
   }
 
   // =====================================================================
-  // 2. COMPACT 3D CURRICULUM CONSTELLATION CANVAS (ZERO OVERFLOW)
+  // 2. CLEAN MINIMALIST CURRICULUM SUMMARY STRIP
   // =====================================================================
-  Widget _buildCompact3DCanvasSection(bool isDesktop) {
-    return GestureDetector(
-      onPanUpdate: (details) {
-        setState(() {
-          _rotY += details.delta.dx * 0.012;
-          _rotX = (_rotX - details.delta.dy * 0.012).clamp(-1.0, 1.0);
-        });
-      },
-      child: Container(
-        height: isDesktop ? 132 : 118,
-        width: double.infinity,
-        margin: EdgeInsets.fromLTRB(
-          isDesktop ? 24 : 12,
-          10,
-          isDesktop ? 24 : 12,
-          2,
-        ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          color: _isDark ? const Color(0xFF121723) : _primarySoft.withOpacity(0.05),
-          border: Border.all(
-            color: _primarySoft.withOpacity(_isDark ? 0.25 : 0.15),
-          ),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: AnimatedBuilder(
-                  animation: _canvasAnimController,
-                  builder: (context, _) {
-                    return CustomPaint(
-                      painter: _Curriculum3DConstellationPainter(
-                        roots: controller.roots,
-                        activeModuleIdx: controller.activeModuleIndex.value,
-                        progress: _canvasAnimController.value,
-                        rotX: _rotX,
-                        rotY: _rotY,
-                        primaryColor: _primarySoft,
-                        isDark: _isDark,
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Scrollable Top Strip so it NEVER overflows on mobile!
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _primarySoft.withOpacity(0.14),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Remix.focus_2_line,
-                                  size: 11,
-                                  color: _isDark ? Colors.cyanAccent : _primarySoft,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  AppHelper.translate('curriculum_3d_map').toUpperCase(),
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.6,
-                                    color: _isDark ? Colors.cyanAccent : _primarySoft,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          _buildMiniStatBadge(
-                            '${controller.totalModulesCount} ${AppHelper.translate('modules')}',
-                            const Color(0xFF3B82F6),
-                          ),
-                          const SizedBox(width: 5),
-                          _buildMiniStatBadge(
-                            '${controller.totalUnitsCount} ${AppHelper.translate('units_short')}',
-                            const Color(0xFF10B981),
-                          ),
-                          const SizedBox(width: 5),
-                          _buildMiniStatBadge(
-                            '${controller.totalActivitiesCount} ${AppHelper.translate('activities')}',
-                            const Color(0xFFF59E0B),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // Bottom Chapter Jump Pills
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      child: Row(
-                        children: controller.roots.asMap().entries.map((entry) {
-                          final idx = entry.key;
-                          final node = entry.value;
-                          final isSelected = controller.activeModuleIndex.value == idx;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: InkWell(
-                              onTap: () => _jumpToSwapChapter(idx),
-                              borderRadius: BorderRadius.circular(16),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 160),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isSelected ? _primarySoft : (_isDark ? Colors.white.withOpacity(0.07) : Colors.white.withOpacity(0.9)),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: isSelected ? _primarySoft : _borderColor,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      '${idx + 1}. ',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                        color: isSelected ? Colors.white : _primarySoft,
-                                      ),
-                                    ),
-                                    ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 120),
-                                      child: Text(
-                                        node.title,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w600,
-                                          color: isSelected ? Colors.white : _textMain,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+  Widget _buildCurriculumSummaryStrip(bool isDesktop) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(
+        horizontal: isDesktop ? 24 : 12,
+        vertical: 10,
+      ),
+      decoration: BoxDecoration(
+        color: _scaffoldBg,
+        border: Border(bottom: BorderSide(color: _borderColor)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          children: [
+            _buildMiniStatBadge(
+              '${controller.totalModulesCount} ${AppHelper.translate('modules')}',
+              _primarySoft,
+            ),
+            const SizedBox(width: 8),
+            _buildMiniStatBadge(
+              '${controller.totalUnitsCount} ${AppHelper.translate('units_short')}',
+              AppTheme.successColor,
+            ),
+            const SizedBox(width: 8),
+            _buildMiniStatBadge(
+              '${controller.totalActivitiesCount} ${AppHelper.translate('activities')}',
+              AppTheme.warningColor,
+            ),
+          ],
         ),
       ),
     );
@@ -1399,16 +1205,17 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
 
   Widget _buildMiniStatBadge(String text, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(6),
+        color: color.withOpacity(_isDark ? 0.16 : 0.09),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withOpacity(0.25)),
       ),
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 9.5,
-          fontWeight: FontWeight.w700,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
           color: color,
         ),
       ),
@@ -1452,10 +1259,10 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
       return Container(
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
-          color: _isDark ? const Color(0xFF151924) : _scaffoldBg.withOpacity(0.55),
+          color: _isDark ? AppTheme.subtleBg(context) : _scaffoldBg.withOpacity(0.55),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: controller.activeModuleIndex.value == moduleIdx ? _primarySoft.withOpacity(0.35) : _borderColor,
+            color: isExpanded ? _primarySoft.withOpacity(0.28) : _borderColor,
           ),
         ),
         child: Column(
@@ -1464,7 +1271,6 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
             // Clean Module Header: Give Title Plenty of Width!
             InkWell(
               onTap: () {
-                controller.activeModuleIndex.value = moduleIdx;
                 controller.toggleExpansion(moduleNode.id);
               },
               borderRadius: BorderRadius.circular(14),
@@ -1599,12 +1405,12 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                 margin: const EdgeInsets.only(top: 2),
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withOpacity(0.12),
+                  color: AppTheme.successColor.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(
                   EvaIcons.bookOpenOutline,
-                  color: Color(0xFF10B981),
+                  color: AppTheme.successColor,
                   size: 14,
                 ),
               ),
@@ -1906,112 +1712,6 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
   }
 
   // =====================================================================
-  // 3B. CHAPTER SWAP WORKSPACE (3D PERSPECTIVE HORIZONTAL PAGEVIEW)
-  // =====================================================================
-  Widget _buildChapterSwapWorkspace(bool isDesktop) {
-    final total = controller.roots.length;
-    final activeIdx = controller.activeModuleIndex.value.clamp(0, total - 1);
-
-    return Column(
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            isDesktop ? 24 : 14,
-            10,
-            isDesktop ? 24 : 14,
-            6,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '${AppHelper.translate('chapter_bab')} ${activeIdx + 1} ${AppHelper.translate('of_label')} $total',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: _primarySoft,
-                ),
-              ),
-              Row(
-                children: [
-                  InkWell(
-                    onTap: activeIdx > 0 ? () => _jumpToSwapChapter(activeIdx - 1) : null,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: _scaffoldBg,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: _borderColor),
-                      ),
-                      child: Icon(
-                        EvaIcons.arrowIosBack,
-                        size: 14,
-                        color: activeIdx > 0 ? _primarySoft : _textSub,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  InkWell(
-                    onTap: activeIdx < total - 1 ? () => _jumpToSwapChapter(activeIdx + 1) : null,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: _scaffoldBg,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: _borderColor),
-                      ),
-                      child: Icon(
-                        EvaIcons.arrowIosForward,
-                        size: 14,
-                        color: activeIdx < total - 1 ? _primarySoft : _textSub,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: PageView.builder(
-            controller: _swapPageController,
-            physics: const BouncingScrollPhysics(),
-            onPageChanged: (idx) => controller.activeModuleIndex.value = idx,
-            itemCount: total,
-            itemBuilder: (context, index) {
-              final delta = (index - _currentSwapPage).clamp(-1.0, 1.0);
-              final scale = 1.0 - (delta.abs() * 0.04);
-              final rotY = delta * 0.1;
-
-              return Transform(
-                alignment: Alignment.center,
-                transform: Matrix4.identity()
-                  ..setEntry(3, 2, 0.001)
-                  ..rotateY(rotY)
-                  ..scale(scale),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 6,
-                  ),
-                  physics: const BouncingScrollPhysics(),
-                  child: _buildModuleBoardCard(
-                    controller.roots[index],
-                    index,
-                    isDesktop,
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  // =====================================================================
   // 3C. CLASSIC TREE WORKSPACE
   // =====================================================================
   Widget _buildClassicTreeWorkspace(bool isDesktop) {
@@ -2081,8 +1781,8 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
       itemCount: 6,
       itemBuilder: (_, index) {
         return Shimmer.fromColors(
-          baseColor: _isDark ? const Color(0xFF262837) : Colors.grey.shade100,
-          highlightColor: _isDark ? const Color(0xFF35384B) : Colors.grey.shade200,
+          baseColor: _isDark ? AppTheme.cardBg(context) : Colors.grey.shade100,
+          highlightColor: _isDark ? AppTheme.borderColor(context) : Colors.grey.shade200,
           child: Container(
             margin: const EdgeInsets.only(bottom: 10),
             height: 54,
@@ -2095,294 +1795,6 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
       },
     );
   }
-}
-
-class _Curriculum3DConstellationPainter extends CustomPainter {
-  final List<CurriculumEntity> roots;
-  final int activeModuleIdx;
-  final double progress;
-  final double rotX;
-  final double rotY;
-  final Color primaryColor;
-  final bool isDark;
-
-  _Curriculum3DConstellationPainter({
-    required this.roots,
-    required this.activeModuleIdx,
-    required this.progress,
-    required this.rotX,
-    required this.rotY,
-    required this.primaryColor,
-    required this.isDark,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Draw a prominent, interactive 3D Open Book on the right-center of the curriculum banner
-    final center = Offset(size.width - 92, size.height * 0.56);
-    const double focalLength = 250.0;
-    final double wavePhase = progress * 2 * math.pi * 3.0;
-    final double floatY = math.sin(wavePhase * 0.5) * 3.0;
-    const Color emeraldColor = Color(0xFF10B981);
-
-    Offset project(double x, double y, double z) {
-      final ry = (rotY * 0.5) + math.sin(wavePhase * 0.25) * 0.08;
-      final rx = 0.44 + (rotX * 0.25);
-
-      final cosY = math.cos(ry);
-      final sinY = math.sin(ry);
-      final x1 = x * cosY - z * sinY;
-      final z1 = z * cosY + x * sinY;
-
-      final cosX = math.cos(rx);
-      final sinX = math.sin(rx);
-      final y2 = (y + floatY) * cosX - z1 * sinX;
-      final z2 = z1 * cosX + (y + floatY) * sinX;
-
-      final scale = focalLength / (focalLength + z2 + 95);
-      return Offset(center.dx + x1 * scale, center.dy + y2 * scale);
-    }
-
-    // 1. Soft Ambient Glow under the 3D Book
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(center.dx, center.dy + 26),
-        width: 136,
-        height: 28,
-      ),
-      Paint()
-        ..color = primaryColor.withOpacity(isDark ? 0.22 : 0.14)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
-    );
-
-    const double pageW = 56.0;
-    const double pageD = 35.0;
-
-    Path buildPagePath({
-      required double side,
-      required double liftAngle,
-      required double yOffset,
-      double widthFactor = 1.0,
-      double archHeight = 7.5,
-    }) {
-      const int segs = 12;
-      final List<Offset> topPts = [];
-      final List<Offset> botPts = [];
-      final double w = pageW * widthFactor;
-
-      for (int i = 0; i <= segs; i++) {
-        final t = i / segs;
-        final arch = math.sin(t * math.pi) * archHeight;
-        final dist = t * w;
-        final x = side * dist * math.cos(liftAngle);
-        final y = -dist * math.sin(liftAngle) - arch + yOffset;
-
-        topPts.add(project(x, y, -pageD));
-        botPts.add(project(x, y, pageD));
-      }
-
-      final path = Path()..moveTo(topPts.first.dx, topPts.first.dy);
-      for (final p in topPts.skip(1)) {
-        path.lineTo(p.dx, p.dy);
-      }
-      for (final p in botPts.reversed) {
-        path.lineTo(p.dx, p.dy);
-      }
-      path.close();
-      return path;
-    }
-
-    // 2. Hardcover Base Boards
-    final coverFill = Paint()..color = isDark ? Color.alphaBlend(primaryColor.withOpacity(0.38), const Color(0xFF0F172A)) : Color.alphaBlend(primaryColor.withOpacity(0.24), Colors.white);
-    final coverStroke = Paint()
-      ..color = primaryColor.withOpacity(isDark ? 0.85 : 0.65)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    for (final double side in [-1.0, 1.0]) {
-      final coverPath = buildPagePath(
-        side: side,
-        liftAngle: 0.10,
-        yOffset: 6.5,
-        widthFactor: 1.06,
-        archHeight: 3.5,
-      );
-      canvas.drawPath(coverPath, coverFill);
-      canvas.drawPath(coverPath, coverStroke);
-    }
-
-    // 3. Thick Page Block Layers
-    final blockFill = Paint()..color = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
-    final blockStroke = Paint()
-      ..color = primaryColor.withOpacity(isDark ? 0.35 : 0.25)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-
-    for (final double yOff in [4.2, 2.2]) {
-      for (final double side in [-1.0, 1.0]) {
-        final layerPath = buildPagePath(
-          side: side,
-          liftAngle: 0.16,
-          yOffset: yOff,
-          widthFactor: 1.0,
-          archHeight: 6.0,
-        );
-        canvas.drawPath(layerPath, blockFill);
-        canvas.drawPath(layerPath, blockStroke);
-      }
-    }
-
-    // 4. Top Open Left & Right Pages
-    final leftPageFill = Paint()..color = isDark ? const Color(0xFF243247) : const Color(0xFFFFFFFF);
-    final rightPageFill = Paint()..color = isDark ? const Color(0xFF1F2C3F) : const Color(0xFFF8FAFC);
-    final topPageStroke = Paint()
-      ..color = primaryColor.withOpacity(isDark ? 0.55 : 0.40)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-
-    final leftOpenPath = buildPagePath(
-      side: -1.0,
-      liftAngle: 0.22,
-      yOffset: 0.0,
-      archHeight: 7.5,
-    );
-    final rightOpenPath = buildPagePath(
-      side: 1.0,
-      liftAngle: 0.22,
-      yOffset: 0.0,
-      archHeight: 7.5,
-    );
-    canvas.drawPath(leftOpenPath, leftPageFill);
-    canvas.drawPath(leftOpenPath, topPageStroke);
-    canvas.drawPath(rightOpenPath, rightPageFill);
-    canvas.drawPath(rightOpenPath, topPageStroke);
-
-    // Content lines on open pages
-    final textLinePaint = Paint()
-      ..color = primaryColor.withOpacity(isDark ? 0.38 : 0.28)
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round;
-    final accentLinePaint = Paint()
-      ..color = emeraldColor.withOpacity(isDark ? 0.55 : 0.45)
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round;
-
-    for (final double side in [-1.0, 1.0]) {
-      for (int lineIdx = 0; lineIdx < 5; lineIdx++) {
-        final zFrac = -0.65 + (lineIdx * 0.32);
-        final zPos = zFrac * pageD;
-        final startT = 0.18;
-        final endT = (lineIdx == 0) ? 0.58 : (lineIdx == 4 ? 0.68 : 0.84);
-
-        Offset pagePt(double t) {
-          final arch = math.sin(t * math.pi) * 7.5;
-          final dist = t * pageW;
-          final x = side * dist * math.cos(0.22);
-          final y = -dist * math.sin(0.22) - arch;
-          return project(x, y, zPos);
-        }
-
-        canvas.drawLine(
-          pagePt(startT),
-          pagePt(endT),
-          lineIdx == 0 ? accentLinePaint : textLinePaint,
-        );
-      }
-    }
-
-    // 5. Smooth Continuous Flipping Page
-    final double smoothFlip = 0.5 - 0.5 * math.cos(wavePhase * 0.6);
-    final double flipAngle = 0.22 + (smoothFlip * (math.pi - 0.44));
-
-    const int flipSegs = 12;
-    final List<Offset> flipTop = [];
-    final List<Offset> flipBot = [];
-    for (int i = 0; i <= flipSegs; i++) {
-      final t = i / flipSegs;
-      final dist = t * (pageW * 0.96);
-      final airLift = math.sin(smoothFlip * math.pi);
-      final curl = math.sin(t * math.pi) * (7.0 + 5.5 * airLift);
-      final x = dist * math.cos(flipAngle);
-      final y = -dist * math.sin(flipAngle) - curl * math.sin(flipAngle);
-      flipTop.add(project(x, y, -pageD * 0.97));
-      flipBot.add(project(x, y, pageD * 0.97));
-    }
-
-    final flipPath = Path()..moveTo(flipTop.first.dx, flipTop.first.dy);
-    for (final p in flipTop.skip(1)) {
-      flipPath.lineTo(p.dx, p.dy);
-    }
-    for (final p in flipBot.reversed) {
-      flipPath.lineTo(p.dx, p.dy);
-    }
-    flipPath.close();
-
-    canvas.drawPath(
-      flipPath,
-      Paint()..color = isDark ? const Color(0xFF2B3B54).withOpacity(0.94) : Colors.white.withOpacity(0.97),
-    );
-    canvas.drawPath(
-      flipPath,
-      Paint()
-        ..color = emeraldColor.withOpacity(0.75)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.3,
-    );
-
-    // 6. Central Book Spine
-    final spineTop = project(0, 1.0, -pageD * 1.04);
-    final spineBot = project(0, 1.0, pageD * 1.04);
-    canvas.drawLine(
-      spineTop,
-      spineBot,
-      Paint()
-        ..color = primaryColor
-        ..strokeWidth = 2.8
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // 7. Floating Module Bookmarks rising above the Open Book
-    final int count = math.min(math.max(1, roots.length), 6);
-    for (int i = 0; i < count; i++) {
-      final frac = count == 1 ? 0.5 : (i / (count - 1));
-      final spreadX = (frac - 0.5) * 72.0;
-      final floatOffset = math.sin(wavePhase + (i * 1.1)) * 4.5;
-      final waveY = -28.0 - (math.sin(frac * math.pi) * 10.0) + floatOffset;
-      final spreadZ = (i.isEven ? -8.0 : 8.0);
-      final pt = project(spreadX, waveY, spreadZ);
-
-      final isSelected = i == (activeModuleIdx % count);
-      final badgeColor = isSelected ? emeraldColor : primaryColor;
-
-      final originPt = project(spreadX * 0.25, -4.0, spreadZ * 0.3);
-      canvas.drawLine(
-        originPt,
-        pt,
-        Paint()
-          ..color = badgeColor.withOpacity(isSelected ? 0.48 : 0.18)
-          ..strokeWidth = isSelected ? 1.3 : 0.8,
-      );
-
-      canvas.drawCircle(
-        pt,
-        isSelected ? 4.5 : 3.0,
-        Paint()..color = badgeColor,
-      );
-      if (isSelected) {
-        canvas.drawCircle(
-          pt,
-          7.5,
-          Paint()
-            ..color = badgeColor.withOpacity(0.28)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.3,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _Curriculum3DConstellationPainter oldDelegate) => true;
 }
 
 class _CurriculumTreeItem extends StatelessWidget {
@@ -2412,7 +1824,7 @@ class _CurriculumTreeItem extends StatelessWidget {
     final Color textMain = Theme.of(context).colorScheme.onSurface;
     final Color textSub = Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
 
-    final Color treeLineColor = isDark ? const Color(0xFF374151) : Colors.grey.shade300;
+    final Color treeLineColor = isDark ? AppTheme.borderColor(context) : Colors.grey.shade300;
     final Color borderColor = isDark ? Colors.white.withOpacity(0.1) : Theme.of(context).dividerColor.withOpacity(0.2);
     final Color primaryColor = Theme.of(context).primaryColor;
 

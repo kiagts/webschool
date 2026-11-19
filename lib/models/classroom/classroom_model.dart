@@ -979,7 +979,11 @@ class ClassroomModel {
       'journal_officers': journalOfficers.map((o) => o.toMap()).toList(),
     };
     if (exceptNull) {
-      jsonMap.removeWhere((key, value) => value == null);
+      // Tetap pertahankan field homeroom_teacher_* walaupun bernilai null
+      // agar saat wali kelas dihapus dengan SetOptions(merge: true), field di Firestore ikut di-reset ke null
+      jsonMap.removeWhere(
+        (key, value) => value == null && key != 'homeroom_teacher_id' && key != 'homeroom_teacher_name' && key != 'homeroom_teacher_image',
+      );
     }
     return jsonMap;
   }
@@ -1001,6 +1005,7 @@ class ClassroomModel {
     String? homeroomTeacherId,
     String? homeroomTeacherName,
     String? homeroomTeacherImage,
+    bool clearHomeroomTeacher = false,
     List<ClassroomStructureMember>? structureMembers,
     List<ClassroomTeam>? classroomTeams,
     List<String>? journalOfficerIds,
@@ -1020,9 +1025,9 @@ class ClassroomModel {
       trackMajorId: trackMajorId ?? this.trackMajorId,
       sectionId: sectionId ?? this.sectionId,
       studyYearId: studyYearId ?? this.studyYearId,
-      homeroomTeacherId: homeroomTeacherId ?? this.homeroomTeacherId,
-      homeroomTeacherName: homeroomTeacherName ?? this.homeroomTeacherName,
-      homeroomTeacherImage: homeroomTeacherImage ?? this.homeroomTeacherImage,
+      homeroomTeacherId: clearHomeroomTeacher ? null : (homeroomTeacherId ?? this.homeroomTeacherId),
+      homeroomTeacherName: clearHomeroomTeacher ? null : (homeroomTeacherName ?? this.homeroomTeacherName),
+      homeroomTeacherImage: clearHomeroomTeacher ? null : (homeroomTeacherImage ?? this.homeroomTeacherImage),
       structureMembers: structureMembers ?? this.structureMembers.map((e) => e.copyWith()).toList(),
       classroomTeams: classroomTeams ?? this.classroomTeams.map((e) => e.copyWith()).toList(),
       journalOfficerIds: journalOfficerIds ?? List<String>.from(this.journalOfficerIds),

@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/online_exam/exam_event_model.dart';
+import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -26,7 +27,7 @@ class OnlineExamEventViewController extends GetxController {
   final allEvents = <ExamEventModel>[].obs;
   final displayItems = RxList<ExamEventModel>([]);
 
-  //Categorized Exam Events (Ongoing, Upcoming, Finished)
+  // Categorized Exam Events (Ongoing, Upcoming, Finished)
   final ongoingEvents = <ExamEventModel>[].obs;
   final upcomingEvents = <ExamEventModel>[].obs;
   final finishedEvents = <ExamEventModel>[].obs;
@@ -38,13 +39,10 @@ class OnlineExamEventViewController extends GetxController {
   // 'all', 'UAS', 'UTS', etc.
   final selectedTypeFilter = 'all'.obs;
 
-  // === 3D Hero Canvas & Dual 3D Card-Stack Swipe State ===
-  final RxBool show3DHeroCanvas = true.obs;
-  // 'stack' (3D Card-Stack Swipe - Default) or 'grid' (Modern Minimalist Grid)
-  final RxString viewMode = 'stack'.obs;
-  // 0: Ongoing, 1: Upcoming, 2: Finished
+  // Backward-compatible state fields (defaulted to clean minimalist grid/list, no 3D/swipe)
+  final RxBool show3DHeroCanvas = false.obs;
+  final RxString viewMode = 'grid'.obs;
   final RxInt currentStatusDeckIndex = 0.obs;
-  // Active card index inside each status deck (0: ongoing, 1: upcoming, 2: finished, 3: all)
   final RxMap<int, int> activeCardIndexByDeck = <int, int>{
     0: 0,
     1: 0,
@@ -52,9 +50,13 @@ class OnlineExamEventViewController extends GetxController {
     3: 0,
   }.obs;
 
-  // Metadata Cache
+  // Metadata Cache per Event
   final examCounts = <String, int>{}.obs;
+  final ongoingExamCounts = <String, int>{}.obs;
+  final upcomingExamCounts = <String, int>{}.obs;
   final availableTypes = <String>[].obs;
+
+  String _studentClassId = '';
 
   // KPI Getters
   int get totalCount => allEvents.length;
@@ -62,19 +64,25 @@ class OnlineExamEventViewController extends GetxController {
   int get upcomingCount => allEvents.where((e) => getEventTimeStatus(e) == 'UPCOMING').length;
   int get finishedCount => allEvents.where((e) => getEventTimeStatus(e) == 'FINISHED').length;
 
-  // Overall progress / active ratio for 3D Hero Banner
+  int get totalLiveSubjectExamsCount => ongoingExamCounts.values.fold<int>(0, (prev, c) => prev + c);
+
   double get overallEventCompletionRatio {
     if (allEvents.isEmpty) return 0.0;
     final doneOrActive = ongoingCount + finishedCount;
     return (doneOrActive / allEvents.length).clamp(0.0, 1.0);
   }
 
-  // Next / Priority Recommended Exam Event for 1-Click Quick Launch Banner
+  // Priority Recommended Exam Event for Quick Spotlight Banner
   ExamEventModel? get priorityRecommendedEvent {
-    if (ongoingEvents.isNotEmpty) return ongoingEvents.first;
+    if (ongoingEvents.isNotEmpty) {
+      // Prioritize ongoing event that has live active subject exams right now
+      final withLiveExam = ongoingEvents.firstWhereOrNull(
+        (e) => (ongoingExamCounts[e.id] ?? 0) > 0,
+      );
+      return withLiveExam ?? ongoingEvents.first;
+    }
     if (upcomingEvents.isNotEmpty) {
-      final sortedUpcoming = List<ExamEventModel>.from(upcomingEvents)..sort((a, b) => a.startDate.compareTo(b.startDate));
-      return sortedUpcoming.first;
+      return upcomingEvents.first;
     }
     if (finishedEvents.isNotEmpty) return finishedEvents.first;
     return null;
@@ -100,6 +108,7 @@ class OnlineExamEventViewController extends GetxController {
       }
 
       Query query = dbRefs.onlineExamEventRef;
+      _studentClassId = '';
 
       // 1. FILTERING LOGIC
       if (user.role == 'student') {
@@ -112,6 +121,7 @@ class OnlineExamEventViewController extends GetxController {
 
         final admission = StudentAdmissionModel.fromFirestore(admissionSnapshot.docs.first);
         final String studentClassId = admission.classroomId ?? '';
+        _studentClassId = studentClassId;
 
         if (studentClassId.isEmpty) {
           _clearData();
@@ -130,11 +140,11 @@ class OnlineExamEventViewController extends GetxController {
 
       // 2. FETCH DATA
       final snapshot = await query.get();
-
       final events = snapshot.docs.map((doc) => ExamEventModel.fromSnapshot(doc)).toList();
 
-      // 3. CLIENT-SIDE SORTING (Descending by StartDate)
-      events.sort((a, b) => b.startDate.compareTo(a.startDate));
+      // 3. SMART CLIENT-SIDE SORTING:
+      // Ongoing events first (nearest endDate), then Upcoming (nearest startDate), then Finished (latest endDate)
+      events.sort(_compareEventsByPriority);
 
       allEvents.assignAll(events);
 
@@ -144,8 +154,8 @@ class OnlineExamEventViewController extends GetxController {
 
       updateDisplayItems(autoSelectBestDeck: firstLoading.value);
 
-      // Fetch exams count in background
-      _fetchExamCounts(events);
+      // Fetch exams count & live exam status in background
+      await _fetchExamCounts(events);
     } catch (e) {
       debugPrint("Error fetching student exam events: $e");
       final ctx = context ?? Get.context;
@@ -162,7 +172,32 @@ class OnlineExamEventViewController extends GetxController {
     }
   }
 
-  // Fetch count of exams inside each event for student badges
+  int _compareEventsByPriority(ExamEventModel a, ExamEventModel b) {
+    final statusOrder = <String, int>{
+      'ONGOING': 0,
+      'UPCOMING': 1,
+      'FINISHED': 2,
+    };
+    final stA = getEventTimeStatus(a);
+    final stB = getEventTimeStatus(b);
+    final ordA = statusOrder[stA] ?? 3;
+    final ordB = statusOrder[stB] ?? 3;
+
+    if (ordA != ordB) return ordA.compareTo(ordB);
+
+    if (stA == 'ONGOING') {
+      final liveA = ongoingExamCounts[a.id] ?? 0;
+      final liveB = ongoingExamCounts[b.id] ?? 0;
+      if (liveA != liveB) return liveB.compareTo(liveA);
+      return a.endDate.compareTo(b.endDate);
+    } else if (stA == 'UPCOMING') {
+      return a.startDate.compareTo(b.startDate);
+    } else {
+      return b.endDate.compareTo(a.endDate);
+    }
+  }
+
+  // Fetch count of exams & currently ongoing subject exams inside each event
   Future<void> _fetchExamCounts(List<ExamEventModel> events) async {
     try {
       final eventIds = events.map((e) => e.id).toSet();
@@ -170,16 +205,56 @@ class OnlineExamEventViewController extends GetxController {
 
       final examSnap = await dbRefs.onlineExamRef.get();
       final Map<String, int> counts = {};
+      final Map<String, int> liveCounts = {};
+      final Map<String, int> nextCounts = {};
+      final now = DateTime.now();
+      final isStudentRole = userController.userData.value?.role == 'student';
 
       for (final doc in examSnap.docs) {
         final data = doc.data() as Map<String, dynamic>?;
         final evId = data?['examEventId'] as String?;
-        if (evId != null && eventIds.contains(evId)) {
+        if (evId == null || !eventIds.contains(evId)) continue;
+
+        try {
+          final exam = OnlineExamModel.fromFirestore(doc);
+          if (isStudentRole && _studentClassId.isNotEmpty) {
+            if (!exam.assignedClassIds.contains(_studentClassId)) continue;
+          }
+
+          counts[evId] = (counts[evId] ?? 0) + 1;
+
+          final relevantClasses = (isStudentRole && _studentClassId.isNotEmpty) ? <String>[_studentClassId] : exam.assignedClassIds;
+
+          bool isLive = false;
+          bool isUpcoming = false;
+          for (final cId in relevantClasses) {
+            final sched = exam.classSchedules[cId];
+            if (sched != null) {
+              if (now.isAfter(sched.start) && now.isBefore(sched.end)) {
+                isLive = true;
+              } else if (now.isBefore(sched.start)) {
+                isUpcoming = true;
+              }
+            }
+          }
+
+          if (isLive) {
+            liveCounts[evId] = (liveCounts[evId] ?? 0) + 1;
+          } else if (isUpcoming) {
+            nextCounts[evId] = (nextCounts[evId] ?? 0) + 1;
+          }
+        } catch (_) {
           counts[evId] = (counts[evId] ?? 0) + 1;
         }
       }
 
       examCounts.assignAll(counts);
+      ongoingExamCounts.assignAll(liveCounts);
+      upcomingExamCounts.assignAll(nextCounts);
+
+      // Re-sort ongoing events so events with live exams right now bubble to top
+      allEvents.sort(_compareEventsByPriority);
+      updateDisplayItems();
     } catch (e) {
       debugPrint('Error fetching exam counts: $e');
     }
@@ -222,8 +297,9 @@ class OnlineExamEventViewController extends GetxController {
       }
     }
 
-    // Sort upcoming by nearest start date first
+    nextOngoing.sort(_compareEventsByPriority);
     nextUpcoming.sort((a, b) => a.startDate.compareTo(b.startDate));
+    nextFinished.sort((a, b) => b.endDate.compareTo(a.endDate));
 
     ongoingEvents.assignAll(nextOngoing);
     upcomingEvents.assignAll(nextUpcoming);
@@ -241,21 +317,29 @@ class OnlineExamEventViewController extends GetxController {
       }
     }
 
-    // 3. Status Filter for Grid / List displayItems
-    List<ExamEventModel> finalDisplay = List<ExamEventModel>.from(baseFiltered);
-    if (selectedStatusFilter.value != 'all') {
-      finalDisplay = finalDisplay.where((e) => getEventTimeStatus(e).toUpperCase() == selectedStatusFilter.value.toUpperCase()).toList();
+    // 3. Status Filter for Grid / List displayItems (Ongoing always first when 'all')
+    List<ExamEventModel> finalDisplay;
+    final statusFilter = selectedStatusFilter.value.toLowerCase();
+    if (statusFilter == 'ongoing') {
+      finalDisplay = List<ExamEventModel>.from(nextOngoing);
+    } else if (statusFilter == 'upcoming') {
+      finalDisplay = List<ExamEventModel>.from(nextUpcoming);
+    } else if (statusFilter == 'finished') {
+      finalDisplay = List<ExamEventModel>.from(nextFinished);
+    } else {
+      finalDisplay = <ExamEventModel>[
+        ...nextOngoing,
+        ...nextUpcoming,
+        ...nextFinished,
+      ];
     }
 
     displayItems.assignAll(finalDisplay);
 
-    // Clamp active card indices
     for (int deckIdx = 0; deckIdx < 3; deckIdx++) {
       final list = getEventsForStatusDeck(deckIdx);
       final cur = activeCardIndexByDeck[deckIdx] ?? 0;
-      if (list.isEmpty) {
-        activeCardIndexByDeck[deckIdx] = 0;
-      } else if (cur >= list.length) {
+      if (list.isEmpty || cur >= list.length) {
         activeCardIndexByDeck[deckIdx] = 0;
       }
     }
@@ -348,6 +432,9 @@ class OnlineExamEventViewController extends GetxController {
     ongoingEvents.clear();
     upcomingEvents.clear();
     finishedEvents.clear();
+    examCounts.clear();
+    ongoingExamCounts.clear();
+    upcomingExamCounts.clear();
     isLoading.value = false;
     firstLoading.value = false;
     update();

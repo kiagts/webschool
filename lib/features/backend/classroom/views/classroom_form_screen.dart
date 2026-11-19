@@ -2427,8 +2427,9 @@ class _ClassroomFormScreenState extends State<ClassroomFormScreen> {
                                       if (q.isEmpty) return true;
                                       final n = (u.name ?? '').toLowerCase();
                                       final c = (u.regId ?? '').toLowerCase();
+                                      final r = (u.role ?? '').toLowerCase();
                                       final id = (u.id ?? '').toLowerCase();
-                                      return n.contains(q) || c.contains(q) || id.contains(q);
+                                      return n.contains(q) || c.contains(q) || r.contains(q) || id.contains(q);
                                     }).toList();
 
                                     if (filtered.isEmpty) {
@@ -2492,6 +2493,24 @@ class _ClassroomFormScreenState extends State<ClassroomFormScreen> {
                                                         ),
                                                       ),
                                                     ),
+                                                    if (mType == 'teacher')
+                                                      Container(
+                                                        margin: const EdgeInsets.only(right: 6),
+                                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                        decoration: BoxDecoration(
+                                                          color: theme.cardColor,
+                                                          borderRadius: BorderRadius.circular(5),
+                                                          border: Border.all(color: borderColor),
+                                                        ),
+                                                        child: Text(
+                                                          (u.role ?? '').toLowerCase() == 'staff' ? 'Staff' : ((u.role ?? '').toLowerCase() == 'principal' ? 'Principal' : AppHelper.translate('teacher')),
+                                                          style: TextStyle(
+                                                            fontSize: 10,
+                                                            fontWeight: FontWeight.w500,
+                                                            color: theme.hintColor,
+                                                          ),
+                                                        ),
+                                                      ),
                                                     if (u.regId != null && u.regId!.isNotEmpty)
                                                       Text(
                                                         u.regId!,

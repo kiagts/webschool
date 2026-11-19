@@ -45,6 +45,7 @@ import 'package:skulhub/features/backend/payment/xendit/xendit_payment_status_sc
 import 'package:skulhub/features/backend/polling/views/polling_detail_screen.dart';
 import 'package:skulhub/features/backend/question/views/question_list_screen.dart';
 import 'package:skulhub/features/backend/report/views/attendance_report_screen.dart';
+import 'package:skulhub/features/backend/report/views/classroom_journal_report_screen.dart';
 import 'package:skulhub/features/backend/report/views/learning_activity_report_screen.dart';
 import 'package:skulhub/features/backend/report/views/student_marks_overall_report_screen.dart';
 import 'package:skulhub/features/backend/report/views/user_subscription_report_screen.dart';
@@ -261,6 +262,14 @@ class AppRoutes {
                 path: AppUrl.attendanceReport,
                 pageBuilder: (context, state) => buildPageWithTransition(
                   const AttendanceReportScreen(),
+                  state,
+                ),
+              ),
+            if (allow(AppUrl.classroomJournalReport))
+              GoRoute(
+                path: AppUrl.classroomJournalReport,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const ClassroomJournalReportScreen(),
                   state,
                 ),
               ),

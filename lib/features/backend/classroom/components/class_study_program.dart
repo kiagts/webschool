@@ -198,140 +198,174 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
     final avgPct = totalModules > 0 ? (sumProgress / totalModules) * 100.0 : 0.0;
     final inProgressModules = math.max(0, totalModules - completedModules);
 
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: _cardBg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: _indigo.withOpacity(_isDark ? 0.28 : 0.18),
+              width: 0.8,
+            ),
+            gradient: LinearGradient(
+              colors: [
+                _indigo.withOpacity(_isDark ? 0.14 : 0.065),
+                const Color(0xFF38BDF8).withOpacity(_isDark ? 0.06 : 0.03),
+                Colors.transparent,
+              ],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: _indigo.withOpacity(_isDark ? 0.22 : 0.12),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(Remix.book_open_line, size: 19, color: _indigo),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isStudent ? AppHelper.translate('your_progress').toTitleCase() : AppHelper.translate('overall_progress').toTitleCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: _textMain,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          isStudent && pendingMandatoryActivities > 0 ? '$pendingMandatoryActivities ${AppHelper.translate('needs_attention')}' : '$completedModules / $totalModules ${AppHelper.translate('modules')} ${AppHelper.translate('completed')}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: isStudent && pendingMandatoryActivities > 0 ? _amber : _textSub,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: _indigo.withOpacity(_isDark ? 0.22 : 0.11),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: _indigo.withOpacity(0.28), width: 0.7),
+                    ),
+                    child: Text(
+                      '${avgPct.toStringAsFixed(0)}%',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: _indigo,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: (avgPct / 100.0).clamp(0.0, 1.0),
+                  minHeight: 6,
+                  backgroundColor: _indigo.withOpacity(_isDark ? 0.14 : 0.10),
+                  valueColor: AlwaysStoppedAnimation<Color>(_indigo),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _buildOverviewStatCol(
+                AppHelper.translate('modules').toTitleCase(),
+                '$totalModules',
+                _indigo,
+                Remix.folder_open_line,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _buildOverviewStatCol(
+                AppHelper.translate('completed').toTitleCase(),
+                '$completedModules',
+                _emerald,
+                Remix.checkbox_circle_line,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _buildOverviewStatCol(
+                isStudent ? AppHelper.translate('pending').toTitleCase() : AppHelper.translate('in_progress').toTitleCase(),
+                '$inProgressModules',
+                _amber,
+                Remix.time_line,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOverviewStatCol(String label, String value, Color color, IconData icon) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
         color: _cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _borderColor),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: color.withOpacity(_isDark ? 0.28 : 0.18), width: 0.8),
+        gradient: LinearGradient(
+          colors: [color.withOpacity(_isDark ? 0.13 : 0.055), Colors.transparent],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              SizedBox(
-                width: 68,
-                height: 68,
-                child: CustomPaint(
-                  painter: _StudyProgressRingPainter(
-                    progress: (avgPct / 100.0).clamp(0.0, 1.0),
-                    trackColor: _indigo.withOpacity(_isDark ? 0.14 : 0.08),
-                  ),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${avgPct.toStringAsFixed(0)}%',
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            color: _textMain,
-                            height: 1.1,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          AppHelper.translate('completed').toTitleCase(),
-                          style: TextStyle(fontSize: 8.5, color: _textSub),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 16),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isStudent ? AppHelper.translate('your_progress').toTitleCase() : AppHelper.translate('overall_progress').toTitleCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: _textMain,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      isStudent && pendingMandatoryActivities > 0 ? '$pendingMandatoryActivities ${AppHelper.translate('needs_attention')}' : '$completedModules / $totalModules ${AppHelper.translate('modules')} ${AppHelper.translate('completed')}',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: isStudent && pendingMandatoryActivities > 0 ? _amber : _textSub,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: _textSub),
                 ),
               ),
+              Icon(icon, size: 14, color: color),
             ],
           ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-            decoration: BoxDecoration(
-              color: _isDark ? Colors.white.withOpacity(0.03) : _scaffoldBg.withOpacity(0.75),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _buildOverviewStatCol(
-                    AppHelper.translate('modules').toTitleCase(),
-                    '$totalModules',
-                    _indigo,
-                  ),
-                ),
-                Expanded(
-                  child: _buildOverviewStatCol(
-                    AppHelper.translate('completed').toTitleCase(),
-                    '$completedModules',
-                    _emerald,
-                  ),
-                ),
-                Expanded(
-                  child: _buildOverviewStatCol(
-                    isStudent ? AppHelper.translate('pending').toTitleCase() : AppHelper.translate('in_progress').toTitleCase(),
-                    '$inProgressModules',
-                    _amber,
-                  ),
-                ),
-              ],
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 16.5,
+              fontWeight: FontWeight.w600,
+              color: _textMain,
             ),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildOverviewStatCol(String label, String value, Color color) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w700,
-            color: color,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: FontWeight.w400,
-            color: _textSub,
-          ),
-        ),
-      ],
     );
   }
 
@@ -467,7 +501,15 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
         decoration: BoxDecoration(
           color: _cardBg,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _borderColor),
+          border: Border.all(color: subjectColor.withOpacity(_isDark ? 0.26 : 0.18), width: 0.8),
+          gradient: LinearGradient(
+            colors: [
+              subjectColor.withOpacity(_isDark ? 0.08 : 0.035),
+              Colors.transparent,
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -787,60 +829,5 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
         ],
       ),
     );
-  }
-}
-
-class _StudyProgressRingPainter extends CustomPainter {
-  final double progress;
-  final Color trackColor;
-
-  _StudyProgressRingPainter({
-    required this.progress,
-    required this.trackColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2 - 4;
-    const strokeW = 6.0;
-
-    final trackPaint = Paint()
-      ..color = trackColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeW;
-    canvas.drawCircle(center, radius, trackPaint);
-
-    if (progress > 0.005) {
-      final rect = Rect.fromCircle(center: center, radius: radius);
-      final activePaint = Paint()
-        ..shader = const SweepGradient(
-          startAngle: -math.pi / 2,
-          endAngle: 3 * math.pi / 2,
-          colors: [
-            Color(0xFF3B82F6),
-            Color(0xFF6366F1),
-            Color(0xFF06B6D4),
-            Color(0xFF3B82F6),
-          ],
-          stops: [0.0, 0.45, 0.85, 1.0],
-          transform: GradientRotation(-math.pi / 2),
-        ).createShader(rect)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeW
-        ..strokeCap = StrokeCap.round;
-      canvas.drawArc(
-        rect,
-        -math.pi / 2,
-        progress.clamp(0.0, 1.0) * 2 * math.pi,
-        false,
-        activePaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _StudyProgressRingPainter oldDelegate) {
-    return oldDelegate.progress != progress;
   }
 }

@@ -22,6 +22,53 @@ import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
+class _JournalClassMetaCache {
+  final DateTime cachedAt;
+  List<UserModel> students = <UserModel>[];
+  bool studentsLoaded = false;
+  List<DayConfig> dayConfigs = <DayConfig>[];
+  bool dayConfigsLoaded = false;
+  final Map<String, SubjectModel> subjectsById = <String, SubjectModel>{};
+  final Map<String, String> teacherIdBySubject = <String, String>{};
+  final Map<String, String> teacherNameBySubject = <String, String>{};
+  final Map<String, String> teacherNameById = <String, String>{};
+  final Map<String, List<ScheduleSlot>> slotsByDay = <String, List<ScheduleSlot>>{};
+  bool allDaysSlotsLoaded = false;
+  bool assignmentsLoaded = false;
+
+  _JournalClassMetaCache({required this.cachedAt});
+
+  bool get isFresh => DateTime.now().difference(cachedAt).inMinutes < 15;
+}
+
+class _DailyJournalsCacheEntry {
+  final DateTime cachedAt;
+  final List<ClassroomJournalModel> allJournals;
+
+  _DailyJournalsCacheEntry({
+    required this.cachedAt,
+    required this.allJournals,
+  });
+
+  bool get isFresh => DateTime.now().difference(cachedAt).inMinutes < 2;
+}
+
+class _DailyGatePermCacheEntry {
+  final DateTime cachedAt;
+  final Map<String, AttendanceRecordModel> gateMap;
+  final Map<String, List<StudentPermissionModel>> permMap;
+  final bool isGateMachineWorking;
+
+  _DailyGatePermCacheEntry({
+    required this.cachedAt,
+    required this.gateMap,
+    required this.permMap,
+    required this.isGateMachineWorking,
+  });
+
+  bool get isFresh => DateTime.now().difference(cachedAt).inMinutes < 2;
+}
+
 class ClassroomJournalController extends GetxController {
   final ClassroomModel classroom;
   ClassroomJournalController({required this.classroom});
@@ -36,6 +83,21 @@ class ClassroomJournalController extends GetxController {
   CollectionReference get journalCollectionRef => dbRefs.classroomJournalRef;
 
   static bool _missingJournalCompositeIndex = false;
+  static bool _missingTimeslotDayCompositeIndex = false;
+  static bool _missingPermissionCompositeIndex = false;
+
+  // --- Session In-Memory Caches (Hemat Firestore Read & Instan saat Buka Ulang / Ganti Tanggal) ---
+  static final Map<String, _JournalClassMetaCache> _classMetaCache = {};
+  static final Map<String, _DailyJournalsCacheEntry> _dailyJournalsCache = {};
+  static final Map<String, _DailyGatePermCacheEntry> _dailyGatePermCache = {};
+
+  _JournalClassMetaCache _getOrCreateMetaCache(String classId) {
+    final existing = _classMetaCache[classId];
+    if (existing != null && existing.isFresh) return existing;
+    final created = _JournalClassMetaCache(cachedAt: DateTime.now());
+    _classMetaCache[classId] = created;
+    return created;
+  }
 
   Future<QuerySnapshot> _queryClassroomJournalsForDate(
     String classId,
@@ -44,15 +106,47 @@ class ClassroomJournalController extends GetxController {
     if (!_missingJournalCompositeIndex) {
       try {
         return await journalCollectionRef.where('classroom_id', isEqualTo: classId).where('date_str', isEqualTo: dateStr).get();
-      } catch (_) {
+      } catch (e) {
+        debugPrint(
+          'ClassroomJournalController: Composite index (classroom_id, date_str) disarankan untuk hemat read: $e',
+        );
         _missingJournalCompositeIndex = true;
       }
     }
     return await journalCollectionRef.where('date_str', isEqualTo: dateStr).get();
   }
 
+  Future<QuerySnapshot?> _queryPermissionsForDateSafe(
+    String classId,
+    Timestamp startOfDay,
+  ) async {
+    if (!_missingPermissionCompositeIndex) {
+      try {
+        return await dbRefs.studentPermissionRef.where('classroom_id', isEqualTo: classId).where('end_date', isGreaterThanOrEqualTo: startOfDay).limit(100).get();
+      } catch (e) {
+        debugPrint(
+          'ClassroomJournalController: Composite index (classroom_id, end_date) pada student_permissions disarankan: $e',
+        );
+        _missingPermissionCompositeIndex = true;
+      }
+    }
+    try {
+      return await dbRefs.studentPermissionRef.where('classroom_id', isEqualTo: classId).limit(100).get();
+    } catch (e) {
+      debugPrint('Error loading student permissions: $e');
+      return null;
+    }
+  }
+
   // --- Main Hub State ---
   final isLoadingHub = true.obs;
+  final isLoadingGateMonitor = false.obs;
+  int _hubLoadGeneration = 0;
+  String _gateLoadedDateKey = '';
+  Future<void>? _inFlightStudentsFuture;
+  String? _inFlightGateKey;
+  Future<void>? _inFlightGateFuture;
+  Worker? _hubTabWorker;
   final selectedDate = DateTime.now().obs;
   final activeHubTab = 0.obs; // 0 = Jurnal Per Jam, 1 = Izin & Belum Tap Masuk, 2 = Log Audit Kelas
 
@@ -307,11 +401,17 @@ class ClassroomJournalController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _hubTabWorker = ever<int>(activeHubTab, (tab) {
+      if (tab == 1) {
+        ensureGateAndPermissionDataLoaded();
+      }
+    });
     loadJournalHubData();
   }
 
   @override
   void onClose() {
+    _hubTabWorker?.dispose();
     for (final vn in _studentRowNotifiers.values) {
       vn.dispose();
     }
@@ -326,260 +426,555 @@ class ClassroomJournalController extends GetxController {
   }
 
   // ===========================================================================
-  // 🔹 1. LOAD DATA HUB JURNAL KELAS (TEROPTIMASI: HANYA AMBIL DATA KELAS INI)
+  // 🔹 1. LOAD DATA HUB JURNAL KELAS (SUPER CEPAT & HEMAT READ: FOKUS DATA HARI INI)
   // ===========================================================================
-  Future<void> loadJournalHubData({DateTime? dateOverride}) async {
+  String _dateCacheKey(String classId, String dateStr) => '${classId}_$dateStr';
+
+  void _applyJournalsToState(List<ClassroomJournalModel> allJournals) {
+    allJournalsIncludingDeletedOnDate.assignAll(allJournals);
+    journalsOnSelectedDate.assignAll(
+      allJournals.where((j) => !j.isDeleted).toList(),
+    );
+    _recomputeAuditLogsOnly();
+  }
+
+  void _recomputeAuditLogsOnly() {
+    final List<({ClassroomJournalModel journal, ClassroomJournalAuditLogEntry log})> nextLogs = [];
+    final Iterable<ClassroomJournalModel> auditSourceJournals = allJournalsIncludingDeletedOnDate.isNotEmpty ? allJournalsIncludingDeletedOnDate : journalsOnSelectedDate;
+    for (final j in auditSourceJournals) {
+      for (final l in j.auditLogs) {
+        nextLogs.add((journal: j, log: l));
+      }
+    }
+    nextLogs.sort((a, b) => b.log.timestampMs.compareTo(a.log.timestampMs));
+    allAuditLogsOnSelectedDate.assignAll(nextLogs);
+  }
+
+  Future<void> loadJournalHubData({
+    DateTime? dateOverride,
+    bool forceRefresh = false,
+  }) async {
     final String classId = classroom.id ?? '';
     if (classId.isEmpty || !canCurrentUserWriteJournal) {
       isLoadingHub.value = false;
       return;
     }
 
+    final int generation = ++_hubLoadGeneration;
     final DateTime targetDate = dateOverride ?? selectedDate.value;
     selectedDate.value = targetDate;
     final String dateStr = DateFormat('dd-MM-yyyy').format(targetDate);
-    final DateTime dateOnly = DateTime(targetDate.year, targetDate.month, targetDate.day);
-    final Timestamp startOfDay = Timestamp.fromDate(dateOnly);
+    final String dateKey = _dateCacheKey(classId, dateStr);
+    final String dayKey = DateFormat('EEEE', 'en_US').format(targetDate).toLowerCase();
 
-    isLoadingHub.value = true;
+    if (forceRefresh) {
+      _dailyJournalsCache.remove(dateKey);
+      _dailyGatePermCache.remove(dateKey);
+      if (_gateLoadedDateKey == dateKey) {
+        _gateLoadedDateKey = '';
+      }
+    }
+
+    // Reset tampilan data gerbang jika pindah tanggal & belum ada di cache tanggal ini
+    final cachedGate = !forceRefresh ? _dailyGatePermCache[dateKey] : null;
+    if (cachedGate != null && cachedGate.isFresh) {
+      dailyGateRecordsMap.assignAll(cachedGate.gateMap);
+      dailyPermissionsByStudent.assignAll(cachedGate.permMap);
+      isGateMachineWorking.value = cachedGate.isGateMachineWorking;
+      _gateLoadedDateKey = dateKey;
+    } else if (_gateLoadedDateKey != dateKey) {
+      dailyGateRecordsMap.clear();
+      dailyPermissionsByStudent.clear();
+      permittedStudentsToday.clear();
+      noTapStudentsToday.clear();
+      tappedInStudentsToday.clear();
+      isGateMachineWorking.value = false;
+      _gateLoadedDateKey = '';
+    }
+
+    // Hydrate cepat dari cache memori jika tersedia (0ms, 0 Firestore read)
+    final meta = _getOrCreateMetaCache(classId);
+    _syncMetaCacheToObservables(meta);
+
+    final cachedJournals = !forceRefresh ? _dailyJournalsCache[dateKey] : null;
+    final bool hasFreshJournalCache = cachedJournals != null && cachedJournals.isFresh;
+
+    if (hasFreshJournalCache) {
+      _applyJournalsToState(cachedJournals.allJournals);
+      isLoadingHub.value = false;
+    } else {
+      isLoadingHub.value = true;
+    }
+
     try {
-      // Tahap 1: Muat daftar siswa kelas, jadwal/mapel kelas, jurnal tanggal ini, dan izin kelas secara paralel
+      // Tahap 1 (Paralel):
+      // - Ambil HANYA jurnal kelas ini pada tanggal target (0-10 dokumen)
+      // - Muat siswa dari cache ClassroomController / static cache (0ms jika sudah ada)
+      // - Muat jadwal & mapel HANYA untuk hari target (bukan seluruh minggu/tahun)
       final Future<void> studentsFuture = _loadStudentsIfNeeded(classId);
-      final Future<void> metadataFuture = _loadClassroomSubjectsAndScheduleIfNeeded(classId);
-      final Future<QuerySnapshot> journalsFuture = _queryClassroomJournalsForDate(classId, dateStr);
-      final Future<QuerySnapshot> permissionsFuture = dbRefs.studentPermissionRef.where('classroom_id', isEqualTo: classId).where('end_date', isGreaterThanOrEqualTo: startOfDay).get();
-
-      await Future.wait<dynamic>([
-        studentsFuture,
-        metadataFuture,
-        journalsFuture,
-        permissionsFuture,
-      ]);
-
-      final journalsSnap = await journalsFuture;
-      final permSnap = await permissionsFuture;
-
-      // Tahap 2: Ambil data tap gerbang HANYA untuk siswa di kelas ini (bukan seluruh sekolah)
-      final List<String> classStudentIds = listStudents.map((s) => (s.id ?? '').trim()).where((id) => id.isNotEmpty).toList();
-
-      final CollectionReference gateCol = dbRefs.dailyAttendanceRecordsRef(dateId: dateStr);
-      final List<AttendanceRecordModel> classGateList = classStudentIds.isEmpty
-          ? const <AttendanceRecordModel>[]
-          : await FirebaseService.getItemsByListId<AttendanceRecordModel>(
-              collectionRef: gateCol,
-              listIds: classStudentIds,
-              fromFirestore: AttendanceRecordModel.fromFirestore,
-            );
-
-      final Map<String, AttendanceRecordModel> gateMap = {};
-      for (final rec in classGateList) {
-        final rid = rec.id.trim();
-        if (rid.isNotEmpty) {
-          gateMap[rid] = rec;
-        }
-      }
-      dailyGateRecordsMap.assignAll(gateMap);
-
-      if (gateMap.isNotEmpty) {
-        isGateMachineWorking.value = true;
-      } else {
-        // Cek cepat 1 dokumen saja untuk mengetahui apakah mesin tap gerbang aktif hari itu
-        final anyGateSnap = await gateCol.limit(1).get();
-        isGateMachineWorking.value = anyGateSnap.docs.isNotEmpty;
-      }
-
-      // 1. Parse Journals (Pisahkan jurnal aktif dan simpan seluruhnya termasuk yang dihapus untuk Log Audit)
-      final List<ClassroomJournalModel> allJournals = journalsSnap.docs.map((d) => ClassroomJournalModel.fromFirestore(d)).where((j) => j.classroomId.isEmpty || j.classroomId == classId).map((j) {
-        final cleanSlots = j.slotNumbers.toSet().toList()..sort();
-        return j.copyWith(slotNumbers: cleanSlots);
-      }).toList();
-      _sortJournalsBySlots(allJournals);
-      allJournalsIncludingDeletedOnDate.assignAll(allJournals);
-      journalsOnSelectedDate.assignAll(
-        allJournals.where((j) => !j.isDeleted).toList(),
+      final Future<void> scheduleFuture = _loadScheduleAndSubjectsForDayIfNeeded(
+        classId,
+        dayKey,
       );
 
-      // 2. Parse Active Permissions for targetDate
-      final Map<String, List<StudentPermissionModel>> pMap = {};
-      for (final doc in permSnap.docs) {
-        final perm = StudentPermissionModel.fromFirestore(doc);
-        if (perm.appliesToDate(dateOnly)) {
-          pMap.putIfAbsent(perm.studentId, () => []).add(perm);
-        }
-      }
-      dailyPermissionsByStudent.assignAll(pMap);
+      if (!hasFreshJournalCache) {
+        final QuerySnapshot journalsSnap = await _queryClassroomJournalsForDate(
+          classId,
+          dateStr,
+        );
+        if (generation != _hubLoadGeneration) return;
 
-      // 3. Precompute ringkasan tab Hub sekali saja
-      _recomputeHubSummaries();
+        final List<ClassroomJournalModel> allJournals = journalsSnap.docs.map((d) => ClassroomJournalModel.fromFirestore(d)).where((j) => j.classroomId.isEmpty || j.classroomId == classId).map((j) {
+          final cleanSlots = j.slotNumbers.toSet().toList()..sort();
+          return j.copyWith(slotNumbers: cleanSlots);
+        }).toList();
+        _sortJournalsBySlots(allJournals);
+
+        _dailyJournalsCache[dateKey] = _DailyJournalsCacheEntry(
+          cachedAt: DateTime.now(),
+          allJournals: allJournals,
+        );
+        _applyJournalsToState(allJournals);
+
+        // Selesai First Paint! Tampilkan daftar jurnal & grafik harian segera (1 RTT)
+        isLoadingHub.value = false;
+      }
+
+      // Tunggu siswa & jadwal hari ini selesai di latar belakang (biasanya sudah 0ms dari cache)
+      await Future.wait<void>([studentsFuture, scheduleFuture]);
+      if (generation != _hubLoadGeneration) return;
+
+      // Pastikan mapel yang muncul di jurnal hari ini ikut ter-cache jika di luar jadwal reguler
+      await _ensureMissingSubjectsFromJournals(classId, journalsOnSelectedDate);
+      if (generation != _hubLoadGeneration) return;
+
+      if (_gateLoadedDateKey == dateKey) {
+        _recomputeHubSummaries();
+      } else if (activeHubTab.value == 1) {
+        // Hanya muat data gerbang & izin (36-40 read) jika user memang berada di Tab Monitor Gerbang
+        await ensureGateAndPermissionDataLoaded(forceRefresh: forceRefresh);
+      }
     } catch (e) {
       debugPrint('Error loading ClassroomJournalController hub data: $e');
     } finally {
-      isLoadingHub.value = false;
+      if (generation == _hubLoadGeneration) {
+        isLoadingHub.value = false;
+      }
+    }
+  }
+
+  /// Muat data presensi gerbang & perizinan HANYA saat dibutuhkan (Tab 1 atau Form Jurnal).
+  /// Menghemat 36-60 Firestore reads setiap kali user sekadar membuka/melihat daftar jurnal hari ini.
+  Future<void> ensureGateAndPermissionDataLoaded({bool forceRefresh = false}) async {
+    final String classId = classroom.id ?? '';
+    if (classId.isEmpty || !canCurrentUserWriteJournal) return;
+
+    final DateTime targetDate = selectedDate.value;
+    final String dateStr = DateFormat('dd-MM-yyyy').format(targetDate);
+    final String dateKey = _dateCacheKey(classId, dateStr);
+    final DateTime dateOnly = DateTime(targetDate.year, targetDate.month, targetDate.day);
+    final Timestamp startOfDay = Timestamp.fromDate(dateOnly);
+
+    if (!forceRefresh) {
+      final cached = _dailyGatePermCache[dateKey];
+      if (cached != null && cached.isFresh) {
+        dailyGateRecordsMap.assignAll(cached.gateMap);
+        dailyPermissionsByStudent.assignAll(cached.permMap);
+        isGateMachineWorking.value = cached.isGateMachineWorking;
+        _gateLoadedDateKey = dateKey;
+        _recomputeHubSummaries();
+        return;
+      }
+      if (_gateLoadedDateKey == dateKey && !isLoadingGateMonitor.value) {
+        return;
+      }
+      if (_inFlightGateKey == dateKey && _inFlightGateFuture != null) {
+        await _inFlightGateFuture;
+        return;
+      }
+    }
+
+    final int generation = _hubLoadGeneration;
+    isLoadingGateMonitor.value = true;
+
+    final Future<void> task = () async {
+      try {
+        await _loadStudentsIfNeeded(classId);
+        if (generation != _hubLoadGeneration) return;
+
+        final List<String> classStudentIds = listStudents.map((s) => (s.id ?? '').trim()).where((id) => id.isNotEmpty).toList();
+
+        final CollectionReference gateCol = dbRefs.dailyAttendanceRecordsRef(dateId: dateStr);
+
+        // Jalankan izin & tap gerbang kelas ini secara paralel (bukan berurutan)
+        final results = await Future.wait<dynamic>([
+          _queryPermissionsForDateSafe(classId, startOfDay),
+          classStudentIds.isEmpty
+              ? Future.value(const <AttendanceRecordModel>[])
+              : FirebaseService.getItemsByListId<AttendanceRecordModel>(
+                  collectionRef: gateCol,
+                  listIds: classStudentIds,
+                  fromFirestore: AttendanceRecordModel.fromFirestore,
+                ),
+        ]);
+
+        if (generation != _hubLoadGeneration) return;
+
+        final QuerySnapshot? permSnap = results[0] as QuerySnapshot?;
+        final List<AttendanceRecordModel> classGateList = results[1] as List<AttendanceRecordModel>;
+
+        final Map<String, AttendanceRecordModel> gateMap = {};
+        for (final rec in classGateList) {
+          final rid = rec.id.trim();
+          if (rid.isNotEmpty) {
+            gateMap[rid] = rec;
+          }
+        }
+
+        bool machineWorking = gateMap.isNotEmpty;
+        if (!machineWorking) {
+          try {
+            // Cek cepat 1 dokumen saja untuk mengetahui apakah mesin tap gerbang aktif hari itu
+            final anyGateSnap = await gateCol.limit(1).get();
+            machineWorking = anyGateSnap.docs.isNotEmpty;
+          } catch (_) {
+            machineWorking = false;
+          }
+        }
+
+        if (generation != _hubLoadGeneration) return;
+
+        final Map<String, List<StudentPermissionModel>> pMap = {};
+        if (permSnap != null) {
+          for (final doc in permSnap.docs) {
+            final perm = StudentPermissionModel.fromFirestore(doc);
+            if (perm.appliesToDate(dateOnly)) {
+              pMap.putIfAbsent(perm.studentId, () => []).add(perm);
+            }
+          }
+        }
+
+        dailyGateRecordsMap.assignAll(gateMap);
+        dailyPermissionsByStudent.assignAll(pMap);
+        isGateMachineWorking.value = machineWorking;
+        _gateLoadedDateKey = dateKey;
+
+        _dailyGatePermCache[dateKey] = _DailyGatePermCacheEntry(
+          cachedAt: DateTime.now(),
+          gateMap: Map<String, AttendanceRecordModel>.from(gateMap),
+          permMap: Map<String, List<StudentPermissionModel>>.from(pMap),
+          isGateMachineWorking: machineWorking,
+        );
+
+        _recomputeHubSummaries();
+      } catch (e) {
+        debugPrint('Error loading gate & permission data: $e');
+      } finally {
+        if (generation == _hubLoadGeneration) {
+          isLoadingGateMonitor.value = false;
+        }
+        if (_inFlightGateKey == dateKey) {
+          _inFlightGateKey = null;
+          _inFlightGateFuture = null;
+        }
+      }
+    }();
+
+    _inFlightGateKey = dateKey;
+    _inFlightGateFuture = task;
+    await task;
+  }
+
+  void _syncMetaCacheToObservables(_JournalClassMetaCache meta) {
+    if (meta.studentsLoaded && listStudents.isEmpty && meta.students.isNotEmpty) {
+      listStudents.assignAll(meta.students);
+    }
+    if (meta.dayConfigsLoaded && meta.dayConfigs.isNotEmpty) {
+      dayConfigs.assignAll(meta.dayConfigs);
+    }
+    if (meta.subjectsById.isNotEmpty) {
+      final sortedSubjects = meta.subjectsById.values.toList()..sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+      classroomSubjects.assignAll(sortedSubjects);
+    }
+    if (meta.slotsByDay.isNotEmpty) {
+      final allLoadedSlots = <ScheduleSlot>[];
+      for (final dayList in meta.slotsByDay.values) {
+        allLoadedSlots.addAll(dayList);
+      }
+      classroomScheduleSlots.assignAll(allLoadedSlots);
+    }
+    if (meta.teacherIdBySubject.isNotEmpty) {
+      subjectTeacherIdMap.assignAll(meta.teacherIdBySubject);
+    }
+    if (meta.teacherNameBySubject.isNotEmpty) {
+      subjectTeacherNameMap.assignAll(meta.teacherNameBySubject);
     }
   }
 
   Future<void> _loadStudentsIfNeeded(String classId) async {
     if (listStudents.isNotEmpty) return;
 
-    // Gunakan cache siswa dari ClassroomController jika sudah dimuat untuk kelas yang sama (0ms)
+    final meta = _getOrCreateMetaCache(classId);
+    if (meta.studentsLoaded && meta.students.isNotEmpty) {
+      listStudents.assignAll(meta.students);
+      return;
+    }
+
+    // Gunakan cache siswa dari ClassroomController jika sudah dimuat untuk kelas yang sama (0ms, 0 read)
     if (Get.isRegistered<ClassroomController>()) {
       final cc = Get.find<ClassroomController>();
       if (cc.selectedClassroom.value?.id == classId && cc.classroomStudents.isNotEmpty) {
         final cached = cc.classroomStudents.toList()..sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+        meta.students = cached;
+        meta.studentsLoaded = true;
         listStudents.assignAll(cached);
         return;
       }
     }
 
-    try {
-      final String activeYear = institutionSettingController.schoolSetting.value?.runningYear ?? classroom.runningYear ?? fiEqualSafety;
-
-      Query studentQuery = dbRefs.studentAdmissionRef;
-      studentQuery = studentQuery.where('running_year', isEqualTo: activeYear);
-      studentQuery = studentQuery.where('admission_status', isEqualTo: 'active');
-      studentQuery = studentQuery.where('classroom_id', isEqualTo: classId);
-
-      final QuerySnapshot studentSnapshot = await studentQuery.get();
-      final List<String> studentIds = studentSnapshot.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc).userId ?? 'xxx').toSet().toList();
-      final List<UserModel> tmpStudents = await UserService.getUserByListId(studentIds);
-      tmpStudents.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
-      listStudents.assignAll(tmpStudents);
-    } catch (e) {
-      debugPrint('Error loading classroom students: $e');
+    if (_inFlightStudentsFuture != null) {
+      await _inFlightStudentsFuture;
+      return;
     }
+
+    _inFlightStudentsFuture = () async {
+      try {
+        final String activeYear = institutionSettingController.schoolSetting.value?.runningYear ?? classroom.runningYear ?? fiEqualSafety;
+
+        Query studentQuery = dbRefs.studentAdmissionRef;
+        studentQuery = studentQuery.where('running_year', isEqualTo: activeYear);
+        studentQuery = studentQuery.where('admission_status', isEqualTo: 'active');
+        studentQuery = studentQuery.where('classroom_id', isEqualTo: classId);
+
+        final QuerySnapshot studentSnapshot = await studentQuery.get();
+        final List<String> studentIds = studentSnapshot.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc).userId ?? '').where((id) => id.trim().isNotEmpty).toSet().toList();
+        final List<UserModel> tmpStudents = studentIds.isEmpty ? <UserModel>[] : await UserService.getUserByListId(studentIds);
+        tmpStudents.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+        meta.students = tmpStudents;
+        meta.studentsLoaded = true;
+        listStudents.assignAll(tmpStudents);
+      } catch (e) {
+        debugPrint('Error loading classroom students: $e');
+      } finally {
+        _inFlightStudentsFuture = null;
+      }
+    }();
+
+    await _inFlightStudentsFuture;
   }
 
-  Future<void> _loadClassroomSubjectsAndScheduleIfNeeded(String classId) async {
-    if (classroomSubjects.isNotEmpty && dayConfigs.isNotEmpty) return;
+  /// Muat jadwal & mapel HANYA untuk hari yang dipilih (bukan seluruh 7 hari / seluruh mapel setahun).
+  Future<void> _loadScheduleAndSubjectsForDayIfNeeded(
+    String classId,
+    String dayKeyLower,
+  ) async {
+    final meta = _getOrCreateMetaCache(classId);
+    final bool hasSlotsForDay = meta.allDaysSlotsLoaded || meta.slotsByDay.containsKey(dayKeyLower);
+    if (meta.dayConfigsLoaded && hasSlotsForDay && meta.subjectsById.isNotEmpty) {
+      _syncMetaCacheToObservables(meta);
+      return;
+    }
+
     try {
       final String activeYear = institutionSettingController.schoolSetting.value?.runningYear ?? classroom.runningYear ?? fiEqualSafety;
+      final String dayNameTitleCase = dayKeyLower.isNotEmpty ? '${dayKeyLower[0].toUpperCase()}${dayKeyLower.substring(1)}' : 'Monday';
 
-      Query teacherQuery = dbRefs.teachingAssignmentRef;
-      teacherQuery = teacherQuery.where('running_year', isEqualTo: activeYear);
-      teacherQuery = teacherQuery.where('classroom_id', isEqualTo: classId);
+      final Future<DocumentSnapshot?> scheduleDocFuture = meta.dayConfigsLoaded ? Future.value(null) : dbRefs.scheduleRef.doc(activeYear).get();
 
-      final results = await Future.wait<dynamic>([
-        teacherQuery.get(),
-        dbRefs.scheduleRef.doc(activeYear).get(),
-        dbRefs.scheduleRef.doc(activeYear).collection('timeslot').where('classroomId', isEqualTo: classId).get(),
-      ]);
+      Future<QuerySnapshot?> slotsFuture;
+      bool queriedSingleDay = false;
+      if (hasSlotsForDay) {
+        slotsFuture = Future<QuerySnapshot?>.value(null);
+      } else if (!_missingTimeslotDayCompositeIndex) {
+        queriedSingleDay = true;
+        slotsFuture = dbRefs.scheduleRef.doc(activeYear).collection('timeslot').where('classroomId', isEqualTo: classId).where('day', isEqualTo: dayNameTitleCase).get().catchError((e) async {
+          debugPrint(
+            'ClassroomJournalController: Composite index (classroomId, day) pada timeslot disarankan: $e',
+          );
+          _missingTimeslotDayCompositeIndex = true;
+          queriedSingleDay = false;
+          return await dbRefs.scheduleRef.doc(activeYear).collection('timeslot').where('classroomId', isEqualTo: classId).get();
+        });
+      } else {
+        slotsFuture = dbRefs.scheduleRef.doc(activeYear).collection('timeslot').where('classroomId', isEqualTo: classId).get();
+      }
 
-      final QuerySnapshot assignSnap = results[0] as QuerySnapshot;
-      final DocumentSnapshot scheduleDoc = results[1] as DocumentSnapshot;
-      final QuerySnapshot slotsSnap = results[2] as QuerySnapshot;
+      DocumentSnapshot? scheduleDoc;
+      QuerySnapshot? slotsSnap;
+      if (!hasSlotsForDay) {
+        final results = await Future.wait<dynamic>([scheduleDocFuture, slotsFuture]);
+        scheduleDoc = results[0] as DocumentSnapshot?;
+        slotsSnap = results[1] as QuerySnapshot?;
+      } else {
+        scheduleDoc = await scheduleDocFuture;
+      }
 
-      final List<TeachingAssignmentModel> assignments = assignSnap.docs.map((doc) => TeachingAssignmentModel.fromFirestore(doc)).toList();
-
-      final Set<String> teacherIdsSet = assignments.map((a) => (a.teacherId ?? '').trim()).where((id) => id.isNotEmpty).toSet();
-
-      final Map<String, String> tIdBySubj = {};
-      final Set<String> classSubjectIds = {};
-
-      for (final a in assignments) {
-        final sId = (a.subjectId ?? '').trim();
-        final tId = (a.teacherId ?? '').trim();
-        if (sId.isNotEmpty) {
-          classSubjectIds.add(sId);
-          if (tId.isNotEmpty) {
-            tIdBySubj[sId] = tId;
+      // 1. Parse DayConfigs (sekali per sesi)
+      if (!meta.dayConfigsLoaded) {
+        if (scheduleDoc != null && scheduleDoc.exists) {
+          final sData = scheduleDoc.data() as Map<String, dynamic>?;
+          if (sData != null && sData['dayConfigs'] is List) {
+            final parsedConfigs = (sData['dayConfigs'] as List).map((j) => DayConfig.fromJson(j)).toList();
+            for (final c in parsedConfigs) {
+              c.ensureTimeRanges();
+            }
+            meta.dayConfigs = parsedConfigs;
           }
+        }
+        if (meta.dayConfigs.isEmpty) {
+          final fallback = [
+            'Monday',
+            'Tuesday',
+            'Wednesday',
+            'Thursday',
+            'Friday',
+            'Saturday',
+            'Sunday',
+          ].map((d) => DayConfig(day: d)).toList();
+          for (final c in fallback) {
+            c.ensureTimeRanges();
+          }
+          meta.dayConfigs = fallback;
+        }
+        meta.dayConfigsLoaded = true;
+      }
+
+      // 2. Parse Timeslots (hanya hari target jika index tersedia)
+      final Set<String> neededSubjectIds = {};
+      final Set<String> neededTeacherIds = {};
+
+      if (slotsSnap != null) {
+        final Map<String, Map<String, ScheduleSlot>> dedupByDay = {};
+        for (final doc in slotsSnap.docs) {
+          final mapData = doc.data() as Map<String, dynamic>;
+          final s = ScheduleSlot.fromJson(mapData);
+          s.slotNumber = mapData['slotNumber'] is int ? mapData['slotNumber'] as int : int.tryParse(mapData['slotNumber']?.toString() ?? '');
+          if (s.slotNumber == null || s.slotNumber! <= 0) continue;
+
+          final dKey = (s.day ?? '').trim().toLowerCase();
+          if (dKey.isEmpty) continue;
+          final sSubjId = (s.subjectId ?? '').trim();
+          final sTeachId = (s.teacherId ?? '').trim();
+
+          if (sSubjId.isNotEmpty && sTeachId.isNotEmpty) {
+            meta.teacherIdBySubject.putIfAbsent(sSubjId, () => sTeachId);
+          }
+
+          final uniqueSlotKey = '${dKey}_${s.slotNumber}_$sSubjId';
+          dedupByDay.putIfAbsent(dKey, () => {})[uniqueSlotKey] = s;
+        }
+
+        if (queriedSingleDay) {
+          meta.slotsByDay[dayKeyLower] = dedupByDay[dayKeyLower]?.values.toList() ?? <ScheduleSlot>[];
+        } else {
+          dedupByDay.forEach((dKey, mapVal) {
+            meta.slotsByDay[dKey] = mapVal.values.toList();
+          });
+          meta.slotsByDay.putIfAbsent(dayKeyLower, () => <ScheduleSlot>[]);
+          meta.allDaysSlotsLoaded = true;
         }
       }
 
-      // Deduplicate schedule slots by (day, slotNumber, subjectId)
-      final Map<String, ScheduleSlot> deduplicatedSlotsMap = {};
-      for (final doc in slotsSnap.docs) {
-        final mapData = doc.data() as Map<String, dynamic>;
-        final s = ScheduleSlot.fromJson(mapData);
-        s.slotNumber = mapData['slotNumber'] is int ? mapData['slotNumber'] as int : int.tryParse(mapData['slotNumber']?.toString() ?? '');
-        if (s.slotNumber == null || s.slotNumber! <= 0) continue;
-
+      final List<ScheduleSlot> todaySlots = meta.slotsByDay[dayKeyLower] ?? const <ScheduleSlot>[];
+      for (final s in todaySlots) {
         final sSubjId = (s.subjectId ?? '').trim();
         final sTeachId = (s.teacherId ?? '').trim();
-        if (sSubjId.isNotEmpty) {
-          classSubjectIds.add(sSubjId);
-        }
-        if (sTeachId.isNotEmpty) {
-          teacherIdsSet.add(sTeachId);
-          if (sSubjId.isNotEmpty) {
-            tIdBySubj.putIfAbsent(sSubjId, () => sTeachId);
-          }
-        }
-        final uniqueSlotKey = '${(s.day ?? "").trim().toLowerCase()}_${s.slotNumber}_$sSubjId';
-        deduplicatedSlotsMap[uniqueSlotKey] = s;
+        if (sSubjId.isNotEmpty) neededSubjectIds.add(sSubjId);
+        if (sTeachId.isNotEmpty) neededTeacherIds.add(sTeachId);
       }
 
-      final List<String> teacherIds = teacherIdsSet.isEmpty ? const <String>[] : teacherIdsSet.toList();
-      final List<String> subjectIdsList = classSubjectIds.isEmpty ? const <String>[] : classSubjectIds.toList();
+      // 3. Muat teaching_assignments HANYA jika hari ini tidak ada jadwal slot atau ada mapel yang belum punya teacherId
+      final bool needsAssignmentsFallback = !meta.assignmentsLoaded && (todaySlots.isEmpty || neededSubjectIds.any((sid) => (meta.teacherIdBySubject[sid] ?? '').isEmpty));
 
-      // Ambil HANYA dokumen guru & mata pelajaran yang terkait dengan kelas ini (hemat ratusan dokumen)
-      final metaFetched = await Future.wait<dynamic>([
-        teacherIds.isEmpty ? Future.value(<UserModel>[]) : UserService.getUserByListId(teacherIds),
-        subjectIdsList.isEmpty
-            ? Future.value(<SubjectModel>[])
-            : FirebaseService.getItemsByListId<SubjectModel>(
-                collectionRef: dbRefs.subjectRef,
-                listIds: subjectIdsList,
-                fromFirestore: SubjectModel.fromFirestore,
-              ),
-      ]);
+      if (needsAssignmentsFallback) {
+        final assignSnap = await dbRefs.teachingAssignmentRef.where('running_year', isEqualTo: activeYear).where('classroom_id', isEqualTo: classId).get();
+        meta.assignmentsLoaded = true;
+        for (final doc in assignSnap.docs) {
+          final a = TeachingAssignmentModel.fromFirestore(doc);
+          final sId = (a.subjectId ?? '').trim();
+          final tId = (a.teacherId ?? '').trim();
+          if (sId.isNotEmpty) {
+            if (todaySlots.isEmpty) {
+              neededSubjectIds.add(sId);
+            }
+            if (tId.isNotEmpty) {
+              meta.teacherIdBySubject[sId] = tId;
+              if (neededSubjectIds.contains(sId)) {
+                neededTeacherIds.add(tId);
+              }
+            }
+          }
+        }
+      }
 
-      final List<UserModel> teachers = metaFetched[0] as List<UserModel>;
-      final List<SubjectModel> fetchedSubjects = metaFetched[1] as List<SubjectModel>;
+      // 4. Ambil HANYA dokumen guru & mapel yang BELUM ada di cache untuk hari ini (3-6 dokumen saja!)
+      final List<String> missingSubjectIds = neededSubjectIds.where((id) => !meta.subjectsById.containsKey(id)).toList();
+      final List<String> missingTeacherIds = neededTeacherIds.where((id) => !meta.teacherNameById.containsKey(id)).toList();
 
-      final Map<String, String> teacherNameById = {
-        for (final t in teachers)
-          if (t.id != null) t.id!: t.name ?? '',
-      };
+      if (missingSubjectIds.isNotEmpty || missingTeacherIds.isNotEmpty) {
+        final metaFetched = await Future.wait<dynamic>([
+          missingTeacherIds.isEmpty ? Future.value(const <UserModel>[]) : UserService.getUserByListId(missingTeacherIds),
+          missingSubjectIds.isEmpty
+              ? Future.value(const <SubjectModel>[])
+              : FirebaseService.getItemsByListId<SubjectModel>(
+                  collectionRef: dbRefs.subjectRef,
+                  listIds: missingSubjectIds,
+                  fromFirestore: SubjectModel.fromFirestore,
+                ),
+        ]);
 
-      final Map<String, String> tNameBySubj = {};
-      tIdBySubj.forEach((sId, tId) {
-        final tName = teacherNameById[tId] ?? '';
+        final List<UserModel> teachers = metaFetched[0] as List<UserModel>;
+        final List<SubjectModel> fetchedSubjects = metaFetched[1] as List<SubjectModel>;
+
+        for (final t in teachers) {
+          if (t.id != null && t.id!.trim().isNotEmpty) {
+            meta.teacherNameById[t.id!.trim()] = t.name ?? '';
+          }
+        }
+        for (final subj in fetchedSubjects) {
+          final sid = (subj.id ?? '').trim();
+          if (sid.isNotEmpty) {
+            meta.subjectsById[sid] = subj;
+          }
+        }
+      }
+
+      meta.teacherIdBySubject.forEach((sId, tId) {
+        final tName = meta.teacherNameById[tId] ?? '';
         if (tName.isNotEmpty) {
-          tNameBySubj[sId] = tName;
+          meta.teacherNameBySubject[sId] = tName;
         }
       });
 
-      final Map<String, SubjectModel> matchedClassSubjectsMap = {
-        for (final subj in fetchedSubjects)
-          if ((subj.id ?? '').trim().isNotEmpty) (subj.id ?? '').trim(): subj,
-      };
-
-      final List<SubjectModel> finalSubjects = matchedClassSubjectsMap.values.toList()..sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
-
-      classroomSubjects.assignAll(finalSubjects);
-
-      if (scheduleDoc.exists) {
-        final sData = scheduleDoc.data() as Map<String, dynamic>?;
-        if (sData != null && sData['dayConfigs'] is List) {
-          final parsedConfigs = (sData['dayConfigs'] as List).map((j) => DayConfig.fromJson(j)).toList();
-          for (final c in parsedConfigs) {
-            c.ensureTimeRanges();
-          }
-          dayConfigs.assignAll(parsedConfigs);
-        }
-      }
-      if (dayConfigs.isEmpty) {
-        final fallback = [
-          'Monday',
-          'Tuesday',
-          'Wednesday',
-          'Thursday',
-          'Friday',
-          'Saturday',
-          'Sunday',
-        ].map((d) => DayConfig(day: d)).toList();
-        for (final c in fallback) {
-          c.ensureTimeRanges();
-        }
-        dayConfigs.assignAll(fallback);
-      }
-
-      classroomScheduleSlots.assignAll(deduplicatedSlotsMap.values.toList());
-      subjectTeacherIdMap.assignAll(tIdBySubj);
-      subjectTeacherNameMap.assignAll(tNameBySubj);
+      _syncMetaCacheToObservables(meta);
     } catch (e) {
-      debugPrint('Error loading classroom subjects & schedule: $e');
+      debugPrint('Error loading classroom subjects & schedule for day: $e');
+    }
+  }
+
+  /// Pastikan subject dari jurnal yang sudah tersimpan ikut tersedia di cache tanpa perlu query penuh
+  Future<void> _ensureMissingSubjectsFromJournals(
+    String classId,
+    List<ClassroomJournalModel> journals,
+  ) async {
+    if (journals.isEmpty) return;
+    final meta = _getOrCreateMetaCache(classId);
+    bool changed = false;
+    for (final j in journals) {
+      final sid = j.subjectId.trim();
+      if (sid.isNotEmpty && !meta.subjectsById.containsKey(sid)) {
+        meta.subjectsById[sid] = SubjectModel(id: sid, name: j.subjectName);
+        changed = true;
+      }
+      if (sid.isNotEmpty && j.teacherId.trim().isNotEmpty) {
+        meta.teacherIdBySubject.putIfAbsent(sid, () => j.teacherId.trim());
+      }
+      if (sid.isNotEmpty && j.teacherName.trim().isNotEmpty) {
+        meta.teacherNameBySubject.putIfAbsent(sid, () => j.teacherName.trim());
+      }
+    }
+    if (changed) {
+      _syncMetaCacheToObservables(meta);
     }
   }
 
@@ -724,6 +1119,25 @@ class ClassroomJournalController extends GetxController {
       applyJournalAttendanceValidation();
     }
     _captureBaselineSnapshot();
+
+    // Muat data gerbang & izin hari ini secara asinkron jika belum dimuat, lalu perbarui validasi form otomatis
+    final String classId = classroom.id ?? '';
+    final String dateStr = DateFormat('dd-MM-yyyy').format(
+      existingJournal?.dateTime.toDate() ?? selectedDate.value,
+    );
+    if (classId.isNotEmpty && _gateLoadedDateKey != _dateCacheKey(classId, dateStr)) {
+      ensureGateAndPermissionDataLoaded().then((_) {
+        if (editingJournal.value?.id == existingJournal?.id) {
+          applyJournalAttendanceValidation(
+            existingJournal: existingJournal,
+            preserveManualEdits: true,
+          );
+          if (_manualStudentStatusEdits.isEmpty && _manualStudentNoteEdits.isEmpty) {
+            _captureBaselineSnapshot();
+          }
+        }
+      });
+    }
   }
 
   void selectFormSubject(SubjectModel subj) {
@@ -1525,6 +1939,11 @@ class ClassroomJournalController extends GetxController {
       }
       _sortJournalsBySlots(updatedAllList);
       allJournalsIncludingDeletedOnDate.assignAll(updatedAllList);
+      final String saveCacheKey = _dateCacheKey(classroom.id ?? '', lockedDateStr);
+      _dailyJournalsCache[saveCacheKey] = _DailyJournalsCacheEntry(
+        cachedAt: DateTime.now(),
+        allJournals: updatedAllList,
+      );
       _recomputeHubSummaries();
 
       if (dialogContext.mounted) {
@@ -1626,6 +2045,11 @@ class ClassroomJournalController extends GetxController {
       }
       _sortJournalsBySlots(updatedAllList);
       allJournalsIncludingDeletedOnDate.assignAll(updatedAllList);
+      final String delCacheKey = _dateCacheKey(classroom.id ?? '', journal.dateStr);
+      _dailyJournalsCache[delCacheKey] = _DailyJournalsCacheEntry(
+        cachedAt: DateTime.now(),
+        allJournals: updatedAllList,
+      );
 
       _recomputeHubSummaries();
 

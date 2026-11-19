@@ -1,8 +1,7 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
@@ -10,6 +9,32 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/user_service.dart';
+
+class _ClassStatSnapshot {
+  final bool isLoading;
+  final int studentCount;
+  final int teacherCount;
+  final int subjectCount;
+  final int materialCount;
+  final int totalActivities;
+  final int finishedActivities;
+  final int lessonCount;
+  final int quizCount;
+  final int taskCount;
+
+  const _ClassStatSnapshot({
+    this.isLoading = true,
+    this.studentCount = 0,
+    this.teacherCount = 0,
+    this.subjectCount = 0,
+    this.materialCount = 0,
+    this.totalActivities = 0,
+    this.finishedActivities = 0,
+    this.lessonCount = 0,
+    this.quizCount = 0,
+    this.taskCount = 0,
+  });
+}
 
 class ClassStatisticComponent extends StatefulWidget {
   final String classroomId;
@@ -33,24 +58,15 @@ class ClassStatisticComponent extends StatefulWidget {
 
 class _ClassStatisticComponentState extends State<ClassStatisticComponent> {
   final FirestoreReferences _dbRefs = Get.find<FirestoreReferences>();
+  final ValueNotifier<_ClassStatSnapshot> _stats = ValueNotifier(const _ClassStatSnapshot());
 
-  bool _isLoading = true;
-  int _studentCount = 0;
-  int _teacherCount = 0;
-  int _subjectCount = 0;
-  int _materialCount = 0;
-
-  int _totalActivities = 0;
-  int _finishedActivities = 0;
-  int _lessonCount = 0;
-  int _quizCount = 0;
-  int _taskCount = 0;
-
-  // Cohesive Modern Tonal Palette (Soft Blue -> Indigo -> Cyan)
-  static const Color _primaryBlue = Color(0xFF3B82F6);
-  static const Color _softIndigo = Color(0xFF6366F1);
-  static const Color _softCyan = Color(0xFF06B6D4);
-  static const Color _softTeal = Color(0xFF10B981);
+  // Clear, Distinct, Soft-Pastel Semantic Palette (Easy to Read at a Glance)
+  static const Color _completionEmerald = Color(0xFF10B981); // Overall Completion
+  static const Color _lessonBlue = Color(0xFF3B82F6); // Lessons / Materi
+  static const Color _quizAmber = Color(0xFFF59E0B); // Quizzes / Kuis
+  static const Color _taskTeal = Color(0xFF14B8A6); // Tasks / Tugas
+  static const Color _softIndigo = Color(0xFF6366F1); // Students
+  static const Color _softViolet = Color(0xFF8B5CF6); // Modules
 
   @override
   void initState() {
@@ -66,6 +82,12 @@ class _ClassStatisticComponentState extends State<ClassStatisticComponent> {
     }
   }
 
+  @override
+  void dispose() {
+    _stats.dispose();
+    super.dispose();
+  }
+
   String get _runningYear {
     if (Get.isRegistered<InstitutionSettingController>()) {
       final yr = Get.find<InstitutionSettingController>().schoolSetting.value?.runningYear;
@@ -77,11 +99,11 @@ class _ClassStatisticComponentState extends State<ClassStatisticComponent> {
 
   Future<void> _fetchClassStatistics() async {
     if (widget.classroomId.isEmpty) {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) _stats.value = const _ClassStatSnapshot(isLoading: false);
       return;
     }
 
-    if (mounted) setState(() => _isLoading = true);
+    if (mounted) _stats.value = const _ClassStatSnapshot(isLoading: true);
 
     try {
       final results = await Future.wait([
@@ -133,369 +155,410 @@ class _ClassStatisticComponentState extends State<ClassStatisticComponent> {
       }
 
       if (mounted) {
-        setState(() {
-          _studentCount = students.length;
-          _teacherCount = teacherIds.length;
-          _subjectCount = subjectIds.length;
-          _materialCount = spSnap.docs.length;
-          _totalActivities = totalAct;
-          _finishedActivities = finishedAct;
-          _lessonCount = lessonCnt;
-          _quizCount = quizCnt;
-          _taskCount = taskCnt;
-          _isLoading = false;
-        });
+        _stats.value = _ClassStatSnapshot(
+          isLoading: false,
+          studentCount: students.length,
+          teacherCount: teacherIds.length,
+          subjectCount: subjectIds.length,
+          materialCount: spSnap.docs.length,
+          totalActivities: totalAct,
+          finishedActivities: finishedAct,
+          lessonCount: lessonCnt,
+          quizCount: quizCnt,
+          taskCount: taskCnt,
+        );
       }
     } catch (e) {
       debugPrint('Error fetching classroom statistics: $e');
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) _stats.value = const _ClassStatSnapshot(isLoading: false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final subtleBorder = isDark ? Colors.white.withOpacity(0.06) : theme.dividerColor.withOpacity(0.06);
+    final bool isDark = AppTheme.isDark(context);
+    final Color cardBg = AppTheme.cardBg(context);
+    final Color subtleBg = AppTheme.subtleBg(context);
+    final Color borderColor = AppTheme.borderColor(context);
+    final Color textMain = AppTheme.textMain(context);
+    final Color textSub = AppTheme.textSub(context);
 
-    final progressRatio = _totalActivities > 0 ? (_finishedActivities / _totalActivities).clamp(0.0, 1.0) : 0.0;
-    final progressPct = progressRatio * 100.0;
+    return ValueListenableBuilder<_ClassStatSnapshot>(
+      valueListenable: _stats,
+      builder: (context, s, _) {
+        final double progressRatio = s.totalActivities > 0 ? (s.finishedActivities / s.totalActivities).clamp(0.0, 1.0) : 0.0;
+        final int progressPct = (progressRatio * 100.0).round();
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: subtleBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── 1. Clean Modern Gradient Progress Ring & Activity Breakdown ──
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 68,
-                height: 68,
-                child: CustomPaint(
-                  painter: _ModernGradientRingPainter(
-                    progress: progressRatio,
-                    trackColor: _primaryBlue.withOpacity(isDark ? 0.14 : 0.08),
-                  ),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _totalActivities > 0 ? '${progressPct.toStringAsFixed(0)}%' : '$_materialCount',
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.onSurface,
-                            height: 1.05,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _totalActivities > 0 ? AppHelper.translate('completed').toTitleCase() : AppHelper.translate('modules').toTitleCase(),
-                          style: TextStyle(
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.w500,
-                            color: theme.hintColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // ── 1. Catchy, Easy-to-Understand Class Progress Graph Card ────────
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor, width: 0.85),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            AppHelper.translate('overall_progress').toTitleCase(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Header Row: Title + Big Percentage Pill
+                  Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: _completionEmerald.withOpacity(isDark ? 0.22 : 0.12),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '$_finishedActivities/$_totalActivities ${AppHelper.translate('completed').toTitleCase()}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: _primaryBlue,
-                          ),
+                        child: const Icon(
+                          Remix.line_chart_line,
+                          size: 18,
+                          color: _completionEmerald,
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 9),
-                    // Smooth Gradient / Tonal Progress Bar
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: Container(
-                        height: 6,
-                        width: double.infinity,
-                        color: _primaryBlue.withOpacity(isDark ? 0.14 : 0.08),
-                        child: _totalActivities > 0
-                            ? Row(
-                                children: [
-                                  if (_lessonCount > 0)
-                                    Expanded(
-                                      flex: _lessonCount,
-                                      child: Container(color: _primaryBlue),
-                                    ),
-                                  if (_quizCount > 0)
-                                    Expanded(
-                                      flex: _quizCount,
-                                      child: Container(color: _softIndigo),
-                                    ),
-                                  if (_taskCount > 0)
-                                    Expanded(
-                                      flex: _taskCount,
-                                      child: Container(color: _softCyan),
-                                    ),
-                                ],
-                              )
-                            : const SizedBox.shrink(),
                       ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppHelper.translate('overall_progress').toTitleCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: textMain,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${s.finishedActivities} / ${s.totalActivities} ${AppHelper.translate('completed').toTitleCase()}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: textSub,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: _completionEmerald.withOpacity(isDark ? 0.22 : 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: _completionEmerald.withOpacity(0.30),
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Text(
+                          '$progressPct%',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: _completionEmerald,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 13),
+
+                  // Clear Overall Completion Track (Emerald = Done, Soft Track = Remaining)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: progressRatio,
+                      minHeight: 8,
+                      backgroundColor: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E8F0),
+                      valueColor: const AlwaysStoppedAnimation<Color>(_completionEmerald),
                     ),
-                    const SizedBox(height: 9),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 4,
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Catchy Visual Activity Breakdown Bars (3 Distinct Soft Colors: Blue, Amber, Teal)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: subtleBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: borderColor, width: 0.8),
+                    ),
+                    child: Column(
                       children: [
-                        _buildLegendItem(
+                        _buildActivityBarRow(
                           context,
-                          '$_lessonCount ${AppHelper.translate('lesson').toTitleCase()}',
-                          _primaryBlue,
+                          icon: Remix.book_open_line,
+                          label: AppHelper.translate('lesson').toTitleCase(),
+                          count: s.lessonCount,
+                          total: s.totalActivities,
+                          color: _lessonBlue,
                         ),
-                        _buildLegendItem(
+                        const SizedBox(height: 9),
+                        _buildActivityBarRow(
                           context,
-                          '$_quizCount ${AppHelper.translate('quizzes').toTitleCase()}',
-                          _softIndigo,
+                          icon: Remix.question_answer_line,
+                          label: AppHelper.translate('quizzes').toTitleCase(),
+                          count: s.quizCount,
+                          total: s.totalActivities,
+                          color: _quizAmber,
                         ),
-                        _buildLegendItem(
+                        const SizedBox(height: 9),
+                        _buildActivityBarRow(
                           context,
-                          '$_taskCount ${AppHelper.translate('tasks').toTitleCase()}',
-                          _softCyan,
+                          icon: Remix.task_line,
+                          label: AppHelper.translate('tasks').toTitleCase(),
+                          count: s.taskCount,
+                          total: s.totalActivities,
+                          color: _taskTeal,
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
-
-          const SizedBox(height: 14),
-
-          // ── 2. Soft Borderless 4-Stat Strip ───────────────────────────────
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-            decoration: BoxDecoration(
-              color: isDark ? Colors.white.withOpacity(0.03) : theme.scaffoldBackgroundColor.withOpacity(0.75),
-              borderRadius: BorderRadius.circular(12),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _buildSoftStatItem(
+
+            const SizedBox(height: 10),
+
+            // ── 2. Proportional 4-Stat Soft Colorful Cards (2x2 Mobile, 4-Col Desktop) ──
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final bool isCompact = constraints.maxWidth < 600;
+                final cards = [
+                  _buildSoftStatCard(
                     context,
                     label: AppHelper.translate('students').toTitleCase(),
-                    count: _studentCount,
+                    count: s.studentCount,
+                    isLoading: s.isLoading,
                     icon: Remix.user_smile_line,
-                    color: _primaryBlue,
+                    color: _softIndigo,
                     onTap: widget.onTapStudents,
                   ),
-                ),
-                Expanded(
-                  child: _buildSoftStatItem(
+                  _buildSoftStatCard(
                     context,
                     label: AppHelper.translate('teachers').toTitleCase(),
-                    count: _teacherCount,
+                    count: s.teacherCount,
+                    isLoading: s.isLoading,
                     icon: Remix.user_star_line,
-                    color: _softTeal,
+                    color: _completionEmerald,
                     onTap: widget.onTapTeachers,
                   ),
-                ),
-                Expanded(
-                  child: _buildSoftStatItem(
+                  _buildSoftStatCard(
                     context,
                     label: AppHelper.translate('subject').toTitleCase(),
-                    count: _subjectCount,
+                    count: s.subjectCount,
+                    isLoading: s.isLoading,
                     icon: Remix.book_open_line,
-                    color: _softIndigo,
+                    color: _quizAmber,
                     onTap: widget.onTapSubjects,
                   ),
-                ),
-                Expanded(
-                  child: _buildSoftStatItem(
+                  _buildSoftStatCard(
                     context,
                     label: AppHelper.translate('modules').toTitleCase(),
-                    count: _materialCount,
+                    count: s.materialCount,
+                    isLoading: s.isLoading,
                     icon: Remix.folder_open_line,
-                    color: _softCyan,
+                    color: _softViolet,
                     onTap: widget.onTapMaterials,
                   ),
-                ),
-              ],
+                ];
+
+                if (isCompact) {
+                  return Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: cards[0]),
+                          const SizedBox(width: 8),
+                          Expanded(child: cards[1]),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(child: cards[2]),
+                          const SizedBox(width: 8),
+                          Expanded(child: cards[3]),
+                        ],
+                      ),
+                    ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    Expanded(child: cards[0]),
+                    const SizedBox(width: 9),
+                    Expanded(child: cards[1]),
+                    const SizedBox(width: 9),
+                    Expanded(child: cards[2]),
+                    const SizedBox(width: 9),
+                    Expanded(child: cards[3]),
+                  ],
+                );
+              },
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 
-  Widget _buildLegendItem(BuildContext context, String label, Color color) {
-    final theme = Theme.of(context);
+  Widget _buildActivityBarRow(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required int count,
+    required int total,
+    required Color color,
+  }) {
+    final bool isDark = AppTheme.isDark(context);
+    final Color textMain = AppTheme.textMain(context);
+    final Color textSub = AppTheme.textSub(context);
+    final double ratio = total > 0 ? (count / total).clamp(0.0, 1.0) : 0.0;
+    final int sharePct = (ratio * 100).round();
+
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          width: 26,
+          height: 26,
+          decoration: BoxDecoration(
+            color: color.withOpacity(isDark ? 0.20 : 0.12),
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Icon(icon, size: 13.5, color: color),
         ),
-        const SizedBox(width: 5),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: FontWeight.w500,
-            color: theme.hintColor,
+        const SizedBox(width: 9),
+        SizedBox(
+          width: 74,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              color: textMain,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: ratio,
+              minHeight: 6,
+              backgroundColor: color.withOpacity(isDark ? 0.14 : 0.12),
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 56,
+          child: Text(
+            '$count ($sharePct%)',
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: textSub,
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildSoftStatItem(
+  Widget _buildSoftStatCard(
     BuildContext context, {
     required String label,
     required int count,
+    required bool isLoading,
     required IconData icon,
     required Color color,
     VoidCallback? onTap,
   }) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 13, color: color),
-                const SizedBox(width: 5),
-                _isLoading
-                    ? Container(
-                        width: 18,
-                        height: 13,
-                        decoration: BoxDecoration(
-                          color: theme.dividerColor.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      )
-                    : Text(
-                        '$count',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: theme.colorScheme.onSurface,
-                          height: 1.1,
-                        ),
+    final bool isDark = AppTheme.isDark(context);
+    final Color cardBg = AppTheme.cardBg(context);
+    final Color textMain = AppTheme.textMain(context);
+    final Color textSub = AppTheme.textSub(context);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 82),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: textSub,
                       ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w400,
-                color: theme.hintColor,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: color.withOpacity(isDark ? 0.22 : 0.12),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Icon(icon, size: 15, color: color),
+                  ),
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              isLoading
+                  ? Container(
+                      width: 28,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: color.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    )
+                  : Text(
+                      '$count',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: textMain,
+                        letterSpacing: -0.3,
+                        height: 1.1,
+                      ),
+                    ),
+            ],
+          ),
         ),
       ),
     );
-  }
-}
-
-class _ModernGradientRingPainter extends CustomPainter {
-  final double progress;
-  final Color trackColor;
-
-  _ModernGradientRingPainter({
-    required this.progress,
-    required this.trackColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2 - 4;
-    const strokeW = 6.0;
-
-    final trackPaint = Paint()
-      ..color = trackColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeW;
-    canvas.drawCircle(center, radius, trackPaint);
-
-    if (progress <= 0.005) return;
-
-    final rect = Rect.fromCircle(center: center, radius: radius);
-    final sweepAngle = progress.clamp(0.0, 1.0) * 2 * math.pi;
-
-    final gradientPaint = Paint()
-      ..shader = const SweepGradient(
-        startAngle: -math.pi / 2,
-        endAngle: 3 * math.pi / 2,
-        colors: [
-          Color(0xFF3B82F6),
-          Color(0xFF6366F1),
-          Color(0xFF06B6D4),
-          Color(0xFF3B82F6),
-        ],
-        stops: [0.0, 0.45, 0.85, 1.0],
-        transform: GradientRotation(-math.pi / 2),
-      ).createShader(rect)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeW
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawArc(
-      rect,
-      -math.pi / 2,
-      sweepAngle,
-      false,
-      gradientPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ModernGradientRingPainter oldDelegate) {
-    return oldDelegate.progress != progress || oldDelegate.trackColor != trackColor;
   }
 }

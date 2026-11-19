@@ -61,22 +61,19 @@ class StudyProgramDetailController extends GetxController {
   Rxn<UserModel> user = Get.find<UserController>().userData;
   InstitutionSettingController setting = Get.find();
 
-  // Progress tracking
+  // Progress & Last Opened Activity Tracking
   final RxDouble averageClassProgress = 0.0.obs;
   final RxList<String> learnedActivityIds = <String>[].obs;
+  final RxSet<String> accessedActivityIds = <String>{}.obs;
+  final RxMap<String, DateTime> lastAccessedAtByActivity = <String, DateTime>{}.obs;
+  final RxnString lastAccessedActivityId = RxnString();
 
-  // === Card-Stack Swipe State for Chapters & Activities ===
+  // Clean Chapter & Filter State (No 3D/Swipe overhead)
   final RxInt currentChapterIndex = 0.obs;
-  final RxMap<String, int> selectedUnitIndexByModule = <String, int>{}.obs;
-  final RxMap<String, int> activeActivityIndexByChapter = <String, int>{}.obs;
-
-  // 'stack' (3D Card-Stack Swipe - Default), 'tree' (Compact Tree)
-  final RxString curriculumViewMode = 'stack'.obs;
-  // Inside a Chapter: 'cards' (Swipeable Activity Card Stack) or 'list' (Compact List)
-  final RxString activityDisplayMode = 'cards'.obs;
-  // Status filter for Curriculum tab: 'all', 'completed', 'missing', 'todo'
+  // 'chapter' (Clean Chapter List) or 'tree' (Compact Tree)
+  final RxString curriculumViewMode = 'chapter'.obs;
+  // Status filter for Curriculum tab: 'all', 'playing', 'completed', 'missing', 'todo'
   final RxString activityStatusFilter = 'all'.obs;
-  final RxBool show3DHeroCanvas = true.obs;
 
   StudyProgramDetailController({
     required this.studyProgramId,
@@ -101,8 +98,6 @@ class StudyProgramDetailController extends GetxController {
   }
 
   /// Strict check ensuring a Module, LearningUnit, or Activity has valid `assignedClassIds`.
-  /// - Never shows items whose `assignedClassIds` is null or empty.
-  /// - In classroom mode (`!isPreviewMode`), strictly requires `assignedClassIds` to contain `classroomId`.
   bool isEntityAssignedToClass(List<String>? assignedClassIds) {
     final cleaned = (assignedClassIds ?? const <String>[]).map((id) => id.trim()).where((id) => id.isNotEmpty).toList();
     if (cleaned.isEmpty) return false;
@@ -116,7 +111,7 @@ class StudyProgramDetailController extends GetxController {
     return cleaned.contains(classroomId);
   }
 
-  /// Evaluates whether an activity is marked 'finished' for the classroom (Teacher/Admin class session status).
+  /// Evaluates whether an activity is marked 'finished' for the classroom.
   bool isActivityFinishedForClass(Activity activity) {
     final targetClassId = effectiveClassroomId;
     if (targetClassId.isNotEmpty && targetClassId != 'preview') {
@@ -136,9 +131,7 @@ class StudyProgramDetailController extends GetxController {
     return act.settingsByClass[targetClassId]?.isLocked ?? false;
   }
 
-  /// Evaluates whether an activity is completed for the current user:
-  /// - Student: personal completion (`learnedActivityIds.contains(actNode.id)`).
-  /// - Teacher/Admin: class session marked finished (`isActivityFinishedForClass`).
+  /// Evaluates whether an activity is completed/finished for the current user.
   bool isActivityCompleted(CurriculumEntity actNode) {
     if (actNode.type != CurriculumEntityType.activity) return false;
     if (user.value?.role == 'student') {
@@ -147,9 +140,26 @@ class StudyProgramDetailController extends GetxController {
     return isActivityFinishedForClass(actNode.data as Activity);
   }
 
-  /// Evaluates whether an activity is MISSING for a student:
-  /// Class session is already marked 'finished' (or past `endTime`), NOT locked,
-  /// and the student has NOT completed it yet (`!learnedActivityIds.contains(actNode.id)`).
+  /// Evaluates whether an activity is currently PLAYING (in progress):
+  /// - Student: has been opened/accessed by the student and not yet completed (or is the active onProgress class session).
+  /// - Teacher/Admin: class session status is `'onProgress'`.
+  bool isActivityPlaying(CurriculumEntity actNode) {
+    if (actNode.type != CurriculumEntityType.activity) return false;
+    if (isActivityCompleted(actNode)) return false;
+    if (isActivityLocked(actNode) && user.value?.role == 'student') return false;
+
+    final act = actNode.data as Activity;
+    final targetClassId = effectiveClassroomId;
+    final ClassActivitySettings? settings = (targetClassId.isNotEmpty && targetClassId != 'preview') ? act.settingsByClass[targetClassId] : null;
+    final bool classOnProgress = settings?.status == 'onProgress';
+
+    if (user.value?.role == 'student') {
+      return accessedActivityIds.contains(actNode.id) || lastAccessedActivityId.value == actNode.id || classOnProgress;
+    }
+    return classOnProgress;
+  }
+
+  /// Evaluates whether an activity is MISSING for a student.
   bool isActivityMissing(CurriculumEntity actNode) {
     if (actNode.type != CurriculumEntityType.activity) return false;
     if (user.value?.role != 'student') return false;
@@ -166,13 +176,49 @@ class StudyProgramDetailController extends GetxController {
     return classFinished || pastDeadline;
   }
 
+  /// Marks an activity as opened locally so the Last Opened Material banner & badges update immediately.
+  void markActivityOpenedLocally(String activityId) {
+    lastAccessedActivityId.value = activityId;
+    accessedActivityIds.add(activityId);
+    lastAccessedAtByActivity[activityId] = DateTime.now();
+  }
+
+  /// Returns the student's last opened activity node, or for teachers/admins the active/latest session activity.
+  CurriculumEntity? get lastAccessedActivityNode {
+    final allActs = allActivityNodes;
+    if (allActs.isEmpty) return null;
+
+    final String? lastId = lastAccessedActivityId.value;
+    if (lastId != null && lastId.isNotEmpty) {
+      final found = allActs.firstWhereOrNull((a) => a.id == lastId);
+      if (found != null) return found;
+    }
+
+    // For teacher/admin, highlight the currently playing ('onProgress') or last finished class activity
+    if (user.value?.role != 'student') {
+      final playing = allActs.firstWhereOrNull((a) => isActivityPlaying(a));
+      if (playing != null) return playing;
+      final finishedList = allActs.where((a) => isActivityCompleted(a)).toList();
+      if (finishedList.isNotEmpty) return finishedList.last;
+    }
+
+    return null;
+  }
+
+  DateTime? getLastAccessedTime(String activityId) {
+    return lastAccessedAtByActivity[activityId];
+  }
+
   bool matchesStatusFilter(CurriculumEntity actNode, String filter) {
     if (filter == 'all') return true;
     final completed = isActivityCompleted(actNode);
+    final playing = isActivityPlaying(actNode);
     final missing = isActivityMissing(actNode);
     final locked = isActivityLocked(actNode) && user.value?.role == 'student';
 
     switch (filter) {
+      case 'playing':
+        return playing;
       case 'completed':
         return completed;
       case 'missing':
@@ -188,29 +234,17 @@ class StudyProgramDetailController extends GetxController {
     activityStatusFilter.value = filter;
     if (filter == 'all') return;
 
-    // Automatically jump to the first chapter that has activities matching this filter
     final chapters = chapterNodes;
     if (chapters.isEmpty) return;
 
     final currentIdx = currentChapterIndex.value.clamp(0, chapters.length - 1);
     final currentMatches = getActivitiesForNode(chapters[currentIdx]).where((a) => matchesStatusFilter(a, filter)).toList();
-
-    if (currentMatches.isNotEmpty) {
-      selectedUnitIndexByModule[chapters[currentIdx].id] = 0;
-      activeActivityIndexByChapter[chapters[currentIdx].id] = 0;
-      selectedUnitIndexByModule.refresh();
-      activeActivityIndexByChapter.refresh();
-      return;
-    }
+    if (currentMatches.isNotEmpty) return;
 
     for (int i = 0; i < chapters.length; i++) {
       final matches = getActivitiesForNode(chapters[i]).where((a) => matchesStatusFilter(a, filter)).toList();
       if (matches.isNotEmpty) {
         currentChapterIndex.value = i;
-        selectedUnitIndexByModule[chapters[i].id] = 0;
-        activeActivityIndexByChapter[chapters[i].id] = 0;
-        selectedUnitIndexByModule.refresh();
-        activeActivityIndexByChapter.refresh();
         break;
       }
     }
@@ -220,13 +254,19 @@ class StudyProgramDetailController extends GetxController {
     final chapters = chapterNodes;
     for (int i = 0; i < chapters.length; i++) {
       final acts = getActivitiesForNode(chapters[i]);
-      final missingIdx = acts.indexWhere((a) => isActivityMissing(a));
-      if (missingIdx >= 0) {
+      if (acts.any((a) => isActivityMissing(a))) {
         currentChapterIndex.value = i;
-        selectedUnitIndexByModule[chapters[i].id] = 0;
-        activeActivityIndexByChapter[chapters[i].id] = missingIdx;
-        selectedUnitIndexByModule.refresh();
-        activeActivityIndexByChapter.refresh();
+        return;
+      }
+    }
+  }
+
+  void jumpToActivityChapter(String activityId) {
+    final chapters = chapterNodes;
+    for (int i = 0; i < chapters.length; i++) {
+      final acts = getActivitiesForNode(chapters[i]);
+      if (acts.any((a) => a.id == activityId)) {
+        currentChapterIndex.value = i;
         return;
       }
     }
@@ -246,6 +286,10 @@ class StudyProgramDetailController extends GetxController {
 
   int get completedActivitiesCount {
     return allActivityNodes.where((node) => isActivityCompleted(node)).length;
+  }
+
+  int get playingActivitiesCount {
+    return allActivityNodes.where((node) => isActivityPlaying(node)).length;
   }
 
   int get missingActivitiesCount {
@@ -283,7 +327,6 @@ class StudyProgramDetailController extends GetxController {
     });
   }
 
-  // --- Structured Chapters (Bab) for Card-Stack Swipe ---
   List<CurriculumEntity> get chapterNodes {
     final modules = roots.where((n) => n.type == CurriculumEntityType.module).toList();
     final unassigned = roots.where((n) => n.type != CurriculumEntityType.module).toList();
@@ -312,44 +355,7 @@ class StudyProgramDetailController extends GetxController {
   void setChapterIndex(int index) {
     final chapters = chapterNodes;
     if (chapters.isEmpty) return;
-    final wrapped = (index % chapters.length + chapters.length) % chapters.length;
-    currentChapterIndex.value = wrapped;
-  }
-
-  void nextChapter() {
-    final chapters = chapterNodes;
-    if (chapters.isEmpty) return;
-    currentChapterIndex.value = (currentChapterIndex.value + 1) % chapters.length;
-  }
-
-  void prevChapter() {
-    final chapters = chapterNodes;
-    if (chapters.isEmpty) return;
-    currentChapterIndex.value = (currentChapterIndex.value - 1 + chapters.length) % chapters.length;
-  }
-
-  int getSelectedUnitIndex(String moduleId) {
-    return selectedUnitIndexByModule[moduleId] ?? 0;
-  }
-
-  void setSelectedUnitIndex(String moduleId, int unitIdx) {
-    selectedUnitIndexByModule[moduleId] = unitIdx;
-    activeActivityIndexByChapter[moduleId] = 0;
-    selectedUnitIndexByModule.refresh();
-    activeActivityIndexByChapter.refresh();
-  }
-
-  int getActiveActivityIndex(String chapterId, int maxLen) {
-    if (maxLen <= 0) return 0;
-    final current = activeActivityIndexByChapter[chapterId] ?? 0;
-    return current.clamp(0, maxLen - 1);
-  }
-
-  void setActiveActivityIndex(String chapterId, int index, int maxLen) {
-    if (maxLen <= 0) return;
-    final wrapped = (index % maxLen + maxLen) % maxLen;
-    activeActivityIndexByChapter[chapterId] = wrapped;
-    activeActivityIndexByChapter.refresh();
+    currentChapterIndex.value = index.clamp(0, chapters.length - 1);
   }
 
   List<CurriculumEntity> getActivitiesForNode(CurriculumEntity node) {
@@ -367,7 +373,17 @@ class StudyProgramDetailController extends GetxController {
     return list;
   }
 
-  // Get parent unit title for an activity node
+  String? getChapterTitleForActivity(CurriculumEntity actNode) {
+    CurriculumEntity? curr = actNode.parent;
+    while (curr != null) {
+      if (curr.type == CurriculumEntityType.module) {
+        return curr.title;
+      }
+      curr = curr.parent;
+    }
+    return null;
+  }
+
   String? getUnitTitleForActivity(CurriculumEntity actNode) {
     final parent = actNode.parent;
     if (parent != null && parent.type == CurriculumEntityType.learningUnit) {
@@ -390,7 +406,13 @@ class StudyProgramDetailController extends GetxController {
     final targetClassId = effectiveClassroomId;
     if (isPreviewMode && targetClassId.isEmpty) return allActs.first;
 
-    // 1. For students, highest priority is any MISSING activity so they don't fall behind
+    // 1. If student has a currently playing (opened but not finished) last activity, resume it!
+    final lastNode = lastAccessedActivityNode;
+    if (user.value?.role == 'student' && lastNode != null && !isActivityCompleted(lastNode) && !isActivityLocked(lastNode)) {
+      return lastNode;
+    }
+
+    // 2. Highest priority for students: any MISSING activity
     if (user.value?.role == 'student') {
       for (final actNode in allActs) {
         if (isActivityMissing(actNode)) {
@@ -399,7 +421,7 @@ class StudyProgramDetailController extends GetxController {
       }
     }
 
-    // 2. Next priority: currently open ('onProgress') activity that is not yet completed
+    // 3. Currently open ('onProgress') activity that is not yet completed
     for (final actNode in allActs) {
       final act = actNode.data as Activity;
       final settings = act.settingsByClass[targetClassId];
@@ -411,7 +433,7 @@ class StudyProgramDetailController extends GetxController {
       if (isOpen && !isDone) return actNode;
     }
 
-    // 3. Any unlocked activity that is not yet completed
+    // 4. Any unlocked activity that is not yet completed
     for (final actNode in allActs) {
       final act = actNode.data as Activity;
       final settings = act.settingsByClass[targetClassId];
@@ -423,7 +445,7 @@ class StudyProgramDetailController extends GetxController {
       }
     }
 
-    // 4. Fallback to first unlocked activity
+    // 5. Fallback to first unlocked activity
     for (final actNode in allActs) {
       final act = actNode.data as Activity;
       final settings = act.settingsByClass[targetClassId];
@@ -470,7 +492,6 @@ class StudyProgramDetailController extends GetxController {
           author.value = userData;
         }
 
-        // Re-load entities if preview mode depends on effectiveClassroomId from studyProgram
         if (isPreviewMode) {
           await loadEntities();
         } else {
@@ -496,7 +517,6 @@ class StudyProgramDetailController extends GetxController {
       final targetClassId = effectiveClassroomId;
 
       if (!isPreviewMode && classroomId.isNotEmpty) {
-        // Strictly query only entities assigned to this classroomId
         moduleSnapshot = await firestoreRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).where('assignedClassIds', arrayContains: classroomId).get();
         unitSnapshot = await firestoreRefs.learningUnitRef.where('studyProgramId', isEqualTo: studyProgramId).where('assignedClassIds', arrayContains: classroomId).get();
         activitySnapshot = await firestoreRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).where('assignedClassIds', arrayContains: classroomId).get();
@@ -510,12 +530,10 @@ class StudyProgramDetailController extends GetxController {
         activitySnapshot = await firestoreRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).get();
       }
 
-      // Strictly filter out any Module, LearningUnit, or Activity whose assignedClassIds is empty or not assigned
       final List<CurriculumEntity> modules = moduleSnapshot.docs
           .map((doc) {
             final module = Module.fromFirestore(doc);
-            final normalized = module.id.isNotEmpty ? module : module.copyWith(id: doc.id);
-            return normalized;
+            return module.id.isNotEmpty ? module : module.copyWith(id: doc.id);
           })
           .where((module) => isEntityAssignedToClass(module.assignedClassIds))
           .map((module) {
@@ -532,8 +550,7 @@ class StudyProgramDetailController extends GetxController {
       final List<CurriculumEntity> units = unitSnapshot.docs
           .map((doc) {
             final unit = LearningUnit.fromFirestore(doc);
-            final normalized = unit.id.isNotEmpty ? unit : unit.copyWith(id: doc.id);
-            return normalized;
+            return unit.id.isNotEmpty ? unit : unit.copyWith(id: doc.id);
           })
           .where((unit) => isEntityAssignedToClass(unit.assignedClassIds))
           .map((unit) {
@@ -551,8 +568,7 @@ class StudyProgramDetailController extends GetxController {
       final List<CurriculumEntity> activities = activitySnapshot.docs
           .map((doc) {
             final activity = Activity.fromFirebase(doc);
-            final normalized = activity.id.isNotEmpty ? activity : activity.copyWith(id: doc.id);
-            return normalized;
+            return activity.id.isNotEmpty ? activity : activity.copyWith(id: doc.id);
           })
           .where((activity) => isEntityAssignedToClass(activity.assignedClassIds))
           .map((activity) {
@@ -678,15 +694,46 @@ class StudyProgramDetailController extends GetxController {
   }
 
   Future<void> _loadStudentOwnProgress() async {
+    if (user.value?.id == null) return;
     final relationId = '${user.value!.id}_$studyProgramId';
     final doc = await firestoreRefs.studentStudyProgramRelationRef.doc(relationId).get();
 
     if (doc.exists) {
       final relation = StudentStudyProgramRelation.fromFirestore(doc);
-      // Filter learnedActivityIds to only count activities that actually exist in the assigned hierarchy
       final validIds = _getAllActivityIds().toSet();
-      final learnedIds = relation.activityProgress.where((p) => p.isLearned && (validIds.isEmpty || validIds.contains(p.activityId))).map((p) => p.activityId).toList();
+
+      final learnedIds = <String>[];
+      final accessedIds = <String>{};
+      final Map<String, DateTime> timeMap = {};
+
+      String? newestActivityId;
+      DateTime? newestAccessTime;
+
+      for (final p in relation.activityProgress) {
+        if (validIds.isNotEmpty && !validIds.contains(p.activityId)) continue;
+
+        accessedIds.add(p.activityId);
+        if (p.isLearned) {
+          learnedIds.add(p.activityId);
+        }
+
+        final DateTime accessTime = (p.lastAccessedAt ?? p.firstAccessedAt).toDate();
+        timeMap[p.activityId] = accessTime;
+
+        if (newestAccessTime == null || accessTime.isAfter(newestAccessTime)) {
+          newestAccessTime = accessTime;
+          newestActivityId = p.activityId;
+        }
+      }
+
       learnedActivityIds.assignAll(learnedIds);
+      accessedActivityIds.assignAll(accessedIds);
+      lastAccessedAtByActivity.assignAll(timeMap);
+
+      if (newestActivityId != null) {
+        lastAccessedActivityId.value = newestActivityId;
+        jumpToActivityChapter(newestActivityId);
+      }
     }
   }
 
@@ -774,7 +821,6 @@ class StudyProgramDetailController extends GetxController {
     final unassignedActivities = <CurriculumEntity>[];
     final validUnits = <CurriculumEntity>[];
 
-    // 1. Attach assigned units ONLY if their parent module is also assigned (or if the unit has no parent module)
     for (var unit in units) {
       final moduleId = (unit as LearningUnitEntity).moduleId;
       if (moduleId.isNotEmpty) {
@@ -784,14 +830,12 @@ class StudyProgramDetailController extends GetxController {
           module.children.add(unit);
           validUnits.add(unit);
         }
-        // If moduleId is non-empty but parent module is NOT assigned, do NOT leak unit into unassignedUnits!
       } else {
         unassignedUnits.add(unit);
         validUnits.add(unit);
       }
     }
 
-    // 2. Attach assigned activities ONLY if their parent unit/module is also assigned (or if root-level activity)
     for (var activity in activities) {
       final unitId = (activity as ActivityEntity).unitId;
       final moduleId = activity.moduleId;
@@ -802,14 +846,12 @@ class StudyProgramDetailController extends GetxController {
           activity.parent = unit;
           unit.children.add(activity);
         }
-        // If unitId is non-empty but parent unit is NOT assigned, do NOT leak activity into module or unassignedActivities!
       } else if (moduleId.isNotEmpty) {
         final module = modules.firstWhereOrNull((m) => m.id == moduleId);
         if (module != null) {
           activity.parent = module;
           module.children.add(activity);
         }
-        // If moduleId is non-empty but parent module is NOT assigned, do NOT leak activity into unassignedActivities!
       } else {
         unassignedActivities.add(activity);
       }
@@ -820,17 +862,22 @@ class StudyProgramDetailController extends GetxController {
     roots.addAll(unassignedUnits);
     roots.addAll(unassignedActivities);
 
-    final targetClassId = effectiveClassroomId;
-    final chaps = chapterNodes;
-    for (int i = 0; i < chaps.length; i++) {
-      final acts = getActivitiesForNode(chaps[i]);
-      final hasOpen = acts.any((a) {
-        final s = (a.data as Activity).settingsByClass[targetClassId];
-        return s?.status == 'onProgress';
-      });
-      if (hasOpen) {
-        currentChapterIndex.value = i;
-        break;
+    // Jump to last opened activity chapter first if available, else first 'onProgress' chapter
+    if (lastAccessedActivityId.value != null) {
+      jumpToActivityChapter(lastAccessedActivityId.value!);
+    } else {
+      final targetClassId = effectiveClassroomId;
+      final chaps = chapterNodes;
+      for (int i = 0; i < chaps.length; i++) {
+        final acts = getActivitiesForNode(chaps[i]);
+        final hasOpen = acts.any((a) {
+          final s = (a.data as Activity).settingsByClass[targetClassId];
+          return s?.status == 'onProgress';
+        });
+        if (hasOpen) {
+          currentChapterIndex.value = i;
+          break;
+        }
       }
     }
   }

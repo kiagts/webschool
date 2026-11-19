@@ -1,5 +1,8 @@
 // attendance_report_controller.dart
 
+import 'dart:convert';
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:excel/excel.dart' as excel_package;
 import 'package:file_saver/file_saver.dart';
@@ -161,6 +164,7 @@ class AttendanceReportController extends GetxController {
   // --- UI & Mode State ---
   final isLoading = true.obs;
   final isExporting = false.obs;
+  final isExportingPdf = false.obs;
 
   /// 0 = Institution Attendance (Kehadiran Harian/Institusi)
   /// 1 = Subject Attendance (Kehadiran Mata Pelajaran)
@@ -1576,5 +1580,580 @@ class AttendanceReportController extends GetxController {
     if (nums.isEmpty) return '1 Jam';
     if (nums.length == 1) return 'Jam ke-${nums.first}';
     return 'Jam ke ${nums.first}-${nums.last}';
+  }
+
+  // ===========================================================================
+  // EXPORT VECTOR PDF (INFINITE RESOLUTION VECTOR CHARTS + AUTO-PAGINATED TABLE)
+  // ===========================================================================
+  Future<void> exportToPdf(BuildContext context) async {
+    if (isExportingPdf.value || isExporting.value) return;
+    if (filteredSummaries.isEmpty) {
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('no_data_to_export'));
+      }
+      return;
+    }
+
+    isExportingPdf.value = true;
+    await Future.delayed(const Duration(milliseconds: 50));
+    try {
+      final range = selectedDateRange.value;
+      final String rangeStr = range != null ? '${DateFormat('dd MMM yyyy').format(range.start)} - ${DateFormat('dd MMM yyyy').format(range.end)}' : '-';
+      final String printedAt = DateFormat('dd MMM yyyy, HH:mm').format(DateTime.now());
+      final String schoolName = settingController.schoolSetting.value?.name ?? 'SkulHub';
+      final String modeTitle = reportCategory.value == 0 ? 'Laporan Kehadiran Institusi' : 'Laporan Kehadiran Mata Pelajaran';
+      final String roleTitle = targetRole.value == 'teacher' ? 'Guru' : 'Siswa';
+      final bool isTeacher = targetRole.value == 'teacher';
+
+      final List<AttendanceChartPoint> activeChartPoints = chartViewMode.value == 0 ? dailyTrendChartPoints.toList() : groupComparisonChartPoints.toList();
+      final String chartTitle = chartViewMode.value == 0 ? 'GRAFIK TREN KEHADIRAN HARIAN (%)' : (isTeacher ? 'GRAFIK KEHADIRAN PER MATA PELAJARAN (%)' : 'GRAFIK KEHADIRAN PER KELAS (%)');
+
+      final Uint8List pdfBytes = _PureDartUnifiedAttendancePdfBuilder.buildReportPdf(
+        schoolName: schoolName,
+        reportTitle: '$modeTitle ($roleTitle)',
+        periodLabel: rangeStr,
+        classFilterLabel: selectedClassroomLabel,
+        subjectFilterLabel: selectedSubjectLabel,
+        printedAtLabel: printedAt,
+        isTeacher: isTeacher,
+        overallRate: kpiOverallRate.value,
+        totalPresent: kpiTotalPresent.value,
+        totalLate: kpiTotalLate.value,
+        totalSickPermit: kpiTotalSickPermit.value,
+        totalAbsent: kpiTotalAbsent.value,
+        totalNotSet: kpiTotalNotSet.value,
+        totalSessions: kpiTotalSessionsCount.value,
+        chartTitle: chartTitle,
+        chartPoints: activeChartPoints,
+        topDiligent: topDiligentList.toList(),
+        topTruant: topTruantList.toList(),
+        summaries: filteredSummaries.toList(),
+      );
+
+      final String fileName = 'Laporan_Kehadiran_${roleTitle}_PDF_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}';
+      if (kIsWeb) {
+        await FileSaver.instance.saveFile(
+          name: fileName,
+          bytes: pdfBytes,
+          fileExtension: 'pdf',
+          mimeType: MimeType.pdf,
+        );
+      } else {
+        await FileSaver.instance.saveAs(
+          name: fileName,
+          bytes: pdfBytes,
+          fileExtension: 'pdf',
+          mimeType: MimeType.pdf,
+        );
+      }
+
+      if (context.mounted) {
+        AppSnackbar.success(context, AppHelper.translate('pdf_report_printed_successfully'));
+      }
+    } catch (e) {
+      debugPrint('Export Attendance PDF Error: $e');
+      if (context.mounted) {
+        AppSnackbar.error(context, e.toString());
+      }
+    } finally {
+      isExportingPdf.value = false;
+    }
+  }
+}
+
+// =============================================================================
+// PURE DART VECTOR PDF 1.4 BUILDER UNTUK ATTENDANCE REPORT
+// - Grafik Donut Bezier Vektor (Distribusi Kehadiran)
+// - Grafik Batang Vertikal Vektor (Tren Harian / Perbandingan Kelas & Mapel)
+// - Kartu Sorotan Top 5 Rajin & Top 5 Perlu Perhatian
+// - Tabel Auto-Paginated Rekapitulasi Individu + Inline Vector Progress Bar
+// =============================================================================
+class _PureDartUnifiedAttendancePdfBuilder {
+  static const double pageW = 841.89; // A4 Landscape width
+  static const double pageH = 595.28; // A4 Landscape height
+  static const double margin = 30.0;
+
+  static String _esc(String input) {
+    final sanitized = input.replaceAll('–', '-').replaceAll('—', '-').replaceAll('•', '|').replaceAll('…', '..').replaceAll(RegExp(r'[^\x20-\x7E]'), '');
+    return sanitized.replaceAll('\\', '\\\\').replaceAll('(', '\\(').replaceAll(')', '\\)');
+  }
+
+  static String _clip(String text, int maxChars) {
+    if (text.length <= maxChars) return text;
+    if (maxChars <= 2) return text.substring(0, maxChars);
+    return '${text.substring(0, maxChars - 2)}..';
+  }
+
+  static void _drawText(
+    StringBuffer sb, {
+    required String font,
+    required double size,
+    required double x,
+    required double y,
+    required String text,
+  }) {
+    sb.writeln(
+      'BT /$font $size Tf ${x.toStringAsFixed(2)} ${y.toStringAsFixed(2)} Td (${_esc(text)}) Tj ET',
+    );
+  }
+
+  static void _drawBanner(
+    StringBuffer sb, {
+    required String schoolName,
+    required String reportTitle,
+    required String periodLabel,
+    required String classFilterLabel,
+    required String subjectFilterLabel,
+    required String printedAtLabel,
+    required double overallRate,
+    required int totalSessions,
+  }) {
+    final double curY = pageH - margin;
+    sb.writeln('0.96 0.97 0.99 rg');
+    sb.writeln('$margin ${curY - 46} ${pageW - margin * 2} 46 re f');
+    sb.writeln('0.36 0.55 0.94 rg');
+    sb.writeln('$margin ${curY - 46} 4 46 re f');
+
+    sb.writeln('0.10 0.14 0.22 rg');
+    _drawText(sb, font: 'F2', size: 11.2, x: margin + 14, y: curY - 15, text: '$schoolName - $reportTitle');
+    sb.writeln('0.39 0.45 0.55 rg');
+    _drawText(
+      sb,
+      font: 'F1',
+      size: 7.8,
+      x: margin + 14,
+      y: curY - 28,
+      text: 'Periode: $periodLabel   |   Kelas: $classFilterLabel   |   Mapel: $subjectFilterLabel   |   Dicetak: $printedAtLabel',
+    );
+    sb.writeln('0.15 0.23 0.36 rg');
+    _drawText(
+      sb,
+      font: 'F2',
+      size: 7.8,
+      x: margin + 14,
+      y: curY - 40,
+      text: 'Rata-rata Kehadiran: ${overallRate.toStringAsFixed(1)}%   |   Total Sesi Tercatat: $totalSessions',
+    );
+  }
+
+  static void _drawVectorArc(
+    StringBuffer sb, {
+    required double cx,
+    required double cy,
+    required double r,
+    required double startAngle,
+    required double sweepAngle,
+    required double strokeWidth,
+    required String rgbStroke,
+  }) {
+    if (sweepAngle.abs() < 0.001) return;
+    sb.writeln('$rgbStroke RG ${strokeWidth.toStringAsFixed(2)} w 0 J');
+    final int segments = (sweepAngle.abs() / (math.pi / 2)).ceil().clamp(1, 16);
+    final double segAngle = sweepAngle / segments;
+    final double k = (4.0 / 3.0) * math.tan(segAngle / 4.0);
+
+    double a1 = startAngle;
+    sb.write('${(cx + r * math.cos(a1)).toStringAsFixed(2)} ${(cy + r * math.sin(a1)).toStringAsFixed(2)} m ');
+    for (int i = 0; i < segments; i++) {
+      final double a2 = a1 + segAngle;
+      final double c1 = math.cos(a1), s1 = math.sin(a1);
+      final double c2 = math.cos(a2), s2 = math.sin(a2);
+      final double x0 = cx + r * c1, y0 = cy + r * s1;
+      final double x3 = cx + r * c2, y3 = cy + r * s2;
+      final double x1 = x0 - k * r * s1, y1 = y0 + k * r * c1;
+      final double x2 = x3 + k * r * s2, y2 = y3 - k * r * c2;
+      sb.write('${x1.toStringAsFixed(2)} ${y1.toStringAsFixed(2)} ${x2.toStringAsFixed(2)} ${y2.toStringAsFixed(2)} ${x3.toStringAsFixed(2)} ${y3.toStringAsFixed(2)} c ');
+      a1 = a2;
+    }
+    sb.writeln('S');
+  }
+
+  static void _drawDonutCard(
+    StringBuffer sb, {
+    required double x,
+    required double y,
+    required double w,
+    required double h,
+    required String title,
+    required String centerMain,
+    required String centerSub,
+    required List<({String label, int count, String rgb})> segments,
+  }) {
+    sb.writeln('0.98 0.99 1.00 rg 0.88 0.91 0.95 RG 0.8 w');
+    sb.writeln('${x.toStringAsFixed(1)} ${y.toStringAsFixed(1)} ${w.toStringAsFixed(1)} ${h.toStringAsFixed(1)} re B');
+
+    sb.writeln('0.12 0.16 0.24 rg');
+    _drawText(sb, font: 'F2', size: 8.3, x: x + 12, y: y + h - 15, text: title);
+
+    final double cx = x + 52;
+    final double cy = y + (h - 14) / 2;
+    const double r = 30.0;
+    const double sw = 9.0;
+
+    _drawVectorArc(sb, cx: cx, cy: cy, r: r, startAngle: 0, sweepAngle: math.pi * 2, strokeWidth: sw, rgbStroke: '0.90 0.92 0.95');
+    final int total = segments.fold(0, (a, b) => a + b.count);
+    if (total > 0) {
+      double angle = math.pi / 2;
+      for (final seg in segments) {
+        if (seg.count <= 0) continue;
+        final double sweep = -(seg.count / total) * math.pi * 2;
+        _drawVectorArc(sb, cx: cx, cy: cy, r: r, startAngle: angle, sweepAngle: sweep, strokeWidth: sw, rgbStroke: seg.rgb);
+        angle += sweep;
+      }
+    }
+
+    sb.writeln('0.08 0.12 0.20 rg');
+    _drawText(sb, font: 'F2', size: 10.2, x: cx - 15, y: cy + 1, text: centerMain);
+    sb.writeln('0.45 0.50 0.58 rg');
+    _drawText(sb, font: 'F1', size: 6.5, x: cx - 14, y: cy - 8, text: centerSub);
+
+    double legY = y + h - 32;
+    for (final seg in segments) {
+      final double pct = total > 0 ? (seg.count / total) * 100 : 0.0;
+      sb.writeln('${seg.rgb} rg');
+      sb.writeln('${(x + 98).toStringAsFixed(1)} ${(legY + 1).toStringAsFixed(1)} 5.5 5.5 re f');
+      sb.writeln('0.18 0.23 0.31 rg');
+      _drawText(sb, font: 'F2', size: 7.1, x: x + 107, y: legY + 1, text: '${seg.label}: ${seg.count} (${pct.toStringAsFixed(0)}%)');
+      legY -= 15.0;
+    }
+  }
+
+  static void _drawVectorVerticalBarChartCard(
+    StringBuffer sb, {
+    required double x,
+    required double y,
+    required double w,
+    required double h,
+    required String title,
+    required List<AttendanceChartPoint> points,
+  }) {
+    sb.writeln('0.98 0.99 1.00 rg 0.88 0.91 0.95 RG 0.8 w');
+    sb.writeln('${x.toStringAsFixed(1)} ${y.toStringAsFixed(1)} ${w.toStringAsFixed(1)} ${h.toStringAsFixed(1)} re B');
+
+    sb.writeln('0.12 0.16 0.24 rg');
+    _drawText(sb, font: 'F2', size: 8.3, x: x + 12, y: y + h - 15, text: title);
+
+    final double plotX = x + 28;
+    final double plotY = y + 20;
+    final double plotW = w - 40;
+    final double plotH = h - 44;
+
+    // Horizontal gridlines (0%, 50%, 100%)
+    for (final level in [0, 50, 100]) {
+      final double gy = plotY + (plotH * (level / 100.0));
+      sb.writeln('0.88 0.91 0.95 RG 0.45 w');
+      sb.writeln('${plotX.toStringAsFixed(1)} ${gy.toStringAsFixed(1)} m ${(plotX + plotW).toStringAsFixed(1)} ${gy.toStringAsFixed(1)} l S');
+      sb.writeln('0.48 0.54 0.62 rg');
+      _drawText(sb, font: 'F1', size: 6.2, x: x + 6, y: gy - 2, text: '$level%');
+    }
+
+    if (points.isEmpty) {
+      sb.writeln('0.48 0.54 0.62 rg');
+      _drawText(sb, font: 'F1', size: 7.5, x: plotX + plotW / 2 - 30, y: plotY + plotH / 2, text: 'Tidak ada data grafik');
+      return;
+    }
+
+    final List<AttendanceChartPoint> sliced = points.length > 14 ? points.sublist(points.length - 14) : points;
+    final double slotW = plotW / sliced.length;
+    final double barW = (slotW * 0.55).clamp(6.0, 22.0);
+
+    for (int i = 0; i < sliced.length; i++) {
+      final p = sliced[i];
+      final double pct = p.presentPercentage.clamp(0.0, 100.0);
+      final double bx = plotX + i * slotW + (slotW - barW) / 2;
+      final double bh = (plotH * (pct / 100.0)).clamp(1.0, plotH);
+
+      // Background bar
+      sb.writeln('0.92 0.94 0.97 rg');
+      sb.writeln('${bx.toStringAsFixed(1)} ${plotY.toStringAsFixed(1)} ${barW.toStringAsFixed(1)} ${plotH.toStringAsFixed(1)} re f');
+
+      // Value bar
+      if (pct >= 85) {
+        sb.writeln('0.14 0.76 0.42 rg');
+      } else if (pct >= 70) {
+        sb.writeln('0.36 0.55 0.94 rg');
+      } else {
+        sb.writeln('0.90 0.42 0.39 rg');
+      }
+      sb.writeln('${bx.toStringAsFixed(1)} ${plotY.toStringAsFixed(1)} ${barW.toStringAsFixed(1)} ${bh.toStringAsFixed(1)} re f');
+
+      // Top value label
+      sb.writeln('0.15 0.20 0.28 rg');
+      _drawText(sb, font: 'F2', size: 5.8, x: bx - 1, y: plotY + bh + 2.5, text: '${pct.toStringAsFixed(0)}%');
+
+      // Bottom x-axis label
+      sb.writeln('0.40 0.46 0.55 rg');
+      _drawText(sb, font: 'F1', size: 5.8, x: bx - 2, y: plotY - 9.5, text: _clip(p.label, 6));
+    }
+  }
+
+  static void _drawInlineBar(
+    StringBuffer sb, {
+    required double x,
+    required double y,
+    required double width,
+    required double height,
+    required double percent,
+  }) {
+    final double p = percent.clamp(0.0, 100.0);
+    sb.writeln('0.91 0.93 0.96 rg');
+    sb.writeln('${x.toStringAsFixed(1)} ${y.toStringAsFixed(1)} ${width.toStringAsFixed(1)} ${height.toStringAsFixed(1)} re f');
+    if (p >= 85) {
+      sb.writeln('0.14 0.76 0.42 rg');
+    } else if (p >= 70) {
+      sb.writeln('0.96 0.76 0.24 rg');
+    } else {
+      sb.writeln('0.90 0.42 0.39 rg');
+    }
+    final double fw = (width * (p / 100.0)).clamp(0.0, width);
+    if (fw > 0.5) {
+      sb.writeln('${x.toStringAsFixed(1)} ${y.toStringAsFixed(1)} ${fw.toStringAsFixed(1)} ${height.toStringAsFixed(1)} re f');
+    }
+  }
+
+  static Uint8List buildReportPdf({
+    required String schoolName,
+    required String reportTitle,
+    required String periodLabel,
+    required String classFilterLabel,
+    required String subjectFilterLabel,
+    required String printedAtLabel,
+    required bool isTeacher,
+    required double overallRate,
+    required int totalPresent,
+    required int totalLate,
+    required int totalSickPermit,
+    required int totalAbsent,
+    required int totalNotSet,
+    required int totalSessions,
+    required String chartTitle,
+    required List<AttendanceChartPoint> chartPoints,
+    required List<PersonAttendanceSummary> topDiligent,
+    required List<PersonAttendanceSummary> topTruant,
+    required List<PersonAttendanceSummary> summaries,
+  }) {
+    final List<String> pages = [];
+    final double contentW = pageW - margin * 2;
+
+    final cols = [
+      (title: 'No', width: 24.0),
+      (title: isTeacher ? 'Nama Guru' : 'Nama Siswa', width: 170.0),
+      (title: isTeacher ? 'Mapel / Keterangan' : 'Kelas', width: 112.0),
+      (title: 'Hadir', width: 42.0),
+      (title: 'Telat', width: 42.0),
+      (title: 'Sakit', width: 42.0),
+      (title: 'Izin', width: 42.0),
+      (title: 'Alpa', width: 42.0),
+      (title: 'Sesi', width: 42.0),
+      (title: 'Status', width: 64.0),
+      (title: 'Grafik % Kehadiran', width: 159.89),
+    ];
+
+    int rowIdx = 0;
+    bool isFirstPage = true;
+
+    while (rowIdx < summaries.length || isFirstPage) {
+      final sb = StringBuffer();
+      _drawBanner(
+        sb,
+        schoolName: schoolName,
+        reportTitle: reportTitle,
+        periodLabel: periodLabel,
+        classFilterLabel: classFilterLabel,
+        subjectFilterLabel: subjectFilterLabel,
+        printedAtLabel: printedAtLabel,
+        overallRate: overallRate,
+        totalSessions: totalSessions,
+      );
+
+      double curY = pageH - margin - 56;
+
+      if (isFirstPage) {
+        const double cardH = 118.0;
+        const double gap = 12.0;
+        final double donutW = 225.0;
+        final double rankW = 205.0;
+        final double barW = contentW - donutW - rankW - gap * 2;
+
+        // 1. Donut Distribusi Kehadiran
+        _drawDonutCard(
+          sb,
+          x: margin,
+          y: curY - cardH,
+          w: donutW,
+          h: cardH,
+          title: 'DISTRIBUSI KEHADIRAN',
+          centerMain: '${overallRate.toStringAsFixed(0)}%',
+          centerSub: '$totalSessions Sesi',
+          segments: [
+            (label: 'Hadir', count: totalPresent, rgb: '0.14 0.76 0.42'),
+            (label: 'Terlambat', count: totalLate, rgb: '0.96 0.76 0.24'),
+            (label: 'Sakit/Izin', count: totalSickPermit, rgb: '0.36 0.55 0.94'),
+            (label: 'Alpa', count: totalAbsent, rgb: '0.90 0.42 0.39'),
+            if (isTeacher && totalNotSet > 0) (label: 'Belum Set', count: totalNotSet, rgb: '0.58 0.64 0.72'),
+          ],
+        );
+
+        // 2. Vertical Vector Bar Chart
+        _drawVectorVerticalBarChartCard(
+          sb,
+          x: margin + donutW + gap,
+          y: curY - cardH,
+          w: barW,
+          h: cardH,
+          title: chartTitle,
+          points: chartPoints,
+        );
+
+        // 3. Top Diligent & Needs Attention Card
+        final double rx = margin + donutW + gap + barW + gap;
+        final double ry = curY - cardH;
+        sb.writeln('0.98 0.99 1.00 rg 0.88 0.91 0.95 RG 0.8 w');
+        sb.writeln('${rx.toStringAsFixed(1)} ${ry.toStringAsFixed(1)} ${rankW.toStringAsFixed(1)} ${cardH.toStringAsFixed(1)} re B');
+
+        sb.writeln('0.06 0.55 0.38 rg');
+        _drawText(sb, font: 'F2', size: 7.8, x: rx + 10, y: ry + cardH - 14, text: 'TOP PALING RAJIN');
+        double ly = ry + cardH - 27;
+        for (int i = 0; i < math.min(3, topDiligent.length); i++) {
+          final p = topDiligent[i];
+          sb.writeln('0.18 0.23 0.31 rg');
+          _drawText(sb, font: 'F1', size: 7.0, x: rx + 10, y: ly, text: '${i + 1}. ${_clip(p.name, 22)} (${p.attendancePercentage.toStringAsFixed(0)}%)');
+          ly -= 11.5;
+        }
+        if (topDiligent.isEmpty) {
+          sb.writeln('0.48 0.54 0.62 rg');
+          _drawText(sb, font: 'F1', size: 7.0, x: rx + 10, y: ly, text: '-');
+        }
+
+        sb.writeln('0.85 0.18 0.30 rg');
+        _drawText(sb, font: 'F2', size: 7.8, x: rx + 10, y: ry + 48, text: 'PERLU PERHATIAN (ALPA/BOLOS)');
+        double ty = ry + 35;
+        for (int i = 0; i < math.min(3, topTruant.length); i++) {
+          final p = topTruant[i];
+          sb.writeln('0.18 0.23 0.31 rg');
+          _drawText(sb, font: 'F1', size: 7.0, x: rx + 10, y: ty, text: '${i + 1}. ${_clip(p.name, 22)} (A:${p.absentCount})');
+          ty -= 11.5;
+        }
+        if (topTruant.isEmpty) {
+          sb.writeln('0.48 0.54 0.62 rg');
+          _drawText(sb, font: 'F1', size: 7.0, x: rx + 10, y: ty, text: 'Tidak ada');
+        }
+
+        curY -= (cardH + 14);
+        isFirstPage = false;
+      }
+
+      sb.writeln('0.12 0.16 0.24 rg');
+      _drawText(sb, font: 'F2', size: 8.8, x: margin, y: curY - 10, text: 'REKAPITULASI KEHADIRAN INDIVIDU (${summaries.length} DATA)');
+      curY -= 16;
+
+      // Table Header
+      const double headerH = 18.0;
+      sb.writeln('0.14 0.22 0.38 rg');
+      sb.writeln('$margin ${curY - headerH} $contentW $headerH re f');
+      sb.writeln('1 1 1 rg');
+      double colX = margin;
+      for (final col in cols) {
+        _drawText(sb, font: 'F2', size: 7.0, x: colX + 4, y: curY - 12, text: col.title);
+        colX += col.width;
+      }
+      curY -= headerH;
+
+      const double rowH = 17.5;
+      while (rowIdx < summaries.length && curY - rowH >= margin + 22) {
+        final p = summaries[rowIdx];
+        if (rowIdx.isOdd) {
+          sb.writeln('0.97 0.98 1.00 rg');
+          sb.writeln('$margin ${curY - rowH} $contentW $rowH re f');
+        }
+        sb.writeln('0.90 0.92 0.95 RG 0.45 w');
+        sb.writeln('$margin ${curY - rowH} m ${margin + contentW} ${curY - rowH} l S');
+
+        final String statusText = p.isDiligent ? 'Rajin' : (p.needsAttention ? 'Perhatian' : 'Normal');
+        final vals = [
+          '${rowIdx + 1}',
+          _clip(p.name, 30),
+          _clip(p.subtitle, 20),
+          '${p.presentCount}',
+          '${p.lateCount}',
+          '${p.sickCount}',
+          '${p.permissionCount}',
+          '${p.absentCount}',
+          '${p.totalSessions}',
+          statusText,
+        ];
+        sb.writeln('0.15 0.20 0.28 rg');
+        double rx = margin;
+        for (int i = 0; i < vals.length; i++) {
+          _drawText(sb, font: i == 1 ? 'F2' : 'F1', size: 7.0, x: rx + 4, y: curY - 12, text: vals[i]);
+          rx += cols[i].width;
+        }
+        _drawInlineBar(sb, x: rx + 4, y: curY - 12, width: 108, height: 6.5, percent: p.attendancePercentage);
+        sb.writeln('0.15 0.20 0.28 rg');
+        _drawText(sb, font: 'F2', size: 6.9, x: rx + 117, y: curY - 11.5, text: '${p.attendancePercentage.toStringAsFixed(1)}%');
+
+        curY -= rowH;
+        rowIdx++;
+      }
+
+      pages.add(sb.toString());
+    }
+
+    for (int i = 0; i < pages.length; i++) {
+      final fSb = StringBuffer(pages[i]);
+      fSb.writeln('0.48 0.54 0.62 rg');
+      _drawText(fSb, font: 'F1', size: 7.2, x: margin, y: 16, text: '$reportTitle - $schoolName ($periodLabel)');
+      _drawText(fSb, font: 'F2', size: 7.2, x: pageW - margin - 62, y: 16, text: 'Halaman ${i + 1} / ${pages.length}');
+      pages[i] = fSb.toString();
+    }
+
+    return _compilePdfDocument(pages);
+  }
+
+  static Uint8List _compilePdfDocument(List<String> pageContents) {
+    final out = StringBuffer();
+    final List<int> offsets = [0];
+
+    void writeObj(int id, String body) {
+      offsets.add(out.length);
+      out.write('$id 0 obj\n$body\nendobj\n');
+    }
+
+    out.write('%PDF-1.4\n');
+    writeObj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+
+    final int pageCount = pageContents.length;
+    final kids = List.generate(pageCount, (i) => '${5 + i * 2} 0 R').join(' ');
+    writeObj(2, '<< /Type /Pages /Kids [$kids] /Count $pageCount >>');
+    writeObj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    writeObj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+
+    for (int i = 0; i < pageCount; i++) {
+      final int pageObjId = 5 + i * 2;
+      final int contentObjId = pageObjId + 1;
+      final String streamData = pageContents[i];
+
+      writeObj(
+        pageObjId,
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 $pageW $pageH] '
+        '/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> '
+        '/Contents $contentObjId 0 R >>',
+      );
+      writeObj(
+        contentObjId,
+        '<< /Length ${streamData.length} >>\nstream\n$streamData\nendstream',
+      );
+    }
+
+    final int xrefOffset = out.length;
+    final int totalObjs = offsets.length;
+    out.write('xref\n0 $totalObjs\n');
+    out.write('0000000000 65535 f \n');
+    for (int i = 1; i < totalObjs; i++) {
+      out.write('${offsets[i].toString().padLeft(10, '0')} 00000 n \n');
+    }
+    out.write('trailer\n<< /Size $totalObjs /Root 1 0 R >>\nstartxref\n$xrefOffset\n%%EOF');
+
+    return Uint8List.fromList(latin1.encode(out.toString()));
   }
 }

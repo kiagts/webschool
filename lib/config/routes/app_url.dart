@@ -36,6 +36,7 @@ class AppUrl {
 
   // --- REPORTS & ANALYTICS ---
   static const attendanceReport = '/attendance-report';
+  static const classroomJournalReport = '/classroom-journal-report';
   static const learningActivityReport = '/learning-activity-report';
   static const studentMarksOverallReport = '/student-marks-overall-report'; // <-- Laporan Komprehensif Nilai Siswa (Admin & Principal)
   static const userSubscriptionReport = '/user-subscription-report'; // <-- Khusus Kepala Sekolah (Principal)

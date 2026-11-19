@@ -132,13 +132,15 @@ class OnlineExamEventDetailController extends GetxController {
   final selectedSubjectFilter = RxString(allSubjectsKey);
   final searchQuery = RxString('');
 
+  final filteredAllExams = RxList<OnlineExamModel>([]);
+
   // Student specific
   final RxList<String> studentClassIds = <String>[].obs;
+  final RxMap<String, ExamResultModel> studentExamResultsMap = <String, ExamResultModel>{}.obs;
 
-  // === 3D Hero Canvas & Dual 3D Card-Stack Swipe State (Ongoing, Upcoming, Finished) ===
-  final RxBool show3DHeroCanvas = true.obs;
-  // 'stack' (3D Card-Stack Swipe - Default) or 'list' (Modern Minimalist Timeline List)
-  final RxString examViewMode = 'stack'.obs;
+  // Clean Minimalist View State (Backward-compatible fields)
+  final RxBool show3DHeroCanvas = false.obs;
+  final RxString examViewMode = 'list'.obs;
   // 0: Ongoing (activeExams), 1: Upcoming (upcomingExams), 2: Finished (completedExams)
   final RxInt currentStatusDeckIndex = 0.obs;
   // Active exam card index inside each status category deck (0, 1, 2)
@@ -225,6 +227,9 @@ class OnlineExamEventDetailController extends GetxController {
 
       // Fetch UI Models
       await _fetchModels(fetchedExams);
+      if (role == 'student' && userId.isNotEmpty && fetchedExams.isNotEmpty) {
+        await _fetchStudentExamResults(userId, fetchedExams);
+      }
 
       // Setup Subject Filter
       final uniqueSubjects = fetchedExams.map((e) => getSubjectName(e.subjectId)).where((s) => s.trim().isNotEmpty).toSet().toList()..sort((a, b) => a.compareTo(b));
@@ -2479,6 +2484,100 @@ class OnlineExamEventDetailController extends GetxController {
     applyFilters();
   }
 
+  DateTime? getExamEarliestStart(OnlineExamModel exam) {
+    final relevantClasses = getRelevantClassIds(exam);
+    DateTime? earliest;
+    for (final cId in relevantClasses) {
+      final sched = exam.classSchedules[cId];
+      if (sched != null) {
+        if (earliest == null || sched.start.isBefore(earliest)) {
+          earliest = sched.start;
+        }
+      }
+    }
+    return earliest ?? event.value?.startDate;
+  }
+
+  DateTime? getExamLatestEnd(OnlineExamModel exam) {
+    final relevantClasses = getRelevantClassIds(exam);
+    DateTime? latest;
+    for (final cId in relevantClasses) {
+      final sched = exam.classSchedules[cId];
+      if (sched != null) {
+        if (latest == null || sched.end.isAfter(latest)) {
+          latest = sched.end;
+        }
+      }
+    }
+    return latest ?? event.value?.endDate;
+  }
+
+  String getExamRelativeTimeText(OnlineExamModel exam) {
+    final now = DateTime.now();
+    final st = determineExamStatus(exam);
+    if (st == ExamStatus.active) {
+      final end = getExamLatestEnd(exam);
+      if (end == null) return AppHelper.translate("status_ongoing");
+      final diff = end.difference(now);
+      if (diff.inDays > 0) {
+        return '${diff.inDays}d ${diff.inHours % 24}h ${AppHelper.translate("remaining")}';
+      } else if (diff.inHours > 0) {
+        return '${diff.inHours}h ${diff.inMinutes % 60}m ${AppHelper.translate("remaining")}';
+      } else {
+        return '${diff.inMinutes.clamp(1, 59)}m ${AppHelper.translate("remaining")}';
+      }
+    } else if (st == ExamStatus.upcoming) {
+      final start = getExamEarliestStart(exam);
+      if (start == null) return AppHelper.translate("status_upcoming");
+      final diff = start.difference(now);
+      if (diff.inDays > 0) {
+        return '${AppHelper.translate("starts_in")} ${diff.inDays}d ${diff.inHours % 24}h';
+      } else if (diff.inHours > 0) {
+        return '${AppHelper.translate("starts_in")} ${diff.inHours}h ${diff.inMinutes % 60}m';
+      } else {
+        return '${AppHelper.translate("starts_in")} ${diff.inMinutes.clamp(1, 59)}m';
+      }
+    } else {
+      return AppHelper.translate("status_finished");
+    }
+  }
+
+  ExamResultModel? getStudentResultForExam(String examId) {
+    return studentExamResultsMap[examId];
+  }
+
+  Future<void> _fetchStudentExamResults(
+    String studentId,
+    List<OnlineExamModel> exams,
+  ) async {
+    try {
+      final snap = await dbRefs.examResultsRef.where('studentId', isEqualTo: studentId).get();
+      final validExamIds = exams.map((e) => e.id).toSet();
+      final Map<String, ExamResultModel> resultMap = {};
+
+      for (final doc in snap.docs) {
+        final res = ExamResultModel.fromFirestore(doc);
+        if (!validExamIds.contains(res.examId)) continue;
+        final existing = resultMap[res.examId];
+        if (existing == null) {
+          resultMap[res.examId] = res;
+        } else {
+          // Prefer active working/paused attempt or higher score attempt
+          final isResActive = res.status == ExamResultStatus.working || res.status == ExamResultStatus.paused;
+          final isExistingActive = existing.status == ExamResultStatus.working || existing.status == ExamResultStatus.paused;
+          if (isResActive && !isExistingActive) {
+            resultMap[res.examId] = res;
+          } else if (!isExistingActive && res.markPercentage >= existing.markPercentage) {
+            resultMap[res.examId] = res;
+          }
+        }
+      }
+      studentExamResultsMap.assignAll(resultMap);
+    } catch (e) {
+      debugPrint("Error fetching student exam results for event: $e");
+    }
+  }
+
   void applyFilters() {
     List<OnlineExamModel> filtered = List<OnlineExamModel>.from(_allExams);
 
@@ -2495,12 +2594,11 @@ class OnlineExamEventDetailController extends GetxController {
       filtered = filtered.where((e) {
         final titleMatch = e.title.toLowerCase().contains(q);
         final subjMatch = getSubjectName(e.subjectId).toLowerCase().contains(q);
+        final codeMatch = (e.code ?? '').toLowerCase().contains(q);
         final classMatch = getClassNames(getRelevantClassIds(e)).toLowerCase().contains(q);
-        return titleMatch || subjMatch || classMatch;
+        return titleMatch || subjMatch || codeMatch || classMatch;
       }).toList();
     }
-
-    filtered.sort((a, b) => (a.title).compareTo(b.title));
 
     final List<OnlineExamModel> nextActive = [];
     final List<OnlineExamModel> nextUpcoming = [];
@@ -2517,9 +2615,36 @@ class OnlineExamEventDetailController extends GetxController {
       }
     }
 
+    // Sort active by earliest end time (most urgent first), upcoming by earliest start time, completed by latest end time
+    nextActive.sort((a, b) {
+      final ea = getExamLatestEnd(a) ?? DateTime.now();
+      final eb = getExamLatestEnd(b) ?? DateTime.now();
+      final cmp = ea.compareTo(eb);
+      return cmp != 0 ? cmp : a.title.compareTo(b.title);
+    });
+
+    nextUpcoming.sort((a, b) {
+      final sa = getExamEarliestStart(a) ?? DateTime.now();
+      final sb = getExamEarliestStart(b) ?? DateTime.now();
+      final cmp = sa.compareTo(sb);
+      return cmp != 0 ? cmp : a.title.compareTo(b.title);
+    });
+
+    nextCompleted.sort((a, b) {
+      final ea = getExamLatestEnd(a) ?? DateTime.now();
+      final eb = getExamLatestEnd(b) ?? DateTime.now();
+      final cmp = eb.compareTo(ea);
+      return cmp != 0 ? cmp : a.title.compareTo(b.title);
+    });
+
     activeExams.assignAll(nextActive);
     upcomingExams.assignAll(nextUpcoming);
     completedExams.assignAll(nextCompleted);
+    filteredAllExams.assignAll(<OnlineExamModel>[
+      ...nextActive,
+      ...nextUpcoming,
+      ...nextCompleted,
+    ]);
 
     if (!_initialDeckAutoSelected && _allExams.isNotEmpty) {
       _initialDeckAutoSelected = true;

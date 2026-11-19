@@ -8,6 +8,7 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/classroom/controllers/classroom_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/institutional/department_model.dart';
 import 'package:skulhub/models/institutional/faculty_model.dart';
@@ -15,7 +16,6 @@ import 'package:skulhub/models/institutional/section_model.dart';
 import 'package:skulhub/models/institutional/study_year_model.dart';
 import 'package:skulhub/models/institutional/track_major_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
-import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -27,15 +27,18 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 class ClassroomFormController extends GetxController {
   final ClassroomModel? classroomData;
   ClassroomFormController({this.classroomData});
-  final InstitutionSettingController institutionController = Get.find<InstitutionSettingController>();
 
-  final dbRefs = Get.find<FirestoreReferences>();
+  final InstitutionSettingController institutionController = Get.find<InstitutionSettingController>();
+  final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
+
   GlobalKey<FormBuilderState> formKey = GlobalKey<FormBuilderState>();
   TextEditingController nameController = TextEditingController();
   TextEditingController codeController = TextEditingController();
-  TextEditingController customRoleTitleController = TextEditingController();
-  TextEditingController studentOfficerIdInputController = TextEditingController();
-  TextEditingController candidateSearchController = TextEditingController();
+  final TextEditingController customRoleTitleController = TextEditingController();
+  final TextEditingController studentOfficerIdInputController = TextEditingController();
+  final TextEditingController candidateSearchController = TextEditingController();
+
+  final RxString candidateSearchQuery = ''.obs;
 
   final imageUrl = Rx<String>('');
   final fileImage = Rxn<XFile>();
@@ -48,118 +51,98 @@ class ClassroomFormController extends GetxController {
   final selectedStudyYear = Rx<StudyYearModel?>(null);
   final isLoading = RxBool(false);
 
-  // --- Dynamic Structure, Classroom Teams & Class Journal Officers State ---
-  final isLoadingCandidates = RxBool(false);
-  final availableTeachers = RxList<UserModel>([]);
-  final availableStudents = RxList<UserModel>([]);
-  final selectedHomeroomTeacher = Rxn<UserModel>();
-  final structureMembers = RxList<ClassroomStructureMember>([]);
-  final classroomTeams = RxList<ClassroomTeam>([]);
-  final journalOfficers = RxList<ClassroomJournalOfficer>([]);
-  final candidateSearchQuery = ''.obs;
+  // --- Dynamic Classroom Structure, Teams & Journal Officers ---
+  final Rxn<UserModel> selectedHomeroomTeacher = Rxn<UserModel>();
+  final RxList<ClassroomStructureMember> structureMembers = <ClassroomStructureMember>[].obs;
+  final RxList<ClassroomTeam> classroomTeams = <ClassroomTeam>[].obs;
+  final RxList<ClassroomJournalOfficer> journalOfficers = <ClassroomJournalOfficer>[].obs;
 
-  /// Preset Jabatan Guru & Hierarki Pengurus Inti Siswa (`key`, `title_key`, `level`)
+  final RxList<UserModel> availableTeachers = <UserModel>[].obs;
+  final RxList<UserModel> availableStudents = <UserModel>[].obs;
+  final RxBool isLoadingCandidates = false.obs;
+
+  /// Template cepat jabatan struktur kelas (`key`, `title_key`, `level`, `type`, `journal`)
   static const List<Map<String, String>> presetStructureRoles = [
     {
       'title_key': 'homeroom_teacher_role',
-      'type': 'teacher',
       'role_key': 'homeroom_teacher',
       'level': '1',
+      'type': 'teacher',
       'journal': 'false',
     },
     {
       'title_key': 'co_homeroom_teacher',
-      'type': 'teacher',
       'role_key': 'co_homeroom_teacher',
       'level': '2',
+      'type': 'teacher',
       'journal': 'false',
     },
     {
       'title_key': 'pastoral_advisor',
-      'type': 'teacher',
       'role_key': 'pastoral_advisor',
       'level': '3',
+      'type': 'teacher',
       'journal': 'false',
     },
     {
       'title_key': 'academic_advisor',
-      'type': 'teacher',
       'role_key': 'academic_advisor',
       'level': '4',
+      'type': 'teacher',
       'journal': 'false',
     },
     {
       'title_key': 'captain_role',
-      'type': 'student',
       'role_key': 'captain',
       'level': '1',
-      'journal': 'false',
+      'type': 'student',
+      'journal': 'true',
     },
     {
       'title_key': 'vice_captain_role',
-      'type': 'student',
       'role_key': 'vice_captain',
       'level': '2',
-      'journal': 'false',
+      'type': 'student',
+      'journal': 'true',
     },
     {
       'title_key': 'secretary',
-      'type': 'student',
       'role_key': 'secretary',
       'level': '3',
-      'journal': 'false',
+      'type': 'student',
+      'journal': 'true',
     },
     {
       'title_key': 'treasurer',
-      'type': 'student',
       'role_key': 'treasurer',
       'level': '4',
+      'type': 'student',
       'journal': 'false',
     },
     {
-      'title_key': 'coordinator_role',
-      'type': 'student',
+      'title_key': 'academic_coordinator',
       'role_key': 'coordinator',
       'level': '5',
+      'type': 'student',
+      'journal': 'false',
+    },
+    {
+      'title_key': 'cleanliness_coordinator',
+      'role_key': 'coordinator',
+      'level': '5',
+      'type': 'student',
+      'journal': 'false',
+    },
+    {
+      'title_key': 'equipment_it_coordinator',
+      'role_key': 'coordinator',
+      'level': '5',
+      'type': 'student',
       'journal': 'false',
     },
   ];
 
-  /// Daftar jenis key posisi siswa umum beserta level default-nya
-  static const List<Map<String, dynamic>> studentPositionKeyOptions = [
-    {
-      'key': 'captain',
-      'label_key': 'captain_role',
-      'default_level': 1,
-    },
-    {
-      'key': 'vice_captain',
-      'label_key': 'vice_captain_role',
-      'default_level': 2,
-    },
-    {
-      'key': 'secretary',
-      'label_key': 'secretary',
-      'default_level': 3,
-    },
-    {
-      'key': 'treasurer',
-      'label_key': 'treasurer',
-      'default_level': 4,
-    },
-    {
-      'key': 'coordinator',
-      'label_key': 'coordinator_role',
-      'default_level': 5,
-    },
-    {
-      'key': 'member',
-      'label_key': 'student_board',
-      'default_level': 6,
-    },
-  ];
-
-  /// Preset Tim & Komite Kerja Siswa (Sepenuhnya Terlokalisasi via `name_key` & `desc_key`)
+  /// Template cepat untuk Tim / Komite Kerja Kelas yang dapat dibentuk oleh Wali Kelas
   static const List<Map<String, String>> presetClassroomTeams = [
     {
       'name_key': 'team_preset_security_name',
@@ -216,9 +199,25 @@ class ClassroomFormController extends GetxController {
       codeController.text = classroomData!.code ?? '';
       imageUrl.value = classroomData!.image ?? '';
       selectedRunningYear.value = classroomData!.runningYear;
-      structureMembers.assignAll(
-        classroomData!.structureMembers.map((e) => e.copyWith()).toList(),
-      );
+
+      final List<ClassroomStructureMember> initialStruct = classroomData!.structureMembers.map((e) => e.copyWith()).toList();
+      if (!initialStruct.any((m) => m.memberType == 'teacher') && classroomData!.homeroomTeacherName != null && classroomData!.homeroomTeacherName!.trim().isNotEmpty) {
+        initialStruct.insert(
+          0,
+          ClassroomStructureMember(
+            id: 'homeroom_legacy_${classroomData!.id ?? "cls"}',
+            roleTitle: AppHelper.translate('homeroom_teacher_role'),
+            roleKey: 'homeroom_teacher',
+            level: 1,
+            memberType: 'teacher',
+            userId: classroomData!.homeroomTeacherId ?? '',
+            userName: classroomData!.homeroomTeacherName!,
+            userImage: classroomData!.homeroomTeacherImage,
+            orderIndex: 0,
+          ),
+        );
+      }
+      structureMembers.assignAll(initialStruct);
       _sortAndReindexStructureMembers();
       classroomTeams.assignAll(
         classroomData!.classroomTeams.map((e) => e.copyWith()).toList(),
@@ -257,7 +256,7 @@ class ClassroomFormController extends GetxController {
     try {
       final String activeYear = selectedRunningYear.value ?? classroomData?.runningYear ?? institutionController.schoolSetting.value?.runningYear ?? fiEqualSafety;
 
-      final String schoolId = dbRefs.schoolId.value ?? 'xxx';
+      final String schoolId = dbRefs.schoolId.value ?? '';
 
       // Selalu muat seluruh Guru, Staff, & Kepala Sekolah di institusi (sesuai UserListController)
       final futures = <Future<dynamic>>[
@@ -340,7 +339,11 @@ class ClassroomFormController extends GetxController {
   // --- Dynamic Structure Role Operations ---
   void setHomeroomTeacher(UserModel? teacher) {
     selectedHomeroomTeacher.value = teacher;
-    if (teacher == null) return;
+    if (teacher == null) {
+      structureMembers.removeWhere((m) => m.isPrimaryHomeroomRole);
+      _recomputeStructureOrder();
+      return;
+    }
     final existingIdx = structureMembers.indexWhere(
       (m) => m.isPrimaryHomeroomRole,
     );
@@ -545,7 +548,21 @@ class ClassroomFormController extends GetxController {
 
   void removeStructureRoleAt(int index) {
     if (index < 0 || index >= structureMembers.length) return;
-    structureMembers.removeAt(index);
+    final removed = structureMembers.removeAt(index);
+    if (removed.isTeacherRole && (removed.isPrimaryHomeroomRole || selectedHomeroomTeacher.value?.id == removed.userId)) {
+      final nextTeacher = structureMembers.firstWhereOrNull((m) => m.isPrimaryHomeroomRole) ?? structureMembers.firstWhereOrNull((m) => m.isTeacherRole);
+      selectedHomeroomTeacher.value = nextTeacher != null
+          ? availableTeachers.firstWhereOrNull(
+                  (t) => t.id == nextTeacher.userId,
+                ) ??
+                UserModel(
+                  id: nextTeacher.userId,
+                  name: nextTeacher.userName,
+                  image: nextTeacher.userImage,
+                  regId: nextTeacher.userIdNumber,
+                )
+          : null;
+    }
     _recomputeStructureOrder();
   }
 
@@ -672,7 +689,11 @@ class ClassroomFormController extends GetxController {
   }) {
     final sid = student.id?.trim() ?? '';
     if (sid.isEmpty) return;
-    final structRole = structureMembers.firstWhereOrNull((m) => m.userId == sid && m.roleTitle.trim().isNotEmpty)?.roleTitle;
+    final structRole = structureMembers
+        .firstWhereOrNull(
+          (m) => m.userId == sid && m.roleTitle.trim().isNotEmpty,
+        )
+        ?.roleTitle;
     _ensureStudentInJournalOfficers(
       userId: sid,
       userName: student.name ?? '',
@@ -784,10 +805,16 @@ class ClassroomFormController extends GetxController {
         query = query.where('faculty_id', isEqualTo: selectedFaculty.value!.id);
       }
       if (selectedDepartment.value != null) {
-        query = query.where('department_id', isEqualTo: selectedDepartment.value!.id);
+        query = query.where(
+          'department_id',
+          isEqualTo: selectedDepartment.value!.id,
+        );
       }
     }
-    query = query.where('track_major_id', isEqualTo: selectedTrackMajor.value?.id ?? 'xxx');
+    query = query.where(
+      'track_major_id',
+      isEqualTo: selectedTrackMajor.value?.id ?? 'xxx',
+    );
     QuerySnapshot snapshot = await query.get();
     return snapshot.docs.map((doc) => SectionModel.fromFirestore(doc)).toList();
   }
@@ -899,10 +926,11 @@ class ClassroomFormController extends GetxController {
       await uploadImage();
     }
 
+    // Ambil wali kelas langsung dari structureMembers agar bila dihapus tidak tertinggal dari selectedHomeroomTeacher lama
     final teacherFromStruct = structureMembers.firstWhereOrNull((m) => m.isPrimaryHomeroomRole) ?? structureMembers.firstWhereOrNull((m) => m.memberType == 'teacher');
-    final String? homeroomId = selectedHomeroomTeacher.value?.id ?? teacherFromStruct?.userId;
-    final String? homeroomName = selectedHomeroomTeacher.value?.name ?? teacherFromStruct?.userName;
-    final String? homeroomImg = selectedHomeroomTeacher.value?.image ?? teacherFromStruct?.userImage;
+    final String? homeroomId = teacherFromStruct?.userId;
+    final String? homeroomName = teacherFromStruct?.userName;
+    final String? homeroomImg = teacherFromStruct?.userImage;
 
     final Set<String> allOfficerIds = {
       ...journalOfficers.map((o) => o.userId).where((id) => id.isNotEmpty),
@@ -936,6 +964,9 @@ class ClassroomFormController extends GetxController {
     try {
       if (classroomData == null) {
         await ref.set(dataClassroom.toFirestore());
+        if (Get.isRegistered<ClassroomController>()) {
+          Get.find<ClassroomController>().fetchClassrooms();
+        }
         if (context.mounted) {
           AppSnackbar.success(
             context,
@@ -948,6 +979,9 @@ class ClassroomFormController extends GetxController {
           dataClassroom.toFirestore(exceptNull: true),
           SetOptions(merge: true),
         );
+        if (Get.isRegistered<ClassroomController>()) {
+          Get.find<ClassroomController>().fetchClassrooms();
+        }
         if (context.mounted) {
           AppSnackbar.success(
             context,

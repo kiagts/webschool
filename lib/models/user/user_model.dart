@@ -84,6 +84,7 @@ class UserModel {
   final bool canManageTeacherAttendance;
   final bool canShowTeacherAttendaceReport;
   final bool isCounselor;
+  final bool canAccessReport;
 
   UserModel({
     this.id,
@@ -116,6 +117,7 @@ class UserModel {
     this.canManageTeacherAttendance = false,
     this.canShowTeacherAttendaceReport = false,
     this.isCounselor = false,
+    this.canAccessReport = false,
   });
 
   /// 🔹 Konstruktor ringan dari `StudentAdmissionModel` (Denormalisasi)
@@ -182,6 +184,7 @@ class UserModel {
       canManageTeacherAttendance: data['can_manage_teacher_attendance'] ?? false,
       canShowTeacherAttendaceReport: data['can_show_teacher_attendance_report'] ?? false,
       isCounselor: data['is_counselor'] ?? false,
+      canAccessReport: data['can_access_report'] ?? false,
     );
   }
 
@@ -218,6 +221,7 @@ class UserModel {
       'can_manage_teacher_attendance': canManageTeacherAttendance,
       'can_show_teacher_attendance_report': canShowTeacherAttendaceReport,
       'is_counselor': isCounselor,
+      'can_access_report': canAccessReport,
     }..removeWhere((_, v) => v == null);
   }
 
@@ -254,6 +258,7 @@ class UserModel {
       'can_manage_teacher_attendance': canManageTeacherAttendance,
       'can_show_teacher_attendance_report': canShowTeacherAttendaceReport,
       'is_counselor': isCounselor,
+      'can_access_report': canAccessReport,
     }..removeWhere((_, v) => v == null);
   }
 
@@ -290,6 +295,7 @@ class UserModel {
       canManageTeacherAttendance: data['can_manage_teacher_attendance'] ?? false,
       canShowTeacherAttendaceReport: data['can_show_teacher_attendance_report'] ?? false,
       isCounselor: data['is_counselor'] ?? false,
+      canAccessReport: data['can_access_report'] ?? false,
     );
   }
 
@@ -325,6 +331,7 @@ class UserModel {
     bool? canManageTeacherAttendance,
     bool? canShowTeacherAttendaceReport,
     bool? isCounselor,
+    bool? canAccessReport,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -357,6 +364,7 @@ class UserModel {
       canManageTeacherAttendance: canManageTeacherAttendance ?? this.canManageTeacherAttendance,
       canShowTeacherAttendaceReport: canShowTeacherAttendaceReport ?? this.canShowTeacherAttendaceReport,
       isCounselor: isCounselor ?? this.isCounselor,
+      canAccessReport: canAccessReport ?? this.canAccessReport,
     );
   }
 

@@ -338,7 +338,49 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   () => Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      onTap: controller.isExporting.value ? null : () => controller.exportToExcel(context),
+                      onTap: (controller.isExportingPdf.value || controller.isExporting.value) ? null : () => controller.exportToPdf(context),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        height: 36,
+                        padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 12),
+                        decoration: BoxDecoration(
+                          color: _dangerSoft.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: _dangerSoft.withOpacity(0.25),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Remix.ri_file_pdf_2_line,
+                              size: 15,
+                              color: _dangerSoft,
+                            ),
+                            if (!isMobile) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                controller.isExportingPdf.value ? "PDF..." : AppHelper.translate('print_pdf'),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: _dangerSoft,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Obx(
+                  () => Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: (controller.isExporting.value || controller.isExportingPdf.value) ? null : () => controller.exportToExcel(context),
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
                         height: 36,

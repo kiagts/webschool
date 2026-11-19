@@ -35,6 +35,10 @@ class ClassroomController extends GetxController {
   final selectedClassroom = Rxn<ClassroomModel>();
   final isLoading = RxBool(true);
 
+  /// Counter reaktif untuk memaksa pembaruan UI instan ketika struktur/wali kelas diubah
+  /// meskipun `ClassroomModel.operator ==` hanya membandingkan `id`.
+  final RxInt structureRevision = 0.obs;
+
   // --- Search & Filter State ---
   final RxString searchQuery = ''.obs;
 
@@ -84,6 +88,25 @@ class ClassroomController extends GetxController {
   bool get _isCurrentlyOnClassroomRoute {
     final loc = _currentRouterLocation;
     return loc == AppUrl.classroom || loc.startsWith('${AppUrl.classroom}/');
+  }
+
+  /// Mengambil instance `ClassroomModel` paling mutakhir dari state reaktif
+  ClassroomModel resolveLatestClassroom(ClassroomModel fallback) {
+    final _ = structureRevision.value;
+    final sel = selectedClassroom.value;
+    if (sel != null && sel.id == fallback.id) {
+      return sel;
+    }
+    final fromList = classrooms.firstWhereOrNull((c) => c.id == fallback.id);
+    if (fromList != null) {
+      return fromList;
+    }
+    for (final room in childClassroomMap.values) {
+      if (room.id == fallback.id) {
+        return room;
+      }
+    }
+    return fallback;
   }
 
   /// Mengecek apakah user yang login dapat mengedit struktur organisasi siswa, membentuk tim kelas, & mengatur daftar petugas jurnal:
@@ -165,6 +188,20 @@ class ClassroomController extends GetxController {
     }
   }
 
+  /// Helper untuk memperbarui `selectedClassroom` secara paksa walaupun `id`-nya sama
+  void _forceAssignSelectedClassroom(ClassroomModel? nextModel) {
+    if (nextModel == null) {
+      selectedClassroom.value = null;
+      return;
+    }
+    if (selectedClassroom.value?.id == nextModel.id) {
+      selectedClassroom.value = null;
+    }
+    selectedClassroom.value = nextModel;
+    selectedClassroom.refresh();
+    structureRevision.value++;
+  }
+
   // --- Teacher / Student / Admin / Principal Logic ---
   Future<void> fetchClassrooms() async {
     try {
@@ -200,7 +237,9 @@ class ClassroomController extends GetxController {
         }
         fetchedClassrooms = mergedRoomsMap.values.toList();
       } else if (role == 'student') {
-        fetchedClassrooms = await AcademyService.getStudentClassroom(uid.isEmpty ? 'xxx' : uid);
+        fetchedClassrooms = await AcademyService.getStudentClassroom(
+          uid.isEmpty ? 'xxx' : uid,
+        );
       }
 
       fetchedClassrooms.sort(
@@ -218,39 +257,44 @@ class ClassroomController extends GetxController {
       }
 
       if (classId != null) {
-        final selected = classrooms.firstWhereOrNull((classroom) => classroom.id == classId);
+        final selected = classrooms.firstWhereOrNull(
+          (classroom) => classroom.id == classId,
+        );
         if (selected != null) {
-          selectedClassroom.value = selected;
+          _forceAssignSelectedClassroom(selected);
         } else if (classrooms.length == 1) {
-          selectedClassroom.value = classrooms.first;
+          _forceAssignSelectedClassroom(classrooms.first);
           if (_isCurrentlyOnClassroomRoute) {
             updateUrl(classrooms.first);
           }
         } else if (role == 'student' && classrooms.isNotEmpty) {
-          selectedClassroom.value = classrooms.first;
+          _forceAssignSelectedClassroom(classrooms.first);
           if (_isCurrentlyOnClassroomRoute) {
             updateUrl(classrooms.first);
           }
         } else {
-          selectedClassroom.value = null;
+          _forceAssignSelectedClassroom(null);
           if (_isCurrentlyOnClassroomRoute) {
             updateUrl(null);
           }
         }
       } else if (classrooms.length == 1) {
-        selectedClassroom.value = classrooms.first;
+        _forceAssignSelectedClassroom(classrooms.first);
         if (_isCurrentlyOnClassroomRoute) {
           updateUrl(classrooms.first);
         }
       } else if (role == 'student' && classrooms.isNotEmpty) {
-        selectedClassroom.value = classrooms.first;
+        _forceAssignSelectedClassroom(classrooms.first);
         if (_isCurrentlyOnClassroomRoute) {
           updateUrl(classrooms.first);
         }
       } else if (selectedClassroom.value != null) {
-        final refreshed = classrooms.firstWhereOrNull((c) => c.id == selectedClassroom.value?.id);
-        selectedClassroom.value = refreshed;
+        final refreshed = classrooms.firstWhereOrNull(
+          (c) => c.id == selectedClassroom.value?.id,
+        );
+        _forceAssignSelectedClassroom(refreshed);
       }
+      structureRevision.value++;
     } catch (e) {
       debugPrint('Error fetching classrooms: $e');
     } finally {
@@ -329,7 +373,10 @@ class ClassroomController extends GetxController {
         }
       }
 
-      final teachersAndStaff = mergedTeachersAndStaffMap.values.toList()..sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+      final teachersAndStaff = mergedTeachersAndStaffMap.values.toList()
+        ..sort(
+          (a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()),
+        );
 
       classroomStudents.assignAll(students);
       availableTeachers.assignAll(teachersAndStaff);
@@ -342,7 +389,9 @@ class ClassroomController extends GetxController {
   }
 
   /// Menyimpan perubahan Struktur Organisasi Kelas, Tim Kelas & Petugas Jurnal Kelas langsung ke dokumen `classroom`.
-  /// Jika yang menyimpan adalah Wali Kelas / Co-Wali Kelas (bukan Admin/Principal), posisi Guru dipertahankan utuh.
+  /// - Jika yang menyimpan adalah Admin/Principal (`allowTeacherEdit == true`) dan posisi Wali Kelas dihapus,
+  ///   maka `homeroom_teacher_id`, `homeroom_teacher_name`, dan `homeroom_teacher_image` ikut di-reset ke `null`.
+  /// - Jika yang menyimpan adalah Wali Kelas / Co-Wali Kelas (`allowTeacherEdit == false`), posisi Guru dipertahankan utuh.
   Future<bool> saveClassroomStructureAndOfficers({
     required ClassroomModel classroom,
     required List<ClassroomStructureMember> updatedStructure,
@@ -380,10 +429,13 @@ class ClassroomController extends GetxController {
         effectiveTeams[i].orderIndex = i;
       }
 
+      // PENTING: Jika allowTeacherEdit == true, ambil wali kelas HANYA dari finalStructure
+      // (JANGAN fallback ke classroom.homeroomTeacherId agar ketika wali kelas dihapus benar-benar menjadi null!)
       final teacherMember = finalStructure.firstWhereOrNull((m) => m.isPrimaryHomeroomRole) ?? finalStructure.firstWhereOrNull((m) => m.memberType == 'teacher');
-      final String? homeroomId = allowTeacherEdit ? (teacherMember?.userId ?? classroom.homeroomTeacherId) : classroom.homeroomTeacherId;
-      final String? homeroomName = allowTeacherEdit ? (teacherMember?.userName ?? classroom.homeroomTeacherName) : classroom.homeroomTeacherName;
-      final String? homeroomImage = allowTeacherEdit ? (teacherMember?.userImage ?? classroom.homeroomTeacherImage) : classroom.homeroomTeacherImage;
+      final String? homeroomId = allowTeacherEdit ? teacherMember?.userId : classroom.homeroomTeacherId;
+      final String? homeroomName = allowTeacherEdit ? teacherMember?.userName : classroom.homeroomTeacherName;
+      final String? homeroomImage = allowTeacherEdit ? teacherMember?.userImage : classroom.homeroomTeacherImage;
+      final bool shouldClearHomeroom = allowTeacherEdit && teacherMember == null;
 
       final Set<String> allOfficerIds = {
         ...updatedOfficers.map((o) => o.userId.trim()).where((id) => id.isNotEmpty),
@@ -396,6 +448,7 @@ class ClassroomController extends GetxController {
         homeroomTeacherId: homeroomId,
         homeroomTeacherName: homeroomName,
         homeroomTeacherImage: homeroomImage,
+        clearHomeroomTeacher: shouldClearHomeroom,
         structureMembers: finalStructure,
         classroomTeams: effectiveTeams,
         journalOfficerIds: allOfficerIds.toList(),
@@ -420,8 +473,17 @@ class ClassroomController extends GetxController {
         classrooms[idx] = updatedModel;
         classrooms.refresh();
       }
+      for (final entry in childClassroomMap.entries.toList()) {
+        if (entry.value.id == classroom.id) {
+          childClassroomMap[entry.key] = updatedModel;
+        }
+      }
+      childClassroomMap.refresh();
+
       if (selectedClassroom.value?.id == classroom.id) {
-        selectedClassroom.value = updatedModel;
+        _forceAssignSelectedClassroom(updatedModel);
+      } else {
+        structureRevision.value++;
       }
 
       if (dialogContext.mounted) {
@@ -531,7 +593,7 @@ class ClassroomController extends GetxController {
     final childId = child.id ?? '';
 
     if (childClassroomMap.containsKey(childId)) {
-      selectedClassroom.value = childClassroomMap[childId];
+      _forceAssignSelectedClassroom(childClassroomMap[childId]);
       return;
     }
 
@@ -544,13 +606,15 @@ class ClassroomController extends GetxController {
       final admissionSnapshot = await dbRefs.studentAdmissionRef.where('user_id', isEqualTo: child.id).where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').limit(1).get();
 
       if (admissionSnapshot.docs.isNotEmpty) {
-        final admission = StudentAdmissionModel.fromFirestore(admissionSnapshot.docs.first);
+        final admission = StudentAdmissionModel.fromFirestore(
+          admissionSnapshot.docs.first,
+        );
         if (admission.classroomId != null && admission.classroomId!.isNotEmpty) {
           final roomDoc = await dbRefs.classroomRef.doc(admission.classroomId).get();
           if (roomDoc.exists) {
             final room = ClassroomModel.fromFirestore(roomDoc);
             childClassroomMap[childId] = room;
-            selectedClassroom.value = room;
+            _forceAssignSelectedClassroom(room);
           }
         }
       }
@@ -562,7 +626,7 @@ class ClassroomController extends GetxController {
   }
 
   void selectClassroom(ClassroomModel? classroom) {
-    selectedClassroom.value = classroom;
+    _forceAssignSelectedClassroom(classroom);
     updateUrl(classroom);
   }
 

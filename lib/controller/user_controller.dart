@@ -63,6 +63,16 @@ class UserController extends GetxController {
   bool get isParent => currentRole == 'parent';
   bool get isStaff => currentRole == 'staff';
 
+  /// 🔹 Hak akses ke modul Laporan & Analitik:
+  /// Admin, Kepala Sekolah, atau Guru/Staff yang memiliki `canAccessReport == true`
+  bool get canAccessReports {
+    final user = userData.value;
+    if (user == null) return false;
+    if (isAdmin || isPrincipal) return true;
+    if ((isTeacher || isStaff) && user.canAccessReport) return true;
+    return false;
+  }
+
   /// 🔹 Sinkronisasi key GetX berdasarkan kombinasi ID dan Role
   void _syncAuthRouteKey() {
     final u = userData.value;
@@ -71,7 +81,7 @@ class UserController extends GetxController {
       return;
     }
     // Hanya berubah jika ID user berubah atau Role (beserta izin route) berubah
-    authRouteKey.value = '${u.id ?? ''}:${currentRole}:${u.canManageTeacherAttendance}:${u.canShowTeacherAttendaceReport}';
+    authRouteKey.value = '${u.id ?? ''}:${currentRole}:${u.canManageTeacherAttendance}:${u.canShowTeacherAttendaceReport}:${u.canAccessReport}';
   }
 
   /// 🔹 Memastikan `AppRoutes.syncDynamicRoutes` hanya dipanggil sekali untuk setiap perubahan key
@@ -112,6 +122,7 @@ class UserController extends GetxController {
         AppUrl.community,
         // Reports & Analytics
         AppUrl.attendanceReport,
+        AppUrl.classroomJournalReport,
         AppUrl.learningActivityReport,
         AppUrl.studentMarksOverallReport,
         // Administration - Attendance
@@ -134,6 +145,7 @@ class UserController extends GetxController {
         AppUrl.onlineExamEvent,
         // Reports & Analytics
         AppUrl.attendanceReport,
+        AppUrl.classroomJournalReport,
         AppUrl.learningActivityReport,
         AppUrl.studentMarksOverallReport,
         AppUrl.userSubscriptionReport,
@@ -165,6 +177,14 @@ class UserController extends GetxController {
       if (user.canShowTeacherAttendaceReport) {
         routes.add(AppUrl.attendanceReport);
       }
+      if (user.canAccessReport) {
+        routes.addAll({
+          AppUrl.attendanceReport,
+          AppUrl.classroomJournalReport,
+          AppUrl.learningActivityReport,
+          AppUrl.studentMarksOverallReport,
+        });
+      }
     } else if (isStudent) {
       routes.addAll({
         AppUrl.classroom,
@@ -191,6 +211,14 @@ class UserController extends GetxController {
       }
       if (user.canShowTeacherAttendaceReport) {
         routes.add(AppUrl.attendanceReport);
+      }
+      if (user.canAccessReport) {
+        routes.addAll({
+          AppUrl.attendanceReport,
+          AppUrl.classroomJournalReport,
+          AppUrl.learningActivityReport,
+          AppUrl.studentMarksOverallReport,
+        });
       }
     }
 

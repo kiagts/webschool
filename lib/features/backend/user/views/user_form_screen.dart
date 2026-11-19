@@ -376,6 +376,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                     }
                     if (val != UserType.teacher && val != UserType.staff) {
                       controller.isCounselor.value = false;
+                      controller.canAccessReport.value = false;
                     }
                   },
           );
@@ -484,15 +485,46 @@ class _UserFormScreenState extends State<UserFormScreen> {
         ),
 
       if (controller.userType.value == UserType.teacher || controller.userType.value == UserType.staff)
-        Row(
+        Wrap(
+          spacing: kSpacing,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Checkbox(
-              value: controller.isCounselor.value,
-              onChanged: (value) => controller.isCounselor.value = value ?? false,
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => controller.isCounselor.value = !controller.isCounselor.value,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Checkbox(
+                    value: controller.isCounselor.value,
+                    onChanged: (value) => controller.isCounselor.value = value ?? false,
+                  ),
+                  Text(
+                    AppHelper.translate('is_counselor').toTitleCase(),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ),
             ),
-            Text(
-              AppHelper.translate('is_counselor').toTitleCase(),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => controller.canAccessReport.value = !controller.canAccessReport.value,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Checkbox(
+                    value: controller.canAccessReport.value,
+                    onChanged: (value) => controller.canAccessReport.value = value ?? false,
+                  ),
+                  Text(
+                    AppHelper.translate('can_access_report').toTitleCase(),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ),
             ),
           ],
         ),

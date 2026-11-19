@@ -40,7 +40,9 @@ void main() async {
   await EasyLocalization.ensureInitialized();
   await FullScreen.ensureInitialized();
 
-  //SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  if (UniversalPlatform.isAndroid) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
 
   // Initialize Firebase with retry logic
   await initializeFirebaseWithRetry();
@@ -122,14 +124,18 @@ class MyApp extends StatelessWidget {
     rebuildAllChildren(context);
     return Obx(() {
       final themeController = Get.find<ThemeController>();
+      final bool isDark = themeController.isDark.value;
+      final Color navBarBgColor = isDark ? const Color(0xFF262837) : Colors.white;
 
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
-          systemNavigationBarColor: themeController.isDark.value ? Color(0xFF262837) : Colors.white,
-
-          systemNavigationBarDividerColor: themeController.isDark.value ? Color(0xFF1F212C) : Colors.grey.shade100,
-          //systemNavigationBarContrastEnforced: true,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: navBarBgColor,
+          systemNavigationBarDividerColor: isDark ? const Color(0xFF1F212C) : Colors.grey.shade200,
+          systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          systemNavigationBarContrastEnforced: false,
         ),
         child: MaterialApp.router(
           scrollBehavior: CustomScrollBehavior(),
@@ -141,11 +147,28 @@ class MyApp extends StatelessWidget {
           theme: themeController.theme,
           routerConfig: AppRoutes.router,
           builder: (context, child) {
-            // This Container sits BEHIND the router.
-            // If a transition has a gap, the user sees this color instead of Black.
-            return Container(
+            final Widget content = child ?? const SizedBox.shrink();
+            // Global bottom SafeArea pada Android (terutama Android 15+ edge-to-edge):
+            // Menjaga seluruh BottomNavigationBar, BottomSheet, Modal, dan FAB selalu berada
+            // di atas Android system navigation bar tanpa double-padding & tanpa ganggu keyboard.
+            if (UniversalPlatform.isAndroid) {
+              return ColoredBox(
+                color: navBarBgColor,
+                child: SafeArea(
+                  top: false,
+                  left: false,
+                  right: false,
+                  bottom: true,
+                  child: ColoredBox(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    child: content,
+                  ),
+                ),
+              );
+            }
+            return ColoredBox(
               color: Theme.of(context).scaffoldBackgroundColor,
-              child: child, // 'child' is the actual GoRouter Navigator
+              child: content,
             );
           },
         ),

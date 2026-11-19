@@ -1,10 +1,10 @@
 // master_management_dashboard.dart
-import 'dart:ui';
-
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -37,8 +37,6 @@ import 'package:skulhub/features/backend/event/views/event_management_screen.dar
 import 'package:skulhub/features/backend/noticeboard/views/noticeboard_management_screen.dart';
 import 'package:skulhub/features/backend/article/views/article_management_screen.dart';
 import 'package:skulhub/features/backend/co_curriculum/views/co_curriculum_management_screen.dart';
-
-// --- BARU: Import Polling Management ---
 import 'package:skulhub/features/backend/polling/views/polling_management_screen.dart';
 
 import 'package:skulhub/features/backend/fronted_management/views/home_setting_screen.dart';
@@ -46,115 +44,408 @@ import 'package:skulhub/features/backend/fronted_management/views/feature_settin
 import 'package:skulhub/features/backend/fronted_management/views/about_setting_screen.dart';
 import 'package:skulhub/features/backend/fronted_management/views/contact_setting_screen.dart';
 
-class MasterManagementDashboard extends StatelessWidget {
+class MasterManagementDashboard extends StatefulWidget {
   const MasterManagementDashboard({super.key});
+
+  @override
+  State<MasterManagementDashboard> createState() => _MasterManagementDashboardState();
+}
+
+class _MasterManagementDashboardState extends State<MasterManagementDashboard> {
+  final TextEditingController _searchController = TextEditingController();
+  final ValueNotifier<String> _searchQueryVN = ValueNotifier<String>('');
+  final ValueNotifier<String> _selectedGroupKeyVN = ValueNotifier<String>('all');
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchQueryVN.dispose();
+    _selectedGroupKeyVN.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bool isMobile = !ResponsiveBuilder.isDesktop(context);
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final bool isMobile = !isDesktop;
+    final settingController = Get.find<InstitutionSettingController>();
+    final bool isSchool = (settingController.schoolSetting.value?.type ?? 'school') == 'school';
 
     return Scaffold(
-      backgroundColor: Colors.transparent, // Menyatu dengan BackendWrapper
+      backgroundColor: Colors.transparent,
       body: Container(
         decoration: BoxDecoration(
-          color: theme.scaffoldBackgroundColor,
+          color: AppTheme.cardBg(context),
           borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
-          border: isMobile ? null : Border.all(color: theme.dividerColor.withOpacity(0.06)),
-          boxShadow: isMobile ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 15, offset: const Offset(0, -2))],
+          border: isMobile ? null : Border.all(color: AppTheme.borderColor(context), width: 0.9),
+          boxShadow: isMobile
+              ? const []
+              : [
+                  BoxShadow(
+                    color: theme.shadowColor.withOpacity(0.02),
+                    blurRadius: 15,
+                    offset: const Offset(0, -2),
+                  ),
+                ],
         ),
         child: ClipRRect(
           borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
-          child: Container(
-            color: theme.cardColor,
-            child: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                // === GLOBAL HEADER ===
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 16, isMobile ? 16 : 24, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          AppHelper.translate("master_management"),
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          AppHelper.translate("centralized_dashboard_institutional_configs"),
-                          style: TextStyle(fontSize: 12, color: theme.disabledColor),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+          child: ValueListenableBuilder<String>(
+            valueListenable: _selectedGroupKeyVN,
+            builder: (context, selectedGroupKey, _) {
+              return ValueListenableBuilder<String>(
+                valueListenable: _searchQueryVN,
+                builder: (context, rawQuery, __) {
+                  final query = rawQuery.trim().toLowerCase();
+                  final filteredCategories = _filterCategories(
+                    isSchool: isSchool,
+                    selectedGroupKey: selectedGroupKey,
+                    query: query,
+                  );
 
-                // === MODULE CATEGORIES ===
-                ..._buildGroupedContent(context, isMobile),
+                  return CustomScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    slivers: [
+                      // === HEADER + SEARCH + CATEGORY FILTER PILLS ===
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            isMobile ? 16 : 24,
+                            isMobile ? 16 : 22,
+                            isMobile ? 16 : 24,
+                            8,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildTopHeaderRow(context, isMobile: isMobile, hasQuery: query.isNotEmpty),
+                              const SizedBox(height: 14),
+                              _buildCategoryFilterBar(context, selectedGroupKey: selectedGroupKey),
+                            ],
+                          ),
+                        ),
+                      ),
 
-                SliverToBoxAdapter(child: SizedBox(height: MediaQuery.of(context).padding.bottom + 40)),
-              ],
-            ),
+                      if (filteredCategories.isEmpty)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(32),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Remix.search_eye_line,
+                                    size: 36,
+                                    color: AppTheme.textSub(context).withOpacity(0.45),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    AppHelper.translate('master_search_empty'),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppTheme.textSub(context),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        ..._buildGroupedSlivers(
+                          context,
+                          categories: filteredCategories,
+                          isMobile: isMobile,
+                        ),
+
+                      SliverToBoxAdapter(
+                        child: SizedBox(height: MediaQuery.of(context).padding.bottom + 36),
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
           ),
         ),
       ),
     );
   }
 
-  List<Widget> _buildGroupedContent(BuildContext context, bool isMobile) {
-    List<Widget> slivers = [];
-    final settingController = Get.find<InstitutionSettingController>();
-    final isSchool = (settingController.schoolSetting.value?.type ?? 'school') == 'school';
+  Widget _buildTopHeaderRow(
+    BuildContext context, {
+    required bool isMobile,
+    required bool hasQuery,
+  }) {
+    final titleWidget = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppHelper.translate('master_management'),
+          style: TextStyle(
+            fontSize: isMobile ? 17 : 20,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.textMain(context),
+            letterSpacing: -0.3,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          AppHelper.translate('centralized_dashboard_institutional_configs'),
+          style: TextStyle(
+            fontSize: 12,
+            color: AppTheme.textSub(context),
+          ),
+        ),
+      ],
+    );
 
-    for (var category in _managementCategories) {
-      final filteredItems = category.items.where((item) {
+    final searchBox = SizedBox(
+      width: isMobile ? double.infinity : 290,
+      height: 40,
+      child: TextField(
+        controller: _searchController,
+        onChanged: (val) => _searchQueryVN.value = val,
+        style: TextStyle(fontSize: 12.5, color: AppTheme.textMain(context)),
+        decoration: InputDecoration(
+          hintText: AppHelper.translate('master_search_hint'),
+          hintStyle: TextStyle(fontSize: 12, color: AppTheme.textSub(context)),
+          prefixIcon: Icon(Remix.search_line, size: 16, color: AppTheme.textSub(context)),
+          suffixIcon: hasQuery
+              ? IconButton(
+                  padding: EdgeInsets.zero,
+                  icon: Icon(Remix.close_line, size: 16, color: AppTheme.textSub(context)),
+                  onPressed: () {
+                    _searchController.clear();
+                    _searchQueryVN.value = '';
+                  },
+                )
+              : null,
+          filled: true,
+          fillColor: AppTheme.subtleBg(context),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(11),
+            borderSide: BorderSide(color: AppTheme.borderColor(context), width: 0.9),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(11),
+            borderSide: BorderSide(color: AppTheme.borderColor(context), width: 0.9),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(11),
+            borderSide: BorderSide(color: AppTheme.primary(context), width: 1.2),
+          ),
+        ),
+      ),
+    );
+
+    if (isMobile) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          titleWidget,
+          const SizedBox(height: 12),
+          searchBox,
+        ],
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(child: titleWidget),
+        const SizedBox(width: 16),
+        searchBox,
+      ],
+    );
+  }
+
+  Widget _buildCategoryFilterBar(
+    BuildContext context, {
+    required String selectedGroupKey,
+  }) {
+    final primary = AppTheme.primary(context);
+    final filterItems = [
+      (key: 'all', label: AppHelper.translate('master_filter_all')),
+      ..._managementCategories.map(
+        (c) => (key: c.id, label: AppHelper.translate(c.titleKey)),
+      ),
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: [
+          for (int i = 0; i < filterItems.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => _selectedGroupKeyVN.value = filterItems[i].key,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: selectedGroupKey == filterItems[i].key ? primary : AppTheme.subtleBg(context),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: selectedGroupKey == filterItems[i].key ? primary : AppTheme.borderColor(context),
+                    width: 0.9,
+                  ),
+                ),
+                child: Text(
+                  filterItems[i].label,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: selectedGroupKey == filterItems[i].key ? FontWeight.w600 : FontWeight.w500,
+                    color: selectedGroupKey == filterItems[i].key ? Colors.white : AppTheme.textMain(context),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<({MenuCategory category, List<MenuItem> items})> _filterCategories({
+    required bool isSchool,
+    required String selectedGroupKey,
+    required String query,
+  }) {
+    final List<({MenuCategory category, List<MenuItem> items})> output = [];
+    for (final category in _managementCategories) {
+      if (selectedGroupKey != 'all' && category.id != selectedGroupKey) continue;
+
+      final items = category.items.where((item) {
         if (isSchool && (item.key == 'faculty' || item.key == 'department')) return false;
-        return true;
+        if (query.isEmpty) return true;
+        final title = AppHelper.translate(item.key).toLowerCase();
+        final desc = AppHelper.translate(item.subtitleKey).toLowerCase();
+        final catTitle = AppHelper.translate(category.titleKey).toLowerCase();
+        return title.contains(query) || desc.contains(query) || catTitle.contains(query);
       }).toList();
 
-      if (filteredItems.isEmpty) continue;
+      if (items.isNotEmpty) {
+        output.add((category: category, items: items));
+      }
+    }
+    return output;
+  }
+
+  List<Widget> _buildGroupedSlivers(
+    BuildContext context, {
+    required List<({MenuCategory category, List<MenuItem> items})> categories,
+    required bool isMobile,
+  }) {
+    final List<Widget> slivers = [];
+
+    for (final entry in categories) {
+      final cat = entry.category;
+      final items = entry.items;
 
       slivers.add(
         SliverMainAxisGroup(
           slivers: [
-            // Header Section
-            if (!isMobile)
-              SliverPersistentHeader(
-                pinned: true, // Membuat Sticky Header di Desktop
-                delegate: _CategoryHeaderDelegate(title: category.title, icon: category.icon),
-              )
-            else
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
-                  child: Row(
-                    children: [
-                      Icon(category.icon, size: 16, color: Theme.of(context).colorScheme.onSurface),
-                      const SizedBox(width: 8),
-                      Text(
-                        category.title.toUpperCase(),
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: Theme.of(context).colorScheme.onSurface),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  isMobile ? 16 : 24,
+                  20,
+                  isMobile ? 16 : 24,
+                  10,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: cat.accentColor.withOpacity(0.11),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                    ],
-                  ),
+                      child: Icon(cat.icon, size: 15, color: cat.accentColor),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  AppHelper.translate(cat.titleKey),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.textMain(context),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.subtleBg(context),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: AppTheme.borderColor(context), width: 0.8),
+                                ),
+                                child: Text(
+                                  '${items.length}',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.textSub(context),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            AppHelper.translate(cat.subtitleKey),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.textSub(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-
-            // Grid Items Content
+            ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, isMobile ? 12 : 16, isMobile ? 16 : 24, 24),
+              padding: EdgeInsets.fromLTRB(
+                isMobile ? 16 : 24,
+                2,
+                isMobile ? 16 : 24,
+                6,
+              ),
               sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 260, // Diperlebar agar teks dan ikon muat secara horizontal
-                  mainAxisExtent: 68, // Tinggi card fixed, tidak menggunakan aspect ratio lagi
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: isMobile ? 380 : 300,
+                  mainAxisExtent: 76,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
                 ),
                 delegate: SliverChildBuilderDelegate(
-                  (context, index) => InteractiveMenuCard(item: filteredItems[index]),
-                  childCount: filteredItems.length,
+                  (context, index) => RepaintBoundary(
+                    child: InteractiveMenuCard(item: items[index]),
+                  ),
+                  childCount: items.length,
                 ),
               ),
             ),
@@ -167,50 +458,7 @@ class MasterManagementDashboard extends StatelessWidget {
   }
 }
 
-// === DELEGATE: STICKY HEADER FUTURISTIC ===
-class _CategoryHeaderDelegate extends SliverPersistentHeaderDelegate {
-  final String title;
-  final IconData icon;
-
-  _CategoryHeaderDelegate({required this.title, required this.icon});
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    final theme = Theme.of(context);
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
-        child: Container(
-          height: maxExtent,
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          decoration: BoxDecoration(
-            color: theme.cardColor.withOpacity(0.85), // Efek Glassmorphism
-            border: Border(bottom: BorderSide(color: theme.dividerColor.withOpacity(0.06))),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, size: 16, color: theme.colorScheme.onSurface),
-              const SizedBox(width: 10),
-              Text(
-                title.toUpperCase(),
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: theme.colorScheme.onSurface),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  double get maxExtent => 44.0;
-  @override
-  double get minExtent => 44.0;
-  @override
-  bool shouldRebuild(covariant _CategoryHeaderDelegate oldDelegate) => oldDelegate.title != title;
-}
-
-// === CARD COMPONENT (QUICK MENU STYLE) ===
+// === MODERN MINIMALIST MENU CARD (VALUE NOTIFIER — ZERO setState) ===
 class InteractiveMenuCard extends StatefulWidget {
   final MenuItem item;
   const InteractiveMenuCard({super.key, required this.item});
@@ -220,63 +468,98 @@ class InteractiveMenuCard extends StatefulWidget {
 }
 
 class _InteractiveMenuCardState extends State<InteractiveMenuCard> {
-  bool _isHovered = false;
-  bool _isPressed = false;
+  final ValueNotifier<bool> _hoveredVN = ValueNotifier<bool>(false);
+
+  @override
+  void dispose() {
+    _hoveredVN.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final onSurfaceColor = theme.colorScheme.onSurface;
     final color = widget.item.color;
 
-    double scale = _isPressed ? 0.96 : (_isHovered ? 1.02 : 1.0);
-
     return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTapDown: (_) => setState(() => _isPressed = true),
-        onTapUp: (_) {
-          setState(() => _isPressed = false);
-          AppRoutes.pushGlobalScreen(child: widget.item.targetScreen, type: TransitionType.slideFromRight);
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => _hoveredVN.value = true,
+      onExit: (_) => _hoveredVN.value = false,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _hoveredVN,
+        builder: (context, isHovered, _) {
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => AppRoutes.pushGlobalScreen(
+                child: widget.item.targetScreen,
+                type: TransitionType.slideFromRight,
+              ),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: isHovered ? AppTheme.subtleBg(context) : AppTheme.cardBg(context),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isHovered ? color.withOpacity(0.45) : AppTheme.borderColor(context),
+                    width: isHovered ? 1.15 : 0.9,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: color.withOpacity(isHovered ? 0.16 : 0.10),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(widget.item.icon, color: color, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppHelper.translate(widget.item.key).toTitleCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5,
+                              color: AppTheme.textMain(context),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            AppHelper.translate(widget.item.subtitleKey),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.textSub(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(
+                      Remix.arrow_right_s_line,
+                      size: 16,
+                      color: isHovered ? color : AppTheme.textSub(context).withOpacity(0.55),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
         },
-        onTapCancel: () => setState(() => _isPressed = false),
-        child: AnimatedScale(
-          scale: scale,
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOutCubic,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-            decoration: BoxDecoration(
-              color: _isHovered ? color.withOpacity(0.12) : color.withOpacity(0.08),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: color.withOpacity(0.15), width: 1.0),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: [BoxShadow(color: color.withOpacity(0.2), blurRadius: 4, offset: const Offset(0, 2))],
-                  ),
-                  child: Icon(widget.item.icon, color: color, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    AppHelper.translate(widget.item.key).toTitleCase(),
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: onSurfaceColor),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -284,103 +567,305 @@ class _InteractiveMenuCardState extends State<InteractiveMenuCard> {
 
 // --- DATA STRUCTURES ---
 class MenuCategory {
-  final String title;
+  final String id;
+  final String titleKey;
+  final String subtitleKey;
   final IconData icon;
+  final Color accentColor;
   final List<MenuItem> items;
-  MenuCategory({required this.title, required this.icon, required this.items});
+
+  const MenuCategory({
+    required this.id,
+    required this.titleKey,
+    required this.subtitleKey,
+    required this.icon,
+    required this.accentColor,
+    required this.items,
+  });
 }
 
 class MenuItem {
   final String key;
+  final String subtitleKey;
   final IconData icon;
   final Color color;
   final Widget targetScreen;
-  MenuItem({required this.key, required this.icon, required this.color, required this.targetScreen});
+
+  const MenuItem({
+    required this.key,
+    required this.subtitleKey,
+    required this.icon,
+    required this.color,
+    required this.targetScreen,
+  });
 }
 
-// Soft Palette Colors
-const Color _blueSoft = Color(0xFF6C91F2);
-const Color _redSoft = Color(0xFFFF7E84);
-const Color _greenSoft = Color(0xFF51C790);
-const Color _tealSoft = Color(0xFF38B2AC);
-const Color _orangeSoft = Color(0xFFF9AC53);
-const Color _purpleSoft = Color(0xFFA17AF2);
-const Color _pinkSoft = Color(0xFFF48FB1);
+// Refined Soft Accent Palette
+const Color _blueAccent = Color(0xFF3B82F6);
+const Color _emeraldAccent = Color(0xFF10B981);
+const Color _tealAccent = Color(0xFF0D9488);
+const Color _amberAccent = Color(0xFFF59E0B);
+const Color _violetAccent = Color(0xFF8B5CF6);
+const Color _roseAccent = Color(0xFFF43F5E);
+const Color _pinkAccent = Color(0xFFEC4899);
 
+// 6 Clean, Balanced, & Logically Grouped Categories
 final List<MenuCategory> _managementCategories = [
   MenuCategory(
-    // UPDATE: Gunakan AppHelper.translate
-    title: AppHelper.translate("user_and_assignment"),
-    icon: EvaIcons.personOutline,
+    id: 'people_students',
+    titleKey: 'master_group_people_students',
+    subtitleKey: 'master_group_people_students_sub',
+    icon: Remix.team_line,
+    accentColor: _blueAccent,
     items: [
-      MenuItem(key: 'user_management', icon: EvaIcons.peopleOutline, color: _blueSoft, targetScreen: const UserManagementScreen()),
-      MenuItem(key: 'biometric_data', icon: Icons.face_retouching_natural_sharp, color: _tealSoft, targetScreen: const BiometricManagementScreen()),
-      MenuItem(key: 'teaching_assignment', icon: EvaIcons.briefcaseOutline, color: _orangeSoft, targetScreen: const TeachingAssignmentManagementScreen()),
-      MenuItem(key: 'student_admission', icon: EvaIcons.folderAddOutline, color: _greenSoft, targetScreen: const StudentAdmissionManagementScreen()),
-      MenuItem(key: 'student_promotion', icon: EvaIcons.trendingUpOutline, color: _purpleSoft, targetScreen: const StudentPromotionScreen()),
-      MenuItem(key: 'id_card_generator', icon: EvaIcons.creditCardOutline, color: _redSoft, targetScreen: const StudentIdCardPrintScreen()),
-      MenuItem(key: 'graduation', icon: EvaIcons.awardOutline, color: _orangeSoft, targetScreen: const GraduationManagementScreen()),
+      const MenuItem(
+        key: 'user_management',
+        subtitleKey: 'master_desc_user_management',
+        icon: EvaIcons.peopleOutline,
+        color: _blueAccent,
+        targetScreen: UserManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'student_admission',
+        subtitleKey: 'master_desc_student_admission',
+        icon: EvaIcons.folderAddOutline,
+        color: _emeraldAccent,
+        targetScreen: StudentAdmissionManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'student_promotion',
+        subtitleKey: 'master_desc_student_promotion',
+        icon: EvaIcons.trendingUpOutline,
+        color: _violetAccent,
+        targetScreen: StudentPromotionScreen(),
+      ),
+      const MenuItem(
+        key: 'graduation',
+        subtitleKey: 'master_desc_graduation',
+        icon: EvaIcons.awardOutline,
+        color: _amberAccent,
+        targetScreen: GraduationManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'teaching_assignment',
+        subtitleKey: 'master_desc_teaching_assignment',
+        icon: EvaIcons.briefcaseOutline,
+        color: _tealAccent,
+        targetScreen: TeachingAssignmentManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'biometric_data',
+        subtitleKey: 'master_desc_biometric_data',
+        icon: Icons.face_retouching_natural_sharp,
+        color: _blueAccent,
+        targetScreen: BiometricManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'id_card_generator',
+        subtitleKey: 'master_desc_id_card_generator',
+        icon: EvaIcons.creditCardOutline,
+        color: _roseAccent,
+        targetScreen: StudentIdCardPrintScreen(),
+      ),
     ],
   ),
   MenuCategory(
-    title: AppHelper.translate("academic_setup"),
-    icon: EvaIcons.bookOpenOutline,
+    id: 'academic_structure',
+    titleKey: 'master_group_academic_structure',
+    subtitleKey: 'master_group_academic_structure_sub',
+    icon: Remix.building_2_line,
+    accentColor: _violetAccent,
     items: [
-      MenuItem(key: 'faculty', icon: EvaIcons.gridOutline, color: _purpleSoft, targetScreen: const FacultyManagementScreen()),
-      MenuItem(key: 'department', icon: EvaIcons.layersOutline, color: _blueSoft, targetScreen: const DepartmentManagementScreen()),
-      MenuItem(key: 'major', icon: EvaIcons.awardOutline, color: _orangeSoft, targetScreen: const TrackMajorManagementScreen()),
-      MenuItem(key: 'study_year', icon: EvaIcons.calendarOutline, color: _greenSoft, targetScreen: const StudyYearManagementScreen()),
-      MenuItem(key: 'section', icon: EvaIcons.pieChartOutline, color: _redSoft, targetScreen: const SectionManagementScreen()),
-      MenuItem(key: 'classroom', icon: EvaIcons.layoutOutline, color: _tealSoft, targetScreen: const ClassroomManagementScreen()),
-      MenuItem(key: 'subject', icon: EvaIcons.bookmarkOutline, color: _pinkSoft, targetScreen: const SubjectManagementScreen()),
+      const MenuItem(
+        key: 'faculty',
+        subtitleKey: 'master_desc_faculty',
+        icon: EvaIcons.gridOutline,
+        color: _violetAccent,
+        targetScreen: FacultyManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'department',
+        subtitleKey: 'master_desc_department',
+        icon: EvaIcons.layersOutline,
+        color: _blueAccent,
+        targetScreen: DepartmentManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'major',
+        subtitleKey: 'master_desc_major',
+        icon: EvaIcons.awardOutline,
+        color: _amberAccent,
+        targetScreen: TrackMajorManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'study_year',
+        subtitleKey: 'master_desc_study_year',
+        icon: EvaIcons.calendarOutline,
+        color: _emeraldAccent,
+        targetScreen: StudyYearManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'section',
+        subtitleKey: 'master_desc_section',
+        icon: EvaIcons.pieChartOutline,
+        color: _roseAccent,
+        targetScreen: SectionManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'classroom',
+        subtitleKey: 'master_desc_classroom',
+        icon: EvaIcons.layoutOutline,
+        color: _tealAccent,
+        targetScreen: ClassroomManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'subject',
+        subtitleKey: 'master_desc_subject',
+        icon: EvaIcons.bookmarkOutline,
+        color: _pinkAccent,
+        targetScreen: SubjectManagementScreen(),
+      ),
     ],
   ),
   MenuCategory(
-    // UPDATE: Gunakan AppHelper.translate
-    title: AppHelper.translate("online_exam_label"),
-    icon: EvaIcons.edit2Outline,
+    id: 'learning_operations',
+    titleKey: 'master_group_learning_operations',
+    subtitleKey: 'master_group_learning_operations_sub',
+    icon: Remix.ri_calendar_schedule_line,
+    accentColor: _tealAccent,
     items: [
-      MenuItem(key: 'online_exam_management', icon: EvaIcons.monitorOutline, color: _redSoft, targetScreen: const OnlineExamEventListScreen()),
+      const MenuItem(
+        key: 'timetable',
+        subtitleKey: 'master_desc_timetable',
+        icon: EvaIcons.clockOutline,
+        color: _tealAccent,
+        targetScreen: ScheduleManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'online_exam_management',
+        subtitleKey: 'master_desc_online_exam',
+        icon: EvaIcons.monitorOutline,
+        color: _roseAccent,
+        targetScreen: OnlineExamEventListScreen(),
+      ),
+      MenuItem(
+        key: 'institution_attendance',
+        subtitleKey: 'master_desc_institution_attendance',
+        icon: EvaIcons.checkmarkSquare2Outline,
+        color: _amberAccent,
+        targetScreen: InstitutionAttendanceManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'co_curriculum',
+        subtitleKey: 'master_desc_co_curriculum',
+        icon: EvaIcons.awardOutline,
+        color: _pinkAccent,
+        targetScreen: CoCurriculumManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'community',
+        subtitleKey: 'master_desc_community',
+        icon: EvaIcons.peopleOutline,
+        color: _violetAccent,
+        targetScreen: LearningCenterManagementScreen(),
+      ),
     ],
   ),
   MenuCategory(
-    title: AppHelper.translate("finance_management"),
-    icon: EvaIcons.creditCardOutline,
+    id: 'finance_billing',
+    titleKey: 'master_group_finance_billing',
+    subtitleKey: 'master_group_finance_billing_sub',
+    icon: Remix.wallet_3_line,
+    accentColor: _emeraldAccent,
     items: [
-      MenuItem(key: 'institution_invoices', icon: EvaIcons.fileTextOutline, color: _greenSoft, targetScreen: const InstitutionInvoiceManagementScreen()),
-      MenuItem(key: 'transaction_payments', icon: EvaIcons.swapOutline, color: _blueSoft, targetScreen: const PaymentTransactionScreen()),
+      const MenuItem(
+        key: 'institution_invoices',
+        subtitleKey: 'master_desc_institution_invoices',
+        icon: EvaIcons.fileTextOutline,
+        color: _emeraldAccent,
+        targetScreen: InstitutionInvoiceManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'transaction_payments',
+        subtitleKey: 'master_desc_transaction_payments',
+        icon: EvaIcons.swapOutline,
+        color: _blueAccent,
+        targetScreen: PaymentTransactionScreen(),
+      ),
     ],
   ),
   MenuCategory(
-    // UPDATE: Gunakan AppHelper.translate
-    title: AppHelper.translate("school_operations"),
-    icon: EvaIcons.settings2Outline,
+    id: 'content_engagement',
+    titleKey: 'master_group_content_engagement',
+    subtitleKey: 'master_group_content_engagement_sub',
+    icon: Remix.megaphone_line,
+    accentColor: _pinkAccent,
     items: [
-      MenuItem(key: 'timetable', icon: EvaIcons.clockOutline, color: _tealSoft, targetScreen: const ScheduleManagementScreen()),
-      MenuItem(key: 'community', icon: EvaIcons.peopleOutline, color: _purpleSoft, targetScreen: const LearningCenterManagementScreen()),
-      MenuItem(key: 'co_curriculum', icon: EvaIcons.awardOutline, color: _pinkSoft, targetScreen: const CoCurriculumManagementScreen()),
-      MenuItem(key: 'institution_attendance', icon: EvaIcons.checkmarkSquare2Outline, color: _orangeSoft, targetScreen: InstitutionAttendanceManagementScreen()),
+      const MenuItem(
+        key: 'event',
+        subtitleKey: 'master_desc_event',
+        icon: EvaIcons.calendarOutline,
+        color: _pinkAccent,
+        targetScreen: EventManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'noticeboard',
+        subtitleKey: 'master_desc_noticeboard',
+        icon: EvaIcons.clipboardOutline,
+        color: _blueAccent,
+        targetScreen: NoticeboardManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'article',
+        subtitleKey: 'master_desc_article',
+        icon: EvaIcons.bookOutline,
+        color: _emeraldAccent,
+        targetScreen: ArticleManagementScreen(),
+      ),
+      const MenuItem(
+        key: 'polling',
+        subtitleKey: 'master_desc_polling',
+        icon: EvaIcons.barChart2Outline,
+        color: _roseAccent,
+        targetScreen: PollingManagementScreen(),
+      ),
     ],
   ),
   MenuCategory(
-    title: AppHelper.translate("content_management_label"),
-    icon: EvaIcons.fileTextOutline,
+    id: 'website_portal',
+    titleKey: 'master_group_website_portal',
+    subtitleKey: 'master_group_website_portal_sub',
+    icon: Remix.global_line,
+    accentColor: _amberAccent,
     items: [
-      MenuItem(key: 'event', icon: EvaIcons.calendarOutline, color: _pinkSoft, targetScreen: const EventManagementScreen()),
-      MenuItem(key: 'noticeboard', icon: EvaIcons.clipboardOutline, color: _blueSoft, targetScreen: const NoticeboardManagementScreen()),
-      MenuItem(key: 'article', icon: EvaIcons.bookOutline, color: _greenSoft, targetScreen: const ArticleManagementScreen()),
-      // --- BARU: Menu Polling & Election ditambahkan ke Content Management ---
-      MenuItem(key: 'polling', icon: EvaIcons.barChart2Outline, color: _redSoft, targetScreen: const PollingManagementScreen()),
-    ],
-  ),
-  MenuCategory(
-    title: AppHelper.translate("frontend_setting"),
-    icon: EvaIcons.browserOutline,
-    items: [
-      MenuItem(key: 'home_page', icon: EvaIcons.homeOutline, color: _orangeSoft, targetScreen: const HomeSettingScreen()),
-      MenuItem(key: 'feature_page', icon: EvaIcons.starOutline, color: _purpleSoft, targetScreen: const FeatureSettingScreen()),
-      MenuItem(key: 'about_page', icon: EvaIcons.infoOutline, color: _tealSoft, targetScreen: const AboutSettingScreen()),
-      MenuItem(key: 'contact_page', icon: EvaIcons.phoneOutline, color: _redSoft, targetScreen: const ContactSettingScreen()),
+      const MenuItem(
+        key: 'home_page',
+        subtitleKey: 'master_desc_home_page',
+        icon: EvaIcons.homeOutline,
+        color: _amberAccent,
+        targetScreen: HomeSettingScreen(),
+      ),
+      const MenuItem(
+        key: 'feature_page',
+        subtitleKey: 'master_desc_feature_page',
+        icon: EvaIcons.starOutline,
+        color: _violetAccent,
+        targetScreen: FeatureSettingScreen(),
+      ),
+      const MenuItem(
+        key: 'about_page',
+        subtitleKey: 'master_desc_about_page',
+        icon: EvaIcons.infoOutline,
+        color: _tealAccent,
+        targetScreen: AboutSettingScreen(),
+      ),
+      const MenuItem(
+        key: 'contact_page',
+        subtitleKey: 'master_desc_contact_page',
+        icon: EvaIcons.phoneOutline,
+        color: _roseAccent,
+        targetScreen: ContactSettingScreen(),
+      ),
     ],
   ),
 ];

@@ -8,6 +8,8 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
+import 'co_curriculum_dashboard_controller.dart';
+
 class CoCurriculumFormController extends GetxController {
   final CoCurriculumModel? coCurriculumData;
   CoCurriculumFormController({this.coCurriculumData});
@@ -72,11 +74,13 @@ class CoCurriculumFormController extends GetxController {
       isActive: isActive.value,
       schedule: scheduleController.text,
       location: locationController.text,
+      adminIds: coCurriculumData?.adminIds ?? const [],
     );
 
     Map<String, dynamic> payload = data.toFirestore();
     payload['search_index'] = AppHelper.searchIndexGenerator(nameController.text);
 
+    CoCurriculumDashboardController.invalidateCache();
     if (coCurriculumData == null) {
       await ref.set(payload);
       if (context.mounted) AppSnackbar.success(context, AppHelper.translate('data_saved_successfully'));

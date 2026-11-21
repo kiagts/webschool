@@ -7,6 +7,8 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
+import 'co_curriculum_dashboard_controller.dart';
+
 class CoCurriculumSettingsController extends GetxController {
   final CoCurriculumModel coCurriculum;
   CoCurriculumSettingsController({required this.coCurriculum});
@@ -65,6 +67,7 @@ class CoCurriculumSettingsController extends GetxController {
       final memberData = {
         'id': newMemberRef.id,
         'co_curriculum_id': coCurriculum.id,
+        'co_curriculum_name': coCurriculum.name,
         'user_id': user.id,
         'user_name': user.name,
         'user_image': user.image,
@@ -80,6 +83,7 @@ class CoCurriculumSettingsController extends GetxController {
       batch.update(dbRefs.coCurriculumRef.doc(coCurriculum.id), {'participants_count': FieldValue.increment(1)});
 
       await batch.commit();
+      CoCurriculumDashboardController.invalidateCache();
 
       // Update UI List
       members.add(memberData);
@@ -103,6 +107,7 @@ class CoCurriculumSettingsController extends GetxController {
       batch.update(dbRefs.coCurriculumRef.doc(coCurriculum.id), {'participants_count': FieldValue.increment(-1)});
 
       await batch.commit();
+      CoCurriculumDashboardController.invalidateCache();
 
       members.removeWhere((member) => member['doc_id'] == docId);
 
@@ -126,6 +131,7 @@ class CoCurriculumSettingsController extends GetxController {
 
       if (updateData.isNotEmpty) {
         await dbRefs.coCurriculumRef.doc(coCurriculum.id).update(updateData);
+        CoCurriculumDashboardController.invalidateCache();
       }
 
       if (context.mounted) AppSnackbar.success(context, AppHelper.translate('data_saved_successfully'));

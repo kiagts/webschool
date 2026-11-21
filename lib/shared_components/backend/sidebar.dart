@@ -482,6 +482,20 @@ class _SidebarState extends State<Sidebar> {
                       // SYSTEM
                       const SizedBox(height: 12),
                       _buildSectionLabel(AppHelper.translate("system"), textInactive),
+                      if (userController.canAccessRoute(AppUrl.schoolFacilities))
+                        _SidebarNavItem(
+                          data: const _NavItemData(
+                            icon: Remix.archive_drawer_line,
+                            activeIcon: Remix.archive_drawer_fill,
+                            label: "school_facilities",
+                            route: AppUrl.schoolFacilities,
+                          ),
+                          isSelected: widget.currentLocation.startsWith(AppUrl.schoolFacilities),
+                          primaryColor: primaryColor,
+                          primarySoft: primarySoft,
+                          textInactive: textInactive,
+                          onTap: () => _navigate(context, AppUrl.schoolFacilities),
+                        ),
                       if (isAdmin) _buildAdminDropdown(context, primaryColor, primarySoft, textInactive),
                       _SidebarNavItem(
                         data: const _NavItemData(

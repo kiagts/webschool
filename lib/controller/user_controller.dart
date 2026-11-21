@@ -73,6 +73,16 @@ class UserController extends GetxController {
     return false;
   }
 
+  /// 🔹 Hak akses ke modul Sarana & Prasarana Sekolah (SARPRAS):
+  /// Admin, Kepala Sekolah, atau Guru/Staff yang memiliki `canManageFacilities == true`
+  bool get canAccessSchoolFacilities {
+    final user = userData.value;
+    if (user == null) return false;
+    if (isAdmin || isPrincipal) return true;
+    if ((isTeacher || isStaff) && user.canManageFacilities) return true;
+    return false;
+  }
+
   /// 🔹 Sinkronisasi key GetX berdasarkan kombinasi ID dan Role
   void _syncAuthRouteKey() {
     final u = userData.value;
@@ -81,7 +91,7 @@ class UserController extends GetxController {
       return;
     }
     // Hanya berubah jika ID user berubah atau Role (beserta izin route) berubah
-    authRouteKey.value = '${u.id ?? ''}:${currentRole}:${u.canManageTeacherAttendance}:${u.canShowTeacherAttendaceReport}:${u.canAccessReport}';
+    authRouteKey.value = '${u.id ?? ''}:${currentRole}:${u.canManageTeacherAttendance}:${u.canShowTeacherAttendaceReport}:${u.canAccessReport}:${u.canManageFacilities}';
   }
 
   /// 🔹 Memastikan `AppRoutes.syncDynamicRoutes` hanya dipanggil sekali untuk setiap perubahan key
@@ -134,7 +144,8 @@ class UserController extends GetxController {
         AppUrl.studentPermission,
         AppUrl.studentMarksManagement,
         AppUrl.billing,
-        // System Management
+        // School Facilities & System Management
+        AppUrl.schoolFacilities,
         AppUrl.masterManagement,
         AppUrl.setting,
       });
@@ -149,8 +160,9 @@ class UserController extends GetxController {
         AppUrl.learningActivityReport,
         AppUrl.studentMarksOverallReport,
         AppUrl.userSubscriptionReport,
-        // Administration
+        // Administration & Facilities
         AppUrl.studentPermission,
+        AppUrl.schoolFacilities,
         AppUrl.billing,
       });
     } else if (isTeacher) {
@@ -184,6 +196,9 @@ class UserController extends GetxController {
           AppUrl.learningActivityReport,
           AppUrl.studentMarksOverallReport,
         });
+      }
+      if (user.canManageFacilities) {
+        routes.add(AppUrl.schoolFacilities);
       }
     } else if (isStudent) {
       routes.addAll({
@@ -219,6 +234,9 @@ class UserController extends GetxController {
           AppUrl.learningActivityReport,
           AppUrl.studentMarksOverallReport,
         });
+      }
+      if (user.canManageFacilities) {
+        routes.add(AppUrl.schoolFacilities);
       }
     }
 

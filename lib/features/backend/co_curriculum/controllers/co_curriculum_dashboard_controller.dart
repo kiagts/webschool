@@ -1,183 +1,355 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:file_saver/file_saver.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/co_curriculum/co_curriculum_extended_model.dart';
 import 'package:skulhub/models/co_curriculum/co_curriculum_model.dart';
-import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-import 'package:skulhub/utils/services/firebase_service.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
+
+import 'co_curriculum_certificate_pdf_builder.dart';
+
+class _CoCurriculumDashCache {
+  final String userId;
+  final String role;
+  final DateTime cachedAt;
+  final List<CoCurriculumModel> activities;
+  final Set<String> joinedProgramIds;
+  final Map<String, int> stepsCountByProgram;
+  final List<CoCurriculumCertificateModel> certificates;
+
+  _CoCurriculumDashCache({
+    required this.userId,
+    required this.role,
+    required this.cachedAt,
+    required this.activities,
+    required this.joinedProgramIds,
+    required this.stepsCountByProgram,
+    required this.certificates,
+  });
+
+  bool isFreshFor(String uid, String r) => userId == uid && role == r && DateTime.now().difference(cachedAt).inMinutes < 2;
+}
 
 class CoCurriculumDashboardController extends GetxController {
-  final UserController _userController = Get.find<UserController>();
   final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
+  final UserController userController = Get.find<UserController>();
+  final InstitutionSettingController settingController = Get.find<InstitutionSettingController>();
 
+  static _CoCurriculumDashCache? _cache;
+
+  // --- State ---
   final isLoading = true.obs;
+  final isDownloadingCert = false.obs;
+  final activeTab = 0.obs; // 0 = Program & Klub, 1 = Sertifikat, 2 = Analitik
+
   final userRole = 'student'.obs;
+  String get currentUserId => userController.userData.value?.id ?? '';
+  bool get isAdmin => userRole.value == 'admin';
+  bool get isMentorOrStaff => userRole.value == 'teacher' || userRole.value == 'staff';
+  bool get isStudent => !isAdmin && !isMentorOrStaff;
 
-  // --- Real Stats ---
+  // --- Data Collections (Strictly Role-Scoped) ---
+  final activities = <CoCurriculumModel>[].obs;
+  final joinedProgramIds = <String>{}.obs;
+  final certificates = <CoCurriculumCertificateModel>[].obs;
+
+  // --- Filters ---
+  final searchQuery = ''.obs;
+  final selectedCategory = 'all'.obs;
+  final selectedStatusFilter = 'all'.obs; // 'all' | 'active' | 'inactive'
+  final certSearchQuery = ''.obs;
+
+  // --- Filtered Outputs ---
+  final filteredActivities = <CoCurriculumModel>[].obs;
+  final filteredCertificates = <CoCurriculumCertificateModel>[].obs;
+  final uniqueCategories = <String>[].obs;
+  final Map<String, int> stepsCountByProgram = <String, int>{}.obs;
+  final Map<String, int> certsCountByProgram = <String, int>{}.obs;
+  final Map<String, int> participationByCategory = <String, int>{}.obs;
+
+  // --- KPI Counters ---
   final totalActivities = 0.obs;
-  final totalParticipants = 0.obs;
   final activeActivitiesCount = 0.obs;
-
-  final myActivitiesCount = 0.obs;
-  final myParticipantsCount = 0.obs;
-  final studentActivitiesCount = 0.obs;
-
-  // --- Nullified Stats (Menunggu modul pendukung) ---
-  final totalAchievements = 0.obs;
-  final teacherAttendanceRate = 0.0.obs;
-  final studentAttendanceRate = 0.0.obs;
-  final pajskScore = 0.0.obs;
-
-  // --- Real Data Lists ---
-  final activeActivitiesList = <CoCurriculumModel>[].obs;
-  final participationByCategory = <Map<String, dynamic>>[].obs;
-
-  // --- Empty Data Lists (Menunggu modul pendukung) ---
-  final upcomingEvents = <Map<String, dynamic>>[].obs;
-  final recentAchievements = <Map<String, dynamic>>[].obs;
-  final scheduleData = <Map<String, dynamic>>[].obs;
-  final quickTasks = <Map<String, dynamic>>[].obs;
-
-  Worker? _userWorker;
-  String? _lastUserId;
+  final totalParticipants = 0.obs;
+  final totalStepsCount = 0.obs;
+  final totalCertificatesCount = 0.obs;
 
   @override
   void onInit() {
     super.onInit();
-    _userWorker = ever(_userController.userData, _handleUserChange);
+    userRole.value = (userController.userData.value?.role ?? 'student').toLowerCase();
+    loadDashboardData();
   }
 
-  @override
-  void onReady() {
-    super.onReady();
-    _handleUserChange(_userController.userData.value);
+  /// Helper untuk membagi list ID ke potongan max 10 (batas Firestore `whereIn`)
+  List<List<String>> _chunkIds(List<String> ids) {
+    final List<List<String>> chunks = [];
+    for (int i = 0; i < ids.length; i += 10) {
+      chunks.add(ids.sublist(i, i + 10 > ids.length ? ids.length : i + 10));
+    }
+    return chunks;
   }
 
-  @override
-  void onClose() {
-    _userWorker?.dispose();
-    super.onClose();
-  }
+  /// Fetch ultra-cepat berbasis role (Zero full-collection scan untuk Guru Pembina & Siswa!)
+  Future<void> loadDashboardData({bool forceRefresh = false}) async {
+    final role = (userController.userData.value?.role ?? 'student').toLowerCase();
+    final uid = currentUserId;
+    userRole.value = role;
 
-  void _handleUserChange(UserModel? user) {
-    final newId = user?.id;
-
-    if (newId == null) {
-      isLoading.value = true;
-      _lastUserId = null;
+    if (!forceRefresh && _cache != null && _cache!.isFreshFor(uid, role)) {
+      activities.assignAll(_cache!.activities);
+      joinedProgramIds.assignAll(_cache!.joinedProgramIds);
+      stepsCountByProgram.assignAll(_cache!.stepsCountByProgram);
+      certificates.assignAll(_cache!.certificates);
+      _recomputeAll();
+      isLoading.value = false;
       return;
     }
 
-    if (newId == _lastUserId) return;
-
-    _lastUserId = newId;
-    userRole.value = user!.role ?? 'student';
-    fetchRealData(user);
-  }
-
-  Future<void> fetchRealData(UserModel user) async {
     isLoading.value = true;
     try {
-      if (userRole.value == 'admin') {
-        await _fetchAdminData();
-      } else if (userRole.value == 'teacher' || userRole.value == 'staff') {
-        await _fetchTeacherData(user.id!);
-      } else if (userRole.value == 'student') {
-        await _fetchStudentData(user.id!);
+      List<CoCurriculumModel> loadedActs = [];
+      Set<String> loadedJoined = {};
+      Map<String, int> loadedStepsMap = {};
+      List<CoCurriculumCertificateModel> loadedCerts = [];
+
+      if (role == 'admin') {
+        // ADMIN: Paralel 3 koleksi saja (tanpa scan seluruh co_curriculum_members!)
+        final results = await Future.wait<QuerySnapshot>([
+          dbRefs.coCurriculumRef.get(),
+          dbRefs.coCurriculumStepsRef.get(),
+          dbRefs.coCurriculumCertificatesRef.orderBy('issued_at_ms', descending: true).limit(200).get(),
+        ]);
+        loadedActs = results[0].docs.map((d) => CoCurriculumModel.fromFirestore(d)).toList();
+        for (final doc in results[1].docs) {
+          final cid = ((doc.data() as Map<String, dynamic>?)?['co_curriculum_id'] ?? '').toString();
+          if (cid.isNotEmpty) loadedStepsMap[cid] = (loadedStepsMap[cid] ?? 0) + 1;
+        }
+        loadedCerts = results[2].docs.map((d) => CoCurriculumCertificateModel.fromFirestore(d)).toList();
+      } else if (role == 'teacher' || role == 'staff') {
+        // GURU PEMBINA: HANYA program yang ia bina (admin_ids arrayContains uid)
+        if (uid.isNotEmpty) {
+          final actSnap = await dbRefs.coCurriculumRef.where('admin_ids', arrayContains: uid).get();
+          loadedActs = actSnap.docs.map((d) => CoCurriculumModel.fromFirestore(d)).toList();
+
+          final programIds = loadedActs.map((a) => a.id ?? '').where((id) => id.isNotEmpty).toList();
+          if (programIds.isNotEmpty) {
+            final chunks = _chunkIds(programIds);
+            final futures = <Future<QuerySnapshot>>[];
+            for (final ch in chunks) {
+              futures.add(dbRefs.coCurriculumStepsRef.where('co_curriculum_id', whereIn: ch).get());
+              futures.add(dbRefs.coCurriculumCertificatesRef.where('co_curriculum_id', whereIn: ch).get());
+            }
+            final res = await Future.wait<QuerySnapshot>(futures);
+            for (int i = 0; i < res.length; i += 2) {
+              for (final doc in res[i].docs) {
+                final cid = ((doc.data() as Map<String, dynamic>?)?['co_curriculum_id'] ?? '').toString();
+                if (cid.isNotEmpty) loadedStepsMap[cid] = (loadedStepsMap[cid] ?? 0) + 1;
+              }
+              loadedCerts.addAll(res[i + 1].docs.map((d) => CoCurriculumCertificateModel.fromFirestore(d)));
+            }
+            loadedCerts.sort((a, b) => b.issuedAtMs.compareTo(a.issuedAtMs));
+          }
+        }
+      } else {
+        // SISWA: HANYA program yang benar-benar diikuti & sertifikat miliknya sendiri!
+        if (uid.isNotEmpty) {
+          final baseRes = await Future.wait<QuerySnapshot>([
+            dbRefs.coCurriculumMembersRef.where('user_id', isEqualTo: uid).get(),
+            dbRefs.coCurriculumCertificatesRef.where('student_id', isEqualTo: uid).get(),
+          ]);
+
+          for (final d in baseRes[0].docs) {
+            final cid = ((d.data() as Map<String, dynamic>?)?['co_curriculum_id'] ?? '').toString();
+            if (cid.isNotEmpty) loadedJoined.add(cid);
+          }
+          loadedCerts = baseRes[1].docs.map((d) => CoCurriculumCertificateModel.fromFirestore(d)).toList()..sort((a, b) => b.issuedAtMs.compareTo(a.issuedAtMs));
+
+          if (loadedJoined.isNotEmpty) {
+            final chunks = _chunkIds(loadedJoined.toList());
+            final futures = <Future<QuerySnapshot>>[];
+            for (final ch in chunks) {
+              futures.add(dbRefs.coCurriculumRef.where(FieldPath.documentId, whereIn: ch).get());
+              futures.add(dbRefs.coCurriculumStepsRef.where('co_curriculum_id', whereIn: ch).get());
+            }
+            final res = await Future.wait<QuerySnapshot>(futures);
+            for (int i = 0; i < res.length; i += 2) {
+              loadedActs.addAll(res[i].docs.map((d) => CoCurriculumModel.fromFirestore(d)));
+              for (final doc in res[i + 1].docs) {
+                final cid = ((doc.data() as Map<String, dynamic>?)?['co_curriculum_id'] ?? '').toString();
+                if (cid.isNotEmpty) loadedStepsMap[cid] = (loadedStepsMap[cid] ?? 0) + 1;
+              }
+            }
+          }
+        }
       }
+
+      loadedActs.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+      activities.assignAll(loadedActs);
+      joinedProgramIds.assignAll(loadedJoined);
+      stepsCountByProgram.assignAll(loadedStepsMap);
+      certificates.assignAll(loadedCerts);
+
+      _cache = _CoCurriculumDashCache(
+        userId: uid,
+        role: role,
+        cachedAt: DateTime.now(),
+        activities: loadedActs,
+        joinedProgramIds: loadedJoined,
+        stepsCountByProgram: loadedStepsMap,
+        certificates: loadedCerts,
+      );
+      _recomputeAll();
     } catch (e) {
-      debugPrint('Error fetching co-curriculum dashboard data: $e');
+      debugPrint('Error loading CoCurriculumDashboardController: $e');
     } finally {
       isLoading.value = false;
     }
   }
 
-  Future<void> _fetchAdminData() async {
-    final activitiesSnap = await dbRefs.coCurriculumRef.get();
-    final activities = activitiesSnap.docs.map((doc) => CoCurriculumModel.fromFirestore(doc)).toList();
+  static void invalidateCache() {
+    _cache = null;
+  }
+
+  bool isJoinedByCurrentStudent(String? programId) {
+    if (programId == null || programId.isEmpty) return false;
+    return joinedProgramIds.contains(programId);
+  }
+
+  bool isSupervisedByCurrentUser(CoCurriculumModel program) {
+    return isAdmin || program.adminIds.contains(currentUserId);
+  }
+
+  void _recomputeAll() {
+    final Set<String> cats = {};
+    final Map<String, int> catParticipants = {};
+
+    int activeCnt = 0;
+    int partCnt = 0;
+    for (final a in activities) {
+      if (a.isActive) activeCnt++;
+      partCnt += a.participantsCount;
+      final c = a.category.trim().isNotEmpty ? a.category.trim() : 'Others';
+      cats.add(c);
+      catParticipants[c] = (catParticipants[c] ?? 0) + a.participantsCount;
+    }
+
+    final Map<String, int> cMap = {};
+    int validCertCnt = 0;
+    for (final ct in certificates) {
+      if (ct.isValid) {
+        validCertCnt++;
+        cMap[ct.coCurriculumId] = (cMap[ct.coCurriculumId] ?? 0) + 1;
+      }
+    }
+    certsCountByProgram.assignAll(cMap);
+
+    final int sumSteps = stepsCountByProgram.values.fold(0, (s, v) => s + v);
 
     totalActivities.value = activities.length;
-    activeActivitiesCount.value = activities.where((e) => e.isActive).length;
+    activeActivitiesCount.value = activeCnt;
+    totalParticipants.value = partCnt;
+    totalStepsCount.value = sumSteps;
+    totalCertificatesCount.value = validCertCnt;
 
-    final membersSnap = await dbRefs.coCurriculumMembersRef.where('status', isEqualTo: 'active').get();
-    totalParticipants.value = membersSnap.size;
+    uniqueCategories.assignAll(cats.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())));
+    participationByCategory.assignAll(catParticipants);
 
-    activeActivitiesList.assignAll(activities.where((e) => e.isActive).take(5).toList());
-    _calculateCategoryParticipation(activities);
+    applyFilters();
+    applyCertFilters();
   }
 
-  Future<void> _fetchTeacherData(String userId) async {
-    final activitiesSnap = await dbRefs.coCurriculumRef.where('admin_ids', arrayContains: userId).get();
-    final activities = activitiesSnap.docs.map((doc) => CoCurriculumModel.fromFirestore(doc)).toList();
+  void applyFilters() {
+    final q = searchQuery.value.trim().toLowerCase();
+    final cat = selectedCategory.value;
+    final st = selectedStatusFilter.value;
 
-    myActivitiesCount.value = activities.length;
-    activeActivitiesList.assignAll(activities.where((e) => e.isActive).take(5).toList());
-
-    int totalParts = 0;
-    for (var activity in activities) {
-      totalParts += activity.participantsCount;
-    }
-    myParticipantsCount.value = totalParts;
-  }
-
-  Future<void> _fetchStudentData(String userId) async {
-    final membersSnap = await dbRefs.coCurriculumMembersRef.where('user_id', isEqualTo: userId).where('status', isEqualTo: 'active').get();
-
-    studentActivitiesCount.value = membersSnap.size;
-
-    // 1. Ekstrak list ID Co-Curriculum dan pastikan unique
-    List<String> activityIds = membersSnap.docs
-        .map((doc) {
-          final data = doc.data() as Map<String, dynamic>;
-          return data['co_curriculum_id'] as String?;
-        })
-        .where((id) => id != null && id.isNotEmpty)
-        .cast<String>()
-        .toSet()
-        .toList();
-
-    List<CoCurriculumModel> activities = [];
-
-    // 2. Fetch menggunakan FirebaseService getItemsByListId
-    if (activityIds.isNotEmpty) {
-      activities = await FirebaseService.getItemsByListId<CoCurriculumModel>(
-        collectionRef: dbRefs.coCurriculumRef,
-        listIds: activityIds,
-        fromFirestore: (doc) => CoCurriculumModel.fromFirestore(doc),
-      );
-    }
-
-    activeActivitiesList.assignAll(activities.take(5).toList());
-  }
-
-  void _calculateCategoryParticipation(List<CoCurriculumModel> activities) {
-    final categoryMap = <String, int>{};
-    int totalParts = 0;
-
-    for (var activity in activities) {
-      if (activity.isActive) {
-        categoryMap[activity.category] = (categoryMap[activity.category] ?? 0) + activity.participantsCount;
-        totalParts += activity.participantsCount;
+    final res = activities.where((a) {
+      if (cat != 'all' && a.category.trim() != cat) return false;
+      if (st == 'active' && !a.isActive) return false;
+      if (st == 'inactive' && a.isActive) return false;
+      if (q.isNotEmpty) {
+        final hay = '${a.name} ${a.category} ${a.location ?? ""} ${a.schedule ?? ""}'.toLowerCase();
+        if (!hay.contains(q)) return false;
       }
+      return true;
+    }).toList();
+
+    filteredActivities.assignAll(res);
+  }
+
+  void applyCertFilters() {
+    final q = certSearchQuery.value.trim().toLowerCase();
+    final res = certificates.where((c) {
+      if (q.isEmpty) return true;
+      final hay = '${c.certificateNumber} ${c.verificationCode} ${c.studentName} ${c.coCurriculumName} ${c.predicate}'.toLowerCase();
+      return hay.contains(q);
+    }).toList();
+
+    filteredCertificates.assignAll(res);
+  }
+
+  /// Verifikasi keaslian sertifikat: cek cache lokal dulu, lalu fallback query langsung ke Firestore
+  Future<CoCurriculumCertificateModel?> verifyCertificateAsync(String rawInput) async {
+    final clean = rawInput.trim().toUpperCase();
+    if (clean.isEmpty) return null;
+
+    String searchVer = clean;
+    if (clean.startsWith('SKULHUB-CERT|')) {
+      final parts = clean.split('|');
+      if (parts.length >= 3) searchVer = parts[2].trim();
     }
 
-    final colors = [0xFF6C91F2, 0xFF51C790, 0xFFFF7E84, 0xFFA17AF2, 0xFFF9AC53];
-    int colorIdx = 0;
+    final local = certificates.firstWhereOrNull(
+      (c) => c.verificationCode.toUpperCase() == searchVer || c.certificateNumber.toUpperCase() == clean || c.integrityHash.toUpperCase() == clean,
+    );
+    if (local != null) return local;
 
-    final chartData = <Map<String, dynamic>>[];
-    categoryMap.forEach((category, count) {
-      if (count > 0 && totalParts > 0) {
-        double percentage = (count / totalParts) * 100;
-        chartData.add({
-          'category': category,
-          'value': percentage,
-          'color': colors[colorIdx % colors.length],
-          'count': count,
-        });
-        colorIdx++;
+    // Fallback query langsung ke Firestore agar verifikasi QR tetap akurat untuk semua role
+    try {
+      final byVer = await dbRefs.coCurriculumCertificatesRef.where('verification_code', isEqualTo: searchVer).limit(1).get();
+      if (byVer.docs.isNotEmpty) return CoCurriculumCertificateModel.fromFirestore(byVer.docs.first);
+      final byNo = await dbRefs.coCurriculumCertificatesRef.where('certificate_number', isEqualTo: clean).limit(1).get();
+      if (byNo.docs.isNotEmpty) return CoCurriculumCertificateModel.fromFirestore(byNo.docs.first);
+    } catch (e) {
+      debugPrint('Error verifying certificate: $e');
+    }
+    return null;
+  }
+
+  /// Download PDF sertifikat terpercaya
+  Future<void> downloadCertificatePdf(BuildContext context, CoCurriculumCertificateModel cert) async {
+    if (isDownloadingCert.value) return;
+    isDownloadingCert.value = true;
+    await Future.delayed(const Duration(milliseconds: 40));
+    try {
+      final bytes = await PureDartCertificatePdfBuilder.buildCertificatePdfAsync(certificate: cert, fallbackSchoolLogoUrl: settingController.schoolSetting.value?.logo);
+      final safeStudent = cert.studentName.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
+      final fileName = 'Sertifikat_${cert.certificateNumber}_$safeStudent';
+      if (kIsWeb) {
+        await FileSaver.instance.saveFile(name: fileName, bytes: bytes, fileExtension: 'pdf', mimeType: MimeType.pdf);
+      } else {
+        await FileSaver.instance.saveAs(name: fileName, bytes: bytes, fileExtension: 'pdf', mimeType: MimeType.pdf);
       }
-    });
+      if (context.mounted) {
+        AppSnackbar.success(context, AppHelper.translate('cc_cert_downloaded_success'));
+      }
+    } catch (e) {
+      if (context.mounted) AppSnackbar.error(context, e.toString());
+    } finally {
+      isDownloadingCert.value = false;
+    }
+  }
 
-    participationByCategory.assignAll(chartData);
+  String formatDateMs(int ms) {
+    if (ms <= 0) return '-';
+    return DateFormat('dd MMM yyyy').format(DateTime.fromMillisecondsSinceEpoch(ms));
   }
 }

@@ -24,12 +24,12 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
   final TextEditingController _searchTextController = TextEditingController();
   final ScrollController _mainScrollController = ScrollController();
 
-  static const Color _blueAccent = Color(0xFF3B82F6);
-  static const Color _emeraldAccent = Color(0xFF10B981);
-  static const Color _amberAccent = Color(0xFFF59E0B);
-  static const Color _roseAccent = Color(0xFFF43F5E);
+  static const Color _blueAccent = Color(0xFF5B8DEF);
+  static const Color _emeraldAccent = Color(0xFF23C16B);
+  static const Color _amberAccent = Color(0xFFF6C23E);
+  static const Color _roseAccent = Color(0xFFE56A63);
   static const Color _violetAccent = Color(0xFF8B5CF6);
-  static const Color _slateAccent = Color(0xFF64748B);
+  static const Color _slateAccent = Color(0xFF94A3B8);
 
   @override
   void initState() {
@@ -343,134 +343,171 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    AppHelper.translate('classroom_journal_report'),
-                    style: TextStyle(
-                      fontSize: isMobile ? 17 : 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.textMain(context),
-                      letterSpacing: -0.3,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          AppHelper.translate('classroom_journal_report'),
+                          style: TextStyle(
+                            fontSize: isMobile ? 16 : 18,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.5,
+                            color: AppTheme.textMain(context),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: _blueAccent.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          controller.runningYear,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: _blueAccent,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 4),
                   Text(
                     '${AppHelper.translate('classroom_journal_report_subtitle')} • ${controller.dateRangeLabel}',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: isMobile ? 11 : 12,
                       color: AppTheme.textSub(context),
+                      height: 1.35,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            // Refresh Button
-            Tooltip(
-              message: AppHelper.translate('refresh'),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () => controller.loadInitialReport(forceRefresh: true),
-                child: Container(
-                  padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
-                    color: AppTheme.subtleBg(context),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
+            const SizedBox(width: 10),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Export PDF Button (Vector Charts PDF)
+                Obx(() {
+                  final busyPdf = controller.isExportingPdf.value;
+                  final busyExcel = controller.isExporting.value;
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: (busyPdf || busyExcel) ? null : () => controller.exportToPdf(context),
+                      child: Container(
+                        height: 36,
+                        padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 12),
+                        decoration: BoxDecoration(
+                          color: _roseAccent.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: _roseAccent.withOpacity(0.25)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (busyPdf)
+                              const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: _roseAccent),
+                              )
+                            else
+                              const Icon(Remix.ri_file_pdf_2_line, size: 15, color: _roseAccent),
+                            if (!isMobile) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                busyPdf ? 'PDF...' : AppHelper.translate('print_pdf'),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: _roseAccent,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(width: 8),
+                // Export Excel Button
+                Obx(() {
+                  final exporting = controller.isExporting.value;
+                  final busyPdf = controller.isExportingPdf.value;
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: (exporting || busyPdf) ? null : () => controller.exportToExcel(context),
+                      child: Container(
+                        height: 36,
+                        padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 12),
+                        decoration: BoxDecoration(
+                          color: _emeraldAccent.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: _emeraldAccent.withOpacity(0.25)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (exporting)
+                              const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: _emeraldAccent),
+                              )
+                            else
+                              const Icon(Remix.file_text_line, size: 15, color: _emeraldAccent),
+                            if (!isMobile) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                exporting ? '${AppHelper.translate("exporting")}...' : AppHelper.translate('export_excel'),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: _emeraldAccent,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(width: 8),
+                // Refresh Button
+                Tooltip(
+                  message: AppHelper.translate('refresh'),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => controller.loadInitialReport(forceRefresh: true),
+                      child: Container(
+                        height: 36,
+                        width: 36,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: AppTheme.subtleBg(context),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppTheme.borderColor(context), width: 0.9),
+                        ),
+                        child: Icon(Remix.refresh_line, size: 16, color: AppTheme.textMain(context)),
+                      ),
+                    ),
                   ),
-                  child: Icon(Remix.refresh_line, size: 17, color: AppTheme.textMain(context)),
                 ),
-              ),
+              ],
             ),
-            const SizedBox(width: 8),
-            // Export PDF Button (Vector Charts PDF)
-            Obx(() {
-              final busyPdf = controller.isExportingPdf.value;
-              final busyExcel = controller.isExporting.value;
-              return Tooltip(
-                message: AppHelper.translate('print_pdf'),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: (busyPdf || busyExcel) ? null : () => controller.exportToPdf(context),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 13, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: _roseAccent.withOpacity(0.11),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: _roseAccent.withOpacity(0.28), width: 0.9),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (busyPdf)
-                          const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: _roseAccent),
-                          )
-                        else
-                          const Icon(Remix.ri_file_pdf_2_line, size: 16, color: _roseAccent),
-                        if (!isMobile) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            busyPdf ? 'PDF...' : AppHelper.translate('print_pdf'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: _roseAccent,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }),
-            const SizedBox(width: 8),
-            // Export Excel Button
-            Obx(() {
-              final exporting = controller.isExporting.value;
-              final busyPdf = controller.isExportingPdf.value;
-              return Tooltip(
-                message: AppHelper.translate('export_excel'),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: (exporting || busyPdf) ? null : () => controller.exportToExcel(context),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 13, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: _emeraldAccent.withOpacity(0.11),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: _emeraldAccent.withOpacity(0.28), width: 0.9),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (exporting)
-                          const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: _emeraldAccent),
-                          )
-                        else
-                          const Icon(Remix.file_excel_2_line, size: 16, color: _emeraldAccent),
-                        if (!isMobile) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            AppHelper.translate('export_excel'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: _emeraldAccent,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }),
           ],
         ),
         const SizedBox(height: 14),
@@ -838,6 +875,7 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Column(
@@ -1648,14 +1686,18 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
-                  '${AppHelper.translate("journal_entries_list")} ($totalFiltered)',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textMain(context),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    '${AppHelper.translate("journal_entries_list")} ($totalFiltered)',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textMain(context),
+                    ),
                   ),
                 ),
               ),

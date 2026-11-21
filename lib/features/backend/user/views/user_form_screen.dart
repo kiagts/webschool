@@ -377,6 +377,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                     if (val != UserType.teacher && val != UserType.staff) {
                       controller.isCounselor.value = false;
                       controller.canAccessReport.value = false;
+                      controller.canManageFacilities.value = false;
                     }
                   },
           );
@@ -520,6 +521,24 @@ class _UserFormScreenState extends State<UserFormScreen> {
                   ),
                   Text(
                     AppHelper.translate('can_access_report').toTitleCase(),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ),
+            ),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => controller.canManageFacilities.value = !controller.canManageFacilities.value,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Checkbox(
+                    value: controller.canManageFacilities.value,
+                    onChanged: (value) => controller.canManageFacilities.value = value ?? false,
+                  ),
+                  Text(
+                    AppHelper.translate('can_manage_facilities').toTitleCase(),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                   ),
                   const SizedBox(width: 8),

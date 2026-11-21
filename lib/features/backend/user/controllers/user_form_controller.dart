@@ -81,6 +81,7 @@ class UserFormController extends GetxController {
   final existingAdmissions = RxList<StudentAdmissionModel>([]);
   final isCounselor = RxBool(false);
   final canAccessReport = RxBool(false);
+  final canManageFacilities = RxBool(false);
 
   @override
   void onReady() {
@@ -130,6 +131,7 @@ class UserFormController extends GetxController {
       userType.value = UserModel.userTypeEnum(userData!.role);
       isCounselor.value = userData!.isCounselor;
       canAccessReport.value = userData!.canAccessReport;
+      canManageFacilities.value = userData!.canManageFacilities;
       getParentAccount(type: ParentType.father, studentId: userId);
       getParentAccount(type: ParentType.mother, studentId: userId);
       getParentAccount(type: ParentType.guardian, studentId: userId);
@@ -458,6 +460,7 @@ class UserFormController extends GetxController {
         subscriptionTier: userData?.subscriptionTier ?? 'free',
         isCounselor: (userType.value == UserType.teacher || userType.value == UserType.staff) ? isCounselor.value : false,
         canAccessReport: isPrincipalRole ? true : ((userType.value == UserType.teacher || userType.value == UserType.staff) ? canAccessReport.value : false),
+        canManageFacilities: isPrincipalRole ? true : ((userType.value == UserType.teacher || userType.value == UserType.staff) ? canManageFacilities.value : false),
         canManageTeacherAttendance: userData?.canManageTeacherAttendance ?? isPrincipalRole,
         canShowTeacherAttendaceReport: userData?.canShowTeacherAttendaceReport ?? isPrincipalRole,
       );

@@ -27,6 +27,9 @@ class AppUrl {
 
   static const explore = '/explore';
 
+  // --- SCHOOL FACILITIES (SARPRAS) ---
+  static const schoolFacilities = '/school-facilities';
+
   // --- MASTER DASHBOARD ---
   static const masterManagement = '/master-management';
   // ------------------------

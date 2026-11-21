@@ -46,6 +46,7 @@ import 'package:skulhub/features/backend/polling/views/polling_detail_screen.dar
 import 'package:skulhub/features/backend/question/views/question_list_screen.dart';
 import 'package:skulhub/features/backend/report/views/attendance_report_screen.dart';
 import 'package:skulhub/features/backend/report/views/classroom_journal_report_screen.dart';
+import 'package:skulhub/features/backend/school_facility/views/school_facility_screen.dart';
 import 'package:skulhub/features/backend/report/views/learning_activity_report_screen.dart';
 import 'package:skulhub/features/backend/report/views/student_marks_overall_report_screen.dart';
 import 'package:skulhub/features/backend/report/views/user_subscription_report_screen.dart';
@@ -306,6 +307,16 @@ class AppRoutes {
                 path: AppUrl.event,
                 pageBuilder: (context, state) => buildPageWithTransition(
                   const EventScreen(),
+                  state,
+                ),
+              ),
+
+            // School Facilities (SARPRAS)
+            if (allow(AppUrl.schoolFacilities))
+              GoRoute(
+                path: AppUrl.schoolFacilities,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const SchoolFacilityScreen(),
                   state,
                 ),
               ),

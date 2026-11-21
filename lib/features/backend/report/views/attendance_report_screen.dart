@@ -143,7 +143,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                       const LoadingAnimationWidget(),
                       const SizedBox(height: 12),
                       Text(
-                        "Memuat & menganalisis data kehadiran...",
+                        AppHelper.translate('att_rep_loading'),
                         style: TextStyle(
                           fontSize: 11.5,
                           color: theme.disabledColor,
@@ -208,7 +208,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                     ),
                     child: Center(
                       child: Text(
-                        "Tidak ada data yang sesuai dengan filter pencarian.",
+                        AppHelper.translate('att_rep_no_matching_data'),
                         style: TextStyle(fontSize: 11.5, color: theme.disabledColor),
                       ),
                     ),
@@ -289,7 +289,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                     children: [
                       Flexible(
                         child: Text(
-                          "Laporan & Analitik Kehadiran",
+                          AppHelper.translate('att_rep_title'),
                           style: TextStyle(
                             fontSize: isMobile ? 16 : 18,
                             fontWeight: FontWeight.w600,
@@ -320,7 +320,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    "Pantau kehadiran institusi & mata pelajaran beserta deteksi kedisiplinan guru dan siswa",
+                    AppHelper.translate('att_rep_subtitle'),
                     style: TextStyle(
                       fontSize: isMobile ? 11 : 12,
                       color: theme.disabledColor,
@@ -403,7 +403,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                             if (!isMobile) ...[
                               const SizedBox(width: 6),
                               Text(
-                                controller.isExporting.value ? "Exporting..." : "Export Excel",
+                                controller.isExporting.value ? '${AppHelper.translate("exporting")}...' : AppHelper.translate('export_excel'),
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
@@ -468,7 +468,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   _buildSegmentedPill(
                     context,
                     selectedIndex: catIdx,
-                    labels: isMobile ? const ["Institusi", "Mapel"] : const ["Institution Attendance", "Subject Attendance"],
+                    labels: isMobile ? [AppHelper.translate('att_rep_institution_short'), AppHelper.translate('att_rep_subject_short')] : [AppHelper.translate('att_rep_institution_full'), AppHelper.translate('att_rep_subject_full')],
                     icons: const [Remix.building_4_line, Remix.book_open_line],
                     onSelected: controller.setReportCategory,
                   ),
@@ -476,7 +476,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   _buildSegmentedPill(
                     context,
                     selectedIndex: role == 'student' ? 0 : 1,
-                    labels: const ["Siswa", "Guru"],
+                    labels: [AppHelper.translate('students'), AppHelper.translate('teachers')],
                     icons: const [Remix.user_3_line, Remix.presentation_line],
                     onSelected: (idx) => controller.setTargetRole(idx == 0 ? 'student' : 'teacher'),
                   ),
@@ -488,21 +488,21 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   ),
                   _buildReactivePresetChip(
                     context,
-                    label: "7 Hari",
+                    label: '7 ${AppHelper.translate("days")}',
                     isSelected: activePreset == 7,
                     onTap: () => controller.setQuickDatePreset(7),
                   ),
                   const SizedBox(width: 6),
                   _buildReactivePresetChip(
                     context,
-                    label: "14 Hari",
+                    label: '14 ${AppHelper.translate("days")}',
                     isSelected: activePreset == 14,
                     onTap: () => controller.setQuickDatePreset(14),
                   ),
                   const SizedBox(width: 6),
                   _buildReactivePresetChip(
                     context,
-                    label: "30 Hari",
+                    label: '30 ${AppHelper.translate("days")}',
                     isSelected: activePreset == 30,
                     onTap: () => controller.setQuickDatePreset(30),
                   ),
@@ -752,7 +752,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        "Pilih Filter Kelas",
+                        AppHelper.translate('att_rep_select_class_filter'),
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 15,
@@ -780,7 +780,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                         onChanged: (val) => rxQuery.value = val,
                         style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
                         decoration: InputDecoration(
-                          hintText: "Cari kelas...",
+                          hintText: AppHelper.translate('att_rep_search_class'),
                           hintStyle: TextStyle(fontSize: 11, color: theme.disabledColor),
                           prefixIcon: Icon(Icons.search, size: 16, color: theme.disabledColor),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
@@ -814,7 +814,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                           ListTile(
                             contentPadding: const EdgeInsets.symmetric(horizontal: 24),
                             title: Text(
-                              "Semua Kelas",
+                              AppHelper.translate('all_classrooms'),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: selectedId == 'all' ? FontWeight.w700 : FontWeight.w500,
@@ -898,7 +898,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        "Pilih Filter Mata Pelajaran",
+                        AppHelper.translate('att_rep_select_subject_filter'),
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 15,
@@ -926,7 +926,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                         onChanged: (val) => rxQuery.value = val,
                         style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
                         decoration: InputDecoration(
-                          hintText: "Cari mata pelajaran...",
+                          hintText: AppHelper.translate('att_rep_search_subject'),
                           hintStyle: TextStyle(fontSize: 11, color: theme.disabledColor),
                           prefixIcon: Icon(Icons.search, size: 16, color: theme.disabledColor),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
@@ -960,7 +960,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                           ListTile(
                             contentPadding: const EdgeInsets.symmetric(horizontal: 24),
                             title: Text(
-                              "Semua Mata Pelajaran",
+                              AppHelper.translate('all_subjects'),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: selectedId == 'all' ? FontWeight.w700 : FontWeight.w500,
@@ -1039,39 +1039,39 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
 
     final cards = [
       _KpiItem(
-        title: isTeacher ? (isSubjectMode ? "Kepatuhan Absen Mapel" : "Kehadiran Guru (Diset)") : "Rata-rata Kehadiran",
+        title: isTeacher ? (isSubjectMode ? AppHelper.translate('att_rep_kpi_teacher_subject_compliance') : AppHelper.translate('att_rep_kpi_teacher_inst_rate')) : AppHelper.translate('att_rep_kpi_avg_attendance'),
         value: "${rate.toStringAsFixed(1)}%",
-        subtitle: "$sessions Total Slot/Sesi",
+        subtitle: '$sessions ${AppHelper.translate("att_rep_total_slots_sessions")}',
         icon: Remix.pie_chart_line,
         color: _primarySoft,
       ),
       _KpiItem(
-        title: isTeacher ? (isSubjectMode ? "Sudah Absen di Slotnya" : "Hadir (Diset Admin)") : "Total Kehadiran (Hadir)",
+        title: isTeacher ? (isSubjectMode ? AppHelper.translate('att_rep_kpi_teacher_marked') : AppHelper.translate('att_rep_kpi_present_by_admin')) : AppHelper.translate('att_rep_kpi_total_present'),
         value: present.toString(),
-        subtitle: lateCount > 0 ? "+$lateCount Terlambat" : "Tercatat Hadir",
+        subtitle: lateCount > 0 ? '+$lateCount ${AppHelper.translate("late")}' : AppHelper.translate('att_rep_recorded_present'),
         icon: Icons.check_circle_outline,
         color: _successSoft,
       ),
       if (isTeacher && !isSubjectMode)
         _KpiItem(
-          title: "Not Set by Admin",
+          title: AppHelper.translate('att_rep_not_set_by_admin'),
           value: notSet.toString(),
-          subtitle: sickPermit > 0 ? "+$sickPermit Sakit/Izin" : "Belum Diset di Manage",
+          subtitle: sickPermit > 0 ? '+$sickPermit ${AppHelper.translate("att_rep_sick_permit_short")}' : AppHelper.translate('att_rep_not_set_yet'),
           icon: Remix.time_line,
           color: _neutralSoft,
         )
       else
         _KpiItem(
-          title: isTeacher ? "Total Guru Terjadwal" : "Sakit & Izin",
+          title: isTeacher ? AppHelper.translate('att_rep_total_scheduled_teachers') : AppHelper.translate('att_rep_sick_and_permit'),
           value: isTeacher ? controller.allSummaries.length.toString() : sickPermit.toString(),
           subtitle: isTeacher ? "Aktif Mengajar" : "Dengan Keterangan Resmi",
           icon: Remix.clipboard_line,
           color: _warningSoft,
         ),
       _KpiItem(
-        title: isTeacher ? (isSubjectMode ? "Tidak Absen di Slotnya" : "Alpa (Diset Admin)") : "Alpa & Indikasi Bolos",
+        title: isTeacher ? (isSubjectMode ? AppHelper.translate('att_rep_kpi_teacher_unmarked') : AppHelper.translate('att_rep_kpi_absent_by_admin')) : AppHelper.translate('att_rep_kpi_absent_truant'),
         value: absent.toString(),
-        subtitle: !isTeacher && skipSlots > 0 ? "$skipSlots Bolos Jam Pelajaran" : (isTeacher && isSubjectMode ? "Slot Mapel Kosong" : "Tanpa Keterangan"),
+        subtitle: !isTeacher && skipSlots > 0 ? '$skipSlots ${AppHelper.translate("att_rep_skipped_slots")}' : (isTeacher && isSubjectMode ? AppHelper.translate('att_rep_empty_subject_slot') : AppHelper.translate('att_rep_unexcused')),
         icon: Icons.warning_amber_rounded,
         color: _dangerSoft,
       ),
@@ -1205,7 +1205,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    mode == 0 ? "Tren Kehadiran Harian" : (isSubjectMode ? "Perbandingan per Mapel" : "Perbandingan per Kelas"),
+                    mode == 0 ? AppHelper.translate('att_rep_daily_trend_title') : (isSubjectMode ? AppHelper.translate('att_rep_compare_by_subject') : AppHelper.translate('att_rep_compare_by_class')),
                     style: TextStyle(
                       fontSize: isMobile ? 12 : 13,
                       fontWeight: FontWeight.w600,
@@ -1220,8 +1220,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   context,
                   selectedIndex: mode,
                   labels: [
-                    "Harian",
-                    isSubjectMode ? "Mapel" : "Kelas",
+                    AppHelper.translate('daily_trend'),
+                    isSubjectMode ? AppHelper.translate('att_rep_subject_short') : AppHelper.translate('att_rep_class_short'),
                   ],
                   icons: const [Remix.calendar_event_line, Remix.grid_line],
                   onSelected: controller.setChartViewMode,
@@ -1418,24 +1418,24 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
 
         final items = [
           _LegendMetric(
-            isTeacher ? (isSubjectMode ? "Sudah Absen Mapel" : "Hadir (Diset Admin)") : "Hadir Tepat Waktu",
+            isTeacher ? (isSubjectMode ? AppHelper.translate('att_rep_kpi_teacher_marked') : AppHelper.translate('att_rep_kpi_present_by_admin')) : AppHelper.translate('att_rep_present_on_time'),
             present,
             _successSoft,
           ),
           if (!isTeacher)
             _LegendMetric(
-              "Terlambat",
+              AppHelper.translate('late'),
               lateCount,
               _warningSoft,
             ),
           if (!isTeacher || !isSubjectMode)
             _LegendMetric(
-              "Sakit & Izin",
+              AppHelper.translate('att_rep_sick_and_permit'),
               sickPermit,
               _infoSoft,
             ),
           _LegendMetric(
-            isTeacher ? (isSubjectMode ? "Tidak Absen di Slotnya" : "Alpa (Diset Admin)") : "Alpa / Tanpa Ket.",
+            isTeacher ? (isSubjectMode ? AppHelper.translate('att_rep_kpi_teacher_unmarked') : AppHelper.translate('att_rep_kpi_absent_by_admin')) : AppHelper.translate('att_rep_absent_unexcused'),
             absent,
             _dangerSoft,
           ),
@@ -1451,7 +1451,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Proporsi Status Kehadiran",
+              AppHelper.translate('att_rep_status_proportion'),
               style: TextStyle(
                 fontSize: isMobile ? 12 : 13,
                 fontWeight: FontWeight.w600,
@@ -1503,7 +1503,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                                     ),
                                   ),
                                   Text(
-                                    "Hadir",
+                                    AppHelper.translate('present'),
                                     style: TextStyle(fontSize: 9.5, color: theme.disabledColor),
                                   ),
                                 ],
@@ -1567,8 +1567,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
 
     final diligentCard = _buildRankingCard(
       context,
-      title: isTeacher ? "Guru Paling Disiplin & Rajin" : "Siswa Paling Rajin & Tepat Waktu",
-      subtitle: "Tingkat kehadiran tertinggi tanpa catatan alpa/bolos",
+      title: isTeacher ? AppHelper.translate('att_rep_top_diligent_teachers') : AppHelper.translate('att_rep_top_diligent_students'),
+      subtitle: AppHelper.translate('att_rep_top_diligent_sub'),
       icon: Remix.medal_line,
       accentColor: _successSoft,
       items: controller.topDiligentList,
@@ -1577,8 +1577,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
 
     final truantCard = _buildRankingCard(
       context,
-      title: isTeacher ? (isSubjectMode ? "Guru Tidak Absen di Hari & Slotnya" : "Guru dengan Catatan Alpa Terbanyak") : "Siswa Perlu Perhatian (Sering Alpa / Bolos)",
-      subtitle: isTeacher ? (isSubjectMode ? "Memiliki jadwal mengajar yang tidak diisi absensinya" : "Berdasarkan status Alpa yang telah diset oleh Admin") : "Berdasarkan akumulasi Alpa, Bolos Jam Pelajaran, & Terlambat",
+      title: isTeacher ? (isSubjectMode ? AppHelper.translate('att_rep_top_unmarked_teachers') : AppHelper.translate('att_rep_top_absent_teachers')) : AppHelper.translate('att_rep_top_truant_students'),
+      subtitle: isTeacher ? (isSubjectMode ? AppHelper.translate('att_rep_top_unmarked_sub') : AppHelper.translate('att_rep_top_absent_admin_sub')) : AppHelper.translate('att_rep_top_truant_sub'),
       icon: Icons.warning_amber_rounded,
       accentColor: _dangerSoft,
       items: controller.topTruantList,
@@ -1667,7 +1667,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               padding: const EdgeInsets.symmetric(vertical: 20),
               child: Center(
                 child: Text(
-                  isTruantCard ? "Tidak ditemukan catatan alpa atau bolos pada periode ini." : "Belum ada data kehadiran pada periode ini.",
+                  isTruantCard ? AppHelper.translate('att_rep_no_truant_found') : AppHelper.translate('att_rep_no_attendance_period'),
                   style: TextStyle(fontSize: 11, color: theme.disabledColor),
                 ),
               ),
@@ -1826,7 +1826,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    isTeacher ? "Daftar Rekapitulasi Kehadiran Guru ($totalFilteredCount)" : "Daftar Rekapitulasi Kehadiran Siswa ($totalFilteredCount)",
+                    isTeacher ? '${AppHelper.translate("att_rep_teacher_recap_list")} ($totalFilteredCount)' : '${AppHelper.translate("att_rep_student_recap_list")} ($totalFilteredCount)',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -1835,7 +1835,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    "Smart View aktif • Klik baris untuk melihat rincian per slot & catatan",
+                    AppHelper.translate('att_rep_smart_view_hint'),
                     style: TextStyle(fontSize: 10.5, color: theme.disabledColor),
                   ),
                 ],
@@ -1857,7 +1857,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            "Baris:",
+                            '${AppHelper.translate("att_rep_rows_label")}:',
                             style: TextStyle(fontSize: 10.5, color: theme.disabledColor),
                           ),
                           const SizedBox(width: 4),
@@ -1899,7 +1899,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                       onChanged: (val) => controller.searchQuery.value = val,
                       style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
                       decoration: InputDecoration(
-                        hintText: isTeacher ? "Cari nama guru / mapel..." : "Cari nama siswa / kelas...",
+                        hintText: isTeacher ? AppHelper.translate('att_rep_search_teacher_hint') : AppHelper.translate('att_rep_search_student_hint'),
                         hintStyle: TextStyle(fontSize: 11, color: theme.disabledColor),
                         prefixIcon: Icon(Icons.search, size: 15, color: theme.disabledColor),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
@@ -1928,19 +1928,19 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
             physics: const BouncingScrollPhysics(),
             child: Row(
               children: [
-                _buildFilterChip(context, 'all', "Semua (${controller.allSummaries.length})"),
+                _buildFilterChip(context, 'all', '${AppHelper.translate("all")} (${controller.allSummaries.length})'),
                 const SizedBox(width: 8),
                 _buildFilterChip(
                   context,
                   'diligent',
-                  "Rajin & Disiplin",
+                  AppHelper.translate('att_rep_filter_diligent'),
                   activeColor: _successSoft,
                 ),
                 const SizedBox(width: 8),
                 _buildFilterChip(
                   context,
                   'truant',
-                  isTeacher ? (isSubjectMode ? "Tidak Absen di Slotnya" : "Pernah Alpa") : "Pernah Alpa / Bolos Mapel",
+                  isTeacher ? (isSubjectMode ? AppHelper.translate('att_rep_kpi_teacher_unmarked') : AppHelper.translate('att_rep_filter_ever_absent')) : AppHelper.translate('att_rep_filter_absent_truant'),
                   activeColor: _dangerSoft,
                 ),
                 if (isTeacher && !isSubjectMode) ...[
@@ -1957,7 +1957,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   _buildFilterChip(
                     context,
                     'late',
-                    "Pernah Terlambat",
+                    AppHelper.translate('att_rep_filter_late'),
                     activeColor: _warningSoft,
                   ),
                 ],
@@ -1966,7 +1966,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                   _buildFilterChip(
                     context,
                     'sick_permit',
-                    "Sakit / Izin",
+                    AppHelper.translate('att_rep_sick_permit_short'),
                     activeColor: _infoSoft,
                   ),
                 ],
@@ -2100,7 +2100,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                           color: _primarySoft,
                         ),
                         label: Text(
-                          showAll ? "Mode Halaman ($size/Hal)" : "Lazy Scroll Semua ($totalCount)",
+                          showAll ? '${AppHelper.translate("paginate_view")} ($size)' : '${AppHelper.translate("show_all")} ($totalCount)',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -2451,7 +2451,7 @@ class _CompactDateRangeDialogState extends State<_CompactDateRangeDialog> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    "Pilih Rentang Tanggal",
+                    AppHelper.translate('custom_date_range'),
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -2594,7 +2594,7 @@ class _CompactDateRangeDialogState extends State<_CompactDateRangeDialog> {
                   TextButton(
                     onPressed: () => Navigator.pop(context),
                     child: Text(
-                      "Batal",
+                      AppHelper.translate('cancel'),
                       style: TextStyle(fontSize: 12, color: theme.disabledColor),
                     ),
                   ),
@@ -2614,8 +2614,8 @@ class _CompactDateRangeDialogState extends State<_CompactDateRangeDialog> {
                             final end = _endDate ?? _startDate!;
                             Navigator.pop(context, drp.DateRange(start, end));
                           },
-                    child: const Text(
-                      "Terapkan",
+                    child: Text(
+                      AppHelper.translate('apply'),
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -2715,7 +2715,7 @@ class _PersonAttendanceDetailSheetState extends State<_PersonAttendanceDetailShe
             physics: const BouncingScrollPhysics(),
             child: Row(
               children: [
-                _buildSheetFilterChip(context, 'all', "Semua Riwayat (${person.history.length})"),
+                _buildSheetFilterChip(context, 'all', '${AppHelper.translate("att_rep_all_history")} (${person.history.length})'),
                 const SizedBox(width: 8),
                 _buildSheetFilterChip(
                   context,
@@ -2751,7 +2751,7 @@ class _PersonAttendanceDetailSheetState extends State<_PersonAttendanceDetailShe
             child: filteredHistory.isEmpty
                 ? Center(
                     child: Text(
-                      "Tidak ada riwayat untuk kategori ini.",
+                      AppHelper.translate('att_rep_no_history'),
                       style: TextStyle(fontSize: 12, color: theme.disabledColor),
                     ),
                   )

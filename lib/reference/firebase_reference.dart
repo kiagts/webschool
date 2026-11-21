@@ -322,6 +322,9 @@ class FirestoreReferences extends GetxController {
   CollectionReference get coCurriculumMembersRef => _getSubcollectionRef('co_curriculum_members');
   CollectionReference get coCurriculumAttendanceRef => _getSubcollectionRef('co_curriculum_attendance');
   CollectionReference get coCurriculumAchievementsRef => _getSubcollectionRef('co_curriculum_achievements');
+  CollectionReference get coCurriculumStepsRef => _getSubcollectionRef('co_curriculum_steps');
+  CollectionReference get coCurriculumCertTemplatesRef => _getSubcollectionRef('co_curriculum_cert_templates');
+  CollectionReference get coCurriculumCertificatesRef => _getSubcollectionRef('co_curriculum_certificates');
 
   // --- FORUM GLOBAL ---
   CollectionReference get forumTopicRef => _firestore.collection('forum_topics');
@@ -459,6 +462,12 @@ class FirestoreReferences extends GetxController {
   CollectionReference get publicEbookRef => _firestore.collection('ebooks');
   CollectionReference get publicEbookCategoryRef => _firestore.collection('ebook_categories');
   CollectionReference get publicEbookReaderRef => _firestore.collection('ebook_readers');
+
+  // --- SARANA & PRASARANA SEKOLAH (SCHOOL FACILITIES & INVENTORY) ---
+  CollectionReference get facilityAssetsRef => _getSubcollectionRef('facility_assets');
+  CollectionReference get facilityCategoriesRef => _getSubcollectionRef('facility_categories');
+  CollectionReference get facilityLoansRef => _getSubcollectionRef('facility_loans');
+  CollectionReference get facilityLogsRef => _getSubcollectionRef('facility_logs');
 
   // Referensi utama untuk koleksi Polling
   CollectionReference get pollingRef => _getSubcollectionRef('polling');

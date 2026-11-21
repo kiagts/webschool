@@ -59,7 +59,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
     final double bottomClearance = MediaQuery.of(context).padding.bottom + (isMobile ? 108 : 36);
 
     return Scaffold(
-      backgroundColor: AppTheme.scaffoldBg(context),
+      backgroundColor: isDesktop ? AppTheme.scaffoldBg(context) : Theme.of(context).cardColor,
       body: Obx(() {
         if (controller.isLoading.value) {
           return const Center(child: LoadingAnimationWidget());

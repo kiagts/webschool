@@ -16,6 +16,8 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
 
 import '../controllers/institution_attendance_report_controller.dart';
 import 'attendance_records_screen.dart';
@@ -34,6 +36,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
 
   final ValueNotifier<bool> _isFabVisible = ValueNotifier(true);
   final RxBool _isSlotMode = false.obs;
+  final RxBool _canAccessRecap = false.obs;
 
   // --- MODERN MINIMALIST PALETTE ---
   final Color _primarySoft = const Color(0xFF4F46E5); // Indigo
@@ -57,6 +60,37 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
       InstitutionAttendanceReportController(context: context),
     );
     _searchCtrl = TextEditingController(text: controller.searchQuery.value);
+    _checkRecapPermission();
+  }
+
+  /// Cek ketat apakah user adalah Admin atau Petugas Absensi yang memiliki izin `can_recap_attendance == true`
+  Future<void> _checkRecapPermission() async {
+    try {
+      final userCtrl = Get.find<UserController>();
+      final user = userCtrl.userData.value;
+      final role = (user?.role ?? '').toLowerCase();
+      if (role == 'admin') {
+        _canAccessRecap.value = true;
+        return;
+      }
+      final uid = user?.id ?? '';
+      if (uid.isEmpty) {
+        _canAccessRecap.value = false;
+        return;
+      }
+      final dbRefs = Get.find<FirestoreReferences>();
+      final officerDoc = await dbRefs.attendanceOfficerRef.doc(uid).get();
+      if (officerDoc.exists) {
+        final data = officerDoc.data() as Map<String, dynamic>?;
+        _canAccessRecap.value = data?['can_recap_attendance'] == true;
+        return;
+      }
+      // Fallback untuk data petugas lama yang ID dokumennya bukan userId
+      final fallbackSnap = await dbRefs.attendanceOfficerRef.where('user_id', isEqualTo: uid).where('can_recap_attendance', isEqualTo: true).limit(1).get();
+      _canAccessRecap.value = fallbackSnap.docs.isNotEmpty;
+    } catch (_) {
+      _canAccessRecap.value = false;
+    }
   }
 
   @override
@@ -237,190 +271,6 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
             Icon(Remix.arrow_right_s_line, size: 17, color: _textSecondary),
           ],
         ),
-      ),
-    );
-  }
-
-  void _showSessionsBottomSheet() {
-    showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: Container(
-          decoration: BoxDecoration(
-            color: _cardBg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.82,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(top: 14, bottom: 16),
-                  decoration: BoxDecoration(
-                    color: _borderColor,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      AppHelper.translate("attendance_sheets"),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                        color: _textPrimary,
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () => Navigator.pop(ctx),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: _scaffoldBg,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: _borderColor),
-                        ),
-                        child: Icon(
-                          Remix.close_line,
-                          color: _textSecondary,
-                          size: 16,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Divider(height: 1, color: _borderColor),
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.all(20),
-                  itemCount: controller.summarizedSessions.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final s = controller.summarizedSessions[index];
-                    final stats = s['stats'] as Map<String, dynamic>;
-                    final slotStats = s['slot_stats'] as Map<String, dynamic>;
-
-                    return Container(
-                      padding: const EdgeInsets.all(13),
-                      decoration: BoxDecoration(
-                        color: _scaffoldBg,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: _borderColor),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Remix.calendar_check_line,
-                                size: 15,
-                                color: _primarySoft,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  s['title'],
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 12.5,
-                                    color: _textPrimary,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                s['date'],
-                                style: TextStyle(
-                                  color: _textSecondary,
-                                  fontSize: 10.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              if (stats['present'] > 0) _buildDotCounter(AppHelper.translate("present"), stats['present'], _successSoft),
-                              if (stats['early'] > 0) _buildDotCounter(AppHelper.translate("early_short"), stats['early'], _infoSoft),
-                              if (stats['late'] > 0) _buildDotCounter(AppHelper.translate("late_short"), stats['late'], _warningSoft),
-                              if (stats['late_and_early'] > 0) _buildDotCounter("T&C", stats['late_and_early'], _lateEarlySoft),
-                              if (stats['permission'] > 0) _buildDotCounter(AppHelper.translate("permission"), stats['permission'], _primarySoft),
-                              if (stats['sick'] > 0) _buildDotCounter(AppHelper.translate("sick"), stats['sick'], Colors.amber),
-                              if (stats['absent'] > 0) _buildDotCounter(AppHelper.translate("absent"), stats['absent'], _dangerSoft),
-                            ],
-                          ),
-                          if (slotStats['present'] > 0 || slotStats['sick'] > 0 || slotStats['permission'] > 0 || slotStats['absent'] > 0) ...[
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                if (slotStats['present'] > 0) _buildDotCounter(AppHelper.translate("slot_present_label"), slotStats['present'], _successSoft),
-                                if (slotStats['permission'] > 0) _buildDotCounter(AppHelper.translate("slot_permit_label"), slotStats['permission'], _primarySoft),
-                                if (slotStats['sick'] > 0) _buildDotCounter(AppHelper.translate("slot_sick_label"), slotStats['sick'], Colors.amber),
-                                if (slotStats['absent'] > 0) _buildDotCounter(AppHelper.translate("slot_absent_label"), slotStats['absent'], _dangerSoft),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDotCounter(String label, int count, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 5,
-            height: 5,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            "$label: $count",
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-              color: _textPrimary,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -867,112 +717,92 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
           ),
         ),
         const SizedBox(width: 6),
-        InkWell(
-          onTap: () async {
-            await AppRoutes.pushGlobalScreen(
-              child: AttendanceRecordsScreen(
-                isEventMode: false,
-                initialDate: controller.selectedDateRange.value?.start,
+        Tooltip(
+          message: AppHelper.translate("attendance_records"),
+          child: InkWell(
+            onTap: () async {
+              await AppRoutes.pushGlobalScreen(
+                child: AttendanceRecordsScreen(
+                  isEventMode: false,
+                  initialDate: controller.selectedDateRange.value?.start,
+                ),
+              );
+              await controller.fetchReportData();
+            },
+            borderRadius: BorderRadius.circular(9),
+            child: Container(
+              height: 34,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: _primarySoft,
+                borderRadius: BorderRadius.circular(9),
               ),
-            );
-            await controller.fetchReportData();
-          },
-          borderRadius: BorderRadius.circular(9),
-          child: Container(
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: _primarySoft,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Remix.qr_scan_2_line, size: 14, color: Colors.white),
-                if (!isMobile) ...[
-                  const SizedBox(width: 5),
-                  Text(
-                    AppHelper.translate("attendance_records"),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Remix.file_list_3_line, size: 14, color: Colors.white),
+                  if (!isMobile) ...[
+                    const SizedBox(width: 5),
+                    Text(
+                      AppHelper.translate("attendance_records"),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        InkWell(
-          onTap: () async {
-            await AppRoutes.pushGlobalScreen(
-              child: InstitutionAttendanceRecapScreen(
-                initialDate: controller.selectedDateRange.value?.start,
               ),
-            );
-            await controller.fetchReportData();
-          },
-          borderRadius: BorderRadius.circular(9),
-          child: Container(
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: _scaffoldBg,
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: _borderColor),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Remix.file_list_3_line, size: 14, color: _primarySoft),
-                if (!isMobile) ...[
-                  const SizedBox(width: 5),
-                  Text(
-                    AppHelper.translate("daily_attendance_recap"),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: _textPrimary,
-                    ),
-                  ),
-                ],
-              ],
             ),
           ),
         ),
-        const SizedBox(width: 6),
-        InkWell(
-          onTap: _showSessionsBottomSheet,
-          borderRadius: BorderRadius.circular(9),
-          child: Container(
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: _scaffoldBg,
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: _borderColor),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Remix.file_list_3_line, size: 14, color: _textPrimary),
-                if (!isMobile) ...[
-                  const SizedBox(width: 5),
-                  Text(
-                    AppHelper.translate("session"),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: _textPrimary,
+        Obx(() {
+          if (!_canAccessRecap.value) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(left: 6),
+            child: Tooltip(
+              message: AppHelper.translate("daily_attendance_recap"),
+              child: InkWell(
+                onTap: () async {
+                  await AppRoutes.pushGlobalScreen(
+                    child: InstitutionAttendanceRecapScreen(
+                      initialDate: controller.selectedDateRange.value?.start,
                     ),
+                  );
+                  await controller.fetchReportData();
+                },
+                borderRadius: BorderRadius.circular(9),
+                child: Container(
+                  height: 34,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: _scaffoldBg,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: _borderColor),
                   ),
-                ],
-              ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Remix.list_check_2, size: 14, color: _primarySoft),
+                      if (!isMobile) ...[
+                        const SizedBox(width: 5),
+                        Text(
+                          AppHelper.translate("daily_attendance_recap"),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: _textPrimary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        }),
         if (!isMobile) ...[
           const SizedBox(width: 6),
           Obx(

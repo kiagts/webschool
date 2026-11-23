@@ -7,6 +7,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+
+import 'epub_blob_url_stub.dart' if (dart.library.html) 'epub_blob_url_web.dart' as _blobHelper;
+
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
@@ -124,7 +128,8 @@ class PublicEbookReaderController extends GetxController {
   // Custom EPUB SPA Engine State
   CustomEpubBook? _parsedBook;
   final epubChapters = <CustomEpubChapter>[].obs;
-  final spaBookDataUri = ''.obs;
+  final spaBookHtml = ''.obs;
+  final spaBookWebUrl = ''.obs;
 
   Timer? _debounceTimer;
   Timer? _readingDurationTimer;
@@ -151,6 +156,10 @@ class PublicEbookReaderController extends GetxController {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
     pdfViewerController.dispose();
+    if (kIsWeb && spaBookWebUrl.value.isNotEmpty) {
+      _blobHelper.revokeHtmlBlobUrl(spaBookWebUrl.value);
+      spaBookWebUrl.value = '';
+    }
     super.onClose();
   }
 
@@ -363,6 +372,16 @@ class PublicEbookReaderController extends GetxController {
   // ===========================================================================
 
   Future<Uint8List> _downloadEpubBytes(String epubUrl) async {
+    // Android & iOS: gunakan cache lokal agar siswa cukup mengunduh sekali per buku
+    if (!kIsWeb) {
+      try {
+        final cachedFile = await DefaultCacheManager().getSingleFile(epubUrl);
+        return await cachedFile.readAsBytes();
+      } catch (e) {
+        debugPrint('Cache EPUB lokal fallback ke HTTP: $e');
+      }
+    }
+
     final targetUri = Uri.parse(epubUrl);
     final response = await http.get(targetUri);
     if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -408,8 +427,13 @@ class PublicEbookReaderController extends GetxController {
         book: book,
         initialChapterIndex: initialChapterIndex,
       );
-      final b64 = base64Encode(utf8.encode(compiledSpaHtml));
-      spaBookDataUri.value = 'data:text/html;charset=utf-8;base64,$b64';
+      if (kIsWeb) {
+        if (spaBookWebUrl.value.isNotEmpty) {
+          _blobHelper.revokeHtmlBlobUrl(spaBookWebUrl.value);
+        }
+        spaBookWebUrl.value = _blobHelper.createHtmlBlobUrl(compiledSpaHtml);
+      }
+      spaBookHtml.value = compiledSpaHtml;
       isDocumentReady.value = true;
     } catch (e) {
       debugPrint('Error initializing custom EPUB engine: $e');

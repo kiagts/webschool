@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:get/get.dart';
@@ -513,9 +514,10 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
   // --- ENGINE 1: CUSTOM DART EPUB SPA VIEWER (MOUNT SEKALI • ZERO RELOAD • TRANSISI 60FPS) ---
   Widget _buildCustomEpubViewer(Color paperBg) {
     return Obx(() {
-      final dataUri = controller.spaBookDataUri.value;
+      final htmlContent = controller.spaBookHtml.value;
+      final webBlobUrl = controller.spaBookWebUrl.value;
 
-      if (dataUri.isEmpty) {
+      if (kIsWeb ? webBlobUrl.isEmpty : htmlContent.isEmpty) {
         return const Center(child: LoadingAnimationWidget());
       }
 
@@ -523,7 +525,15 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
         color: paperBg,
         child: InAppWebView(
           key: ValueKey('custom_epub_spa_${widget.ebookId}'),
-          initialUrlRequest: URLRequest(url: WebUri(dataUri)),
+          initialUrlRequest: kIsWeb ? URLRequest(url: WebUri(webBlobUrl)) : null,
+          initialData: kIsWeb
+              ? null
+              : InAppWebViewInitialData(
+                  data: htmlContent,
+                  mimeType: 'text/html',
+                  encoding: 'utf-8',
+                  baseUrl: WebUri('https://mediasekolah.id/'),
+                ),
           initialSettings: InAppWebViewSettings(
             javaScriptEnabled: true,
             mediaPlaybackRequiresUserGesture: false,

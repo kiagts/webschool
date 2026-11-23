@@ -298,6 +298,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
 
   Widget _buildLayout({required bool isMobile}) {
     final theme = Theme.of(context);
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final bool isDark = AppTheme.isDark(context);
     final Color borderColor = AppTheme.borderColor(context);
     final Color textMain = AppTheme.textMain(context);
@@ -306,203 +307,216 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Container(
-        decoration: BoxDecoration(
-          color: theme.cardColor,
-          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(20)),
-          border: isMobile ? null : Border.all(color: borderColor, width: 0.8),
-        ),
-        child: ClipRRect(
-          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(20)),
-          child: RefreshIndicator(
-            onRefresh: controller.fetchStudentEvents,
-            color: _brandBlue,
-            backgroundColor: theme.cardColor,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      isMobile ? 14 : 24,
-                      16,
-                      isMobile ? 14 : 24,
-                      12,
+      body: SizedBox.expand(
+        child: Container(
+          width: double.infinity,
+          height: double.infinity,
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: isDesktop ? Border.all(color: theme.dividerColor.withOpacity(0.04), width: 1.0) : null,
+            boxShadow: !isDesktop
+                ? [
+                    BoxShadow(
+                      color: theme.shadowColor.withOpacity(0.015),
+                      blurRadius: 15,
+                      offset: const Offset(0, -2),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildHeaderToolbar(
-                          isMobile: isMobile,
-                          surfaceBg: surfaceBg,
-                          borderColor: borderColor,
-                          textMain: textMain,
-                          textSub: textSub,
-                        ),
-                        const SizedBox(height: 12),
-                        _buildKpiFilterRow(
-                          isDark: isDark,
-                          surfaceBg: surfaceBg,
-                          borderColor: borderColor,
-                          textMain: textMain,
-                          textSub: textSub,
-                        ),
-                        const SizedBox(height: 10),
-                        _buildOngoingSpotlightBanner(
-                          isDark: isDark,
-                          surfaceBg: surfaceBg,
-                          borderColor: borderColor,
-                          textMain: textMain,
-                          textSub: textSub,
-                        ),
-                        _buildSearchAndFilterToolbar(
-                          isMobile: isMobile,
-                          isDark: isDark,
-                          surfaceBg: surfaceBg,
-                          borderColor: borderColor,
-                          textMain: textMain,
-                          textSub: textSub,
-                        ),
-                      ],
-                    ),
-                  ),
+                  ]
+                : null,
+          ),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            child: RefreshIndicator(
+              onRefresh: controller.fetchStudentEvents,
+              color: _brandBlue,
+              backgroundColor: theme.cardColor,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
                 ),
-
-                SliverToBoxAdapter(
-                  child: Divider(
-                    height: 1,
-                    thickness: 0.6,
-                    color: borderColor,
-                  ),
-                ),
-
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      isMobile ? 14 : 24,
-                      16,
-                      isMobile ? 14 : 24,
-                      60,
-                    ),
-                    child: Obx(() {
-                      final loading = controller.isLoading.value;
-                      final first = controller.firstLoading.value;
-                      final items = controller.displayItems;
-                      final statusFilter = controller.selectedStatusFilter.value;
-                      final _ = controller.allEvents.length;
-                      final __ = controller.examCounts.length;
-                      final ___ = controller.ongoingExamCounts.length;
-
-                      if (loading && first) {
-                        return Container(
-                          height: 260,
-                          alignment: Alignment.center,
-                          child: const LoadingAnimationWidget(),
-                        );
-                      }
-
-                      if (items.isEmpty) {
-                        return _buildEmptyState(
-                          surfaceBg: surfaceBg,
-                          borderColor: borderColor,
-                          textMain: textMain,
-                          textSub: textSub,
-                        );
-                      }
-
-                      return LayoutBuilder(
-                        builder: (context, constraints) {
-                          final width = constraints.maxWidth;
-                          final ongoingList = controller.ongoingEvents.toList();
-                          final upcomingList = controller.upcomingEvents.toList();
-                          final finishedList = controller.finishedEvents.toList();
-
-                          final int nonEmptyCategories = (ongoingList.isNotEmpty ? 1 : 0) + (upcomingList.isNotEmpty ? 1 : 0) + (finishedList.isNotEmpty ? 1 : 0);
-
-                          if (statusFilter == 'all' && nonEmptyCategories > 1) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (ongoingList.isNotEmpty) ...[
-                                  _buildSectionGroupHeader(
-                                    title: AppHelper.translate("ongoing_exam_events_title"),
-                                    count: ongoingList.length,
-                                    statusKey: 'ONGOING',
-                                    isDark: isDark,
-                                    textMain: textMain,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  _buildResponsiveEventsCollection(
-                                    events: ongoingList,
-                                    maxWidth: width,
-                                    isDark: isDark,
-                                    surfaceBg: surfaceBg,
-                                    borderColor: borderColor,
-                                    textMain: textMain,
-                                    textSub: textSub,
-                                  ),
-                                  const SizedBox(height: 20),
-                                ],
-                                if (upcomingList.isNotEmpty) ...[
-                                  _buildSectionGroupHeader(
-                                    title: AppHelper.translate("upcoming_exam_events_title"),
-                                    count: upcomingList.length,
-                                    statusKey: 'UPCOMING',
-                                    isDark: isDark,
-                                    textMain: textMain,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  _buildResponsiveEventsCollection(
-                                    events: upcomingList,
-                                    maxWidth: width,
-                                    isDark: isDark,
-                                    surfaceBg: surfaceBg,
-                                    borderColor: borderColor,
-                                    textMain: textMain,
-                                    textSub: textSub,
-                                  ),
-                                  const SizedBox(height: 20),
-                                ],
-                                if (finishedList.isNotEmpty) ...[
-                                  _buildSectionGroupHeader(
-                                    title: AppHelper.translate("finished_exam_events_title"),
-                                    count: finishedList.length,
-                                    statusKey: 'FINISHED',
-                                    isDark: isDark,
-                                    textMain: textMain,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  _buildResponsiveEventsCollection(
-                                    events: finishedList,
-                                    maxWidth: width,
-                                    isDark: isDark,
-                                    surfaceBg: surfaceBg,
-                                    borderColor: borderColor,
-                                    textMain: textMain,
-                                    textSub: textSub,
-                                  ),
-                                ],
-                              ],
-                            );
-                          }
-
-                          return _buildResponsiveEventsCollection(
-                            events: items.toList(),
-                            maxWidth: width,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        isMobile ? 14 : 24,
+                        16,
+                        isMobile ? 14 : 24,
+                        12,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildHeaderToolbar(
+                            isMobile: isMobile,
+                            surfaceBg: surfaceBg,
+                            borderColor: borderColor,
+                            textMain: textMain,
+                            textSub: textSub,
+                          ),
+                          const SizedBox(height: 12),
+                          _buildKpiFilterRow(
                             isDark: isDark,
                             surfaceBg: surfaceBg,
                             borderColor: borderColor,
                             textMain: textMain,
                             textSub: textSub,
-                          );
-                        },
-                      );
-                    }),
+                          ),
+                          const SizedBox(height: 10),
+                          _buildOngoingSpotlightBanner(
+                            isDark: isDark,
+                            surfaceBg: surfaceBg,
+                            borderColor: borderColor,
+                            textMain: textMain,
+                            textSub: textSub,
+                          ),
+                          _buildSearchAndFilterToolbar(
+                            isMobile: isMobile,
+                            isDark: isDark,
+                            surfaceBg: surfaceBg,
+                            borderColor: borderColor,
+                            textMain: textMain,
+                            textSub: textSub,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ],
+
+                  SliverToBoxAdapter(
+                    child: Divider(
+                      height: 1,
+                      thickness: 0.6,
+                      color: borderColor,
+                    ),
+                  ),
+
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        isMobile ? 14 : 24,
+                        16,
+                        isMobile ? 14 : 24,
+                        60,
+                      ),
+                      child: Obx(() {
+                        final loading = controller.isLoading.value;
+                        final first = controller.firstLoading.value;
+                        final items = controller.displayItems;
+                        final statusFilter = controller.selectedStatusFilter.value;
+                        final _ = controller.allEvents.length;
+                        final __ = controller.examCounts.length;
+                        final ___ = controller.ongoingExamCounts.length;
+
+                        if (loading && first) {
+                          return Container(
+                            height: 260,
+                            alignment: Alignment.center,
+                            child: const LoadingAnimationWidget(),
+                          );
+                        }
+
+                        if (items.isEmpty) {
+                          return _buildEmptyState(
+                            surfaceBg: surfaceBg,
+                            borderColor: borderColor,
+                            textMain: textMain,
+                            textSub: textSub,
+                          );
+                        }
+
+                        return LayoutBuilder(
+                          builder: (context, constraints) {
+                            final width = constraints.maxWidth;
+                            final ongoingList = controller.ongoingEvents.toList();
+                            final upcomingList = controller.upcomingEvents.toList();
+                            final finishedList = controller.finishedEvents.toList();
+
+                            final int nonEmptyCategories = (ongoingList.isNotEmpty ? 1 : 0) + (upcomingList.isNotEmpty ? 1 : 0) + (finishedList.isNotEmpty ? 1 : 0);
+
+                            if (statusFilter == 'all' && nonEmptyCategories > 1) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (ongoingList.isNotEmpty) ...[
+                                    _buildSectionGroupHeader(
+                                      title: AppHelper.translate("ongoing_exam_events_title"),
+                                      count: ongoingList.length,
+                                      statusKey: 'ONGOING',
+                                      isDark: isDark,
+                                      textMain: textMain,
+                                    ),
+                                    const SizedBox(height: 10),
+                                    _buildResponsiveEventsCollection(
+                                      events: ongoingList,
+                                      maxWidth: width,
+                                      isDark: isDark,
+                                      surfaceBg: surfaceBg,
+                                      borderColor: borderColor,
+                                      textMain: textMain,
+                                      textSub: textSub,
+                                    ),
+                                    const SizedBox(height: 20),
+                                  ],
+                                  if (upcomingList.isNotEmpty) ...[
+                                    _buildSectionGroupHeader(
+                                      title: AppHelper.translate("upcoming_exam_events_title"),
+                                      count: upcomingList.length,
+                                      statusKey: 'UPCOMING',
+                                      isDark: isDark,
+                                      textMain: textMain,
+                                    ),
+                                    const SizedBox(height: 10),
+                                    _buildResponsiveEventsCollection(
+                                      events: upcomingList,
+                                      maxWidth: width,
+                                      isDark: isDark,
+                                      surfaceBg: surfaceBg,
+                                      borderColor: borderColor,
+                                      textMain: textMain,
+                                      textSub: textSub,
+                                    ),
+                                    const SizedBox(height: 20),
+                                  ],
+                                  if (finishedList.isNotEmpty) ...[
+                                    _buildSectionGroupHeader(
+                                      title: AppHelper.translate("finished_exam_events_title"),
+                                      count: finishedList.length,
+                                      statusKey: 'FINISHED',
+                                      isDark: isDark,
+                                      textMain: textMain,
+                                    ),
+                                    const SizedBox(height: 10),
+                                    _buildResponsiveEventsCollection(
+                                      events: finishedList,
+                                      maxWidth: width,
+                                      isDark: isDark,
+                                      surfaceBg: surfaceBg,
+                                      borderColor: borderColor,
+                                      textMain: textMain,
+                                      textSub: textSub,
+                                    ),
+                                  ],
+                                ],
+                              );
+                            }
+
+                            return _buildResponsiveEventsCollection(
+                              events: items.toList(),
+                              maxWidth: width,
+                              isDark: isDark,
+                              surfaceBg: surfaceBg,
+                              borderColor: borderColor,
+                              textMain: textMain,
+                              textSub: textSub,
+                            );
+                          },
+                        );
+                      }),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

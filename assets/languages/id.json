@@ -6214,5 +6214,7 @@
   "cc_school_logo_toggle": "Logo Sekolah",
   "cc_width": "Lebar",
   "cc_height": "Tinggi",
-  "cc_image_too_large": "Ukuran gambar terlalu besar (maks 350 KB setelah kompresi)"
+  "cc_image_too_large": "Ukuran gambar terlalu besar (maks 350 KB setelah kompresi)",
+  "front_side_header": "Depan",
+  "back_side_header": "Belakang"
 }

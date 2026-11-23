@@ -6214,5 +6214,7 @@
   "cc_school_logo_toggle": "School Logo",
   "cc_width": "Width",
   "cc_height": "Height",
-  "cc_image_too_large": "Image file is too large (max 350 KB after compression)"
+  "cc_image_too_large": "Image file is too large (max 350 KB after compression)",
+  "front_side_header": "Front",
+  "back_side_header": "Back"
 }

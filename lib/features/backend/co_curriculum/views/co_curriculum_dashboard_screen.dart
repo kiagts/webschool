@@ -54,43 +54,63 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
   @override
   Widget build(BuildContext context) {
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final bool isTablet = ResponsiveBuilder.isTablet(context);
     final bool isMobile = ResponsiveBuilder.isMobile(context);
-    final double hPad = isDesktop ? 24 : 12;
+    final theme = Theme.of(context);
+    final double pagePadding = isDesktop ? 24 : (isTablet ? 20 : 16);
     final double bottomClearance = MediaQuery.of(context).padding.bottom + (isMobile ? 108 : 36);
 
     return Scaffold(
-      backgroundColor: isDesktop ? AppTheme.scaffoldBg(context) : Theme.of(context).cardColor,
-      body: Obx(() {
-        if (controller.isLoading.value) {
-          return const Center(child: LoadingAnimationWidget());
-        }
-
-        return RefreshIndicator(
-          onRefresh: () => controller.loadDashboardData(forceRefresh: true),
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-            padding: EdgeInsets.fromLTRB(hPad, isDesktop ? 18 : 12, hPad, bottomClearance),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1320),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildCompactHeader(context, isMobile: isMobile),
-                    const SizedBox(height: 12),
-                    _buildKpiGrid(context, isMobile: isMobile),
-                    const SizedBox(height: 14),
-                    _buildTabStrip(context),
-                    const SizedBox(height: 12),
-                    _buildActiveTabContent(context, isDesktop: isDesktop, isMobile: isMobile),
-                  ],
-                ),
-              ),
-            ),
+      backgroundColor: Colors.transparent,
+      body: SizedBox.expand(
+        child: Container(
+          width: double.infinity,
+          height: double.infinity,
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: isDesktop ? Border.all(color: theme.dividerColor.withOpacity(0.04), width: 1.0) : null,
+            boxShadow: !isDesktop
+                ? [
+                    BoxShadow(
+                      color: theme.shadowColor.withOpacity(0.015),
+                      blurRadius: 15,
+                      offset: const Offset(0, -2),
+                    ),
+                  ]
+                : null,
           ),
-        );
-      }),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            child: Obx(() {
+              if (controller.isLoading.value) {
+                return const Center(child: LoadingAnimationWidget());
+              }
+
+              return RefreshIndicator(
+                color: _blueAccent,
+                onRefresh: () => controller.loadDashboardData(forceRefresh: true),
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                  padding: EdgeInsets.fromLTRB(pagePadding, pagePadding, pagePadding, bottomClearance),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildCompactHeader(context, isMobile: isMobile),
+                      const SizedBox(height: 16),
+                      _buildKpiGrid(context, isMobile: isMobile),
+                      const SizedBox(height: 16),
+                      _buildTabStrip(context),
+                      const SizedBox(height: 14),
+                      _buildActiveTabContent(context, isDesktop: isDesktop, isMobile: isMobile),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+      ),
     );
   }
 
@@ -318,7 +338,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
-          color: AppTheme.cardBg(context),
+          color: AppTheme.subtleBg(context),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
         ),
@@ -346,7 +366,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
             const SizedBox(height: 8),
             Text(
               value,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textMain(context), letterSpacing: -0.3),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppTheme.textMain(context), letterSpacing: -0.3),
             ),
             const SizedBox(height: 2),
             Text(
@@ -532,7 +552,7 @@ class _CoCurriculumDashboardScreenState extends State<CoCurriculumDashboardScree
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppTheme.cardBg(context),
+          color: AppTheme.subtleBg(context),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
         ),

@@ -20,6 +20,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/quill_helper.dart';
+import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class QuestionImportFolderNode {
@@ -120,8 +121,10 @@ class QuestionImportController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    ever<QuestionGroupModel?>(selectedQuestionGroup, _syncTeacherFromGroup);
     if (initialGroup != null) {
       selectedQuestionGroup.value = initialGroup;
+      _syncTeacherFromGroup(initialGroup);
     }
     final mdDocument = md.Document(
       encodeHtml: false,
@@ -147,6 +150,17 @@ class QuestionImportController extends GetxController {
     quillFocusNode.dispose();
     quillScrollController.dispose();
     super.onClose();
+  }
+
+  Future<void> _syncTeacherFromGroup(QuestionGroupModel? group) async {
+    final String? folderAuthorId = group?.authorId;
+    if (folderAuthorId == null || folderAuthorId.isEmpty) return;
+    if (selectedTeacher.value?.id == folderAuthorId) return;
+
+    final folderOwner = await UserService.getUserById(folderAuthorId);
+    if (folderOwner != null && selectedQuestionGroup.value?.id == group?.id) {
+      selectedTeacher.value = folderOwner;
+    }
   }
 
   Future<List<QuestionImportFolderNode>> getAllPotentialParents() async {
@@ -1101,7 +1115,7 @@ STRICT FORMATTING RULES:
 
     try {
       final batch = FirebaseFirestore.instance.batch();
-      String authorId = selectedTeacher.value?.id ?? userController.userData.value?.id ?? '';
+      String authorId = selectedTeacher.value?.id ?? ((selectedQuestionGroup.value?.authorId?.isNotEmpty ?? false) ? selectedQuestionGroup.value!.authorId : null) ?? userController.userData.value?.id ?? '';
 
       for (var question in importedQuestions) {
         final ref = _firestoreRef.questionRef.doc();

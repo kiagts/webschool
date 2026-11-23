@@ -149,7 +149,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
                   Text(
                     AppHelper.translate('assigned_classes'),
                     style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
                   ),
@@ -264,7 +264,8 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bool isMobile = !ResponsiveBuilder.isDesktop(context);
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final bool isMobile = !isDesktop;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -311,16 +312,26 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
 
         final isGridMode = controller.viewMode.value == 'grid';
 
-        return Container(
-          decoration: BoxDecoration(
-            color: theme.scaffoldBackgroundColor,
-            borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
-            border: isMobile ? null : Border.all(color: theme.dividerColor.withOpacity(0.06)),
-          ),
-          child: ClipRRect(
-            borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
-            child: Container(
+        return SizedBox.expand(
+          child: Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: BoxDecoration(
               color: theme.cardColor,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              border: isDesktop ? Border.all(color: theme.dividerColor.withOpacity(0.04), width: 1.0) : null,
+              boxShadow: !isDesktop
+                  ? [
+                      BoxShadow(
+                        color: theme.shadowColor.withOpacity(0.015),
+                        blurRadius: 15,
+                        offset: const Offset(0, -2),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
               child: Column(
                 children: [
                   Expanded(
@@ -599,8 +610,8 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
           Text(
             value,
             style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
               color: isDark ? Colors.white : Colors.black87,
             ),
           ),
@@ -609,7 +620,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
             label,
             style: TextStyle(
               fontSize: 10.5,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w400,
               color: isDark ? Colors.white60 : Colors.black54,
             ),
           ),
@@ -740,8 +751,8 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
             Text(
               label,
               style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                fontSize: 10.5,
+                fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
                 color: isSelected ? Colors.white : theme.colorScheme.onSurface,
               ),
             ),
@@ -792,7 +803,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
                 AppHelper.translate('study_program').toTitleCase(),
                 style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: theme.colorScheme.onSurface,
                 ),
               ),
@@ -834,7 +845,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
                       AppHelper.translate('study_program').toTitleCase(),
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: theme.colorScheme.onSurface,
                       ),
                     ),
@@ -1250,7 +1261,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
       text,
       style: const TextStyle(
         fontSize: 10.5,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: Colors.white,
         letterSpacing: 0.5,
       ),
@@ -1294,7 +1305,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
                                 program.name,
                                 style: TextStyle(
                                   fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                   color: onSurface.withOpacity(0.95),
                                 ),
                                 maxLines: 1,
@@ -1495,7 +1506,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
                         program.name,
                         style: TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: theme.colorScheme.onSurface,
                         ),
                         maxLines: 2,
@@ -1603,11 +1614,12 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
           Row(
             children: [
               Expanded(
+                flex: 3,
                 child: InkWell(
                   onTap: () => _openPreviewDetail(program),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
                     decoration: BoxDecoration(
                       color: const Color(0xFF0EA5E9).withOpacity(0.1),
                       borderRadius: BorderRadius.circular(8),
@@ -1617,16 +1629,20 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
                       children: [
                         const Icon(
                           EvaIcons.eyeOutline,
-                          size: 13,
+                          size: 12.5,
                           color: Color(0xFF0EA5E9),
                         ),
-                        const SizedBox(width: 5),
-                        Text(
-                          AppHelper.translate('view'),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0EA5E9),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            AppHelper.translate('view'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                              color: Color(0xFF0EA5E9),
+                            ),
                           ),
                         ),
                       ],
@@ -1634,8 +1650,9 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 5),
               Expanded(
+                flex: 4,
                 child: InkWell(
                   onTap: () => AppRoutes.pushGlobalScreen(
                     child: StudyProgramCurriculumScreen(
@@ -1644,7 +1661,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
                   ),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
                     decoration: BoxDecoration(
                       color: primary.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(8),
@@ -1652,14 +1669,18 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Si
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(EvaIcons.gridOutline, size: 13, color: primary),
-                        const SizedBox(width: 5),
-                        Text(
-                          AppHelper.translate('curriculum'),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: primary,
+                        Icon(EvaIcons.gridOutline, size: 12.5, color: primary),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            AppHelper.translate('curriculum'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                              color: primary,
+                            ),
                           ),
                         ),
                       ],
@@ -2051,7 +2072,7 @@ class _CompactProgram3DCardState extends State<_CompactProgram3DCard> {
                                 widget.program.name,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                   color: theme.colorScheme.onSurface,
                                   height: 1.2,
                                 ),
@@ -2077,7 +2098,7 @@ class _CompactProgram3DCardState extends State<_CompactProgram3DCard> {
                                         '• ${widget.program.assignedClassIds.length} ${AppHelper.translate('classes')}',
                                         style: TextStyle(
                                           fontSize: 10.5,
-                                          fontWeight: FontWeight.w600,
+                                          fontWeight: FontWeight.w500,
                                           color: primary,
                                         ),
                                       ),
@@ -2118,8 +2139,8 @@ class _CompactProgram3DCardState extends State<_CompactProgram3DCard> {
                             child: Text(
                               (widget.program.subjectName ?? '').isNotEmpty ? widget.program.subjectName! : AppHelper.translate('unknown_subject'),
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
                                 color: theme.colorScheme.onSurface.withOpacity(0.85),
                               ),
                               maxLines: 1,
@@ -2137,8 +2158,8 @@ class _CompactProgram3DCardState extends State<_CompactProgram3DCard> {
                             child: Text(
                               (widget.program.authorName ?? '').isNotEmpty ? widget.program.authorName! : AppHelper.translate('unknown_teacher'),
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w400,
                                 color: theme.colorScheme.onSurface.withOpacity(0.75),
                               ),
                               maxLines: 1,
@@ -2155,11 +2176,13 @@ class _CompactProgram3DCardState extends State<_CompactProgram3DCard> {
                     Row(
                       children: [
                         Expanded(
+                          flex: 3,
                           child: InkWell(
                             onTap: widget.onPreviewDetail,
                             borderRadius: BorderRadius.circular(8),
                             child: Container(
-                              height: 32,
+                              height: 30,
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
                               decoration: BoxDecoration(
                                 color: const Color(0xFF0EA5E9).withOpacity(0.1),
                                 borderRadius: BorderRadius.circular(8),
@@ -2169,16 +2192,20 @@ class _CompactProgram3DCardState extends State<_CompactProgram3DCard> {
                                 children: [
                                   const Icon(
                                     EvaIcons.eyeOutline,
-                                    size: 13,
+                                    size: 12.5,
                                     color: Color(0xFF0EA5E9),
                                   ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    AppHelper.translate('view'),
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF0EA5E9),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      AppHelper.translate('view'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: Color(0xFF0EA5E9),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -2186,13 +2213,15 @@ class _CompactProgram3DCardState extends State<_CompactProgram3DCard> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 5),
                         Expanded(
+                          flex: 4,
                           child: InkWell(
                             onTap: widget.onOpenCurriculum,
                             borderRadius: BorderRadius.circular(8),
                             child: Container(
-                              height: 32,
+                              height: 30,
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
                               decoration: BoxDecoration(
                                 color: primary,
                                 borderRadius: BorderRadius.circular(8),
@@ -2202,16 +2231,20 @@ class _CompactProgram3DCardState extends State<_CompactProgram3DCard> {
                                 children: [
                                   const Icon(
                                     EvaIcons.gridOutline,
-                                    size: 13,
+                                    size: 12.5,
                                     color: Colors.white,
                                   ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    AppHelper.translate('curriculum'),
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      AppHelper.translate('curriculum'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.white,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -2219,7 +2252,7 @@ class _CompactProgram3DCardState extends State<_CompactProgram3DCard> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 5),
                         _buildQuickIconBtn(
                           icon: EvaIcons.shareOutline,
                           color: const Color(0xFF10B981),
@@ -2264,8 +2297,8 @@ class _CompactProgram3DCardState extends State<_CompactProgram3DCard> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         child: Container(
-          width: 32,
-          height: 32,
+          width: 30,
+          height: 30,
           decoration: BoxDecoration(
             color: color.withOpacity(0.1),
             borderRadius: BorderRadius.circular(8),

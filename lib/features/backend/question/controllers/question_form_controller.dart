@@ -120,6 +120,22 @@ class QuestionFormController extends GetxController {
     );
     _mdToDelta = MarkdownToDelta(markdownDocument: mdDocument);
     _deltaToMd = DeltaToMarkdown();
+    ever<QuestionGroupModel?>(questionGroup, (group) {
+      if (!_isLoadingData) {
+        _syncTeacherFromGroup(group);
+      }
+    });
+  }
+
+  Future<void> _syncTeacherFromGroup(QuestionGroupModel? group) async {
+    final String? folderAuthorId = group?.authorId;
+    if (folderAuthorId == null || folderAuthorId.isEmpty) return;
+    if (selectedTeacher.value?.id == folderAuthorId) return;
+
+    final folderOwner = await UserService.getUserById(folderAuthorId);
+    if (folderOwner != null && questionGroup.value?.id == group?.id) {
+      selectedTeacher.value = folderOwner;
+    }
   }
 
   @override
@@ -365,7 +381,8 @@ class QuestionFormController extends GetxController {
       return;
     }
 
-    if (questionType.value == null || double.tryParse(mark.text) == null || (user?.role == 'admin' && selectedTeacher.value == null)) {
+    final bool hasResolvedAuthor = selectedTeacher.value != null || (questionGroup.value?.authorId?.isNotEmpty ?? false);
+    if (questionType.value == null || double.tryParse(mark.text) == null || (user?.role == 'admin' && !hasResolvedAuthor)) {
       AppSnackbar.error(context, AppHelper.translate('fill_required_field'));
       return;
     }
@@ -416,13 +433,15 @@ class QuestionFormController extends GetxController {
 
   Future<void> addData(BuildContext context) async {
     DocumentReference ref = dbRefs.questionRef.doc();
+    final String? targetGroupId = (questionGroup.value?.id != null && questionGroup.value!.id.isNotEmpty) ? questionGroup.value!.id : null;
+    final String? resolvedAuthorId = selectedTeacher.value?.id ?? ((questionGroup.value?.authorId?.isNotEmpty ?? false) ? questionGroup.value!.authorId : null) ?? user?.id;
     QuestionModel data = QuestionModel(
       id: ref.id,
       questionContent: questionContent,
       questionType: questionType.value,
-      authorId: selectedTeacher.value?.id ?? user?.id,
-      authorisedUsers: [selectedTeacher.value?.id ?? user?.id],
-      groupId: questionGroup.value?.id ?? '',
+      authorId: resolvedAuthorId,
+      authorisedUsers: [resolvedAuthorId],
+      groupId: targetGroupId,
       mark: double.tryParse(mark.text) ?? 0,
       mcqAnswers: mcqBestAnswer,
       crosswordGrid: crossWordGrid.value.toInt(),
@@ -432,6 +451,7 @@ class QuestionFormController extends GetxController {
       subjectiveAutoValidate: subjectiveAutoValidate.value,
       subjectiveAllowFileUpload: subjectiveAllowFileUpload.value,
       mcqOptions: mcqOptions,
+      createdAt: Timestamp.now(),
       timer: int.tryParse(timer.text),
       explanation: explanation.text,
     );
@@ -442,13 +462,15 @@ class QuestionFormController extends GetxController {
 
   Future<void> updateData(BuildContext context) async {
     DocumentReference ref = dbRefs.questionRef.doc(question!.id);
+    final String? targetGroupId = (questionGroup.value?.id != null && questionGroup.value!.id.isNotEmpty) ? questionGroup.value!.id : null;
+    final String? resolvedAuthorId = selectedTeacher.value?.id ?? ((questionGroup.value?.authorId?.isNotEmpty ?? false) ? questionGroup.value!.authorId : null) ?? user?.id;
     QuestionModel data = QuestionModel(
       id: ref.id,
       questionContent: questionContent,
       questionType: questionType.value,
-      authorId: selectedTeacher.value?.id ?? user?.id,
-      authorisedUsers: {...(question?.authorisedUsers ?? []), selectedTeacher.value?.id ?? user?.id}.toList().cast<String?>(),
-      groupId: questionGroup.value?.id ?? '',
+      authorId: resolvedAuthorId,
+      authorisedUsers: {...(question?.authorisedUsers ?? []), resolvedAuthorId}.toList().cast<String?>(),
+      groupId: targetGroupId,
       mark: double.tryParse(mark.text) ?? 0,
       mcqAnswers: mcqBestAnswer,
       crosswordGrid: crossWordGrid.value.toInt(),
@@ -458,7 +480,7 @@ class QuestionFormController extends GetxController {
       subjectiveAutoValidate: subjectiveAutoValidate.value,
       subjectiveAllowFileUpload: subjectiveAllowFileUpload.value,
       mcqOptions: mcqOptions,
-      createdAt: question!.createdAt,
+      createdAt: question!.createdAt ?? Timestamp.now(),
       timer: int.tryParse(timer.text),
       explanation: explanation.text,
     );
@@ -472,6 +494,7 @@ class QuestionFormController extends GetxController {
     if (question == null) {
       if (initialGroup != null) {
         questionGroup.value = initialGroup;
+        await _syncTeacherFromGroup(initialGroup);
       }
       return;
     }

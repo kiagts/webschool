@@ -49,21 +49,28 @@ enum CompetitionEfficientDetVariant {
 }
 
 // 👉 UBAH KONSTANTA INI UNTUK MENGGANTI DEFAULT MODEL DENGAN MUDAH:
-// Pilihan: CompetitionEfficientDetVariant.lite2 (Default) atau CompetitionEfficientDetVariant.lite0
-const CompetitionEfficientDetVariant kDefaultCompetitionDetectorModel = CompetitionEfficientDetVariant.lite2;
+// Pilihan: CompetitionEfficientDetVariant.lite0 (Default) atau CompetitionEfficientDetVariant.lite2
+const CompetitionEfficientDetVariant kDefaultCompetitionDetectorModel = CompetitionEfficientDetVariant.lite0;
 
 const List<String> kForbiddenDeviceLabels = [
   'cell phone',
-  'remote',
 ];
 
-// Threshold & ukuran diturunkan agar HP yang dipegang di depan dada/agak jauh tetap terdeteksi
-const double kMinDeviceConfidence = 0.30;
-const double kMinPersonConfidence = 0.38;
+// Kalibrasi lapangan anti false-positive:
+// - Confidence diperketat agar benda jauh/persegi tidak dikira HP
+// - Ukuran kotak diperbesar agar HP & teman di bangku belakang diabaikan
+const double kMinDeviceConfidence = 0.55;
+const double kHighDeviceConfidence = 0.72;
+const int kDeviceConsecutiveFramesRequired = 3;
+const double kMinPersonConfidence = 0.55;
 
-const double kMinDeviceBoxArea = 0.015;
-const double kMinDeviceDimension = 0.10;
-const double kMinPersonBoxArea = 0.10;
+const double kMinDeviceBoxArea = 0.045; // Min ~4.5% luas layar (HP dekat kamera/meja kompetisi)
+const double kMinDeviceDimension = 0.18; // Min 18% sisi terpanjang frame
+const double kMinPersonBoxArea = 0.22; // Min 22% luas layar (abaikan teman di belakang)
+
+// Filter jarak wajah ML Kit agar wajah teman yang jauh di belakang tidak dianggap joki
+const double kMinFaceWidthRatio = 0.16; // Min 16% dari sisi pendek frame
+const double kSecondaryFaceMinRelativeAreaRatio = 0.50; // Wajah ke-2 harus >= 50% ukuran wajah utama
 
 const double kMaxHeadYawAngle = 24.0;
 const double kMaxHeadPitchAngle = 22.0;
@@ -155,7 +162,6 @@ void efficientDetCompetitionWorkerEntry(SendPort mainSendPort) {
   String? mapEfficientDetClassToLabel(int classIdx) {
     if (classIdx == 0 || classIdx == 1) return 'person';
     if (classIdx == 76 || classIdx == 77 || classIdx == 67) return 'cell phone';
-    if (classIdx == 74 || classIdx == 65) return 'remote';
     return null;
   }
 
@@ -171,7 +177,7 @@ void efficientDetCompetitionWorkerEntry(SendPort mainSendPort) {
     final double maxSide = math.max(width, height);
 
     if (kForbiddenDeviceLabels.contains(label)) {
-      return boxArea >= kMinDeviceBoxArea || maxSide >= kMinDeviceDimension;
+      return boxArea >= kMinDeviceBoxArea && maxSide >= kMinDeviceDimension;
     } else if (label == 'person') {
       return boxArea >= kMinPersonBoxArea;
     }
@@ -456,12 +462,10 @@ void efficientDetCompetitionWorkerEntry(SendPort mainSendPort) {
           final List<(int classIdx, String label, bool isDevice)> targetClasses = numClasses >= 90
               ? const <(int, String, bool)>[
                   (0, 'person', false),
-                  (74, 'remote', true),
                   (76, 'cell phone', true),
                 ]
               : const <(int, String, bool)>[
                   (0, 'person', false),
-                  (65, 'remote', true),
                   (67, 'cell phone', true),
                 ];
 
@@ -706,6 +710,7 @@ class CompetitionProctoringHelper {
       _faceDetector = FaceDetector(
         options: FaceDetectorOptions(
           performanceMode: FaceDetectorMode.fast,
+          minFaceSize: kMinFaceWidthRatio,
           enableTracking: true,
           enableContours: false,
           enableLandmarks: true,
@@ -797,8 +802,9 @@ class CompetitionProctoringHelper {
     if (_frameCompleter != null && !_frameCompleter!.isCompleted) return;
 
     try {
-      // 1. Deteksi Wajah ML Kit terlebih dahulu (~15ms)
-      final List<Face> faces = await _detectFacesWithMlKit(cameraImage);
+      // 1. Deteksi Wajah ML Kit terlebih dahulu (~15ms), lalu saring wajah yang terlalu jauh
+      final List<Face> rawFaces = await _detectFacesWithMlKit(cameraImage);
+      final List<Face> faces = _filterCloseFaces(rawFaces, cameraImage);
 
       // 2. Jika wajah belum terverifikasi (misal baru masuk atau kembali ke kamera),
       // jalankan verifikasi identitas SEGERA pada buffer CameraImage yang masih segar.
@@ -942,6 +948,36 @@ class CompetitionProctoringHelper {
     } finally {
       _isVerifyingIdentity = false;
     }
+  }
+
+  /// Menyaring wajah yang terlalu kecil/jauh di latar belakang (teman di bangku belakang/sebelah)
+  /// agar hanya wajah yang benar-benar dekat dengan layar peserta yang dihitung.
+  List<Face> _filterCloseFaces(List<Face> rawFaces, CameraImage image) {
+    if (rawFaces.isEmpty) return const [];
+
+    final double frameShortSide = math.min(image.width, image.height).toDouble();
+    if (frameShortSide <= 0) return rawFaces;
+
+    // 1. Buang semua wajah yang lebarnya di bawah ambang jarak minimal (kMinFaceWidthRatio)
+    final List<Face> closeCandidates = rawFaces.where((face) {
+      final double widthRatio = face.boundingBox.width / frameShortSide;
+      return widthRatio >= kMinFaceWidthRatio;
+    }).toList();
+
+    if (closeCandidates.length <= 1) return closeCandidates;
+
+    // 2. Bandingkan wajah tambahan terhadap wajah terbesar (peserta utama):
+    // wajah teman di belakang yang jauh lebih kecil (< 50% luas wajah utama) diabaikan.
+    double largestArea = 0.0;
+    for (final f in closeCandidates) {
+      final double area = f.boundingBox.width * f.boundingBox.height;
+      if (area > largestArea) largestArea = area;
+    }
+
+    return closeCandidates.where((f) {
+      final double area = f.boundingBox.width * f.boundingBox.height;
+      return area >= (largestArea * kSecondaryFaceMinRelativeAreaRatio);
+    }).toList();
   }
 
   // =======================================================================
@@ -1121,7 +1157,7 @@ class CompetitionProctoringHelper {
 
     if (isDeviceDetectedInThisFrame) {
       _deviceDetectedConsecutiveFrames++;
-      if (maxDeviceConfidence >= 0.45 || _deviceDetectedConsecutiveFrames >= 2) {
+      if ((maxDeviceConfidence >= kHighDeviceConfidence && _deviceDetectedConsecutiveFrames >= 2) || _deviceDetectedConsecutiveFrames >= kDeviceConsecutiveFramesRequired) {
         _deviceDetectedConsecutiveFrames = 0;
         await _triggerViolation(
           "DEVICE_DETECTED",

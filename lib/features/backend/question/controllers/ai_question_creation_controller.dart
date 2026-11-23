@@ -20,6 +20,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/quill_helper.dart';
+import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class AiQuestionCreationFolderNode {
@@ -198,11 +199,30 @@ class AiQuestionCreationController extends GetxController {
     super.onInit();
     _initializeOpenAI();
     _initializeMarkdownConverter();
+    ever<QuestionGroupModel?>(selectedQuestionGroup, _syncTeacherFromGroup);
     if (initialGroup != null) {
       selectedQuestionGroup.value = initialGroup;
+      _syncTeacherFromGroup(initialGroup);
     }
     if (userController.userData.value?.role == 'admin') {
       fetchTeachers();
+    }
+  }
+
+  Future<void> _syncTeacherFromGroup(QuestionGroupModel? group) async {
+    final String? folderAuthorId = group?.authorId;
+    if (folderAuthorId == null || folderAuthorId.isEmpty) return;
+    if (selectedTeacher.value?.id == folderAuthorId) return;
+
+    final cachedTeacher = teachers.firstWhereOrNull((t) => t.id == folderAuthorId);
+    if (cachedTeacher != null) {
+      selectedTeacher.value = cachedTeacher;
+      return;
+    }
+
+    final folderOwner = await UserService.getUserById(folderAuthorId);
+    if (folderOwner != null && selectedQuestionGroup.value?.id == group?.id) {
+      selectedTeacher.value = folderOwner;
     }
   }
 
@@ -412,7 +432,7 @@ class AiQuestionCreationController extends GetxController {
 
       xml = xml.replaceAllMapped(
         _oMathRegex,
-        (match) {
+            (match) {
           final latex = _convertOMathXmlToLatex(match.group(1) ?? '');
           return latex.trim().isEmpty ? '' : '<w:t> \$$latex\$ </w:t>';
         },
@@ -499,11 +519,11 @@ class AiQuestionCreationController extends GetxController {
   }
 
   String _extractParagraphText(
-    String pXml,
-    Map<String, int> numCounters,
-    void Function(String) onTopNumId,
-    String? lastTopNumId,
-  ) {
+      String pXml,
+      Map<String, int> numCounters,
+      void Function(String) onTopNumId,
+      String? lastTopNumId,
+      ) {
     final bool hasNumPr = pXml.contains('<w:numPr>');
     final bool hasHighlight = pXml.contains('<w:highlight') || pXml.contains('<w:shd');
 
@@ -566,12 +586,12 @@ class AiQuestionCreationController extends GetxController {
 
     s = s.replaceAllMapped(
       _mFracRegex,
-      (m) => r'\frac{' + _extractOMathText(m.group(1) ?? '') + '}{' + _extractOMathText(m.group(2) ?? '') + '}',
+          (m) => r'\frac{' + _extractOMathText(m.group(1) ?? '') + '}{' + _extractOMathText(m.group(2) ?? '') + '}',
     );
 
     s = s.replaceAllMapped(
       _mRadRegex,
-      (m) {
+          (m) {
         final deg = _extractOMathText(m.group(1) ?? '').trim();
         final base = _extractOMathText(m.group(2) ?? '');
         return deg.isEmpty ? r'\sqrt{' + base + '}' : r'\sqrt[' + deg + ']{' + base + '}';
@@ -580,7 +600,7 @@ class AiQuestionCreationController extends GetxController {
 
     s = s.replaceAllMapped(
       _mSubSupRegex,
-      (m) {
+          (m) {
         final base = _extractOMathText(m.group(1) ?? '');
         final sub = _extractOMathText(m.group(2) ?? '');
         final sup = _extractOMathText(m.group(3) ?? '');
@@ -590,7 +610,7 @@ class AiQuestionCreationController extends GetxController {
 
     s = s.replaceAllMapped(
       _mSupRegex,
-      (m) {
+          (m) {
         final base = _extractOMathText(m.group(1) ?? '');
         final sup = _extractOMathText(m.group(2) ?? '');
         return '$base^{$sup}';
@@ -599,7 +619,7 @@ class AiQuestionCreationController extends GetxController {
 
     s = s.replaceAllMapped(
       _mSubRegex,
-      (m) {
+          (m) {
         final base = _extractOMathText(m.group(1) ?? '');
         final sub = _extractOMathText(m.group(2) ?? '');
         return '${base}_{$sub}';
@@ -608,7 +628,7 @@ class AiQuestionCreationController extends GetxController {
 
     s = s.replaceAllMapped(
       _mAccRegex,
-      (m) {
+          (m) {
         final props = m.group(1) ?? '';
         final base = _extractOMathText(m.group(2) ?? '');
         if (props.contains('̅') || props.contains('bar')) {
@@ -623,14 +643,14 @@ class AiQuestionCreationController extends GetxController {
 
     s = s.replaceAllMapped(
       _mMatrixRegex,
-      (m) {
+          (m) {
         final rowsXml = m.group(1) ?? '';
         final rows = _mMrRegex
             .allMatches(rowsXml)
             .map((mr) {
-              final cells = _mERegex.allMatches(mr.group(1) ?? '').map((cell) => _extractOMathText(cell.group(1) ?? '')).join(' & ');
-              return cells;
-            })
+          final cells = _mERegex.allMatches(mr.group(1) ?? '').map((cell) => _extractOMathText(cell.group(1) ?? '')).join(' & ');
+          return cells;
+        })
             .join(r' \\ ');
         return r'\begin{pmatrix} ' + rows + r' \end{pmatrix}';
       },
@@ -1162,7 +1182,7 @@ class AiQuestionCreationController extends GetxController {
     if (text.contains(r'$') || text.startsWith('|')) return text;
     return text.replaceAllMapped(
       _inlineEquationRegex,
-      (m) {
+          (m) {
         final expr = m.group(1)!.trim();
         if (expr.length >= 3 && expr.length <= 28 && _mathCharCheckRegex.hasMatch(expr)) {
           return '\$$expr\$';
@@ -1353,11 +1373,11 @@ class AiQuestionCreationController extends GetxController {
   }
 
   Future<void> _generateDirectBatch(
-    List<QuestionModel> skeletonBatch,
-    int startIndex, {
-    String? materialContext,
-    List<String>? specificOutlines,
-  }) async {
+      List<QuestionModel> skeletonBatch,
+      int startIndex, {
+        String? materialContext,
+        List<String>? specificOutlines,
+      }) async {
     final batchCount = skeletonBatch.length;
     final allowedTypes = selectedQuestionTypes.isEmpty ? [QuestionType.mcqSingleAnswer] : selectedQuestionTypes.toList();
     final questionTypesString = allowedTypes.map((type) => QuestionModel.questionTypeText(type)).join(', ');
@@ -1369,7 +1389,7 @@ class AiQuestionCreationController extends GetxController {
     final materialSnippet = (materialContext != null && materialContext.trim().isNotEmpty) ? '\nSource Material Context:\n"""\n${materialContext.length > 10000 ? materialContext.substring(0, 10000) : materialContext}\n"""\n' : '';
 
     final batchPrompt =
-        '''
+    '''
 Generate exactly $batchCount professional educational quiz questions based on the user's prompt and/or source material below.
 
 User Prompt / Instruction: "${topicController.text.trim()}"
@@ -1458,7 +1478,7 @@ CRITICAL FORMATTING INSTRUCTIONS (PURE QUESTIONS & OPTIONS FOR RANDOMIZATION):
     final contextSection = (materialContext != null && materialContext.trim().isNotEmpty) ? '\nReference Material from uploaded document:\n"""\n${materialContext.length > 12000 ? materialContext.substring(0, 12000) : materialContext}\n"""\n' : '';
 
     final outlinePrompt =
-        '''
+    '''
 Generate a professional curriculum outline for $count educational quiz questions${topic.isNotEmpty ? ' based on: "$topic"' : ''}.
 $contextSection
 Automatically detect and use the language(s) of the prompt/material (supporting bilingual or multilingual contexts if present).
@@ -1512,7 +1532,7 @@ Return a JSON object with an array called "outlines" containing $count short, di
       );
 
       final extractPrompt =
-          '''
+      '''
 Extract and reformat ALL quiz/exam questions found in the following document segment into structured JSON.
 
 ${extraUserInstruction.isNotEmpty ? 'Additional User Instructions: "$extraUserInstruction"\n' : ''}
@@ -1649,9 +1669,9 @@ ${chunks[cIdx]}
   }
 
   QuestionModel _buildQuestionFromAiData(
-    QuestionModel skeleton,
-    Map<String, dynamic> questionData,
-  ) {
+      QuestionModel skeleton,
+      Map<String, dynamic> questionData,
+      ) {
     final String typeText = (questionData['type'] ?? '').toString();
     // Always strip any leading question number so question content is 100% pure for random shuffling!
     final String markdownContent = QuillHelper.sanitizeMarkdownAndLatex(
@@ -1665,10 +1685,10 @@ ${chunks[cIdx]}
     final List<String> cleanedOptions = rawOptions
         .map(
           (e) => QuillHelper.sanitizeMarkdownAndLatex(
-            e.toString(),
-            isOption: true,
-          ),
-        )
+        e.toString(),
+        isOption: true,
+      ),
+    )
         .where((e) => e.isNotEmpty)
         .toList();
 
@@ -1712,13 +1732,13 @@ ${chunks[cIdx]}
 
         if (matchIdx == -1 && cleanAns.isNotEmpty) {
           matchIdx = cleanedOptions.indexWhere(
-            (opt) => opt == cleanAns || opt.toLowerCase() == cleanAns.toLowerCase(),
+                (opt) => opt == cleanAns || opt.toLowerCase() == cleanAns.toLowerCase(),
           );
         }
 
         if (matchIdx == -1 && cleanAns.isNotEmpty) {
           matchIdx = cleanedOptions.indexWhere(
-            (opt) => opt.toLowerCase().contains(cleanAns.toLowerCase()) || cleanAns.toLowerCase().contains(opt.toLowerCase()),
+                (opt) => opt.toLowerCase().contains(cleanAns.toLowerCase()) || cleanAns.toLowerCase().contains(opt.toLowerCase()),
           );
         }
 
@@ -1759,11 +1779,11 @@ ${chunks[cIdx]}
   }
 
   void _applyAiQuestionDataToSkeleton(
-    QuestionModel skeleton,
-    Map<String, dynamic> questionData,
-    int targetIndex, {
-    bool notifyList = true,
-  }) {
+      QuestionModel skeleton,
+      Map<String, dynamic> questionData,
+      int targetIndex, {
+        bool notifyList = true,
+      }) {
     final updatedQuestion = _buildQuestionFromAiData(skeleton, questionData);
     generatedQuestions[targetIndex] = updatedQuestion;
 
@@ -1984,15 +2004,18 @@ ${chunks[cIdx]}
         final List<McqOptionModel>? cleanMcqOptions = question.mcqOptions
             ?.map(
               (o) => o.copyWith(
-                text: QuillHelper.sanitizeMarkdownAndLatex(o.text ?? '', isOption: true),
-              ),
-            )
+            text: QuillHelper.sanitizeMarkdownAndLatex(o.text ?? '', isOption: true),
+          ),
+        )
             .toList();
 
+        final String? resolvedAuthorId = selectedTeacher.value?.id ??
+            ((selectedQuestionGroup.value?.authorId?.isNotEmpty ?? false) ? selectedQuestionGroup.value!.authorId : null) ??
+            userController.userData.value?.id;
         final questionData = QuestionModel(
           id: ref.id,
-          authorId: selectedTeacher.value?.id ?? userController.userData.value?.id,
-          authorisedUsers: [selectedTeacher.value?.id ?? userController.userData.value?.id ?? ''],
+          authorId: resolvedAuthorId,
+          authorisedUsers: [resolvedAuthorId ?? ''],
           prompt: question.prompt,
           groupId: selectedQuestionGroup.value!.id,
           questionContent: questionContent,

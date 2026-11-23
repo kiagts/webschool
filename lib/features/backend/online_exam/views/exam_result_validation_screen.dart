@@ -963,6 +963,7 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
               if (examResult == null) return;
               _isSaving.value = true;
               await calculateResult();
+              examResult?.isGraded = true;
               examResult?.isValidated = true;
               await dbRefs.examResultsRef.doc(examResult?.id ?? 'xxx').set(examResult!.toFirestore(), SetOptions(merge: true));
               _isSaving.value = false;

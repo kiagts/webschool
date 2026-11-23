@@ -33,6 +33,7 @@ import '../controllers/question_list_controller.dart';
 import 'ai_question_creation_screen.dart';
 import 'question_form_screen.dart';
 import 'question_import_screen.dart';
+import 'question_share_dialog.dart';
 
 class QuestionListScreen extends StatefulWidget {
   const QuestionListScreen({super.key});
@@ -161,6 +162,14 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
       if (filter == 'subjective') return q.questionType == QuestionType.subjective;
       return true;
     }).toList();
+  }
+
+  void _openReceiveShareDialog() {
+    QuestionShareDialog.showReceiveDialog(
+      context,
+      currentActiveGroup: controller.currentActiveGroup,
+      onReceivedSuccess: controller.refreshData,
+    );
   }
 
   // ===========================================================================
@@ -350,489 +359,504 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isMobile = !ResponsiveBuilder.isDesktop(context);
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final bool isMobile = !isDesktop;
+    final theme = Theme.of(context);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       floatingActionButton: isMobile
           ? ValueListenableBuilder<bool>(
-              valueListenable: _isFabVisible,
-              builder: (context, isVisible, child) {
-                return AnimatedSlide(
-                  offset: isVisible ? Offset.zero : const Offset(0, 2.5),
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  child: AnimatedOpacity(
-                    opacity: isVisible ? 1.0 : 0.0,
-                    duration: const Duration(milliseconds: 180),
-                    child: Padding(
-                      // Clearance so FAB is never covered by Mobile Bottom Navigation Bar
-                      padding: EdgeInsets.only(bottom: isMobile ? 84.0 : 16.0),
-                      child: FloatingActionButton.extended(
-                        heroTag: 'question_bank_fab',
-                        onPressed: () => _showMobileCreateBottomSheet(context),
-                        backgroundColor: _primarySoft,
-                        elevation: 3,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        icon: const Icon(Remix.add_line, color: Colors.white, size: 18),
-                        label: Text(
-                          AppHelper.translate('add_new').toTitleCase(),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w500,
-                            fontSize: 12.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            )
-          : null,
-      body: Container(
-        margin: isMobile ? EdgeInsets.zero : const EdgeInsets.only(top: 12),
-        decoration: BoxDecoration(
-          color: _cardBg,
-          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
-          border: isMobile ? null : Border.all(color: _borderColor),
-        ),
-        child: ClipRRect(
-          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
-          child: NotificationListener<UserScrollNotification>(
-            onNotification: (notification) {
-              if (notification.direction == ScrollDirection.reverse) {
-                if (_isFabVisible.value) _isFabVisible.value = false;
-              } else if (notification.direction == ScrollDirection.forward) {
-                if (!_isFabVisible.value) _isFabVisible.value = true;
-              }
-              return false;
-            },
-            child: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                // --- SECTION 1: TOP HEADER & MINIMALIST DIRECTORY BAR ---
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      isMobile ? 16 : 24,
-                      16,
-                      isMobile ? 16 : 24,
-                      10,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildTopHeader(isMobile),
-                        const SizedBox(height: 12),
-                        _buildDirectoryOverviewBar(isMobile),
-                      ],
+        valueListenable: _isFabVisible,
+        builder: (context, isVisible, child) {
+          return AnimatedSlide(
+            offset: isVisible ? Offset.zero : const Offset(0, 2.5),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: AnimatedOpacity(
+              opacity: isVisible ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 180),
+              child: Padding(
+                // Clearance so FAB is never covered by Mobile Bottom Navigation Bar
+                padding: EdgeInsets.only(bottom: isMobile ? 84.0 : 16.0),
+                child: FloatingActionButton.extended(
+                  heroTag: 'question_bank_fab',
+                  onPressed: () => _showMobileCreateBottomSheet(context),
+                  backgroundColor: _primarySoft,
+                  elevation: 3,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  icon: const Icon(Remix.add_line, color: Colors.white, size: 18),
+                  label: Text(
+                    AppHelper.translate('add_new').toTitleCase(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w500,
+                      fontSize: 12.5,
                     ),
                   ),
                 ),
-
-                // --- SECTION 2: STICKY SEARCH, QUICK TYPE PILLS & VIEW TOGGLE ---
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _QuestionStickyHeaderDelegate(
-                    height: 84.0,
-                    child: Container(
-                      color: _cardBg,
-                      padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24),
+              ),
+            ),
+          );
+        },
+      )
+          : null,
+      body: SizedBox.expand(
+        child: Container(
+          width: double.infinity,
+          height: double.infinity,
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: isDesktop ? Border.all(color: theme.dividerColor.withOpacity(0.04), width: 1.0) : null,
+            boxShadow: !isDesktop
+                ? [
+              BoxShadow(
+                color: theme.shadowColor.withOpacity(0.015),
+                blurRadius: 15,
+                offset: const Offset(0, -2),
+              ),
+            ]
+                : null,
+          ),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            child: NotificationListener<UserScrollNotification>(
+              onNotification: (notification) {
+                if (notification.direction == ScrollDirection.reverse) {
+                  if (_isFabVisible.value) _isFabVisible.value = false;
+                } else if (notification.direction == ScrollDirection.forward) {
+                  if (!_isFabVisible.value) _isFabVisible.value = true;
+                }
+                return false;
+              },
+              child: CustomScrollView(
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  // --- SECTION 1: TOP HEADER & MINIMALIST DIRECTORY BAR ---
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        isMobile ? 16 : 24,
+                        16,
+                        isMobile ? 16 : 24,
+                        10,
+                      ),
                       child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: SizedBox(
-                                  height: 34,
-                                  child: TextField(
-                                    controller: _searchCtrl,
-                                    style: TextStyle(fontSize: 11.5, color: _textPrimary),
-                                    decoration: InputDecoration(
-                                      hintText: AppHelper.translate('search_here').toSentenceCase(),
-                                      hintStyle: TextStyle(fontSize: 11, color: _textSecondary),
-                                      prefixIcon: Icon(Remix.search_line, size: 14, color: _textSecondary),
-                                      suffixIcon: ValueListenableBuilder<bool>(
-                                        valueListenable: _hasSearchText,
-                                        builder: (context, hasText, _) {
-                                          if (!hasText) return const SizedBox.shrink();
-                                          return IconButton(
-                                            padding: EdgeInsets.zero,
-                                            icon: Icon(
-                                              Remix.close_circle_fill,
-                                              size: 14,
-                                              color: _textSecondary,
-                                            ),
-                                            onPressed: _clearSearch,
-                                          );
-                                        },
-                                      ),
-                                      filled: true,
-                                      fillColor: _scaffoldBg,
-                                      contentPadding: EdgeInsets.zero,
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                        borderSide: BorderSide(color: _borderColor),
-                                      ),
-                                      enabledBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                        borderSide: BorderSide(color: _borderColor),
-                                      ),
-                                      focusedBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                        borderSide: BorderSide(color: _primarySoft.withOpacity(0.5)),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Obx(() {
-                                if (controller.displayItems.isEmpty) return const SizedBox.shrink();
-                                final bool allSelected = controller.selectedQuestions.length == controller.displayItems.length && controller.displayItems.isNotEmpty;
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: InkWell(
-                                    onTap: controller.toggleSelectAll,
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: Container(
-                                      height: 34,
-                                      padding: EdgeInsets.symmetric(horizontal: isMobile ? 9 : 11),
-                                      decoration: BoxDecoration(
-                                        color: allSelected ? _primarySoft.withOpacity(0.10) : _scaffoldBg,
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(
-                                          color: allSelected ? _primarySoft.withOpacity(0.4) : _borderColor,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            allSelected ? Remix.checkbox_circle_fill : Remix.checkbox_blank_circle_line,
-                                            size: 14,
-                                            color: allSelected ? _primarySoft : _textSecondary,
-                                          ),
-                                          if (!isMobile) ...[
-                                            const SizedBox(width: 5),
-                                            Text(
-                                              AppHelper.translate('select_all'),
-                                              style: TextStyle(
-                                                fontSize: 10.5,
-                                                fontWeight: allSelected ? FontWeight.w600 : FontWeight.w400,
-                                                color: allSelected ? _primarySoft : _textSecondary,
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }),
-                              // View Layout Toggle Pill (Grid vs List)
-                              Obx(() {
-                                final bool isGrid = _isGridMode.value;
-                                return Container(
-                                  height: 34,
-                                  padding: const EdgeInsets.all(2.5),
-                                  decoration: BoxDecoration(
-                                    color: _scaffoldBg,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: _borderColor),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _buildSmartViewPill(
-                                        icon: Remix.grid_fill,
-                                        label: AppHelper.translate('grid_view_short'),
-                                        active: isGrid,
-                                        isMobile: isMobile,
-                                        onTap: () => _setViewMode(grid: true, isMobile: isMobile),
-                                      ),
-                                      _buildSmartViewPill(
-                                        icon: Remix.list_check_2,
-                                        label: AppHelper.translate('list_view_short'),
-                                        active: !isGrid,
-                                        isMobile: isMobile,
-                                        onTap: () => _setViewMode(grid: false, isMobile: isMobile),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-
-                          // Baris 2: Quick Filter Tipe Soal
-                          Obx(() {
-                            final allItems = controller.displayItems;
-                            int singleCount = 0;
-                            int multiCount = 0;
-                            int subjCount = 0;
-                            for (final q in allItems) {
-                              if (q.questionType == QuestionType.mcqSingleAnswer) {
-                                singleCount++;
-                              } else if (q.questionType == QuestionType.mcqMultipleAnswer) {
-                                multiCount++;
-                              } else if (q.questionType == QuestionType.subjective) {
-                                subjCount++;
-                              }
-                            }
-                            final activeFilter = _selectedTypeFilter.value;
-
-                            return SizedBox(
-                              height: 26,
-                              child: ListView(
-                                scrollDirection: Axis.horizontal,
-                                physics: const BouncingScrollPhysics(),
-                                children: [
-                                  _buildTypeFilterPill(
-                                    label: AppHelper.translate('all'),
-                                    count: allItems.length,
-                                    active: activeFilter == 'all',
-                                    color: _primarySoft,
-                                    onTap: () => _selectedTypeFilter.value = 'all',
-                                  ),
-                                  const SizedBox(width: 6),
-                                  _buildTypeFilterPill(
-                                    label: AppHelper.translate('mcq_single_short'),
-                                    count: singleCount,
-                                    active: activeFilter == 'single',
-                                    color: _infoSoft,
-                                    onTap: () => _selectedTypeFilter.value = activeFilter == 'single' ? 'all' : 'single',
-                                  ),
-                                  const SizedBox(width: 6),
-                                  _buildTypeFilterPill(
-                                    label: AppHelper.translate('mcq_multiple_short'),
-                                    count: multiCount,
-                                    active: activeFilter == 'multiple',
-                                    color: _orangeSoft,
-                                    onTap: () => _selectedTypeFilter.value = activeFilter == 'multiple' ? 'all' : 'multiple',
-                                  ),
-                                  const SizedBox(width: 6),
-                                  _buildTypeFilterPill(
-                                    label: AppHelper.translate('subjective_short'),
-                                    count: subjCount,
-                                    active: activeFilter == 'subjective',
-                                    color: _successSoft,
-                                    onTap: () => _selectedTypeFilter.value = activeFilter == 'subjective' ? 'all' : 'subjective',
-                                  ),
-                                ],
-                              ),
-                            );
-                          }),
+                          _buildTopHeader(isMobile),
+                          const SizedBox(height: 12),
+                          _buildDirectoryOverviewBar(isMobile),
                         ],
                       ),
                     ),
                   ),
-                ),
 
-                // --- SECTION 3A: LOADING / EMPTY STATE SLIVER ---
-                Obx(() {
-                  if (controller.isLoading.value && controller.displayItems.isEmpty && controller.currentGroups.isEmpty) {
-                    return const SliverToBoxAdapter(
-                      child: Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(48.0),
-                          child: LoadingAnimationWidget(),
-                        ),
-                      ),
-                    );
-                  }
-
-                  if (controller.currentGroups.isEmpty && controller.displayItems.isEmpty && controller.searchQuery.value.isEmpty) {
-                    return SliverPadding(
-                      padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: 12),
-                      sliver: SliverToBoxAdapter(
-                        child: _buildEmptyState(),
-                      ),
-                    );
-                  }
-
-                  return const SliverToBoxAdapter(child: SizedBox.shrink());
-                }),
-
-                // --- SECTION 3B: FOLDERS HEADER SLIVER ---
-                Obx(() {
-                  if (controller.currentGroups.isEmpty) {
-                    return const SliverToBoxAdapter(child: SizedBox.shrink());
-                  }
-                  return SliverPadding(
-                    padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 12, isMobile ? 16 : 24, 10),
-                    sliver: SliverToBoxAdapter(
-                      child: _buildSectionHeader(
-                        title: AppHelper.translate('folders'),
-                        count: controller.currentGroups.length,
-                        icon: Remix.folder_2_line,
-                        color: _warningSoft,
-                        isMobile: isMobile,
-                        isFolder: true,
-                      ),
-                    ),
-                  );
-                }),
-
-                // --- SECTION 3C: LAZY FOLDERS SLIVER GRID / LIST ---
-                Obx(() {
-                  final groups = controller.currentGroups;
-                  if (groups.isEmpty) {
-                    return const SliverToBoxAdapter(child: SizedBox.shrink());
-                  }
-
-                  final bool gridActive = _isGridMode.value;
-                  final int rawCols = isMobile ? controller.folderMobileCols.value : controller.folderDesktopCols.value;
-                  final int cols = gridActive ? (rawCols > 1 ? rawCols : (isMobile ? 2 : 3)) : 1;
-                  final bool isGridCard = cols > 1;
-
-                  return SliverPadding(
-                    padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 0, isMobile ? 16 : 24, 20),
-                    sliver: SliverMasonryGrid.count(
-                      crossAxisCount: cols,
-                      crossAxisSpacing: isMobile ? 10 : 12,
-                      mainAxisSpacing: isMobile ? 10 : 12,
-                      childCount: groups.length,
-                      itemBuilder: (ctx, index) {
-                        final group = groups[index];
-                        return RepaintBoundary(
-                          child: _FolderCardWidget(
-                            key: ValueKey(group.id),
-                            group: group,
-                            isGridMode: isGridCard,
-                            isDark: _isDark,
-                            cardBg: _cardBg,
-                            scaffoldBg: _scaffoldBg,
-                            borderColor: _borderColor,
-                            textPrimary: _textPrimary,
-                            textSecondary: _textSecondary,
-                            primaryColor: _primarySoft,
-                            onTap: () => controller.enterGroup(group),
-                            onAddQuestion: () async {
-                              final result = await AppRoutes.pushGlobalScreen(
-                                child: QuestionFormScreen(initialGroup: group),
-                              );
-                              if (result != null) await controller.refreshData();
-                            },
-                            onEdit: () => _showAddFolderDialog(context, existingGroup: group),
-                            onMove: () => _showMoveGroupDialog(context, group),
-                            onDelete: () => controller.confirmDeleteGroup(group),
-                          ),
-                        );
-                      },
-                    ),
-                  );
-                }),
-
-                // --- SECTION 3D: QUESTIONS HEADER SLIVER ---
-                Obx(() {
-                  final filtered = _filteredQuestions;
-                  if (filtered.isEmpty) {
-                    return const SliverToBoxAdapter(child: SizedBox.shrink());
-                  }
-                  return SliverPadding(
-                    padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 4, isMobile ? 16 : 24, 10),
-                    sliver: SliverToBoxAdapter(
-                      child: _buildSectionHeader(
-                        title: AppHelper.translate('questions'),
-                        count: filtered.length,
-                        icon: Remix.file_list_3_line,
-                        color: _primarySoft,
-                        isMobile: isMobile,
-                        isFolder: false,
-                      ),
-                    ),
-                  );
-                }),
-
-                // --- SECTION 3E: LAZY QUESTIONS SLIVER GRID / LIST ---
-                Obx(() {
-                  final items = _filteredQuestions;
-                  if (items.isEmpty) {
-                    if ((controller.searchQuery.value.isNotEmpty || _selectedTypeFilter.value != 'all') && controller.currentGroups.isEmpty && !controller.isLoading.value) {
-                      return SliverToBoxAdapter(
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 44.0),
-                            child: Column(
+                  // --- SECTION 2: STICKY SEARCH, QUICK TYPE PILLS & VIEW TOGGLE ---
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _QuestionStickyHeaderDelegate(
+                      height: 84.0,
+                      child: Container(
+                        color: _cardBg,
+                        padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Row(
                               children: [
-                                Icon(Remix.search_eye_line, size: 34, color: _textSecondary.withOpacity(0.45)),
-                                const SizedBox(height: 10),
-                                Text(
-                                  AppHelper.translate("no_matches_found"),
-                                  style: TextStyle(
-                                    color: _textSecondary,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w400,
+                                Expanded(
+                                  child: SizedBox(
+                                    height: 34,
+                                    child: TextField(
+                                      controller: _searchCtrl,
+                                      style: TextStyle(fontSize: 11.5, color: _textPrimary),
+                                      decoration: InputDecoration(
+                                        hintText: AppHelper.translate('search_here').toSentenceCase(),
+                                        hintStyle: TextStyle(fontSize: 11, color: _textSecondary),
+                                        prefixIcon: Icon(Remix.search_line, size: 14, color: _textSecondary),
+                                        suffixIcon: ValueListenableBuilder<bool>(
+                                          valueListenable: _hasSearchText,
+                                          builder: (context, hasText, _) {
+                                            if (!hasText) return const SizedBox.shrink();
+                                            return IconButton(
+                                              padding: EdgeInsets.zero,
+                                              icon: Icon(
+                                                Remix.close_circle_fill,
+                                                size: 14,
+                                                color: _textSecondary,
+                                              ),
+                                              onPressed: _clearSearch,
+                                            );
+                                          },
+                                        ),
+                                        filled: true,
+                                        fillColor: _scaffoldBg,
+                                        contentPadding: EdgeInsets.zero,
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(8),
+                                          borderSide: BorderSide(color: _borderColor),
+                                        ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(8),
+                                          borderSide: BorderSide(color: _borderColor),
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(8),
+                                          borderSide: BorderSide(color: _primarySoft.withOpacity(0.5)),
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
+                                Obx(() {
+                                  if (controller.displayItems.isEmpty) return const SizedBox.shrink();
+                                  final bool allSelected = controller.selectedQuestions.length == controller.displayItems.length && controller.displayItems.isNotEmpty;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: InkWell(
+                                      onTap: controller.toggleSelectAll,
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Container(
+                                        height: 34,
+                                        padding: EdgeInsets.symmetric(horizontal: isMobile ? 9 : 11),
+                                        decoration: BoxDecoration(
+                                          color: allSelected ? _primarySoft.withOpacity(0.10) : _scaffoldBg,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: allSelected ? _primarySoft.withOpacity(0.4) : _borderColor,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              allSelected ? Remix.checkbox_circle_fill : Remix.checkbox_blank_circle_line,
+                                              size: 14,
+                                              color: allSelected ? _primarySoft : _textSecondary,
+                                            ),
+                                            if (!isMobile) ...[
+                                              const SizedBox(width: 5),
+                                              Text(
+                                                AppHelper.translate('select_all'),
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: allSelected ? FontWeight.w600 : FontWeight.w400,
+                                                  color: allSelected ? _primarySoft : _textSecondary,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }),
+                                // View Layout Toggle Pill (Grid vs List)
+                                Obx(() {
+                                  final bool isGrid = _isGridMode.value;
+                                  return Container(
+                                    height: 34,
+                                    padding: const EdgeInsets.all(2.5),
+                                    decoration: BoxDecoration(
+                                      color: _scaffoldBg,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: _borderColor),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _buildSmartViewPill(
+                                          icon: Remix.grid_fill,
+                                          label: AppHelper.translate('grid_view_short'),
+                                          active: isGrid,
+                                          isMobile: isMobile,
+                                          onTap: () => _setViewMode(grid: true, isMobile: isMobile),
+                                        ),
+                                        _buildSmartViewPill(
+                                          icon: Remix.list_check_2,
+                                          label: AppHelper.translate('list_view_short'),
+                                          active: !isGrid,
+                                          isMobile: isMobile,
+                                          onTap: () => _setViewMode(grid: false, isMobile: isMobile),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }),
                               ],
                             ),
+                            const SizedBox(height: 8),
+
+                            // Baris 2: Quick Filter Tipe Soal
+                            Obx(() {
+                              final allItems = controller.displayItems;
+                              int singleCount = 0;
+                              int multiCount = 0;
+                              int subjCount = 0;
+                              for (final q in allItems) {
+                                if (q.questionType == QuestionType.mcqSingleAnswer) {
+                                  singleCount++;
+                                } else if (q.questionType == QuestionType.mcqMultipleAnswer) {
+                                  multiCount++;
+                                } else if (q.questionType == QuestionType.subjective) {
+                                  subjCount++;
+                                }
+                              }
+                              final activeFilter = _selectedTypeFilter.value;
+
+                              return SizedBox(
+                                height: 26,
+                                child: ListView(
+                                  scrollDirection: Axis.horizontal,
+                                  physics: const BouncingScrollPhysics(),
+                                  children: [
+                                    _buildTypeFilterPill(
+                                      label: AppHelper.translate('all'),
+                                      count: allItems.length,
+                                      active: activeFilter == 'all',
+                                      color: _primarySoft,
+                                      onTap: () => _selectedTypeFilter.value = 'all',
+                                    ),
+                                    const SizedBox(width: 6),
+                                    _buildTypeFilterPill(
+                                      label: AppHelper.translate('mcq_single_short'),
+                                      count: singleCount,
+                                      active: activeFilter == 'single',
+                                      color: _infoSoft,
+                                      onTap: () => _selectedTypeFilter.value = activeFilter == 'single' ? 'all' : 'single',
+                                    ),
+                                    const SizedBox(width: 6),
+                                    _buildTypeFilterPill(
+                                      label: AppHelper.translate('mcq_multiple_short'),
+                                      count: multiCount,
+                                      active: activeFilter == 'multiple',
+                                      color: _orangeSoft,
+                                      onTap: () => _selectedTypeFilter.value = activeFilter == 'multiple' ? 'all' : 'multiple',
+                                    ),
+                                    const SizedBox(width: 6),
+                                    _buildTypeFilterPill(
+                                      label: AppHelper.translate('subjective_short'),
+                                      count: subjCount,
+                                      active: activeFilter == 'subjective',
+                                      color: _successSoft,
+                                      onTap: () => _selectedTypeFilter.value = activeFilter == 'subjective' ? 'all' : 'subjective',
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // --- SECTION 3A: LOADING / EMPTY STATE SLIVER ---
+                  Obx(() {
+                    if (controller.isLoading.value && controller.displayItems.isEmpty && controller.currentGroups.isEmpty) {
+                      return const SliverToBoxAdapter(
+                        child: Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(48.0),
+                            child: LoadingAnimationWidget(),
                           ),
                         ),
                       );
                     }
+
+                    if (controller.currentGroups.isEmpty && controller.displayItems.isEmpty && controller.searchQuery.value.isEmpty) {
+                      return SliverPadding(
+                        padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: 12),
+                        sliver: SliverToBoxAdapter(
+                          child: _buildEmptyState(),
+                        ),
+                      );
+                    }
+
                     return const SliverToBoxAdapter(child: SizedBox.shrink());
-                  }
+                  }),
 
-                  final bool gridActive = _isGridMode.value;
-                  final int desktopCols = gridActive ? (controller.questionDesktopCols.value > 1 ? controller.questionDesktopCols.value : 2) : 1;
-                  final int cols = isMobile ? 1 : desktopCols;
-                  final bool compactList = !gridActive;
+                  // --- SECTION 3B: FOLDERS HEADER SLIVER ---
+                  Obx(() {
+                    if (controller.currentGroups.isEmpty) {
+                      return const SliverToBoxAdapter(child: SizedBox.shrink());
+                    }
+                    return SliverPadding(
+                      padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 12, isMobile ? 16 : 24, 10),
+                      sliver: SliverToBoxAdapter(
+                        child: _buildSectionHeader(
+                          title: AppHelper.translate('folders'),
+                          count: controller.currentGroups.length,
+                          icon: Remix.folder_2_line,
+                          color: _warningSoft,
+                          isMobile: isMobile,
+                          isFolder: true,
+                        ),
+                      ),
+                    );
+                  }),
 
-                  return SliverPadding(
-                    padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24),
-                    sliver: SliverMasonryGrid.count(
-                      crossAxisCount: cols,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 12,
-                      childCount: items.length,
-                      itemBuilder: (ctx, index) {
-                        final item = items[index];
-                        return RepaintBoundary(
-                          child: _QuestionCardWidget(
-                            key: ValueKey(item.id ?? index),
-                            question: item,
-                            index: index,
-                            isCompactList: compactList,
-                            selectedQuestionsRx: controller.selectedQuestions,
-                            cardBg: _cardBg,
-                            scaffoldBg: _scaffoldBg,
-                            borderColor: _borderColor,
-                            textPrimary: _textPrimary,
-                            textSecondary: _textSecondary,
-                            primaryColor: _primarySoft,
-                            successColor: _successSoft,
-                            warningColor: _warningSoft,
-                            orangeColor: _orangeSoft,
-                            onToggleSelect: () => controller.toggleSelection(item.id),
-                            onEdit: () => controller.edit(item),
-                            onMove: () => _showMoveQuestionDialog(context, item),
-                            onDelete: () => _handleOptimisticDeleteQuestion(item),
-                            onTap: () => _showQuestionDetailSheet(context, item, index),
+                  // --- SECTION 3C: LAZY FOLDERS SLIVER GRID / LIST ---
+                  Obx(() {
+                    final groups = controller.currentGroups;
+                    if (groups.isEmpty) {
+                      return const SliverToBoxAdapter(child: SizedBox.shrink());
+                    }
+
+                    final bool gridActive = _isGridMode.value;
+                    final int rawCols = isMobile ? controller.folderMobileCols.value : controller.folderDesktopCols.value;
+                    final int cols = gridActive ? (rawCols > 1 ? rawCols : (isMobile ? 2 : 3)) : 1;
+                    final bool isGridCard = cols > 1;
+
+                    return SliverPadding(
+                      padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 0, isMobile ? 16 : 24, 20),
+                      sliver: SliverMasonryGrid.count(
+                        crossAxisCount: cols,
+                        crossAxisSpacing: isMobile ? 10 : 12,
+                        mainAxisSpacing: isMobile ? 10 : 12,
+                        childCount: groups.length,
+                        itemBuilder: (ctx, index) {
+                          final group = groups[index];
+                          return RepaintBoundary(
+                            child: _FolderCardWidget(
+                              key: ValueKey(group.id),
+                              group: group,
+                              isGridMode: isGridCard,
+                              isDark: _isDark,
+                              cardBg: _cardBg,
+                              scaffoldBg: _scaffoldBg,
+                              borderColor: _borderColor,
+                              textPrimary: _textPrimary,
+                              textSecondary: _textSecondary,
+                              primaryColor: _primarySoft,
+                              onTap: () => controller.enterGroup(group),
+                              onAddQuestion: () async {
+                                final result = await AppRoutes.pushGlobalScreen(
+                                  child: QuestionFormScreen(initialGroup: group),
+                                );
+                                if (result != null) await controller.refreshData();
+                              },
+                              onEdit: () => _showAddFolderDialog(context, existingGroup: group),
+                              onMove: () => _showMoveGroupDialog(context, group),
+                              onShare: () => QuestionShareDialog.showShareFolderDialog(context, folder: group),
+                              onDelete: () => controller.confirmDeleteGroup(group),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  }),
+
+                  // --- SECTION 3D: QUESTIONS HEADER SLIVER ---
+                  Obx(() {
+                    final filtered = _filteredQuestions;
+                    if (filtered.isEmpty) {
+                      return const SliverToBoxAdapter(child: SizedBox.shrink());
+                    }
+                    return SliverPadding(
+                      padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 4, isMobile ? 16 : 24, 10),
+                      sliver: SliverToBoxAdapter(
+                        child: _buildSectionHeader(
+                          title: AppHelper.translate('questions'),
+                          count: filtered.length,
+                          icon: Remix.file_list_3_line,
+                          color: _primarySoft,
+                          isMobile: isMobile,
+                          isFolder: false,
+                        ),
+                      ),
+                    );
+                  }),
+
+                  // --- SECTION 3E: LAZY QUESTIONS SLIVER GRID / LIST ---
+                  Obx(() {
+                    final items = _filteredQuestions;
+                    if (items.isEmpty) {
+                      if ((controller.searchQuery.value.isNotEmpty || _selectedTypeFilter.value != 'all') && controller.currentGroups.isEmpty && !controller.isLoading.value) {
+                        return SliverToBoxAdapter(
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 44.0),
+                              child: Column(
+                                children: [
+                                  Icon(Remix.search_eye_line, size: 34, color: _textSecondary.withOpacity(0.45)),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    AppHelper.translate("no_matches_found"),
+                                    style: TextStyle(
+                                      color: _textSecondary,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         );
-                      },
-                    ),
-                  );
-                }),
+                      }
+                      return const SliverToBoxAdapter(child: SizedBox.shrink());
+                    }
 
-                // --- SECTION 4: FOOTER STATUS & LOAD MORE ---
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    isMobile ? 16 : 24,
-                    16,
-                    isMobile ? 16 : 24,
-                    isMobile ? 120 : 36,
+                    final bool gridActive = _isGridMode.value;
+                    final int desktopCols = gridActive ? (controller.questionDesktopCols.value > 1 ? controller.questionDesktopCols.value : 2) : 1;
+                    final int cols = isMobile ? 1 : desktopCols;
+                    final bool compactList = !gridActive;
+
+                    return SliverPadding(
+                      padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24),
+                      sliver: SliverMasonryGrid.count(
+                        crossAxisCount: cols,
+                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 12,
+                        childCount: items.length,
+                        itemBuilder: (ctx, index) {
+                          final item = items[index];
+                          return RepaintBoundary(
+                            child: _QuestionCardWidget(
+                              key: ValueKey(item.id ?? index),
+                              question: item,
+                              index: index,
+                              isCompactList: compactList,
+                              selectedQuestionsRx: controller.selectedQuestions,
+                              cardBg: _cardBg,
+                              scaffoldBg: _scaffoldBg,
+                              borderColor: _borderColor,
+                              textPrimary: _textPrimary,
+                              textSecondary: _textSecondary,
+                              primaryColor: _primarySoft,
+                              successColor: _successSoft,
+                              warningColor: _warningSoft,
+                              orangeColor: _orangeSoft,
+                              onToggleSelect: () => controller.toggleSelection(item.id),
+                              onEdit: () => controller.edit(item),
+                              onMove: () => _showMoveQuestionDialog(context, item),
+                              onDelete: () => _handleOptimisticDeleteQuestion(item),
+                              onTap: () => _showQuestionDetailSheet(context, item, index),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  }),
+
+                  // --- SECTION 4: FOOTER STATUS & LOAD MORE ---
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      isMobile ? 16 : 24,
+                      16,
+                      isMobile ? 16 : 24,
+                      isMobile ? 120 : 36,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: _buildInlineFooterStatus(),
+                    ),
                   ),
-                  sliver: SliverToBoxAdapter(
-                    child: _buildInlineFooterStatus(),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -905,9 +929,9 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                       isMobile
                           ? '${controller.selectedQuestions.length}'
                           : AppHelper.translate(
-                              'delete_selected_count',
-                              args: [controller.selectedQuestions.length.toString()],
-                            ),
+                        'delete_selected_count',
+                        args: [controller.selectedQuestions.length.toString()],
+                      ),
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
@@ -990,6 +1014,14 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
 
         if (!isMobile) ...[
           _buildHeaderActionButton(
+            icon: Remix.download_2_line,
+            label: 'Terima Folder',
+            color: _successSoft,
+            filled: false,
+            onTap: _openReceiveShareDialog,
+          ),
+          const SizedBox(width: 6),
+          _buildHeaderActionButton(
             icon: Remix.folder_add_line,
             label: AppHelper.translate("new_folder"),
             color: _warningSoft,
@@ -1036,6 +1068,21 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             },
           ),
         ] else ...[
+          InkWell(
+            onTap: _openReceiveShareDialog,
+            borderRadius: BorderRadius.circular(9),
+            child: Container(
+              height: 33,
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              decoration: BoxDecoration(
+                color: _scaffoldBg,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: _borderColor),
+              ),
+              child: const Icon(Remix.download_2_line, size: 14.5, color: _successSoft),
+            ),
+          ),
+          const SizedBox(width: 6),
           InkWell(
             onTap: () => _showAddFolderDialog(context),
             borderRadius: BorderRadius.circular(9),
@@ -1128,11 +1175,50 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                 );
               }),
               Expanded(child: _buildBreadcrumbs(isMobile)),
+              Obx(() {
+                final activeGroup = controller.currentActiveGroup;
+                if (activeGroup == null) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Tooltip(
+                    message: 'Bagikan Folder Ini (Live)',
+                    child: InkWell(
+                      onTap: () => QuestionShareDialog.showShareFolderDialog(context, folder: activeGroup),
+                      borderRadius: BorderRadius.circular(7),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 3.5),
+                        decoration: BoxDecoration(
+                          color: _infoSoft.withOpacity(0.10),
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(color: _infoSoft.withOpacity(0.30)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Remix.share_forward_line, size: 11.5, color: _infoSoft),
+                            if (!isMobile) ...[
+                              const SizedBox(width: 4),
+                              const Text(
+                                'Bagikan',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w500,
+                                  color: _infoSoft,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
               const SizedBox(width: 8),
               Obx(() {
                 final totalMarks = controller.displayItems.fold<double>(
                   0,
-                  (sum, item) => sum + (item.mark ?? 1.0),
+                      (sum, item) => sum + (item.mark ?? 1.0),
                 );
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 3.5),
@@ -1776,6 +1862,17 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                     child: AiQuestionCreationScreen(initialGroup: controller.currentActiveGroup),
                   );
                   if (result != null) await controller.refreshData();
+                },
+              ),
+              const SizedBox(height: 8),
+              _buildActionOptionTile(
+                icon: Remix.download_2_line,
+                color: _successSoft,
+                title: 'Terima Folder Soal (Kode 6-Digit)',
+                subtitle: 'Masukkan kode sesi live dari guru pengirim',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openReceiveShareDialog();
                 },
               ),
             ],
@@ -2454,6 +2551,7 @@ class _FolderCardWidget extends StatelessWidget {
   final VoidCallback onMove;
   final VoidCallback onDelete;
   final VoidCallback? onAddQuestion;
+  final VoidCallback? onShare;
 
   const _FolderCardWidget({
     super.key,
@@ -2471,6 +2569,7 @@ class _FolderCardWidget extends StatelessWidget {
     required this.onMove,
     required this.onDelete,
     this.onAddQuestion,
+    this.onShare,
   });
 
   _FolderPalette get _palette {
@@ -2627,6 +2726,7 @@ class _FolderCardWidget extends StatelessWidget {
       tooltip: AppHelper.translate("options"),
       onSelected: (value) {
         if (value == 'add_question') onAddQuestion?.call();
+        if (value == 'share') onShare?.call();
         if (value == 'edit') onEdit();
         if (value == 'move') onMove();
         if (value == 'delete') onDelete();
@@ -2659,6 +2759,20 @@ class _FolderCardWidget extends StatelessWidget {
             ],
           ),
         ),
+        if (onShare != null)
+          PopupMenuItem(
+            value: 'share',
+            child: Row(
+              children: [
+                const Icon(Remix.share_forward_line, size: 14.5, color: Color(0xFF3B82F6)),
+                const SizedBox(width: 8),
+                Text(
+                  'Bagikan Folder (Live)',
+                  style: TextStyle(fontSize: 11.5, color: textPrimary),
+                ),
+              ],
+            ),
+          ),
         PopupMenuItem(
           value: 'move',
           child: Row(

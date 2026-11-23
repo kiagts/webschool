@@ -649,7 +649,9 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
   @override
   Widget build(BuildContext context) {
     final bool isMobile = ResponsiveBuilder.isMobile(context);
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final bool isPushedDetail = widget.session != null;
+    final theme = Theme.of(context);
 
     return Scaffold(
       backgroundColor: isPushedDetail ? _scaffoldBg : Colors.transparent,
@@ -726,222 +728,235 @@ class _CustomAttendanceReportScreenState extends State<CustomAttendanceReportScr
           : null,
       body: Stack(
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: _cardBg,
-              borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
-              border: isMobile ? null : Border.all(color: _borderColor),
-            ),
-            child: ClipRRect(
-              borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
-              child: NotificationListener<UserScrollNotification>(
-                onNotification: (notification) {
-                  if (notification.direction == ScrollDirection.reverse) {
-                    if (_isFabVisible.value) _isFabVisible.value = false;
-                  } else if (notification.direction == ScrollDirection.forward) {
-                    if (!_isFabVisible.value) _isFabVisible.value = true;
-                  }
-                  return false;
-                },
-                child: CustomScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  slivers: [
-                    // --- SECTION 1: HEADER & CATCHY ANALYTICS GRAPH ---
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          isMobile ? 16 : 24,
-                          16,
-                          isMobile ? 16 : 24,
-                          12,
+          SizedBox.expand(
+            child: Container(
+              width: double.infinity,
+              height: double.infinity,
+              decoration: BoxDecoration(
+                color: theme.cardColor,
+                borderRadius: isPushedDetail ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+                border: (!isPushedDetail && isDesktop) ? Border.all(color: theme.dividerColor.withOpacity(0.04), width: 1.0) : null,
+                boxShadow: (!isPushedDetail && !isDesktop)
+                    ? [
+                        BoxShadow(
+                          color: theme.shadowColor.withOpacity(0.015),
+                          blurRadius: 15,
+                          offset: const Offset(0, -2),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildTopHeader(isMobile),
-                            const SizedBox(height: 14),
-                            _buildCatchyReportAnalyticsCard(isMobile),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    // --- SECTION 2: STICKY CLASS PILLS, SMART VIEW & SEARCH ---
-                    SliverPersistentHeader(
-                      pinned: true,
-                      delegate: _StickyHeaderDelegate(
-                        height: 92.0,
-                        child: Container(
-                          color: _cardBg,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: isMobile ? 16 : 24,
+                      ]
+                    : null,
+              ),
+              child: ClipRRect(
+                borderRadius: isPushedDetail ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+                child: NotificationListener<UserScrollNotification>(
+                  onNotification: (notification) {
+                    if (notification.direction == ScrollDirection.reverse) {
+                      if (_isFabVisible.value) _isFabVisible.value = false;
+                    } else if (notification.direction == ScrollDirection.forward) {
+                      if (!_isFabVisible.value) _isFabVisible.value = true;
+                    }
+                    return false;
+                  },
+                  child: CustomScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    slivers: [
+                      // --- SECTION 1: HEADER & CATCHY ANALYTICS GRAPH ---
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            isMobile ? 16 : 24,
+                            16,
+                            isMobile ? 16 : 24,
+                            12,
                           ),
                           child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Horizontal Class Selector Pills
-                              Obx(() {
-                                if (controller.availableClassrooms.isEmpty) {
-                                  return const SizedBox.shrink();
-                                }
-                                return SizedBox(
-                                  height: 30,
-                                  child: ListView.separated(
-                                    scrollDirection: Axis.horizontal,
-                                    physics: const BouncingScrollPhysics(),
-                                    itemCount: controller.availableClassrooms.length,
-                                    separatorBuilder: (_, __) => const SizedBox(width: 6),
-                                    itemBuilder: (context, idx) {
-                                      return Obx(() {
-                                        final cls = controller.availableClassrooms[idx];
-                                        final active = controller.selectedClassroom.value == cls;
-                                        return GestureDetector(
-                                          onTap: () => controller.updateClassFilter(cls),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 11,
-                                            ),
-                                            alignment: Alignment.center,
-                                            decoration: BoxDecoration(
-                                              color: active ? _textPrimary : _scaffoldBg,
-                                              borderRadius: BorderRadius.circular(8),
-                                              border: Border.all(
-                                                color: active ? _textPrimary : _borderColor,
-                                              ),
-                                            ),
-                                            child: Text(
-                                              cls,
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                                                color: active ? _cardBg : _textSecondary,
-                                              ),
-                                            ),
-                                          ),
-                                        );
-                                      });
-                                    },
-                                  ),
-                                );
-                              }),
-                              const SizedBox(height: 8),
+                              _buildTopHeader(isMobile),
+                              const SizedBox(height: 14),
+                              _buildCatchyReportAnalyticsCard(isMobile),
+                            ],
+                          ),
+                        ),
+                      ),
 
-                              // Search Bar & Smart View Mode Toggle (Ringkas | Per Kelas | Rajin & Bolos)
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: SizedBox(
-                                      height: 34,
-                                      child: TextField(
-                                        controller: _searchCtrl,
-                                        onChanged: (v) => controller.searchQuery.value = v,
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          color: _textPrimary,
-                                        ),
-                                        decoration: InputDecoration(
-                                          hintText: AppHelper.translate('search_student_or_class_hint'),
-                                          hintStyle: TextStyle(
-                                            fontSize: 11,
-                                            color: _textSecondary,
-                                          ),
-                                          prefixIcon: Icon(
-                                            Remix.search_line,
-                                            size: 14,
-                                            color: _textSecondary,
-                                          ),
-                                          suffixIcon: Obx(
-                                            () => controller.searchQuery.value.isNotEmpty
-                                                ? IconButton(
-                                                    padding: EdgeInsets.zero,
-                                                    icon: Icon(
-                                                      Remix.close_circle_fill,
-                                                      size: 14,
-                                                      color: _textSecondary,
-                                                    ),
-                                                    onPressed: () {
-                                                      _searchCtrl.clear();
-                                                      controller.searchQuery.value = '';
-                                                    },
-                                                  )
-                                                : const SizedBox.shrink(),
-                                          ),
-                                          filled: true,
-                                          fillColor: _scaffoldBg,
-                                          contentPadding: EdgeInsets.zero,
-                                          border: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              8,
+                      // --- SECTION 2: STICKY CLASS PILLS, SMART VIEW & SEARCH ---
+                      SliverPersistentHeader(
+                        pinned: true,
+                        delegate: _StickyHeaderDelegate(
+                          height: 92.0,
+                          child: Container(
+                            color: _cardBg,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isMobile ? 16 : 24,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                // Horizontal Class Selector Pills
+                                Obx(() {
+                                  if (controller.availableClassrooms.isEmpty) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return SizedBox(
+                                    height: 30,
+                                    child: ListView.separated(
+                                      scrollDirection: Axis.horizontal,
+                                      physics: const BouncingScrollPhysics(),
+                                      itemCount: controller.availableClassrooms.length,
+                                      separatorBuilder: (_, __) => const SizedBox(width: 6),
+                                      itemBuilder: (context, idx) {
+                                        return Obx(() {
+                                          final cls = controller.availableClassrooms[idx];
+                                          final active = controller.selectedClassroom.value == cls;
+                                          return GestureDetector(
+                                            onTap: () => controller.updateClassFilter(cls),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 11,
+                                              ),
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(
+                                                color: active ? _textPrimary : _scaffoldBg,
+                                                borderRadius: BorderRadius.circular(8),
+                                                border: Border.all(
+                                                  color: active ? _textPrimary : _borderColor,
+                                                ),
+                                              ),
+                                              child: Text(
+                                                cls,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                                                  color: active ? _cardBg : _textSecondary,
+                                                ),
+                                              ),
                                             ),
-                                            borderSide: BorderSide(
-                                              color: _borderColor,
-                                            ),
+                                          );
+                                        });
+                                      },
+                                    ),
+                                  );
+                                }),
+                                const SizedBox(height: 8),
+
+                                // Search Bar & Smart View Mode Toggle (Ringkas | Per Kelas | Rajin & Bolos)
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: SizedBox(
+                                        height: 34,
+                                        child: TextField(
+                                          controller: _searchCtrl,
+                                          onChanged: (v) => controller.searchQuery.value = v,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: _textPrimary,
                                           ),
-                                          enabledBorder: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              8,
+                                          decoration: InputDecoration(
+                                            hintText: AppHelper.translate('search_student_or_class_hint'),
+                                            hintStyle: TextStyle(
+                                              fontSize: 11,
+                                              color: _textSecondary,
                                             ),
-                                            borderSide: BorderSide(
-                                              color: _borderColor,
+                                            prefixIcon: Icon(
+                                              Remix.search_line,
+                                              size: 14,
+                                              color: _textSecondary,
+                                            ),
+                                            suffixIcon: Obx(
+                                              () => controller.searchQuery.value.isNotEmpty
+                                                  ? IconButton(
+                                                      padding: EdgeInsets.zero,
+                                                      icon: Icon(
+                                                        Remix.close_circle_fill,
+                                                        size: 14,
+                                                        color: _textSecondary,
+                                                      ),
+                                                      onPressed: () {
+                                                        _searchCtrl.clear();
+                                                        controller.searchQuery.value = '';
+                                                      },
+                                                    )
+                                                  : const SizedBox.shrink(),
+                                            ),
+                                            filled: true,
+                                            fillColor: _scaffoldBg,
+                                            contentPadding: EdgeInsets.zero,
+                                            border: OutlineInputBorder(
+                                              borderRadius: BorderRadius.circular(
+                                                8,
+                                              ),
+                                              borderSide: BorderSide(
+                                                color: _borderColor,
+                                              ),
+                                            ),
+                                            enabledBorder: OutlineInputBorder(
+                                              borderRadius: BorderRadius.circular(
+                                                8,
+                                              ),
+                                              borderSide: BorderSide(
+                                                color: _borderColor,
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Obx(() {
-                                    final mode = controller.smartViewMode.value;
-                                    return Container(
-                                      height: 34,
-                                      padding: const EdgeInsets.all(2.5),
-                                      decoration: BoxDecoration(
-                                        color: _scaffoldBg,
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: _borderColor),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          _buildSmartViewPill(
-                                            icon: Remix.list_check_2,
-                                            label: AppHelper.translate('smart_view_compact'),
-                                            active: mode == 'compact',
-                                            isMobile: isMobile,
-                                            onTap: () => controller.smartViewMode.value = 'compact',
-                                          ),
-                                          _buildSmartViewPill(
-                                            icon: Remix.folder_3_line,
-                                            label: AppHelper.translate('smart_view_by_class'),
-                                            active: mode == 'by_class',
-                                            isMobile: isMobile,
-                                            onTap: () => controller.smartViewMode.value = 'by_class',
-                                          ),
-                                          _buildSmartViewPill(
-                                            icon: Remix.medal_line,
-                                            label: AppHelper.translate('diligent_and_truant_tab'),
-                                            active: mode == 'insights',
-                                            isMobile: isMobile,
-                                            onTap: () => controller.smartViewMode.value = 'insights',
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  }),
-                                ],
-                              ),
-                            ],
+                                    const SizedBox(width: 8),
+                                    Obx(() {
+                                      final mode = controller.smartViewMode.value;
+                                      return Container(
+                                        height: 34,
+                                        padding: const EdgeInsets.all(2.5),
+                                        decoration: BoxDecoration(
+                                          color: _scaffoldBg,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: _borderColor),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            _buildSmartViewPill(
+                                              icon: Remix.list_check_2,
+                                              label: AppHelper.translate('smart_view_compact'),
+                                              active: mode == 'compact',
+                                              isMobile: isMobile,
+                                              onTap: () => controller.smartViewMode.value = 'compact',
+                                            ),
+                                            _buildSmartViewPill(
+                                              icon: Remix.folder_3_line,
+                                              label: AppHelper.translate('smart_view_by_class'),
+                                              active: mode == 'by_class',
+                                              isMobile: isMobile,
+                                              onTap: () => controller.smartViewMode.value = 'by_class',
+                                            ),
+                                            _buildSmartViewPill(
+                                              icon: Remix.medal_line,
+                                              label: AppHelper.translate('diligent_and_truant_tab'),
+                                              active: mode == 'insights',
+                                              isMobile: isMobile,
+                                              onTap: () => controller.smartViewMode.value = 'insights',
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    }),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
 
-                    // --- SECTION 3: STUDENT LIST (COMPACT / BY CLASS / RAJIN & BOLOS) ---
-                    _buildStudentList(isMobile),
-                    SliverToBoxAdapter(
-                      child: SizedBox(height: isMobile ? 80 : 40),
-                    ),
-                  ],
+                      // --- SECTION 3: STUDENT LIST (COMPACT / BY CLASS / RAJIN & BOLOS) ---
+                      _buildStudentList(isMobile),
+                      SliverToBoxAdapter(
+                        child: SizedBox(height: isMobile ? 80 : 40),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

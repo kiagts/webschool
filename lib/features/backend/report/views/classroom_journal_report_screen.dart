@@ -57,9 +57,9 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
           width: double.infinity,
           height: double.infinity,
           decoration: BoxDecoration(
-            color: AppTheme.cardBg(context),
+            color: theme.cardColor,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            border: isDesktop ? Border.all(color: AppTheme.borderColor(context), width: 0.9) : null,
+            border: isDesktop ? Border.all(color: theme.dividerColor.withOpacity(0.04), width: 1.0) : null,
             boxShadow: !isDesktop
                 ? [
                     BoxShadow(
@@ -718,13 +718,17 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
         icon: Remix.group_line,
         accent: _emeraldAccent,
       ),
-      _buildKpiCard(
-        context,
-        title: AppHelper.translate('attention_and_audit'),
-        value: '${controller.kpiSuspiciousCount.value + controller.kpiTeacherAbsentCount.value}',
-        subtitle: '${controller.kpiSuspiciousCount.value} Audit • ${controller.kpiTeacherAbsentCount.value} ${AppHelper.translate("teacher_absent_short")}',
-        icon: Remix.shield_flash_line,
-        accent: (controller.kpiSuspiciousCount.value + controller.kpiTeacherAbsentCount.value) > 0 ? _roseAccent : _slateAccent,
+      InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _showAuditOverviewBottomSheet(context),
+        child: _buildKpiCard(
+          context,
+          title: AppHelper.translate('attention_and_audit'),
+          value: '${controller.kpiSuspiciousCount.value + controller.kpiTeacherAbsentCount.value}',
+          subtitle: '${controller.kpiSuspiciousCount.value} Audit • ${controller.kpiTeacherAbsentCount.value} ${AppHelper.translate("teacher_absent_short")}',
+          icon: Remix.shield_flash_line,
+          accent: (controller.kpiSuspiciousCount.value + controller.kpiTeacherAbsentCount.value) > 0 ? _roseAccent : _slateAccent,
+        ),
       ),
     ];
 
@@ -1171,7 +1175,7 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
       icon: Remix.award_line,
       items: controller.topDiligentTeachers,
       emptyText: AppHelper.translate('no_diligent_teachers_yet'),
-      badgeBuilder: (t) => '${t.presentCount}/${t.totalJournals} (${t.onTimeRate.toStringAsFixed(0)}%)',
+      badgeBuilder: (t) => '${t.presentSlots}/${t.totalSlots} JP (${t.onTimeRate.toStringAsFixed(0)}%)',
     );
 
     final absentCard = _buildTeacherRankingCard(
@@ -1182,7 +1186,7 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
       icon: Remix.user_unfollow_line,
       items: controller.topAbsentTeachers,
       emptyText: AppHelper.translate('no_absent_teachers_good'),
-      badgeBuilder: (t) => '${t.absentCount}x Alpa',
+      badgeBuilder: (t) => '${t.absentSlots} JP Alpa',
     );
 
     final leaveCard = _buildTeacherRankingCard(
@@ -1195,9 +1199,9 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
       emptyText: AppHelper.translate('no_leave_substitute_teachers'),
       badgeBuilder: (t) {
         final parts = <String>[];
-        if (t.substituteCount > 0) parts.add('${t.substituteCount}x Pengganti');
-        if (t.assignmentOnlyCount > 0) parts.add('${t.assignmentOnlyCount}x Tugas');
-        if (t.lateCount > 0) parts.add('${t.lateCount}x Telat');
+        if (t.substituteSlots > 0) parts.add('${t.substituteSlots} JP Pengganti');
+        if (t.assignmentOnlySlots > 0) parts.add('${t.assignmentOnlySlots} JP Tugas');
+        if (t.lateSlots > 0) parts.add('${t.lateSlots} JP Telat');
         return parts.join(' • ');
       },
     );
@@ -1299,10 +1303,7 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
               if (i > 0) Divider(height: 12, color: AppTheme.borderColor(context)),
               InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () {
-                  _searchTextController.text = items[i].teacherName;
-                  controller.setSearchQuery(items[i].teacherName);
-                },
+                onTap: () => _showTeacherDetailBottomSheet(context, items[i]),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(
@@ -1346,6 +1347,8 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
                       ),
                       const SizedBox(width: 6),
                       _buildTinyPill(badgeBuilder(items[i]), accent),
+                      const SizedBox(width: 3),
+                      Icon(Remix.arrow_right_s_line, size: 14, color: AppTheme.textSub(context)),
                     ],
                   ),
                 ),
@@ -1971,6 +1974,375 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
   // ===========================================================================
   // 7. DETAIL MODAL (MATERI, ABSENSI SISWA, & AUDIT LOG)
   // ===========================================================================
+  /// Drill-down detail guru: alasan peringkat (JP unik), rincian kelas/mapel, & langsung buka detail + audit log!
+  void _showTeacherDetailBottomSheet(BuildContext context, TeacherJournalSummaryItem teacher) {
+    final filterVN = ValueNotifier<String>('all'); // 'all' | 'issue' | 'audit'
+
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        child: Container(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.86),
+          decoration: BoxDecoration(
+            color: AppTheme.cardBg(ctx),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 10, bottom: 10),
+                  decoration: BoxDecoration(color: AppTheme.borderColor(ctx), borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 12, 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            teacher.teacherName,
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppTheme.textMain(ctx)),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${teacher.subjectsLabel}  •  ${teacher.classroomsLabel}',
+                            style: TextStyle(fontSize: 11.5, color: AppTheme.textSub(ctx)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: Icon(Remix.close_line, size: 19, color: AppTheme.textSub(ctx)),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: _emeraldAccent.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: _emeraldAccent.withOpacity(0.28)),
+                  ),
+                  child: Text(
+                    'Hadir tepat waktu ${teacher.presentSlots}/${teacher.totalSlots} JP (${teacher.onTimeRate.toStringAsFixed(0)}%) di ${teacher.classrooms.length} kelas • Dihitung per Jam Pelajaran unik (bukan dari jumlah edit/input ulang siswa).',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppTheme.textMain(ctx)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _buildTinyPill('Hadir: ${teacher.presentSlots} JP', _emeraldAccent),
+                    if (teacher.lateSlots > 0) _buildTinyPill('Telat: ${teacher.lateSlots} JP', _amberAccent),
+                    if (teacher.substituteSlots > 0) _buildTinyPill('Pengganti: ${teacher.substituteSlots} JP', _blueAccent),
+                    if (teacher.assignmentOnlySlots > 0) _buildTinyPill('Tugas: ${teacher.assignmentOnlySlots} JP', _violetAccent),
+                    if (teacher.absentSlots > 0) _buildTinyPill('Alpa: ${teacher.absentSlots} JP', _roseAccent),
+                    if (teacher.suspiciousCount > 0) _buildTinyPill('Audit: ${teacher.suspiciousCount}', _roseAccent),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ValueListenableBuilder<String>(
+                  valueListenable: filterVN,
+                  builder: (_, sel, __) => Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final opt in [
+                        (k: 'all', lbl: 'Semua (${teacher.journals.length})'),
+                        (k: 'issue', lbl: 'Bermasalah'),
+                        (k: 'audit', lbl: 'Perlu Audit (${teacher.journals.where((j) => j.hasSuspiciousAudit).length})'),
+                      ])
+                        InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => filterVN.value = opt.k,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: sel == opt.k ? _blueAccent.withOpacity(0.12) : AppTheme.subtleBg(ctx),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: sel == opt.k ? _blueAccent.withOpacity(0.5) : AppTheme.borderColor(ctx),
+                                width: 0.85,
+                              ),
+                            ),
+                            child: Text(
+                              opt.lbl,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: sel == opt.k ? FontWeight.w500 : FontWeight.w400,
+                                color: sel == opt.k ? _blueAccent : AppTheme.textSub(ctx),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Divider(height: 1, color: AppTheme.borderColor(ctx)),
+              Flexible(
+                child: ValueListenableBuilder<String>(
+                  valueListenable: filterVN,
+                  builder: (_, sel, __) {
+                    final rows = teacher.journals.where((j) {
+                      if (sel == 'issue') return j.teacherPresenceStatus.trim().toLowerCase() != 'present';
+                      if (sel == 'audit') return j.hasSuspiciousAudit;
+                      return true;
+                    }).toList();
+
+                    if (rows.isEmpty) {
+                      return Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(
+                          child: Text(
+                            AppHelper.translate('no_data_found'),
+                            style: TextStyle(fontSize: 12, color: AppTheme.textSub(ctx)),
+                          ),
+                        ),
+                      );
+                    }
+
+                    return ListView.separated(
+                      shrinkWrap: true,
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.all(14),
+                      itemCount: rows.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (c, idx) {
+                        final j = rows[idx];
+                        final sortedSlots = j.slotNumbers.toSet().toList()..sort();
+                        final tCol = _teacherStatusColor(j.teacherPresenceStatus);
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => _showJournalDetailDialog(ctx, j),
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: AppTheme.subtleBg(ctx),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: j.hasSuspiciousAudit ? _roseAccent.withOpacity(0.45) : AppTheme.borderColor(ctx),
+                                width: 0.85,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    _buildTinyPill('${j.classroomName} • Jam ${sortedSlots.join(",")}', _blueAccent),
+                                    const SizedBox(width: 5),
+                                    _buildTinyPill(controller.teacherPresenceLabel(j.teacherPresenceStatus), tCol),
+                                    if (j.hasSuspiciousAudit) ...[
+                                      const SizedBox(width: 5),
+                                      _buildTinyPill('Audit', _roseAccent),
+                                    ] else if (j.auditLogs.isNotEmpty) ...[
+                                      const SizedBox(width: 5),
+                                      _buildTinyPill('${j.auditLogs.length} Log', _slateAccent),
+                                    ],
+                                    const Spacer(),
+                                    Icon(Remix.arrow_right_s_line, size: 15, color: AppTheme.textSub(ctx)),
+                                  ],
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  '${j.subjectName}  •  ${j.dateStr} (${sortedSlots.isEmpty ? 1 : sortedSlots.length} JP)',
+                                  style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w500, color: AppTheme.textMain(ctx)),
+                                ),
+                                if (j.lessonTopic.trim().isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    j.lessonTopic.trim(),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 11, color: AppTheme.textSub(ctx)),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Drill-down langsung daftar Jurnal yang BENAR-BENAR janggal (terverifikasi beda data / Guru Alpa — nol laporan palsu!)
+  void _showAuditOverviewBottomSheet(BuildContext context) {
+    final futureRows = controller.loadVerifiedAuditJournals();
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        child: Container(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.82),
+          decoration: BoxDecoration(
+            color: AppTheme.cardBg(ctx),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: FutureBuilder<List<ClassroomJournalModel>>(
+            future: futureRows,
+            builder: (fCtx, snap) {
+              final isWaiting = snap.connectionState == ConnectionState.waiting;
+              final rows = snap.data ?? const <ClassroomJournalModel>[];
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      margin: const EdgeInsets.only(top: 10, bottom: 10),
+                      decoration: BoxDecoration(color: AppTheme.borderColor(ctx), borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            isWaiting ? AppHelper.translate("attention_and_audit") : '${AppHelper.translate("attention_and_audit")} (${rows.length})',
+                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: AppTheme.textMain(ctx)),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: Icon(Remix.close_line, size: 19, color: AppTheme.textSub(ctx)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, color: AppTheme.borderColor(ctx)),
+                  Flexible(
+                    child: isWaiting
+                        ? Padding(
+                            padding: const EdgeInsets.all(28),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Memverifikasi kejanggalan data...',
+                                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w400, color: AppTheme.textSub(ctx)),
+                                ),
+                              ],
+                            ),
+                          )
+                        : rows.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.all(28),
+                            child: Center(
+                              child: Text(
+                                'Tidak ada data yang janggal pada periode ini.',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: AppTheme.textSub(ctx)),
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            shrinkWrap: true,
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.all(14),
+                            itemCount: rows.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 8),
+                            itemBuilder: (c, idx) {
+                              final j = rows[idx];
+                              final sortedSlots = j.slotNumbers.toSet().toList()..sort();
+                              final reason = controller.quickAuditReasonForJournal(j);
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () => _showJournalDetailDialog(ctx, j),
+                                child: Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.subtleBg(ctx),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: _roseAccent.withOpacity(0.35)),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Wrap(
+                                              spacing: 5,
+                                              runSpacing: 4,
+                                              children: [
+                                                _buildTinyPill('${j.classroomName} • Jam ${sortedSlots.join(",")}', _blueAccent),
+                                                if (j.teacherPresenceStatus.trim().toLowerCase() == 'absent') _buildTinyPill('Guru Alpa', _roseAccent) else _buildTinyPill('Data Berbeda', _roseAccent),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              '${j.teacherName} • ${j.subjectName} (${j.dateStr})',
+                                              style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w500, color: AppTheme.textMain(ctx)),
+                                            ),
+                                            if (reason.isNotEmpty) ...[
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                reason,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(fontSize: 10.8, fontWeight: FontWeight.w400, color: _roseAccent),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(Remix.arrow_right_s_line, size: 16, color: AppTheme.textSub(ctx)),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showJournalDetailDialog(BuildContext context, ClassroomJournalModel j) {
     final sortedSlots = j.slotNumbers.toSet().toList()..sort();
     final Color tColor = _teacherStatusColor(j.teacherPresenceStatus);
@@ -1979,14 +2351,14 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620, maxHeight: 680),
+          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 660),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 12, 12),
+                padding: const EdgeInsets.fromLTRB(16, 14, 10, 10),
                 child: Row(
                   children: [
                     Expanded(
@@ -1996,22 +2368,22 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
                           Text(
                             '${j.classroomName} • ${j.subjectName}',
                             style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
                               color: AppTheme.textMain(ctx),
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             '${j.dateStr} • Jam ${sortedSlots.join(", ")} • ${j.teacherName.isNotEmpty ? j.teacherName : "-"}',
-                            style: TextStyle(fontSize: 12, color: AppTheme.textSub(ctx)),
+                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w400, color: AppTheme.textSub(ctx)),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
                       onPressed: () => Navigator.pop(ctx),
-                      icon: const Icon(Remix.close_line, size: 20),
+                      icon: Icon(Remix.close_line, size: 19, color: AppTheme.textSub(ctx)),
                     ),
                   ],
                 ),
@@ -2019,13 +2391,13 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
               Divider(height: 1, color: AppTheme.borderColor(ctx)),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                        spacing: 6,
+                        runSpacing: 6,
                         children: [
                           _buildTinyPill(controller.teacherPresenceLabel(j.teacherPresenceStatus), tColor),
                           if (j.teacherArrivalTime.isNotEmpty) _buildTinyPill('Tiba ${j.teacherArrivalTime}', _slateAccent),
@@ -2036,50 +2408,169 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
                           _buildTinyPill('A: ${j.absentCount}', _roseAccent),
                         ],
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
+                      // --- RINGKASAN AUDIT RINGKAS & JELAS (NON-BOLD) ---
+                      FutureBuilder<JournalAuditComparisonResult>(
+                        future: controller.loadAuditComparisonForJournal(j),
+                        builder: (fCtx, snap) {
+                          if (snap.connectionState == ConnectionState.waiting) {
+                            return Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: AppTheme.subtleBg(ctx),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: AppTheme.borderColor(ctx)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.8)),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Memeriksa kecocokan absensi guru mapel, petugas kelas, dan gerbang siswa...',
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppTheme.textSub(ctx)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+                          final comp = snap.data;
+                          if (comp == null) return const SizedBox.shrink();
+                          final Color boxColor = comp.hasAnyAnomaly ? _roseAccent : _emeraldAccent;
+                          final reasons = comp.shortReasons;
+
+                          return Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(11),
+                            decoration: BoxDecoration(
+                              color: boxColor.withOpacity(0.05),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: boxColor.withOpacity(0.26), width: 0.85),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      comp.hasAnyAnomaly ? Remix.error_warning_line : Remix.checkbox_circle_line,
+                                      size: 14.5,
+                                      color: boxColor,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        comp.hasAnyAnomaly ? 'Kenapa ditandai audit?' : 'Semua data cocok',
+                                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: boxColor),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (reasons.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  for (int i = 0; i < reasons.length; i++)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 3),
+                                      child: Text(
+                                        '${i + 1}. ${reasons[i]}',
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppTheme.textMain(ctx)),
+                                      ),
+                                    ),
+                                ],
+                                const SizedBox(height: 7),
+                                Divider(height: 1, color: boxColor.withOpacity(0.18)),
+                                const SizedBox(height: 7),
+                                _buildAuditInfoRow(
+                                  ctx,
+                                  label: 'Petugas kelas',
+                                  value: controller.teacherPresenceLabel(j.teacherPresenceStatus),
+                                ),
+                                _buildAuditInfoRow(
+                                  ctx,
+                                  label: 'Absensi guru mapel',
+                                  value: comp.hasTeacherAttendanceDoc ? 'Sudah diinput' : 'Belum diinput',
+                                ),
+                                if (comp.studentDiscrepancies.isNotEmpty) ...[
+                                  const SizedBox(height: 7),
+                                  Text(
+                                    'Rincian siswa berbeda (${comp.studentDiscrepancies.length}):',
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _roseAccent),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  for (final d in comp.studentDiscrepancies)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '• ${d.studentName}',
+                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppTheme.textMain(ctx)),
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.only(left: 10, top: 1),
+                                            child: Text(
+                                              d.hasTeacherVsJournalMismatch
+                                                  ? 'Guru: ${controller.formatShortStatusLabel(d.teacherStatus)}  •  Petugas: ${controller.formatShortStatusLabel(d.journalStatus)}'
+                                                  : 'Gerbang: ${controller.formatShortStatusLabel(d.gateStatus)}  •  Petugas: ${controller.formatShortStatusLabel(d.journalStatus)}',
+                                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w400, color: _roseAccent),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 12),
                       Text(
                         AppHelper.translate('lesson_topic'),
-                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppTheme.textSub(ctx)),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppTheme.textSub(ctx)),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         j.lessonTopic.isNotEmpty ? j.lessonTopic : '-',
-                        style: TextStyle(fontSize: 13, color: AppTheme.textMain(ctx)),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: AppTheme.textMain(ctx)),
                       ),
                       if (j.teacherJournalNote.trim().isNotEmpty) ...[
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         Text(
                           AppHelper.translate('journal_notes'),
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppTheme.textSub(ctx)),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppTheme.textSub(ctx)),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Text(
                           j.teacherJournalNote.trim(),
-                          style: TextStyle(fontSize: 12.5, color: AppTheme.textMain(ctx)),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: AppTheme.textMain(ctx)),
                         ),
                       ],
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 10),
                       Text(
                         '${AppHelper.translate("recorded_by")}: ${j.createdByName.isNotEmpty ? j.createdByName : "-"} (${j.createdByClassRole})',
-                        style: TextStyle(fontSize: 11.5, color: AppTheme.textSub(ctx)),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppTheme.textSub(ctx)),
                       ),
                       if (j.auditLogs.isNotEmpty) ...[
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
                         Text(
                           '${AppHelper.translate("audit_logs")} (${j.auditLogs.length})',
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.textMain(ctx)),
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: AppTheme.textMain(ctx)),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         for (final log in j.auditLogs.reversed)
                           Container(
                             width: double.infinity,
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.all(10),
+                            margin: const EdgeInsets.only(bottom: 7),
+                            padding: const EdgeInsets.all(9),
                             decoration: BoxDecoration(
-                              color: log.hasSuspiciousActivity ? _roseAccent.withOpacity(0.06) : AppTheme.subtleBg(ctx),
-                              borderRadius: BorderRadius.circular(10),
+                              color: log.hasSuspiciousActivity ? _roseAccent.withOpacity(0.05) : AppTheme.subtleBg(ctx),
+                              borderRadius: BorderRadius.circular(9),
                               border: Border.all(
-                                color: log.hasSuspiciousActivity ? _roseAccent.withOpacity(0.3) : AppTheme.borderColor(ctx),
+                                color: log.hasSuspiciousActivity ? _roseAccent.withOpacity(0.28) : AppTheme.borderColor(ctx),
                                 width: 0.8,
                               ),
                             ),
@@ -2092,8 +2583,8 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
                                       child: Text(
                                         '${log.actorName} (${log.actorClassRole})',
                                         style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w700,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w500,
                                           color: AppTheme.textMain(ctx),
                                         ),
                                       ),
@@ -2104,14 +2595,14 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
                                               DateTime.fromMillisecondsSinceEpoch(log.timestampMs),
                                             )
                                           : '-',
-                                      style: TextStyle(fontSize: 10.5, color: AppTheme.textSub(ctx)),
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w400, color: AppTheme.textSub(ctx)),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 3),
                                 Text(
                                   log.summary,
-                                  style: TextStyle(fontSize: 11.5, color: AppTheme.textSub(ctx)),
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppTheme.textSub(ctx)),
                                 ),
                               ],
                             ),
@@ -2124,6 +2615,34 @@ class _ClassroomJournalReportScreenState extends State<ClassroomJournalReportScr
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildAuditInfoRow(BuildContext context, {required String label, required String value, Color? highlightColor}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 112,
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 10.8, fontWeight: FontWeight.w400, color: AppTheme.textSub(context)),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 10.8,
+                fontWeight: FontWeight.w400,
+                color: highlightColor ?? AppTheme.textMain(context),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

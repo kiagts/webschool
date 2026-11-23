@@ -11,7 +11,9 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_journal_model.dart';
+import 'package:skulhub/models/institution_attendance/institution_attendance_recap_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -89,49 +91,121 @@ class ClassroomJournalSummaryItem {
   }
 }
 
-/// Rekapitulasi kinerja kehadiran guru dari seluruh jurnal kelas
+/// Rekapitulasi kinerja kehadiran guru berbasis Jam Pelajaran (JP) unik & anti-duplikasi edit siswa
 class TeacherJournalSummaryItem {
   final String teacherKey;
   final String teacherName;
   final Set<String> subjects = {};
   final Set<String> classrooms = {};
+  final List<ClassroomJournalModel> journals = [];
 
   int totalJournals = 0;
-  int totalSlots = 0;
+  int totalSlots = 0; // Total Jam Pelajaran (JP) unik
+  int presentSlots = 0;
+  int lateSlots = 0;
+  int substituteSlots = 0;
+  int assignmentOnlySlots = 0;
+  int absentSlots = 0;
+
   int presentCount = 0;
   int lateCount = 0;
   int substituteCount = 0;
   int assignmentOnlyCount = 0;
   int absentCount = 0;
   int suspiciousCount = 0;
+  int editHistoryCount = 0;
 
   TeacherJournalSummaryItem({
     required this.teacherKey,
     required this.teacherName,
   });
 
+  int get attendedSlots => presentSlots + lateSlots;
+  int get leaveOrSubstituteSlots => substituteSlots + assignmentOnlySlots;
   int get attendedCount => presentCount + lateCount;
   int get leaveOrSubstituteCount => substituteCount + assignmentOnlyCount;
-  int get issueCount => lateCount + substituteCount + assignmentOnlyCount + absentCount;
+  int get issueCount => lateSlots + substituteSlots + assignmentOnlySlots + absentSlots;
 
   double get presenceRate {
-    if (totalJournals <= 0) return 0.0;
-    return ((attendedCount / totalJournals) * 100).clamp(0.0, 100.0);
+    if (totalSlots <= 0) return 0.0;
+    return ((attendedSlots / totalSlots) * 100).clamp(0.0, 100.0);
   }
 
   double get onTimeRate {
-    if (totalJournals <= 0) return 0.0;
-    return ((presentCount / totalJournals) * 100).clamp(0.0, 100.0);
+    if (totalSlots <= 0) return 0.0;
+    return ((presentSlots / totalSlots) * 100).clamp(0.0, 100.0);
   }
 
   double get diligenceScore {
-    if (totalJournals <= 0 || presentCount <= 0) return 0.0;
-    final double base = onTimeRate + (presentCount * 2.5);
-    final double penalty = (absentCount * 25.0) + (leaveOrSubstituteCount * 8.0) + (lateCount * 4.0);
-    return (base - penalty).clamp(0.0, 200.0);
+    if (totalSlots <= 0 || presentSlots <= 0) return 0.0;
+    final double base = onTimeRate + (presentSlots * 2.0);
+    final double penalty = (absentSlots * 20.0) + (leaveOrSubstituteSlots * 6.0) + (lateSlots * 3.0);
+    return (base - penalty).clamp(0.0, 250.0);
   }
 
   String get subjectsLabel => subjects.isEmpty ? '-' : subjects.take(2).join(', ');
+  String get classroomsLabel => classrooms.isEmpty ? '-' : classrooms.take(3).join(', ');
+}
+
+/// Rincian perbedaan status per siswa: Guru Mapel vs Petugas Kelas (Jurnal) vs Gerbang
+class JournalStudentDiscrepancy {
+  final String studentId;
+  final String studentName;
+  final String teacherStatus; // 'present' | 'sick' | 'permission' | 'absent' | 'late' | 'none'
+  final String journalStatus; // status dari petugas kelas di jurnal
+  final String gateStatus; // status dari rekap gerbang institusi
+  final bool hasTeacherVsJournalMismatch;
+  final bool hasGateVsJournalMismatch;
+
+  const JournalStudentDiscrepancy({
+    required this.studentId,
+    required this.studentName,
+    required this.teacherStatus,
+    required this.journalStatus,
+    required this.gateStatus,
+    required this.hasTeacherVsJournalMismatch,
+    required this.hasGateVsJournalMismatch,
+  });
+}
+
+/// Hasil pembanding audit lengkap untuk 1 jurnal kelas (layaknya institution_attendance_recap)
+class JournalAuditComparisonResult {
+  final String journalId;
+  final bool hasTeacherAttendanceDoc;
+  final String teacherJournalStatus;
+  final String teacherGateStatus; // 'present' | 'late' | 'none'
+  final String teacherGateTime; // mis. '07:12'
+  final bool hasTeacherGateMismatch;
+  final List<JournalStudentDiscrepancy> studentDiscrepancies;
+  final List<String> suspiciousEditSummaries;
+
+  const JournalAuditComparisonResult({
+    required this.journalId,
+    required this.hasTeacherAttendanceDoc,
+    required this.teacherJournalStatus,
+    required this.teacherGateStatus,
+    required this.teacherGateTime,
+    required this.hasTeacherGateMismatch,
+    required this.studentDiscrepancies,
+    required this.suspiciousEditSummaries,
+  });
+
+  int get teacherVsJournalCount => studentDiscrepancies.where((d) => d.hasTeacherVsJournalMismatch).length;
+  int get gateVsJournalCount => studentDiscrepancies.where((d) => d.hasGateVsJournalMismatch).length;
+
+  /// Hanya dianggap janggal bila benar-benar ada perbedaan data (Guru vs Petugas atau Gerbang vs Jurnal), bukan sekadar edit biasa
+  bool get hasAnyAnomaly => studentDiscrepancies.isNotEmpty;
+
+  List<String> get shortReasons {
+    final List<String> out = [];
+    if (teacherVsJournalCount > 0) {
+      out.add('$teacherVsJournalCount siswa berbeda status antara input Guru Mapel dan Petugas Kelas.');
+    }
+    if (gateVsJournalCount > 0) {
+      out.add('$gateVsJournalCount siswa dicatat Hadir di jurnal, tapi belum tap gerbang / tidak hadir di gerbang.');
+    }
+    return out;
+  }
 }
 
 /// Rekapitulasi kehadiran per siswa dari seluruh jurnal kelas
@@ -409,9 +483,9 @@ class ClassroomJournalReportController extends GetxController {
   }
 
   Future<List<ClassroomJournalModel>> _queryJournalsForDateStrings(
-    List<String> dateStrings, {
-    String? classIdFilter,
-  }) async {
+      List<String> dateStrings, {
+        String? classIdFilter,
+      }) async {
     if (dateStrings.isEmpty) return const [];
     final CollectionReference col = dbRefs.classroomJournalRef;
 
@@ -574,6 +648,295 @@ class ClassroomJournalReportController extends GetxController {
   }
 
   // --- Analytics Computation (100% In-Memory, < 2ms) ---
+  /// Daftar jurnal yang terverifikasi memiliki beda data nyata atau Guru Alpa (bukan sekadar edit biasa)
+  List<ClassroomJournalModel> get suspiciousAndIssueJournals => _scopeFilteredJournals
+      .where((j) =>
+  j.teacherPresenceStatus.trim().toLowerCase() == 'absent' ||
+      (_auditCompCache[j.id]?.hasAnyAnomaly == true))
+      .toList();
+
+  /// Verifikasi nyata seluruh jurnal pada periode aktif (hemat read karena data per tanggal di-cache)
+  Future<List<ClassroomJournalModel>> loadVerifiedAuditJournals() async {
+    final scoped = _scopeFilteredJournals;
+    if (scoped.isEmpty) {
+      kpiSuspiciousCount.value = 0;
+      return const [];
+    }
+    final results = await Future.wait(scoped.map((j) => loadAuditComparisonForJournal(j)));
+    final List<ClassroomJournalModel> verified = [];
+    int realMismatchCount = 0;
+    for (int i = 0; i < scoped.length; i++) {
+      final j = scoped[i];
+      final comp = results[i];
+      if (comp.hasAnyAnomaly) realMismatchCount++;
+      if (comp.hasAnyAnomaly || j.teacherPresenceStatus.trim().toLowerCase() == 'absent') {
+        verified.add(j);
+      }
+    }
+    kpiSuspiciousCount.value = realMismatchCount;
+    return verified;
+  }
+
+  // --- Cache Pembanding Audit (Guru Mapel vs Petugas Kelas vs Tap Gerbang) ---
+  final Map<String, JournalAuditComparisonResult> _auditCompCache = {};
+  final Map<String, List<SubjectAttendanceModel>> _daySubjectAttCache = {};
+  final Map<String, InstitutionAttendanceRecapModel?> _classGateRecapCache = {};
+  final Map<String, Map<String, Map<String, dynamic>>> _dayGateRecordsCache = {};
+
+  String formatShortStatusLabel(String raw) {
+    switch (raw.trim().toLowerCase()) {
+      case 'present':
+        return 'Hadir';
+      case 'late':
+        return 'Telat';
+      case 'early':
+        return 'Pulang Cepat';
+      case 'late_and_early':
+        return 'Telat & Cepat';
+      case 'sick':
+        return 'Sakit';
+      case 'permission':
+      case 'excused':
+        return 'Izin';
+      case 'absent':
+      case 'alpha':
+        return 'Alpa';
+      default:
+        return 'Belum Diisi';
+    }
+  }
+
+  String _normStudentStatus(String? raw) {
+    final s = (raw ?? '').trim().toLowerCase();
+    if (s == 'present' || s == 'hadir' || s == 'early' || s == 'pulang_cepat') return 'present';
+    if (s == 'late' || s == 'terlambat' || s == 'late_and_early') return 'late';
+    if (s == 'sick' || s == 'sakit') return 'sick';
+    if (s == 'permission' || s == 'excused' || s == 'izin') return 'permission';
+    if (s == 'absent' || s == 'alpha' || s == 'alpa' || s == 'absent_from_school') return 'absent';
+    return 'none';
+  }
+
+  bool _isGateCheckedInRecord(Map<String, dynamic>? data) {
+    if (data == null) return false;
+    final ci = data['check_in'];
+    if (ci is Map && (ci['time'] != null || ci['timestamp'] != null)) return true;
+    if (data['check_in_time'] != null || data['timestamp'] != null || data['in_time'] != null) return true;
+    final st = (data['final_status'] ?? data['status'] ?? '').toString().trim().toLowerCase();
+    return st == 'present' || st == 'late' || st == 'early' || st == 'late_and_early' || st == 'in' || st == 'hadir';
+  }
+
+  /// Ringkasan singkat kejanggalan untuk ditampilkan langsung pada kartu daftar audit
+  String quickAuditReasonForJournal(ClassroomJournalModel j) {
+    final cached = _auditCompCache[j.id];
+    if (cached != null && cached.shortReasons.isNotEmpty) {
+      return cached.shortReasons.join(' • ');
+    }
+    if (j.teacherPresenceStatus.trim().toLowerCase() == 'absent') {
+      return 'Guru tercatat tidak hadir tanpa keterangan';
+    }
+    return '';
+  }
+
+  /// Muat pembanding lengkap (Guru Mapel vs Petugas Kelas vs Tap Gerbang) dengan caching hemat read
+  Future<JournalAuditComparisonResult> loadAuditComparisonForJournal(ClassroomJournalModel j) async {
+    final cached = _auditCompCache[j.id];
+    if (cached != null) return cached;
+
+    final DateTime day = j.dateTime.toDate();
+    final DateTime startOfDay = DateTime(day.year, day.month, day.day);
+    final DateTime endOfDay = startOfDay.add(const Duration(days: 1));
+    final String dateStr = j.dateStr.isNotEmpty ? j.dateStr : DateFormat('dd-MM-yyyy').format(startOfDay);
+
+    // 1. Ambil SubjectAttendance (input Guru Mapel) untuk tanggal tersebut (cached per tanggal)
+    if (!_daySubjectAttCache.containsKey(dateStr)) {
+      try {
+        final snap = await dbRefs.subjectAttendanceRef
+            .where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay))
+            .where('date_time', isLessThan: Timestamp.fromDate(endOfDay))
+            .get();
+        _daySubjectAttCache[dateStr] = snap.docs.map((d) => SubjectAttendanceModel.fromFirestore(d)).toList();
+      } catch (_) {
+        _daySubjectAttCache[dateStr] = [];
+      }
+    }
+
+    // 2. Ambil Sumber Utama Tap Gerbang Harian (`daily_attendance/{dd-MM-yyyy}/records`) + Rekap (`institution_attendance_recaps`)
+    final recapKey = '${dateStr}_${j.classroomId}';
+    final futures = <Future<void>>[];
+    if (!_dayGateRecordsCache.containsKey(dateStr)) {
+      futures.add(() async {
+        try {
+          final snap = await dbRefs.dailyAttendanceRecordsRef(dateId: dateStr).get();
+          final Map<String, Map<String, dynamic>> recMap = {};
+          for (final d in snap.docs) {
+            final data = d.data() as Map<String, dynamic>? ?? {};
+            final uid = (data['user_id'] ?? data['student_id'] ?? d.id).toString().trim();
+            recMap[d.id.trim()] = data;
+            if (uid.isNotEmpty) recMap[uid] = data;
+            final nm = (data['user_name'] ?? data['student_name'] ?? data['name'] ?? '').toString().trim();
+            if (nm.isNotEmpty) {
+              _studentNameCache[d.id.trim()] = nm;
+              if (uid.isNotEmpty) _studentNameCache[uid] = nm;
+            }
+          }
+          _dayGateRecordsCache[dateStr] = recMap;
+        } catch (_) {
+          _dayGateRecordsCache[dateStr] = {};
+        }
+      }());
+    }
+    if (!_classGateRecapCache.containsKey(recapKey) && j.classroomId.isNotEmpty) {
+      futures.add(() async {
+        try {
+          final doc = await dbRefs.institutionAttendanceRecapRef.doc(recapKey).get();
+          _classGateRecapCache[recapKey] = doc.exists ? InstitutionAttendanceRecapModel.fromFirestore(doc) : null;
+        } catch (_) {
+          _classGateRecapCache[recapKey] = null;
+        }
+      }());
+    }
+    if (futures.isNotEmpty) {
+      await Future.wait(futures);
+    }
+
+    // Guru tidak menggunakan tap gerbang (hanya siswa yang tercatat di tap gerbang)
+    const String tGateStatus = 'none';
+    const String tGateTime = '';
+
+    // 4. Ekstrak status siswa dari Absensi Guru Mapel untuk kelas & jam pelajaran yang cocok
+    final Set<int> jSlots = j.slotNumbers.toSet();
+    final List<SubjectAttendanceModel> matchingTeacherAtts = (_daySubjectAttCache[dateStr] ?? []).where((att) {
+      if (att.classroomId != j.classroomId) return false;
+      if (jSlots.isEmpty) return true;
+      final attSlots = att.slotNumbers?.toSet() ?? <int>{};
+      if (attSlots.isEmpty) return true;
+      return attSlots.intersection(jSlots).isNotEmpty;
+    }).toList();
+
+    final Map<String, String> teacherStudentStatus = {};
+    for (final att in matchingTeacherAtts) {
+      final rawMap = att.attendanceData;
+      if (rawMap == null) continue;
+      rawMap.forEach((sid, val) {
+        if (val is Map) {
+          teacherStudentStatus[sid.trim()] = _normStudentStatus(val['status']?.toString());
+        } else {
+          teacherStudentStatus[sid.trim()] = _normStudentStatus(val?.toString());
+        }
+      });
+    }
+
+    // 5. Gabungkan status Gerbang Siswa secara KREDIBEL:
+    //    Prioritas 1: Live Tap Gerbang (`daily_attendance/{dateStr}/records`)
+    //    Prioritas 2: Rekap Harian (`institution_attendance_recaps`, termasuk cek `checkIn.time != null`!)
+    final dayGateRecs = _dayGateRecordsCache[dateStr] ?? const {};
+    final recap = _classGateRecapCache[recapKey];
+    final bool hasGateSystemData = dayGateRecs.isNotEmpty || recap != null;
+
+    final Map<String, String> gateStudentStatus = {};
+    final Map<String, bool> gateHasCheckIn = {};
+
+    if (recap != null) {
+      recap.attendanceData.forEach((sid, detail) {
+        final cleanSid = sid.trim();
+        if (detail.name.trim().isNotEmpty) {
+          _studentNameCache[cleanSid] = detail.name.trim();
+        }
+        final norm = _normStudentStatus(detail.finalStatus);
+        final bool tapped = detail.checkIn.time != null || norm == 'present' || norm == 'late';
+        gateHasCheckIn[cleanSid] = tapped;
+        gateStudentStatus[cleanSid] = tapped ? (norm == 'late' ? 'late' : 'present') : norm;
+      });
+    }
+
+    dayGateRecs.forEach((sid, data) {
+      final cleanSid = sid.trim();
+      if (_isGateCheckedInRecord(data)) {
+        gateHasCheckIn[cleanSid] = true;
+        final norm = _normStudentStatus((data['final_status'] ?? data['status'])?.toString());
+        gateStudentStatus[cleanSid] = norm == 'late' ? 'late' : 'present';
+      }
+    });
+
+    // 6. Bandingkan setiap siswa (Guru vs Petugas Kelas vs Gerbang)
+    final Set<String> allSids = {...j.attendanceData.keys.map((e) => e.trim()), ...teacherStudentStatus.keys};
+    final List<({String sid, String tSt, String jSt, String gSt, bool tVsJ, bool gVsJ})> rawDiscrepancies = [];
+
+    for (final sid in allSids) {
+      if (sid.isEmpty) continue;
+      final jStatus = _normStudentStatus(j.attendanceData[sid]?['status']);
+      final tStatus = teacherStudentStatus[sid] ?? 'none';
+      final gStatus = gateStudentStatus[sid] ?? 'none';
+      final bool tappedIn = gateHasCheckIn[sid] == true;
+
+      // Beda Guru Mapel vs Petugas Kelas (hanya jika keduanya sudah mengisi dan berbeda)
+      final bool tVsJ = tStatus != 'none' && jStatus != 'none' && tStatus != jStatus;
+
+      // Beda Gerbang vs Jurnal: HANYA jika sistem gerbang aktif hari itu, siswa TIDAK tap masuk sama sekali,
+      // tapi petugas kelas mencatat siswa Hadir!
+      final bool gVsJ = hasGateSystemData && !tappedIn && jStatus == 'present';
+
+      if (tVsJ || gVsJ) {
+        rawDiscrepancies.add((sid: sid, tSt: tStatus, jSt: jStatus, gSt: gStatus, tVsJ: tVsJ, gVsJ: gVsJ));
+      }
+    }
+
+    // Pastikan 100% nama siswa ter-resolve (JANGAN tampilkan raw ID!)
+    final missingNameIds = rawDiscrepancies
+        .map((d) => d.sid)
+        .where((sid) => (_studentNameCache[sid] ?? '').trim().isEmpty)
+        .toSet()
+        .toList();
+    if (missingNameIds.isNotEmpty) {
+      for (int i = 0; i < missingNameIds.length; i += 10) {
+        final chunk = missingNameIds.sublist(i, i + 10 > missingNameIds.length ? missingNameIds.length : i + 10);
+        try {
+          final uSnap = await dbRefs.userRef.where(FieldPath.documentId, whereIn: chunk).get();
+          for (final doc in uSnap.docs) {
+            final data = doc.data() as Map<String, dynamic>? ?? {};
+            final nm = (data['name'] ?? '').toString().trim();
+            if (nm.isNotEmpty) _studentNameCache[doc.id] = nm;
+          }
+        } catch (_) {}
+      }
+    }
+
+    final List<JournalStudentDiscrepancy> discrepancies = rawDiscrepancies.map((d) {
+      final sName = _studentNameCache[d.sid];
+      return JournalStudentDiscrepancy(
+        studentId: d.sid,
+        studentName: (sName != null && sName.isNotEmpty) ? sName : d.sid,
+        teacherStatus: d.tSt,
+        journalStatus: d.jSt,
+        gateStatus: d.gSt,
+        hasTeacherVsJournalMismatch: d.tVsJ,
+        hasGateVsJournalMismatch: d.gVsJ,
+      );
+    }).toList()
+      ..sort((a, b) => a.studentName.toLowerCase().compareTo(b.studentName.toLowerCase()));
+
+    final String tJStatus = j.teacherPresenceStatus.trim().toLowerCase();
+    const bool hasTeacherGateMismatch = false;
+
+    final List<String> suspSummaries = j.auditLogs
+        .where((l) => l.hasSuspiciousActivity)
+        .map((l) => '${l.actorName} (${l.actorClassRole}): ${l.summary}')
+        .toList();
+
+    final result = JournalAuditComparisonResult(
+      journalId: j.id,
+      hasTeacherAttendanceDoc: matchingTeacherAtts.isNotEmpty,
+      teacherJournalStatus: tJStatus,
+      teacherGateStatus: tGateStatus,
+      teacherGateTime: tGateTime,
+      hasTeacherGateMismatch: hasTeacherGateMismatch,
+      studentDiscrepancies: discrepancies,
+      suspiciousEditSummaries: suspSummaries,
+    );
+    _auditCompCache[j.id] = result;
+    return result;
+  }
+
   List<ClassroomJournalModel> get _scopeFilteredJournals {
     final cFilter = selectedClassroomId.value;
     final sFilter = selectedSubjectId.value;
@@ -600,6 +963,7 @@ class ClassroomJournalReportController extends GetxController {
 
     final Map<String, ClassroomJournalSummaryItem> byClass = {};
     final Map<String, TeacherJournalSummaryItem> byTeacher = {};
+    final Map<String, Set<String>> teacherSeenSlotKeys = {};
     final Map<String, StudentJournalSummaryItem> byStudent = {};
     final Map<String, ({DateTime dt, int count, int tPres, int sPres, int sSp, int sAbs, int susp})> byDate = {};
 
@@ -630,7 +994,7 @@ class ClassroomJournalReportController extends GetxController {
       final cname = j.classroomName.isNotEmpty ? j.classroomName : (_classroomMap[cid]?.name ?? cid);
       final cItem = byClass.putIfAbsent(
         cid,
-        () => ClassroomJournalSummaryItem(classroomId: cid, classroomName: cname),
+            () => ClassroomJournalSummaryItem(classroomId: cid, classroomName: cname),
       );
       cItem.journalCount++;
       cItem.totalSlots += slotCount;
@@ -645,7 +1009,7 @@ class ClassroomJournalReportController extends GetxController {
       cItem.studentAbsent += j.absentCount;
       if (j.hasSuspiciousAudit) cItem.suspiciousCount++;
 
-      // 2. Rekap per Guru (Lengkap: Rajin Hadir, Izin/Pengganti/Tugas, Terlambat, Alpa)
+      // 2. Rekap per Guru berbasis Jam Pelajaran (JP) unik — anti-duplikasi jika siswa mengedit/menginput ulang jam yang sama
       final String tNameClean = j.teacherName.trim();
       final String tIdClean = j.teacherId.trim();
       if (tNameClean.isNotEmpty || tIdClean.isNotEmpty) {
@@ -653,24 +1017,47 @@ class ClassroomJournalReportController extends GetxController {
         final String tDisplay = tNameClean.isNotEmpty ? tNameClean : tIdClean;
         final tItem = byTeacher.putIfAbsent(
           tKey,
-          () => TeacherJournalSummaryItem(teacherKey: tKey, teacherName: tDisplay),
+              () => TeacherJournalSummaryItem(teacherKey: tKey, teacherName: tDisplay),
         );
-        tItem.totalJournals++;
-        tItem.totalSlots += slotCount;
+        tItem.journals.add(j);
+        tItem.editHistoryCount += j.auditLogs.length;
         if (j.subjectName.trim().isNotEmpty) tItem.subjects.add(j.subjectName.trim());
         if (cname.trim().isNotEmpty) tItem.classrooms.add(cname.trim());
-        if (tSt == 'present') {
-          tItem.presentCount++;
-        } else if (tSt == 'late') {
-          tItem.lateCount++;
-        } else if (tSt == 'substitute') {
-          tItem.substituteCount++;
-        } else if (tSt == 'assignment_only') {
-          tItem.assignmentOnlyCount++;
-        } else {
-          tItem.absentCount++;
-        }
         if (j.hasSuspiciousAudit) tItem.suspiciousCount++;
+
+        // Hitung hanya slot Jam Pelajaran (JP) unik pada (tanggal + kelas + nomor jam)
+        final seenSlots = teacherSeenSlotKeys.putIfAbsent(tKey, () => <String>{});
+        final String dateKeyForSlot = j.dateStr.isNotEmpty ? j.dateStr : DateFormat('dd-MM-yyyy').format(j.dateTime.toDate());
+        final Set<int> rawSlots = j.slotNumbers.toSet();
+        if (rawSlots.isEmpty) rawSlots.add(0);
+        int uniqueNewJp = 0;
+        for (final sNum in rawSlots) {
+          final uniqueKey = '$dateKeyForSlot|$cid|$sNum';
+          if (seenSlots.add(uniqueKey)) {
+            uniqueNewJp++;
+          }
+        }
+
+        if (uniqueNewJp > 0) {
+          tItem.totalJournals++;
+          tItem.totalSlots += uniqueNewJp;
+          if (tSt == 'present') {
+            tItem.presentCount++;
+            tItem.presentSlots += uniqueNewJp;
+          } else if (tSt == 'late') {
+            tItem.lateCount++;
+            tItem.lateSlots += uniqueNewJp;
+          } else if (tSt == 'substitute') {
+            tItem.substituteCount++;
+            tItem.substituteSlots += uniqueNewJp;
+          } else if (tSt == 'assignment_only') {
+            tItem.assignmentOnlyCount++;
+            tItem.assignmentOnlySlots += uniqueNewJp;
+          } else {
+            tItem.absentCount++;
+            tItem.absentSlots += uniqueNewJp;
+          }
+        }
       }
 
       // 2b. Rekap per Siswa dari attendanceData jurnal
@@ -681,7 +1068,7 @@ class ClassroomJournalReportController extends GetxController {
         final cachedName = _studentNameCache[sid];
         final sItem = byStudent.putIfAbsent(
           sid,
-          () => StudentJournalSummaryItem(
+              () => StudentJournalSummaryItem(
             studentId: sid,
             studentName: (cachedName != null && cachedName.isNotEmpty) ? cachedName : sid,
             classroomName: cname,
@@ -704,13 +1091,13 @@ class ClassroomJournalReportController extends GetxController {
       final prevD = byDate[dKey];
       final bool isTPres = tSt == 'present' || tSt == 'late';
       byDate[dKey] = (
-        dt: prevD?.dt ?? j.dateTime.toDate(),
-        count: (prevD?.count ?? 0) + 1,
-        tPres: (prevD?.tPres ?? 0) + (isTPres ? 1 : 0),
-        sPres: (prevD?.sPres ?? 0) + j.presentCount,
-        sSp: (prevD?.sSp ?? 0) + j.sickCount + j.permissionCount,
-        sAbs: (prevD?.sAbs ?? 0) + j.absentCount,
-        susp: (prevD?.susp ?? 0) + (j.hasSuspiciousAudit ? 1 : 0),
+      dt: prevD?.dt ?? j.dateTime.toDate(),
+      count: (prevD?.count ?? 0) + 1,
+      tPres: (prevD?.tPres ?? 0) + (isTPres ? 1 : 0),
+      sPres: (prevD?.sPres ?? 0) + j.presentCount,
+      sSp: (prevD?.sSp ?? 0) + j.sickCount + j.permissionCount,
+      sAbs: (prevD?.sAbs ?? 0) + j.absentCount,
+      susp: (prevD?.susp ?? 0) + (j.hasSuspiciousAudit ? 1 : 0),
       );
     }
 
@@ -740,7 +1127,7 @@ class ClassroomJournalReportController extends GetxController {
 
     classChartPoints.assignAll(
       sortedClasses.map(
-        (c) => JournalReportChartPoint(
+            (c) => JournalReportChartPoint(
           label: c.classroomName.length > 10 ? '${c.classroomName.substring(0, 9)}..' : c.classroomName,
           fullLabel: c.classroomName,
           journalCount: c.journalCount,
@@ -753,38 +1140,38 @@ class ClassroomJournalReportController extends GetxController {
       ),
     );
 
-    // Complete Teacher Rankings
+    // Complete Teacher Rankings (berbasis Jam Pelajaran unik)
     final allTeachers = byTeacher.values.toList()
       ..sort((a, b) {
-        final cmp = b.totalJournals.compareTo(a.totalJournals);
+        final cmp = b.totalSlots.compareTo(a.totalSlots);
         if (cmp != 0) return cmp;
         return a.teacherName.toLowerCase().compareTo(b.teacherName.toLowerCase());
       });
     teacherSummaries.assignAll(allTeachers);
 
-    final diligent = allTeachers.where((t) => t.presentCount > 0 && t.absentCount == 0).toList()
+    final diligent = allTeachers.where((t) => t.presentSlots > 0 && t.absentSlots == 0).toList()
       ..sort((a, b) {
         final cmpScore = b.diligenceScore.compareTo(a.diligenceScore);
         if (cmpScore != 0) return cmpScore;
-        final cmpPres = b.presentCount.compareTo(a.presentCount);
+        final cmpPres = b.presentSlots.compareTo(a.presentSlots);
         if (cmpPres != 0) return cmpPres;
         return a.teacherName.toLowerCase().compareTo(b.teacherName.toLowerCase());
       });
     topDiligentTeachers.assignAll(diligent.take(5));
 
-    final absentList = allTeachers.where((t) => t.absentCount > 0).toList()
+    final absentList = allTeachers.where((t) => t.absentSlots > 0).toList()
       ..sort((a, b) {
-        final cmpAbs = b.absentCount.compareTo(a.absentCount);
+        final cmpAbs = b.absentSlots.compareTo(a.absentSlots);
         if (cmpAbs != 0) return cmpAbs;
         return a.presenceRate.compareTo(b.presenceRate);
       });
     topAbsentTeachers.assignAll(absentList.take(5));
 
-    final leaveList = allTeachers.where((t) => (t.leaveOrSubstituteCount + t.lateCount) > 0).toList()
+    final leaveList = allTeachers.where((t) => (t.leaveOrSubstituteSlots + t.lateSlots) > 0).toList()
       ..sort((a, b) {
-        final cmpLeave = b.leaveOrSubstituteCount.compareTo(a.leaveOrSubstituteCount);
+        final cmpLeave = b.leaveOrSubstituteSlots.compareTo(a.leaveOrSubstituteSlots);
         if (cmpLeave != 0) return cmpLeave;
-        final cmpLate = b.lateCount.compareTo(a.lateCount);
+        final cmpLate = b.lateSlots.compareTo(a.lateSlots);
         if (cmpLate != 0) return cmpLate;
         return a.teacherName.toLowerCase().compareTo(b.teacherName.toLowerCase());
       });
@@ -793,7 +1180,7 @@ class ClassroomJournalReportController extends GetxController {
     final sortedDates = byDate.entries.toList()..sort((a, b) => a.value.dt.compareTo(b.value.dt));
     dailyTrendChartPoints.assignAll(
       sortedDates.map(
-        (e) => JournalReportChartPoint(
+            (e) => JournalReportChartPoint(
           label: DateFormat('dd/MM').format(e.value.dt),
           fullLabel: DateFormat('EEE, dd MMM yyyy').format(e.value.dt),
           journalCount: e.value.count,
@@ -1212,29 +1599,29 @@ class _PureDartJournalReportPdfBuilder {
   }
 
   static void _drawText(
-    StringBuffer sb, {
-    required String font,
-    required double size,
-    required double x,
-    required double y,
-    required String text,
-  }) {
+      StringBuffer sb, {
+        required String font,
+        required double size,
+        required double x,
+        required double y,
+        required String text,
+      }) {
     sb.writeln(
       'BT /$font $size Tf ${x.toStringAsFixed(2)} ${y.toStringAsFixed(2)} Td (${_esc(text)}) Tj ET',
     );
   }
 
   static void _drawBanner(
-    StringBuffer sb, {
-    required String schoolName,
-    required String subtitle,
-    required String periodLabel,
-    required String classFilterLabel,
-    required String subjectFilterLabel,
-    required String printedAtLabel,
-    required double teacherPresenceRate,
-    required double studentAttendanceRate,
-  }) {
+      StringBuffer sb, {
+        required String schoolName,
+        required String subtitle,
+        required String periodLabel,
+        required String classFilterLabel,
+        required String subjectFilterLabel,
+        required String printedAtLabel,
+        required double teacherPresenceRate,
+        required double studentAttendanceRate,
+      }) {
     final double curY = pageH - margin;
     sb.writeln('0.96 0.97 0.99 rg');
     sb.writeln('$margin ${curY - 46} ${pageW - margin * 2} 46 re f');
@@ -1271,15 +1658,15 @@ class _PureDartJournalReportPdfBuilder {
   }
 
   static void _drawVectorArc(
-    StringBuffer sb, {
-    required double cx,
-    required double cy,
-    required double r,
-    required double startAngle,
-    required double sweepAngle,
-    required double strokeWidth,
-    required String rgbStroke,
-  }) {
+      StringBuffer sb, {
+        required double cx,
+        required double cy,
+        required double r,
+        required double startAngle,
+        required double sweepAngle,
+        required double strokeWidth,
+        required String rgbStroke,
+      }) {
     if (sweepAngle.abs() < 0.001) return;
     sb.writeln('$rgbStroke RG ${strokeWidth.toStringAsFixed(2)} w 0 J');
     final int segments = (sweepAngle.abs() / (math.pi / 2)).ceil().clamp(1, 16);
@@ -1303,16 +1690,16 @@ class _PureDartJournalReportPdfBuilder {
   }
 
   static void _drawDonutCard(
-    StringBuffer sb, {
-    required double x,
-    required double y,
-    required double w,
-    required double h,
-    required String title,
-    required String centerMain,
-    required String centerSub,
-    required List<({String label, int count, String rgb})> segments,
-  }) {
+      StringBuffer sb, {
+        required double x,
+        required double y,
+        required double w,
+        required double h,
+        required String title,
+        required String centerMain,
+        required String centerSub,
+        required List<({String label, int count, String rgb})> segments,
+      }) {
     sb.writeln('0.98 0.99 1.00 rg 0.88 0.91 0.95 RG 0.8 w');
     sb.writeln('${x.toStringAsFixed(1)} ${y.toStringAsFixed(1)} ${w.toStringAsFixed(1)} ${h.toStringAsFixed(1)} re B');
 
@@ -1353,14 +1740,14 @@ class _PureDartJournalReportPdfBuilder {
   }
 
   static void _drawInlineBar(
-    StringBuffer sb, {
-    required double x,
-    required double y,
-    required double width,
-    required double height,
-    required double percent,
-    String? rgb,
-  }) {
+      StringBuffer sb, {
+        required double x,
+        required double y,
+        required double width,
+        required double height,
+        required double percent,
+        String? rgb,
+      }) {
     final double p = percent.clamp(0.0, 100.0);
     sb.writeln('0.91 0.93 0.96 rg');
     sb.writeln('${x.toStringAsFixed(1)} ${y.toStringAsFixed(1)} ${width.toStringAsFixed(1)} ${height.toStringAsFixed(1)} re f');
@@ -1502,7 +1889,7 @@ class _PureDartJournalReportPdfBuilder {
         sb.writeln('0.20 0.26 0.36 rg');
         _drawText(sb, font: 'F1', size: 7.5, x: c3x + 12, y: c3y + cardH - 32, text: 'Total Jurnal Terisi: $totalJournals entri ($activeClasses / $totalClasses kelas)');
         _drawText(sb, font: 'F1', size: 7.5, x: c3x + 12, y: c3y + cardH - 46, text: 'Audit Mencurigakan: $suspiciousCount jurnal  |  Guru Alpa: $teacherAbsent sesi');
-        final String topRajin = topDiligentTeachers.isNotEmpty ? '${_clip(topDiligentTeachers.first.teacherName, 22)} (${topDiligentTeachers.first.presentCount}x)' : '-';
+        final String topRajin = topDiligentTeachers.isNotEmpty ? '${_clip(topDiligentTeachers.first.teacherName, 22)} (${topDiligentTeachers.first.presentSlots}/${topDiligentTeachers.first.totalSlots} JP)' : '-';
         final String topAlpa = topAbsentTeachers.isNotEmpty ? '${_clip(topAbsentTeachers.first.teacherName, 22)} (${topAbsentTeachers.first.absentCount}x)' : 'Tidak ada';
         final String topIzin = topLeaveTeachers.isNotEmpty ? '${_clip(topLeaveTeachers.first.teacherName, 22)} (${topLeaveTeachers.first.leaveOrSubstituteCount + topLeaveTeachers.first.lateCount}x)' : 'Tidak ada';
         sb.writeln('0.06 0.55 0.38 rg');
@@ -1877,8 +2264,8 @@ class _PureDartJournalReportPdfBuilder {
       writeObj(
         pageObjId,
         '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 $pageW $pageH] '
-        '/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> '
-        '/Contents $contentObjId 0 R >>',
+            '/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> '
+            '/Contents $contentObjId 0 R >>',
       );
       writeObj(
         contentObjId,

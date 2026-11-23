@@ -6641,8 +6641,8 @@ class StudentIdCardPrintScreen extends StatelessWidget {
                         Text(
                           _tr("front_side_header", "SISI DEPAN"),
                           style: TextStyle(
-                            fontSize: 7.5,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 5.5,
+                            fontWeight: FontWeight.w500,
                             letterSpacing: 0.4,
                             color: isFrontActive ? theme.primaryColor : theme.colorScheme.onSurface.withOpacity(0.55),
                           ),
@@ -6678,8 +6678,8 @@ class StudentIdCardPrintScreen extends StatelessWidget {
                         Text(
                           _tr("back_side_header", "SISI BELAKANG (SEBELAHAN)"),
                           style: TextStyle(
-                            fontSize: 7.5,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 5.5,
+                            fontWeight: FontWeight.w500,
                             letterSpacing: 0.4,
                             color: isBackActive ? theme.primaryColor : theme.colorScheme.onSurface.withOpacity(0.55),
                           ),

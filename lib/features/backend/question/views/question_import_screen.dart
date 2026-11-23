@@ -215,6 +215,34 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
     );
   }
 
+  Widget _buildCompactIconAction({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+    Color? iconColor,
+    Color? backgroundColor,
+    Color? borderColor,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: backgroundColor ?? _cardBg,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: borderColor ?? _borderColor),
+          ),
+          child: Icon(icon, size: 16, color: iconColor ?? _textPrimary),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSmartPromptHelperCard(BuildContext context) {
     return Obx(() {
       return Container(
@@ -268,87 +296,89 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
             ),
             const SizedBox(height: 12),
 
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                _buildStepChip('1', AppHelper.translate('step_1_copy_prompt')),
-                _buildStepChip('2', AppHelper.translate('step_2_paste_to_ai')),
-                _buildStepChip('3', AppHelper.translate('step_3_paste_result')),
-              ],
-            ),
+            Builder(
+              builder: (ctx) {
+                final bool isMob = !ResponsiveBuilder.isDesktop(ctx);
 
-            const SizedBox(height: 12),
-
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                InkWell(
-                  onTap: () => controller.copyAiFormatPrompt(context),
+                final copyBtn = InkWell(
+                  onTap: () => controller.copyAiFormatPrompt(ctx),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.5),
+                    width: isMob ? double.infinity : null,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8.5),
                     decoration: BoxDecoration(
                       color: _primarySoft,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                      mainAxisSize: isMob ? MainAxisSize.max : MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const Icon(Remix.file_copy_2_line, size: 14, color: Colors.white),
                         const SizedBox(width: 6),
-                        Text(
-                          AppHelper.translate('copy_format_prompt'),
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.white,
+                        Flexible(
+                          child: Text(
+                            AppHelper.translate('copy_format_prompt'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-                InkWell(
-                  onTap: () => controller.pickWordOrPdfForPromptOrImport(context),
+                );
+
+                final wordBtn = InkWell(
+                  onTap: () => controller.pickWordOrPdfForPromptOrImport(ctx),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7.5),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
                       color: _cardBg,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: _borderColor),
                     ),
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                      mainAxisSize: isMob ? MainAxisSize.max : MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const Icon(Remix.file_word_2_line, size: 14, color: _primarySoft),
                         const SizedBox(width: 5),
-                        Text(
-                          AppHelper.translate('upload_word_pdf_to_prompt'),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: _textPrimary,
+                        Flexible(
+                          child: Text(
+                            AppHelper.translate('upload_word_pdf_to_prompt'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: _textPrimary,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-                InkWell(
+                );
+
+                final customBtn = InkWell(
                   onTap: () => controller.showPromptCustomization.value = !controller.showPromptCustomization.value,
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7.5),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
                       color: _cardBg,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: _borderColor),
                     ),
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                      mainAxisSize: isMob ? MainAxisSize.max : MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
                           controller.showPromptCustomization.value ? Remix.arrow_up_s_line : Remix.equalizer_line,
@@ -356,19 +386,73 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                           color: _textSecondary,
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          controller.showPromptCustomization.value ? AppHelper.translate('close_options') : AppHelper.translate('customize_prompt'),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w400,
-                            color: _textSecondary,
+                        Flexible(
+                          child: Text(
+                            controller.showPromptCustomization.value ? AppHelper.translate('close_options') : AppHelper.translate('customize_prompt'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w400,
+                              color: _textSecondary,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ],
+                );
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      child: Row(
+                        children: [
+                          _buildStepChip('1', AppHelper.translate('step_1_copy_prompt')),
+                          const SizedBox(width: 6),
+                          _buildStepChip('2', AppHelper.translate('step_2_paste_to_ai')),
+                          const SizedBox(width: 6),
+                          _buildStepChip('3', AppHelper.translate('step_3_paste_result')),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 11),
+                    if (isMob)
+                      Row(
+                        children: [
+                          Expanded(child: copyBtn),
+                          const SizedBox(width: 6),
+                          _buildCompactIconAction(
+                            icon: Remix.file_word_2_line,
+                            tooltip: AppHelper.translate('upload_word_pdf_to_prompt'),
+                            iconColor: _primarySoft,
+                            onTap: () => controller.pickWordOrPdfForPromptOrImport(ctx),
+                          ),
+                          const SizedBox(width: 6),
+                          _buildCompactIconAction(
+                            icon: controller.showPromptCustomization.value ? Remix.arrow_up_s_line : Remix.equalizer_line,
+                            tooltip: controller.showPromptCustomization.value
+                                ? AppHelper.translate('close_options')
+                                : AppHelper.translate('customize_prompt'),
+                            iconColor: controller.showPromptCustomization.value ? _primarySoft : _textSecondary,
+                            backgroundColor: controller.showPromptCustomization.value ? _primarySoft.withOpacity(0.10) : _cardBg,
+                            borderColor: controller.showPromptCustomization.value ? _primarySoft.withOpacity(0.35) : _borderColor,
+                            onTap: () => controller.showPromptCustomization.value = !controller.showPromptCustomization.value,
+                          ),
+                        ],
+                      )
+                    else
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [copyBtn, wordBtn, customBtn],
+                      ),
+                  ],
+                );
+              },
             ),
 
             if (controller.showPromptCustomization.value) ...[
@@ -444,32 +528,42 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  InkWell(
-                    onTap: () => controller.showPromptPreview.value = !controller.showPromptPreview.value,
-                    borderRadius: BorderRadius.circular(6),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            controller.showPromptPreview.value ? Remix.eye_off_line : Remix.eye_line,
-                            size: 13.5,
-                            color: _primarySoft,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            controller.showPromptPreview.value ? AppHelper.translate('hide_prompt_content') : AppHelper.translate('view_prompt_content'),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
+                  if (!ResponsiveBuilder.isDesktop(context))
+                    _buildCompactIconAction(
+                      icon: controller.showPromptPreview.value ? Remix.eye_off_line : Remix.eye_line,
+                      tooltip: controller.showPromptPreview.value
+                          ? AppHelper.translate('hide_prompt_content')
+                          : AppHelper.translate('view_prompt_content'),
+                      iconColor: _primarySoft,
+                      onTap: () => controller.showPromptPreview.value = !controller.showPromptPreview.value,
+                    )
+                  else
+                    InkWell(
+                      onTap: () => controller.showPromptPreview.value = !controller.showPromptPreview.value,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              controller.showPromptPreview.value ? Remix.eye_off_line : Remix.eye_line,
+                              size: 13.5,
                               color: _primarySoft,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            Text(
+                              controller.showPromptPreview.value ? AppHelper.translate('hide_prompt_content') : AppHelper.translate('view_prompt_content'),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: _primarySoft,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                   InkWell(
                     onTap: () => controller.copyAiFormatPrompt(context, includeRawQuestions: true),
                     borderRadius: BorderRadius.circular(7),
@@ -598,7 +692,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
     final bool isMobile = !ResponsiveBuilder.isDesktop(context);
 
     return Scaffold(
-      backgroundColor: _scaffoldBg,
+      backgroundColor: isMobile ? _cardBg : _scaffoldBg,
       appBar: AppBar(
         elevation: 0,
         backgroundColor: _cardBg,
@@ -619,12 +713,12 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
         ),
         actions: [
           Obx(
-            () => controller.importedQuestions.isNotEmpty
+                () => controller.importedQuestions.isNotEmpty
                 ? IconButton(
-                    icon: const Icon(Remix.delete_bin_4_line, color: _dangerSoft, size: 18),
-                    tooltip: AppHelper.translate('clear_import'),
-                    onPressed: () => controller.clearSelection(),
-                  )
+              icon: const Icon(Remix.delete_bin_4_line, color: _dangerSoft, size: 18),
+              tooltip: AppHelper.translate('clear_import'),
+              onPressed: () => controller.clearSelection(),
+            )
                 : const SizedBox.shrink(),
           ),
         ],
@@ -641,14 +735,16 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 isMobile ? 14 : desktopContentPadding,
-                14,
+                isMobile ? 10 : 14,
                 isMobile ? 14 : desktopContentPadding,
                 0,
               ),
               sliver: SliverToBoxAdapter(
                 child: Container(
-                  padding: EdgeInsets.all(isMobile ? 14 : 20),
-                  decoration: BoxDecoration(
+                  padding: isMobile ? EdgeInsets.zero : const EdgeInsets.all(20),
+                  decoration: isMobile
+                      ? null
+                      : BoxDecoration(
                     color: _cardBg,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: _borderColor),
@@ -658,7 +754,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                     children: [
                       if (user?.role == 'admin') ...[
                         Obx(
-                          () => DropdownSearchFieldWidget<UserModel?>(
+                              () => DropdownSearchFieldWidget<UserModel?>(
                             labelText: AppHelper.translate('teacher').toTitleCase(),
                             hintText: AppHelper.translate('select_teacher').toSentenceCase(),
                             selectedValue: controller.selectedTeacher.value,
@@ -701,7 +797,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Obx(
-                                  () => Text(
+                                      () => Text(
                                     controller.selectedQuestionGroup.value?.title ?? AppHelper.translate('select_group'),
                                     style: TextStyle(
                                       fontSize: 12,
@@ -743,33 +839,42 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                       ),
                                     ),
                                   ),
-                                  InkWell(
-                                    onTap: controller.clearSelection,
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                      decoration: BoxDecoration(
-                                        color: _scaffoldBg,
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: _borderColor),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(Remix.refresh_line, size: 13, color: _textSecondary),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            AppHelper.translate('reinput_questions'),
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w500,
-                                              color: _textPrimary,
+                                  if (isMobile)
+                                    _buildCompactIconAction(
+                                      icon: Remix.refresh_line,
+                                      tooltip: AppHelper.translate('reinput_questions'),
+                                      iconColor: _textSecondary,
+                                      backgroundColor: _scaffoldBg,
+                                      onTap: controller.clearSelection,
+                                    )
+                                  else
+                                    InkWell(
+                                      onTap: controller.clearSelection,
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: _scaffoldBg,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: _borderColor),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Remix.refresh_line, size: 13, color: _textSecondary),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              AppHelper.translate('reinput_questions'),
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w500,
+                                                color: _textPrimary,
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                  ),
                                 ],
                               ),
                             ],
@@ -784,80 +889,125 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
 
                             const SizedBox(height: 18),
 
-                            // 2. Copy-Paste CSV Array Input Section
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    AppHelper.translate('paste_csv_array_label'),
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w500,
-                                      fontSize: 12,
-                                      color: _textPrimary,
+                            // 2. Copy-Paste CSV Array Input Section (Responsive: stack di mobile agar teks tidak tergencet!)
+                            Builder(
+                              builder: (ctx) {
+                                final sampleBtn = InkWell(
+                                  onTap: () => controller.insertSampleCsvData(ctx),
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                                    decoration: BoxDecoration(
+                                      color: _scaffoldBg,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: _borderColor),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: isMobile ? MainAxisSize.max : MainAxisSize.min,
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        const Icon(Remix.lightbulb_line, size: 13, color: _warningSoft),
+                                        const SizedBox(width: 5),
+                                        Flexible(
+                                          child: Text(
+                                            AppHelper.translate('try_sample_questions'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w500,
+                                              color: _textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ),
-                                Wrap(
-                                  spacing: 6,
-                                  children: [
-                                    InkWell(
-                                      onTap: () => controller.insertSampleCsvData(context),
-                                      borderRadius: BorderRadius.circular(7),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 5),
-                                        decoration: BoxDecoration(
-                                          color: _scaffoldBg,
-                                          borderRadius: BorderRadius.circular(7),
-                                          border: Border.all(color: _borderColor),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Icon(Remix.lightbulb_line, size: 12.5, color: _warningSoft),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              AppHelper.translate('try_sample_questions'),
-                                              style: TextStyle(
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w500,
-                                                color: _textPrimary,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
+                                );
+
+                                final pasteBtn = InkWell(
+                                  onTap: () => controller.pasteFromClipboard(ctx, autoProcess: true),
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                                    decoration: BoxDecoration(
+                                      color: _primarySoft.withOpacity(0.08),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: _primarySoft.withOpacity(0.3)),
                                     ),
-                                    InkWell(
-                                      onTap: () => controller.pasteFromClipboard(context, autoProcess: true),
-                                      borderRadius: BorderRadius.circular(7),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                                        decoration: BoxDecoration(
-                                          color: _primarySoft.withOpacity(0.08),
-                                          borderRadius: BorderRadius.circular(7),
-                                          border: Border.all(color: _primarySoft.withOpacity(0.3)),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Icon(Remix.clipboard_line, size: 12.5, color: _primarySoft),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              AppHelper.translate('paste_and_process'),
-                                              style: const TextStyle(
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w500,
-                                                color: _primarySoft,
-                                              ),
+                                    child: Row(
+                                      mainAxisSize: isMobile ? MainAxisSize.max : MainAxisSize.min,
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        const Icon(Remix.clipboard_line, size: 13, color: _primarySoft),
+                                        const SizedBox(width: 5),
+                                        Flexible(
+                                          child: Text(
+                                            AppHelper.translate('paste_and_process'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w500,
+                                              color: _primarySoft,
                                             ),
-                                          ],
+                                          ),
                                         ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+
+                                final titleText = Text(
+                                  AppHelper.translate('paste_csv_array_label'),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w500,
+                                    fontSize: 12,
+                                    color: _textPrimary,
+                                  ),
+                                );
+
+                                if (isMobile) {
+                                  return Row(
+                                    children: [
+                                      Expanded(child: titleText),
+                                      const SizedBox(width: 8),
+                                      _buildCompactIconAction(
+                                        icon: Remix.lightbulb_line,
+                                        tooltip: AppHelper.translate('try_sample_questions'),
+                                        iconColor: _warningSoft,
+                                        backgroundColor: _scaffoldBg,
+                                        onTap: () => controller.insertSampleCsvData(ctx),
                                       ),
+                                      const SizedBox(width: 6),
+                                      _buildCompactIconAction(
+                                        icon: Remix.clipboard_line,
+                                        tooltip: AppHelper.translate('paste_and_process'),
+                                        iconColor: _primarySoft,
+                                        backgroundColor: _primarySoft.withOpacity(0.08),
+                                        borderColor: _primarySoft.withOpacity(0.3),
+                                        onTap: () => controller.pasteFromClipboard(ctx, autoProcess: true),
+                                      ),
+                                    ],
+                                  );
+                                }
+
+                                return Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(child: titleText),
+                                    const SizedBox(width: 12),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        sampleBtn,
+                                        const SizedBox(width: 6),
+                                        pasteBtn,
+                                      ],
                                     ),
                                   ],
-                                ),
-                              ],
+                                );
+                              },
                             ),
                             const SizedBox(height: 8),
 
@@ -874,14 +1024,14 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
                                 Obx(
-                                  () => controller.hasCsvText.value
+                                      () => controller.hasCsvText.value
                                       ? TextButton(
-                                          onPressed: () => controller.csvTextController.clear(),
-                                          child: Text(
-                                            AppHelper.translate('clear_text'),
-                                            style: TextStyle(color: _textSecondary, fontSize: 11.5),
-                                          ),
-                                        )
+                                    onPressed: () => controller.csvTextController.clear(),
+                                    child: Text(
+                                      AppHelper.translate('clear_text'),
+                                      style: TextStyle(color: _textSecondary, fontSize: 11.5),
+                                    ),
+                                  )
                                       : const SizedBox.shrink(),
                                 ),
                                 const SizedBox(width: 6),
@@ -972,65 +1122,95 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 14),
-                                  Wrap(
-                                    spacing: 10,
-                                    runSpacing: 10,
-                                    alignment: WrapAlignment.center,
-                                    children: [
-                                      InkWell(
-                                        onTap: () => controller.downloadTemplate(context),
+                                  Builder(
+                                    builder: (ctx) {
+                                      final dlBtn = InkWell(
+                                        onTap: () => controller.downloadTemplate(ctx),
                                         borderRadius: BorderRadius.circular(8),
                                         child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.5),
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                           decoration: BoxDecoration(
                                             color: _cardBg,
                                             border: Border.all(color: _borderColor),
                                             borderRadius: BorderRadius.circular(8),
                                           ),
                                           child: Row(
-                                            mainAxisSize: MainAxisSize.min,
+                                            mainAxisSize: isMobile ? MainAxisSize.max : MainAxisSize.min,
+                                            mainAxisAlignment: MainAxisAlignment.center,
                                             children: [
                                               const Icon(Remix.download_2_line, size: 14, color: _primarySoft),
-                                              const SizedBox(width: 6),
-                                              Text(
-                                                AppHelper.translate("download_template"),
-                                                style: TextStyle(
-                                                  color: _textPrimary,
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w500,
+                                              const SizedBox(width: 5),
+                                              Flexible(
+                                                child: Text(
+                                                  AppHelper.translate("download_template"),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color: _textPrimary,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
                                                 ),
                                               ),
                                             ],
                                           ),
                                         ),
-                                      ),
-                                      InkWell(
-                                        onTap: () => controller.pickExcelFile(context),
+                                      );
+
+                                      final pickBtn = InkWell(
+                                        onTap: () => controller.pickExcelFile(ctx),
                                         borderRadius: BorderRadius.circular(8),
                                         child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7.5),
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                           decoration: BoxDecoration(
                                             color: _primarySoft,
                                             borderRadius: BorderRadius.circular(8),
                                           ),
                                           child: Row(
-                                            mainAxisSize: MainAxisSize.min,
+                                            mainAxisSize: isMobile ? MainAxisSize.max : MainAxisSize.min,
+                                            mainAxisAlignment: MainAxisAlignment.center,
                                             children: [
                                               const Icon(Remix.folder_open_line, size: 14, color: Colors.white),
-                                              const SizedBox(width: 6),
-                                              Text(
-                                                AppHelper.translate("select_file"),
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w500,
+                                              const SizedBox(width: 5),
+                                              Flexible(
+                                                child: Text(
+                                                  AppHelper.translate("select_file"),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
                                                 ),
                                               ),
                                             ],
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                      );
+
+                                      if (isMobile) {
+                                        return Row(
+                                          children: [
+                                            _buildCompactIconAction(
+                                              icon: Remix.download_2_line,
+                                              tooltip: AppHelper.translate('download_template'),
+                                              iconColor: _primarySoft,
+                                              backgroundColor: _cardBg,
+                                              onTap: () => controller.downloadTemplate(ctx),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(child: pickBtn),
+                                          ],
+                                        );
+                                      }
+                                      return Wrap(
+                                        spacing: 10,
+                                        runSpacing: 10,
+                                        alignment: WrapAlignment.center,
+                                        children: [dlBtn, pickBtn],
+                                      );
+                                    },
                                   ),
                                 ],
                               ),
@@ -1120,16 +1300,16 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                         builder: (isHovered) => controller.isSaving.value
                             ? const SizedBox(height: 18, width: 18, child: LoadingAnimationWidget())
                             : Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 14),
-                                child: Text(
-                                  AppHelper.translate("confirm_and_save"),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: Text(
+                            AppHelper.translate("confirm_and_save"),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),

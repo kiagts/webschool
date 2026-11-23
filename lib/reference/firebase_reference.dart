@@ -284,6 +284,10 @@ class FirestoreReferences extends GetxController {
   CollectionReference get pageRef => _getSubcollectionRef('page');
   CollectionReference get questionRef => _getSubcollectionRef('question');
   CollectionReference get questionGroupRef => _getSubcollectionRef('question_group');
+
+  /// Koleksi Sesi Live Share Soal (Kode 6-Digit dengan Konfirmasi Penerima)
+  /// Path: `school/{schoolId}/question_share_sessions`
+  CollectionReference get questionShareSessionsRef => _getSubcollectionRef('question_share_sessions');
   CollectionReference get quizAssignmentRef => _getSubcollectionRef('quiz_assignment');
   CollectionReference get quizRef => _getSubcollectionRef('quiz');
   CollectionReference get quizResultRef => _getSubcollectionRef('quiz_result');

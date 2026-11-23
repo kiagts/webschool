@@ -49,21 +49,28 @@ enum EfficientDetModelVariant {
 }
 
 // UBAH KONSTANTA INI UNTUK MENGGANTI DEFAULT MODEL DENGAN MUDAH:
-// Pilihan: EfficientDetModelVariant.lite2 (Default) atau EfficientDetModelVariant.lite0
-const EfficientDetModelVariant kDefaultEfficientDetModel = EfficientDetModelVariant.lite2;
+// Pilihan: EfficientDetModelVariant.lite0 (Default) atau EfficientDetModelVariant.lite2
+const EfficientDetModelVariant kDefaultEfficientDetModel = EfficientDetModelVariant.lite0;
 
 const List<String> kForbiddenDeviceLabels = [
   'cell phone',
-  'remote',
 ];
 
-// Threshold & ukuran diturunkan agar HP yang dipegang di depan dada/agak jauh tetap terdeteksi
-const double kMinDeviceConfidence = 0.30;
-const double kMinPersonConfidence = 0.38;
+// Kalibrasi lapangan anti false-positive:
+// - Confidence diperketat agar benda jauh/persegi tidak dikira HP
+// - Ukuran kotak diperbesar agar HP & teman di bangku belakang diabaikan
+const double kMinDeviceConfidence = 0.55;
+const double kHighDeviceConfidence = 0.72;
+const int kDeviceConsecutiveFramesRequired = 3;
+const double kMinPersonConfidence = 0.55;
 
-const double kMinDeviceBoxArea = 0.015;
-const double kMinDeviceDimension = 0.10;
-const double kMinPersonBoxArea = 0.10;
+const double kMinDeviceBoxArea = 0.045; // Min ~4.5% luas layar (HP dekat kamera/meja ujian)
+const double kMinDeviceDimension = 0.18; // Min 18% sisi terpanjang frame
+const double kMinPersonBoxArea = 0.22; // Min 22% luas layar (abaikan teman di belakang)
+
+// Filter jarak wajah ML Kit agar wajah teman yang jauh di belakang tidak dianggap joki
+const double kMinFaceWidthRatio = 0.16; // Min 16% dari sisi pendek frame
+const double kSecondaryFaceMinRelativeAreaRatio = 0.50; // Wajah ke-2 harus >= 50% ukuran wajah utama
 
 const double kMaxHeadYawAngle = 24.0;
 const double kMaxHeadPitchAngle = 22.0;
@@ -151,11 +158,10 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
     return anchors;
   }
 
-  // Pemetaan indeks kelas COCO untuk post-processed 4-tensor EfficientDet
+  // Pemetaan indeks kelas COCO untuk post-processed 4-tensor EfficientDet (tanpa remote)
   String? mapEfficientDetClassToLabel(int classIdx) {
     if (classIdx == 0 || classIdx == 1) return 'person';
     if (classIdx == 76 || classIdx == 77 || classIdx == 67) return 'cell phone';
-    if (classIdx == 74 || classIdx == 65) return 'remote';
     return null;
   }
 
@@ -171,7 +177,8 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
     final double maxSide = math.max(width, height);
 
     if (kForbiddenDeviceLabels.contains(label)) {
-      return boxArea >= kMinDeviceBoxArea || maxSide >= kMinDeviceDimension;
+      // Wajib memenuhi luas DAN ukuran sisi agar objek jauh/tipis di latar belakang tidak lolos
+      return boxArea >= kMinDeviceBoxArea && maxSide >= kMinDeviceDimension;
     } else if (label == 'person') {
       return boxArea >= kMinPersonBoxArea;
     }
@@ -454,16 +461,14 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
 
           final double minRawScore = scoresAreLogits ? math.log(lowestThreshold / (1.0 - lowestThreshold)) : lowestThreshold;
 
-          // Hanya periksa 3 kelas relevan (COCO 90-label: 0=person, 74=remote, 76=cell phone)
+          // Hanya periksa 2 kelas relevan (COCO 90-label: 0=person, 76=cell phone; remote dihapus)
           final List<(int classIdx, String label, bool isDevice)> targetClasses = numClasses >= 90
               ? const <(int, String, bool)>[
                   (0, 'person', false),
-                  (74, 'remote', true),
                   (76, 'cell phone', true),
                 ]
               : const <(int, String, bool)>[
                   (0, 'person', false),
-                  (65, 'remote', true),
                   (67, 'cell phone', true),
                 ];
 
@@ -706,6 +711,7 @@ class ProctoringHelper {
       _faceDetector = FaceDetector(
         options: FaceDetectorOptions(
           performanceMode: FaceDetectorMode.fast,
+          minFaceSize: kMinFaceWidthRatio,
           enableTracking: true,
           enableContours: false,
           enableLandmarks: true,
@@ -794,8 +800,9 @@ class ProctoringHelper {
     if (_frameCompleter != null && !_frameCompleter!.isCompleted) return;
 
     try {
-      // 1. Deteksi Wajah ML Kit terlebih dahulu (~15ms)
-      final List<Face> faces = await _detectFacesWithMlKit(cameraImage);
+      // 1. Deteksi Wajah ML Kit terlebih dahulu (~15ms), lalu saring wajah teman yang jauh di belakang
+      final List<Face> rawFaces = await _detectFacesWithMlKit(cameraImage);
+      final List<Face> faces = _filterCloseFaces(rawFaces, cameraImage);
 
       // 2. Jika wajah belum terverifikasi (misal baru masuk atau kembali ke kamera),
       // jalankan verifikasi identitas SEGERA pada buffer CameraImage yang masih segar.
@@ -938,6 +945,36 @@ class ProctoringHelper {
     } finally {
       _isVerifyingIdentity = false;
     }
+  }
+
+  /// Menyaring wajah yang terlalu kecil/jauh di latar belakang (teman di bangku belakang/sebelah)
+  /// agar hanya wajah yang benar-benar dekat dengan layar peserta yang dihitung.
+  List<Face> _filterCloseFaces(List<Face> rawFaces, CameraImage image) {
+    if (rawFaces.isEmpty) return const [];
+
+    final double frameShortSide = math.min(image.width, image.height).toDouble();
+    if (frameShortSide <= 0) return rawFaces;
+
+    // 1. Buang semua wajah yang lebarnya di bawah ambang jarak minimal (kMinFaceWidthRatio)
+    final List<Face> closeCandidates = rawFaces.where((face) {
+      final double widthRatio = face.boundingBox.width / frameShortSide;
+      return widthRatio >= kMinFaceWidthRatio;
+    }).toList();
+
+    if (closeCandidates.length <= 1) return closeCandidates;
+
+    // 2. Bandingkan wajah tambahan terhadap wajah terbesar (peserta utama):
+    // wajah teman di belakang yang jauh lebih kecil (< 50% luas wajah utama) diabaikan.
+    double largestArea = 0.0;
+    for (final f in closeCandidates) {
+      final double area = f.boundingBox.width * f.boundingBox.height;
+      if (area > largestArea) largestArea = area;
+    }
+
+    return closeCandidates.where((f) {
+      final double area = f.boundingBox.width * f.boundingBox.height;
+      return area >= (largestArea * kSecondaryFaceMinRelativeAreaRatio);
+    }).toList();
   }
 
   // =======================================================================
@@ -1117,7 +1154,7 @@ class ProctoringHelper {
 
     if (isDeviceDetectedInThisFrame) {
       _deviceDetectedConsecutiveFrames++;
-      if (maxDeviceConfidence >= 0.45 || _deviceDetectedConsecutiveFrames >= 2) {
+      if ((maxDeviceConfidence >= kHighDeviceConfidence && _deviceDetectedConsecutiveFrames >= 2) || _deviceDetectedConsecutiveFrames >= kDeviceConsecutiveFramesRequired) {
         _deviceDetectedConsecutiveFrames = 0;
         await _triggerViolation(
           "DEVICE_DETECTED",

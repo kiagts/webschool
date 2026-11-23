@@ -6,7 +6,20 @@ import 'app_helper.dart';
 
 class QuillHelper {
   static final RegExp _htmlTagRegex = RegExp(r"<[^>]*>", multiLine: true, caseSensitive: true);
-  static final RegExp _literalNewlineRegex = RegExp(r'\\n(?![a-zA-Z])');
+  static final RegExp _latexSpanRegex = RegExp(
+    r'\$\$[\s\S]*?\$\$|\$[^$\n]+?\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)',
+  );
+  static final RegExp _literalNewlineRegex = RegExp(
+    r'\\+n(?!(?:eq|e|u|abla|ot|otin|eg|i|atural|less|gtr|leq|geq|mid|parallel|vdash|warrow|ewline|oindent|ormalsize|onumber)(?![a-zA-Z]))',
+  );
+  static final RegExp _escapedSlashDoubleNewlineRegex = RegExp(r'(?:\\*/n){2,}');
+  static final RegExp _slashNewlineRegex = RegExp(
+    r'(?<!://)(?<!\b[a-zA-Z0-9])\\*/n(?![a-z])',
+  );
+  static final RegExp _strayLeadingBackslashRegex = RegExp(
+    r'(^|\n)[ \t]*\\+(?=[ \t]*(?:\n|$)|[ \t]+|[^a-z\\])',
+  );
+  static final RegExp _strayTrailingBackslashRegex = RegExp(r'\\+(?=[ \t]*\n)');
   static final RegExp _inlineParenLatexRegex = RegExp(r'\\\(\s*([\s\S]*?)\s*\\\)');
   static final RegExp _blockBracketLatexRegex = RegExp(r'\\\[\s*([\s\S]*?)\s*\\\]');
   static final RegExp _parenTemplateLatexRegex = RegExp(r'\(\s*\$\{\s*([^}\$\n]+?)\s*\}\$?\s*\)');
@@ -136,6 +149,32 @@ class QuillHelper {
     return cleaned;
   }
 
+  /// Converts literal \n, \\n, /n, \/n, and /n/n into real newlines outside LaTeX spans
+  /// and cleans stray backslashes at line/paragraph boundaries without corrupting LaTeX commands.
+  static String _convertLiteralNewlinesOutsideLatex(String input) {
+    final StringBuffer out = StringBuffer();
+    int lastEnd = 0;
+
+    for (final match in _latexSpanRegex.allMatches(input)) {
+      if (match.start > lastEnd) {
+        out.write(_replaceNewlineTokens(input.substring(lastEnd, match.start)));
+      }
+      out.write(match.group(0));
+      lastEnd = match.end;
+    }
+
+    if (lastEnd < input.length) {
+      out.write(_replaceNewlineTokens(input.substring(lastEnd)));
+    }
+    return out.toString();
+  }
+
+  static String _replaceNewlineTokens(String segment) {
+    String s = segment.replaceAll(_literalNewlineRegex, '\n').replaceAll(_escapedSlashDoubleNewlineRegex, '\n\n').replaceAll(_slashNewlineRegex, '\n').replaceAll(_strayTrailingBackslashRegex, '');
+    s = s.replaceAllMapped(_strayLeadingBackslashRegex, (m) => m.group(1)!);
+    return s;
+  }
+
   /// Normalizes collapsed single-line Markdown tables (`| A | B | |---|---| | 1 | 2 |`)
   /// into multi-line GFM tables and cleans problematic parenthesized/template LaTeX like `(${k})`.
   static String sanitizeMarkdownAndLatex(
@@ -147,8 +186,8 @@ class QuillHelper {
 
     String s = raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
 
-    // 1. Convert literal \n escapes without corrupting LaTeX commands like \neq, \nu, \nabla, \not
-    s = s.replaceAll(_literalNewlineRegex, '\n');
+    // 1. Convert literal \n, \\n, /n, \/n, and /n/n outside LaTeX spans without corrupting LaTeX commands
+    s = _convertLiteralNewlinesOutsideLatex(s);
 
     // 2. Fix LaTeX inside parentheses or template braces e.g. (${k}), ${k}, ($k$), \(...\)
     s = s.replaceAllMapped(_inlineParenLatexRegex, (m) => '\$${m.group(1)}\$');

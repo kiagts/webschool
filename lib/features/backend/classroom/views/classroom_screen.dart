@@ -553,8 +553,10 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                         itemCount: list.length,
                         itemBuilder: (context, index) {
                           final classroom = list[index];
-                          final isSelected = controller.selectedClassroom.value?.id == classroom.id;
-                          return _buildSeamlessClassroomTile(classroom, isSelected);
+                          return Obx(() {
+                            final isSelected = controller.selectedClassroom.value?.id == classroom.id;
+                            return _buildSeamlessClassroomTile(classroom, isSelected);
+                          });
                         },
                       );
                     }),

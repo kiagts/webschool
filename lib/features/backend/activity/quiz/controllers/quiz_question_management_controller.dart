@@ -9,11 +9,12 @@ import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class QuizQuestionManagementController extends GetxController {
   final BuildContext context;
   final dbRefs = Get.find<FirestoreReferences>();
-  final UserModel? user = Get.find<UserController>().userData.value;
+  UserModel? get user => Get.find<UserController>().userData.value;
 
   // --- Added Questions State ---
   final RxList<String> addedQuestionIds = <String>[].obs;
@@ -24,6 +25,7 @@ class QuizQuestionManagementController extends GetxController {
   // --- Folder Navigation State (Drive-style) ---
   final breadcrumbs = RxList<QuestionGroupModel>([]);
   String? get currentParentId => breadcrumbs.isEmpty ? null : breadcrumbs.last.id;
+  QuestionGroupModel? get currentActiveGroup => breadcrumbs.isEmpty ? null : breadcrumbs.last;
   List<QuestionGroupModel> allFetchedGroups = [];
   final currentGroups = RxList<QuestionGroupModel>([]);
 
@@ -33,6 +35,7 @@ class QuizQuestionManagementController extends GetxController {
   final RxList<QuestionGroupModel> allReferencedGroups = <QuestionGroupModel>[].obs;
 
   final RxBool isLoading = false.obs;
+  final RxBool isAddingFolder = false.obs;
   final RxInt totalItems = 0.obs;
 
   final RxInt currentPage = 1.obs;
@@ -40,10 +43,11 @@ class QuizQuestionManagementController extends GetxController {
   final RxBool hasMorePages = false.obs;
   final RxBool hasMoreAddedPages = false.obs;
 
-  final int pageSize = 20;
-  final int addedPageSize = 30;
+  final int pageSize = 50;
+  final int addedPageSize = 50;
 
   final RxString searchQuery = ''.obs;
+  final RxString selectedTypeFilter = 'all'.obs;
   String _lastSearchQuery = '';
 
   QuizQuestionManagementController({required this.context});
@@ -51,14 +55,23 @@ class QuizQuestionManagementController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    searchQuery.listen((query) {
+    debounce(searchQuery, (String query) {
       if (query != _lastSearchQuery) {
         _lastSearchQuery = query;
         currentPage.value = 1;
-        displayQuestions.clear();
+        currentAddedPage.value = 1;
         updateDisplayQuestions();
+        updateDisplayAddedQuestions();
       }
-    });
+    }, time: const Duration(milliseconds: 300));
+  }
+
+  void setTypeFilter(String filter) {
+    selectedTypeFilter.value = filter;
+    currentPage.value = 1;
+    currentAddedPage.value = 1;
+    updateDisplayQuestions();
+    updateDisplayAddedQuestions();
   }
 
   void initializeQuestions(List<dynamic> questionIds) {
@@ -83,7 +96,6 @@ class QuizQuestionManagementController extends GetxController {
     }
   }
 
-  // --- Folder Navigation Logic ---
   void enterGroup(QuestionGroupModel group) {
     if (isLoading.value) return;
     if (breadcrumbs.isNotEmpty && breadcrumbs.last.id == group.id) return;
@@ -98,7 +110,7 @@ class QuizQuestionManagementController extends GetxController {
       breadcrumbs.clear();
     } else {
       if (index >= breadcrumbs.length - 1) return;
-      breadcrumbs.value = breadcrumbs.sublist(0, index + 1);
+      breadcrumbs.assignAll(breadcrumbs.sublist(0, index + 1));
     }
     refreshDirectory();
   }
@@ -124,9 +136,13 @@ class QuizQuestionManagementController extends GetxController {
   Future<void> _taskLoadDirectoryContents() async {
     Future<List<QuestionGroupModel>> fetchGroups() async {
       Query groupQuery = dbRefs.questionGroupRef;
-      if (user?.role == 'teacher') groupQuery = groupQuery.where('author_id', isEqualTo: user?.id);
 
-      if (currentParentId != null) {
+      // Filter author_id hanya di root; di dalam folder tampilkan semua sub-folder berdasarkan parent_id
+      if (currentParentId == null) {
+        if (user?.role == 'teacher') {
+          groupQuery = groupQuery.where('author_id', isEqualTo: user?.id);
+        }
+      } else {
         groupQuery = groupQuery.where('parent_id', isEqualTo: currentParentId);
       }
 
@@ -142,10 +158,13 @@ class QuizQuestionManagementController extends GetxController {
 
     Future<List<QuestionModel>> fetchQuestions() async {
       Query questionQuery = dbRefs.questionRef;
-      if (user?.role == 'teacher') questionQuery = questionQuery.where('author_id', isEqualTo: user?.id);
 
+      // Filter author_id hanya di root; di dalam folder jangan filter userId/author_id lagi
       if (currentParentId == null) {
         questionQuery = questionQuery.where('group_id', isNull: true);
+        if (user?.role == 'teacher') {
+          questionQuery = questionQuery.where('author_id', isEqualTo: user?.id);
+        }
       } else {
         questionQuery = questionQuery.where('group_id', isEqualTo: currentParentId);
       }
@@ -170,29 +189,37 @@ class QuizQuestionManagementController extends GetxController {
     updateDisplayQuestions();
   }
 
+  bool _matchesTypeAndSearch(QuestionModel item, String query, String typeFilter) {
+    if (typeFilter != 'all') {
+      if (typeFilter == 'single' && item.questionType != QuestionType.mcqSingleAnswer) return false;
+      if (typeFilter == 'multiple' && item.questionType != QuestionType.mcqMultipleAnswer) return false;
+      if (typeFilter == 'subjective' && item.questionType != QuestionType.subjective) return false;
+    }
+
+    if (query.isEmpty) return true;
+    if ((item.prompt ?? '').toLowerCase().contains(query)) return true;
+    final questionContent = item.questionContent ?? [];
+    for (var content in questionContent) {
+      if (content is Map && (content['type'] == 'text' || content['type'] == 'markdown')) {
+        final data = content['data']?.toString() ?? '';
+        if (data.toLowerCase().contains(query)) return true;
+      }
+    }
+    return false;
+  }
+
   void updateDisplayQuestions() {
-    List<QuestionModel> filteredQuestions = availableQuestions;
+    final query = searchQuery.value.trim().toLowerCase();
+    final typeFilter = selectedTypeFilter.value;
 
-    if (searchQuery.value.trim().isNotEmpty) {
-      final query = searchQuery.value.trim().toLowerCase();
+    final List<QuestionModel> filteredQuestions = availableQuestions.where((item) => _matchesTypeAndSearch(item, query, typeFilter)).toList();
 
-      filteredQuestions = availableQuestions.where((item) {
-        if ((item.prompt ?? '').toLowerCase().contains(query)) return true;
-        final questionContent = item.questionContent ?? [];
-        for (var content in questionContent) {
-          if (content is Map<String, dynamic> && content['type'] == 'text') {
-            final data = content['data'] as String? ?? '';
-            if (data.toLowerCase().contains(query)) return true;
-          }
-        }
-        return false;
-      }).toList();
-
-      currentGroups.value = allFetchedGroups.where((g) {
-        return (g.title ?? '').toLowerCase().contains(query);
-      }).toList();
+    if (query.isNotEmpty) {
+      currentGroups.assignAll(
+        allFetchedGroups.where((g) => (g.title ?? '').toLowerCase().contains(query)).toList(),
+      );
     } else {
-      currentGroups.value = allFetchedGroups;
+      currentGroups.assignAll(allFetchedGroups);
     }
 
     final startIndex = (currentPage.value - 1) * pageSize;
@@ -227,28 +254,29 @@ class QuizQuestionManagementController extends GetxController {
     if (groupIds.isNotEmpty) {
       final existingGroupIds = allReferencedGroups.map((group) => group.id).toSet();
       final newGroupIds = groupIds.where((id) => !existingGroupIds.contains(id)).toList();
+
       if (newGroupIds.isNotEmpty) {
-        final newGroups = await FirebaseService.getItemsByListId<QuestionGroupModel>(
-          collectionRef: dbRefs.questionGroupRef,
-          listIds: newGroupIds,
-          fromFirestore: (doc) => QuestionGroupModel.fromFirestore(doc),
-        );
-        allReferencedGroups.addAll(newGroups);
+        await _fetchMissingQuestionGroupsBatch(newGroupIds);
       }
     }
   }
 
   void updateDisplayAddedQuestions() {
+    final query = searchQuery.value.trim().toLowerCase();
+    final typeFilter = selectedTypeFilter.value;
+
+    final filtered = addedQuestions.where((item) => _matchesTypeAndSearch(item, query, typeFilter)).toList();
+
     final startIndex = (currentAddedPage.value - 1) * addedPageSize;
     final endIndex = startIndex + addedPageSize;
-    final newItems = addedQuestions.take(endIndex).skip(startIndex).toList();
+    final newItems = filtered.take(endIndex).skip(startIndex).toList();
 
     if (currentAddedPage.value == 1) {
       displayAddedQuestions.assignAll(newItems);
     } else {
       displayAddedQuestions.addAll(newItems);
     }
-    hasMoreAddedPages.value = endIndex < addedQuestions.length;
+    hasMoreAddedPages.value = endIndex < filtered.length;
   }
 
   void loadMore() {
@@ -265,6 +293,36 @@ class QuizQuestionManagementController extends GetxController {
     }
   }
 
+  // --- CREATE FOLDER DIRECTLY FROM MANAGEMENT SCREEN ---
+  Future<void> createGroup(String title) async {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty || user?.id == null) return;
+    try {
+      final newGroup = QuestionGroupModel(
+        id: dbRefs.questionGroupRef.doc().id,
+        parentId: currentParentId,
+        authorId: currentActiveGroup?.authorId?.isNotEmpty == true ? currentActiveGroup!.authorId : user!.id,
+        authorName: currentActiveGroup?.authorName ?? user!.name,
+        authorisedUsers: [currentActiveGroup?.authorId?.isNotEmpty == true ? currentActiveGroup!.authorId : user!.id],
+        title: trimmed,
+        createdAt: Timestamp.now(),
+      );
+
+      await dbRefs.questionGroupRef.doc(newGroup.id).set(newGroup.toFirestore());
+      allFetchedGroups.insert(0, newGroup);
+      updateDisplayQuestions();
+      if (context.mounted) {
+        AppSnackbar.success(context, 'Folder "$trimmed" berhasil dibuat.');
+      }
+    } catch (e) {
+      debugPrint('Error creating group: $e');
+      if (context.mounted) {
+        AppSnackbar.error(context, 'Gagal membuat folder: $e');
+      }
+    }
+  }
+
+  // --- SELECTION ACTIONS ---
   void toggleQuestionSelection(QuestionModel question) {
     if (addedQuestionIds.contains(question.id)) {
       removeQuestion(question.id);
@@ -280,8 +338,8 @@ class QuizQuestionManagementController extends GetxController {
       totalAddedItems.value = addedQuestions.length;
       updateDisplayAddedQuestions();
 
-      if (question.groupId != null && !allReferencedGroups.any((group) => group.id == question.groupId)) {
-        _fetchMissingQuestionGroup(question.groupId!);
+      if (question.groupId != null && question.groupId!.isNotEmpty && !allReferencedGroups.any((group) => group.id == question.groupId)) {
+        _fetchMissingQuestionGroupsBatch([question.groupId!]);
       }
     }
   }
@@ -293,14 +351,123 @@ class QuizQuestionManagementController extends GetxController {
     updateDisplayAddedQuestions();
   }
 
-  Future<void> _fetchMissingQuestionGroup(String groupId) async {
+  Future<void> _fetchMissingQuestionGroupsBatch(List<String> groupIds) async {
+    if (groupIds.isEmpty) return;
     try {
-      DocumentSnapshot doc = await dbRefs.questionGroupRef.doc(groupId).get();
-      if (doc.exists) {
-        allReferencedGroups.add(QuestionGroupModel.fromFirestore(doc));
+      final newGroups = await FirebaseService.getItemsByListId<QuestionGroupModel>(
+        collectionRef: dbRefs.questionGroupRef,
+        listIds: groupIds,
+        fromFirestore: (doc) => QuestionGroupModel.fromFirestore(doc),
+      );
+      allReferencedGroups.addAll(newGroups);
+      allReferencedGroups.refresh();
+    } catch (e) {
+      debugPrint('Error batch fetching missing question groups: $e');
+    }
+  }
+
+  String getGroupName(String? groupId) {
+    if (groupId == null || groupId.isEmpty) return 'Root';
+    try {
+      return allReferencedGroups.firstWhere((g) => g.id == groupId).title ?? 'Unknown Folder';
+    } catch (e) {
+      return 'Loading...';
+    }
+  }
+
+  // --- BATCH ACTIONS ---
+  void removeAllAddedQuestions() {
+    addedQuestionIds.clear();
+    addedQuestions.clear();
+    totalAddedItems.value = 0;
+    displayAddedQuestions.clear();
+    currentAddedPage.value = 1;
+    hasMoreAddedPages.value = false;
+  }
+
+  /// Menambahkan SEMUA soal yang ada di folder/direktori aktif saat ini (seluruh availableQuestions)
+  void addAllQuestionsInCurrentFolder() {
+    int addedCount = 0;
+    final Set<String> missingGroupIds = {};
+
+    for (final question in availableQuestions) {
+      if (!addedQuestionIds.contains(question.id)) {
+        addedQuestionIds.add(question.id);
+        addedQuestions.add(question);
+        addedCount++;
+
+        if (question.groupId != null && question.groupId!.isNotEmpty && !allReferencedGroups.any((group) => group.id == question.groupId)) {
+          missingGroupIds.add(question.groupId!);
+        }
+      }
+    }
+
+    if (missingGroupIds.isNotEmpty) {
+      _fetchMissingQuestionGroupsBatch(missingGroupIds.toList());
+    }
+
+    if (addedCount > 0) {
+      totalAddedItems.value = addedQuestions.length;
+      updateDisplayAddedQuestions();
+      if (context.mounted) {
+        AppSnackbar.success(context, '$addedCount soal berhasil ditambahkan.');
+      }
+    } else if (context.mounted) {
+      AppSnackbar.success(context, 'Semua soal di folder ini sudah ditambahkan.');
+    }
+  }
+
+  /// Menambahkan SEMUA soal di dalam 1 folder tertentu langsung dari kartu folder (tanpa filter author_id)
+  Future<void> addAllQuestionsFromFolder(QuestionGroupModel group) async {
+    if (isAddingFolder.value) return;
+    isAddingFolder.value = true;
+
+    try {
+      final snap = await dbRefs.questionRef.where('group_id', isEqualTo: group.id).get();
+      if (snap.docs.isEmpty) {
+        if (context.mounted) {
+          AppSnackbar.error(context, 'Folder "${group.title ?? ''}" belum memiliki soal.');
+        }
+        return;
+      }
+
+      if (!allReferencedGroups.any((g) => g.id == group.id)) {
+        allReferencedGroups.add(group);
+        allReferencedGroups.refresh();
+      }
+
+      int addedCount = 0;
+      for (final doc in snap.docs) {
+        final q = QuestionModel.fromFirestore(doc);
+        if (!addedQuestionIds.contains(q.id)) {
+          addedQuestionIds.add(q.id);
+          addedQuestions.add(q);
+          addedCount++;
+        }
+      }
+
+      if (addedCount > 0) {
+        totalAddedItems.value = addedQuestions.length;
+        updateDisplayAddedQuestions();
+        if (context.mounted) {
+          AppSnackbar.success(
+            context,
+            '$addedCount soal dari folder "${group.title ?? ''}" berhasil ditambahkan.',
+          );
+        }
+      } else if (context.mounted) {
+        AppSnackbar.success(
+          context,
+          'Semua soal di folder "${group.title ?? ''}" sudah ditambahkan.',
+        );
       }
     } catch (e) {
-      debugPrint('Error fetching missing question group: $e');
+      debugPrint('Error adding all questions from folder: $e');
+      if (context.mounted) {
+        AppSnackbar.error(context, 'Gagal menambahkan soal dari folder: $e');
+      }
+    } finally {
+      isAddingFolder.value = false;
     }
   }
 }

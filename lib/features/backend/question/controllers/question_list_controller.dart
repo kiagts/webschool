@@ -154,14 +154,15 @@ class QuestionListController extends GetxController {
 
         if (currentParentId == null) {
           questionQuery = questionQuery.where('group_id', isNull: true);
-        } else {
-          questionQuery = questionQuery.where('group_id', isEqualTo: currentParentId);
-        }
 
-        if (user?.role == 'admin' && selectedTeacher.value != null) {
-          questionQuery = questionQuery.where('author_id', isEqualTo: selectedTeacher.value!.id);
-        } else if (user?.role == 'teacher') {
-          questionQuery = questionQuery.where('author_id', isEqualTo: user?.id);
+          if (user?.role == 'admin' && selectedTeacher.value != null) {
+            questionQuery = questionQuery.where('author_id', isEqualTo: selectedTeacher.value!.id);
+          } else if (user?.role == 'teacher') {
+            questionQuery = questionQuery.where('author_id', isEqualTo: user?.id);
+          }
+        } else {
+          // Di dalam folder, cukup filter berdasarkan group_id agar semua soal di folder tampil
+          questionQuery = questionQuery.where('group_id', isEqualTo: currentParentId);
         }
 
         final snap = await questionQuery.get();
@@ -209,11 +210,14 @@ class QuestionListController extends GetxController {
         return false;
       }).toList();
 
-      currentGroups.value = allFetchedGroups.where((g) {
-        return (g.title ?? '').toLowerCase().contains(query);
-      }).toList();
+      currentGroups.assignAll(
+        allFetchedGroups.where((g) {
+          return (g.title ?? '').toLowerCase().contains(query);
+        }).toList(),
+      );
     } else {
-      currentGroups.value = allFetchedGroups;
+      // Gunakan assignAll agar RxList selalu memicu rebuild Obx saat allFetchedGroups berubah
+      currentGroups.assignAll(allFetchedGroups);
     }
 
     final startIndex = (currentPage.value - 1) * pageSize;
@@ -338,7 +342,7 @@ class QuestionListController extends GetxController {
 
       if (selectedTeacher.value == null || selectedTeacher.value?.id == targetAuthor.id) {
         allFetchedGroups.insert(0, newGroup);
-        updateDisplayItems();
+        await updateDisplayItems();
       }
     } catch (e) {
       debugPrint("Error creating group: $e");
@@ -382,7 +386,7 @@ class QuestionListController extends GetxController {
         if (selectedTeacher.value != null && selectedTeacher.value?.id != newAuthorId) {
           allFetchedGroups.removeAt(index);
         }
-        updateDisplayItems();
+        await updateDisplayItems();
       }
       await dbRefs.questionGroupRef.doc(groupId).update(updateData);
     } catch (e) {
@@ -438,7 +442,7 @@ class QuestionListController extends GetxController {
                   await batch.commit();
 
                   allFetchedGroups.removeWhere((g) => g.id == group.id);
-                  updateDisplayItems();
+                  await updateDisplayItems();
                   AppSnackbar.success(context, 'Folder and its contents deleted successfully.');
                 } catch (e) {
                   debugPrint("Error executing batch delete: $e");
@@ -469,7 +473,7 @@ class QuestionListController extends GetxController {
   Future<void> moveGroup(String groupId, String? newParentId) async {
     try {
       allFetchedGroups.removeWhere((g) => g.id == groupId);
-      updateDisplayItems();
+      await updateDisplayItems();
       await dbRefs.questionGroupRef.doc(groupId).update({'parent_id': newParentId});
     } catch (e) {
       debugPrint("Error moving group: $e");

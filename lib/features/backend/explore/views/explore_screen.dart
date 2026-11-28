@@ -8,12 +8,17 @@ import 'package:shimmer/shimmer.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
+import 'package:skulhub/models/marketplace/addon/addon_model.dart';
 import 'package:skulhub/models/marketplace/competition/public_competition_model.dart';
 import 'package:skulhub/models/marketplace/ebook/public_ebook_model.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
+import '../addon/services/addon_manager.dart';
+import '../addon/views/addon_store_screen.dart';
+import '../addon/views/my_addons_screen.dart';
+import '../addon/widgets/addon_card.dart';
 import '../competition/views/public_competition_screen.dart';
 import '../controllers/explore_controller.dart';
 import '../ebook/views/public_ebook_screen.dart';
@@ -84,7 +89,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          // 1. Header Bersih & Promo Banner
+          // 1. Header bersih (tanpa banner)
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(isMobile ? 16 : 28, 24, isMobile ? 16 : 28, 8),
@@ -94,22 +99,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   Text(
                     AppHelper.translate("global_explore"),
                     style: TextStyle(
-                      fontSize: isMobile ? 22 : 26,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
                       letterSpacing: -0.5,
                       color: theme.colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Temukan kompetisi bergengsi dan e-book referensi digital terbaik',
-                    style: TextStyle(fontSize: 12, color: theme.disabledColor),
+                    'Lab & game interaktif, kompetisi, dan e-book untuk belajar lebih seru',
+                    style: TextStyle(fontSize: 12, color: theme.disabledColor, height: 1.4),
                   ),
-                  const SizedBox(height: 20),
-
-                  // Hero Promo Banner
-                  _buildFlexiblePromoBanner(isMobile: isMobile),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 18),
                 ],
               ),
             ),
@@ -130,150 +131,238 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  // ===========================================================================
-  // PROMO BANNER CAROUSEL
-  // ===========================================================================
-  Widget _buildFlexiblePromoBanner({required bool isMobile}) {
-    final banners = controller.promoBanners;
-    if (banners.isEmpty) return const SizedBox.shrink();
+  Widget _buildContent({required bool isMobile}) {
+    // Setiap bagian punya Obx sendiri → ganti filter Lab tidak membangun ulang kompetisi/e-book.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildMyAddonsShelf(isMobile: isMobile),
+        _buildAddonSection(isMobile: isMobile),
+        _buildShowcase(isMobile: isMobile),
+      ],
+    );
+  }
 
+  // ===========================================================================
+  // LAB & GAME — ajakan + lab unggulan + semua addon
+  // ===========================================================================
+  Widget _buildAddonSection({required bool isMobile}) {
     return Obx(() {
-      final activeIdx = controller.activeBanner.value;
-      final b = banners[activeIdx % banners.length];
-
+      if (controller.firstLoading.value) return Padding(padding: const EdgeInsets.only(bottom: 38), child: _buildShimmer(isMobile));
+      final List<AddonModel> all = controller.addonItems;
+      if (all.isEmpty) return const SizedBox.shrink();
+      final List<AddonModel> list = filterAddons(all, controller.addonSubject.value);
+      final Set<String> subjects = {for (final AddonModel a in all) if (a.subject != null) a.subject!};
+      // unggulan otomatis: lab dulu, lalu yang paling banyak dipakai
+      final List<AddonModel> featured = (List<AddonModel>.from(all)
+            ..sort((a, b) {
+              final int la = a.type == 'lab' ? 0 : 1, lb = b.type == 'lab' ? 0 : 1;
+              if (la != lb) return la.compareTo(lb);
+              return b.totalInstalls.compareTo(a.totalInstalls);
+            }))
+          .take(6)
+          .toList();
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.symmetric(
-              horizontal: isMobile ? 20 : 28,
-              vertical: isMobile ? 18 : 22,
-            ),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [b.bgStart, b.bgEnd],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: b.bgEnd.withOpacity(0.28),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          b.tag,
-                          style: const TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        b.title,
-                        style: TextStyle(
-                          fontSize: isMobile ? 15 : 18,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        b.description,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.white.withOpacity(0.9),
-                          height: 1.3,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      InkWell(
-                        onTap: () {
-                          if (b.route.contains('competition')) {
-                            AppRoutes.pushGlobalScreen(child: const PublicCompetitionScreen());
-                          } else if (b.route.contains('ebook')) {
-                            AppRoutes.pushGlobalScreen(child: const PublicEbookScreen());
-                          } else {
-                            context.push(b.route);
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                b.cta,
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: b.bgStart),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(Remix.arrow_right_line, size: 13, color: b.bgStart),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Icon(b.icon, size: isMobile ? 54 : 70, color: Colors.white.withOpacity(0.22)),
-              ],
+          _buildLabInvite(all.length, isMobile: isMobile),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: isMobile ? 196 : 214,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              itemCount: featured.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (_, i) => AddonFeatureCard(item: featured[i], width: isMobile ? 220 : 250),
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(
-              banners.length,
-              (i) => GestureDetector(
-                onTap: () => controller.activeBanner.value = i,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: activeIdx == i ? 18 : 6,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: activeIdx == i ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-            ),
+          const SizedBox(height: 26),
+          _buildSectionHeader(
+            title: 'Semua Lab & Game',
+            icon: Icons.apps_rounded,
+            color: const Color(0xFF6366F1),
+            onShowAll: () => AppRoutes.pushGlobalScreen(child: AddonStoreScreen(initialSubject: controller.addonSubject.value)),
           ),
+          AddonSubjectChips(
+            selected: controller.addonSubject.value,
+            subjects: AddonSubject.all.where(subjects.contains).toList(),
+            onSelected: (s) => controller.addonSubject.value = s,
+          ),
+          const SizedBox(height: 12),
+          if (list.isEmpty)
+            Padding(padding: const EdgeInsets.all(20), child: Text('Belum ada untuk kategori ini.', style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor)))
+          else
+            StaggeredGrid.count(
+              crossAxisCount: isMobile ? 2 : 4,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              children: list.take(isMobile ? 4 : 8).map((e) => AddonCard(item: e)).toList(),
+            ),
+          const SizedBox(height: 34),
         ],
       );
     });
   }
 
+  /// Kartu ajakan: kalimat mengundang + tombol, ilustrasi ikon mapel di kanan.
+  Widget _buildLabInvite(int total, {required bool isMobile}) {
+    final AddonUi ui = AddonUi.of(context);
+    const Color accent = Color(0xFF6366F1);
+    const List<(IconData, Color)> bubbles = [
+      (Icons.science_rounded, Color(0xFF10B981)),
+      (Icons.speed_rounded, Color(0xFF3B82F6)),
+      (Icons.eco_rounded, Color(0xFF22C55E)),
+      (Icons.functions_rounded, Color(0xFF6366F1)),
+      (Icons.translate_rounded, Color(0xFFF43F5E)),
+      (Icons.sports_esports_rounded, Color(0xFFF59E0B)),
+    ];
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: ui.card(radius: 16),
+      child: Stack(children: [
+        // sentuhan warna halus di pojok
+        Positioned(
+          right: -60,
+          top: -70,
+          child: Container(width: 220, height: 220, decoration: BoxDecoration(shape: BoxShape.circle, color: ui.soft(accent, 0.07))),
+        ),
+        Padding(
+          padding: EdgeInsets.all(isMobile ? 16 : 20),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(color: ui.soft(accent, 0.12), borderRadius: BorderRadius.circular(6)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.auto_awesome_rounded, size: 11, color: ui.onSoft(accent)),
+                    const SizedBox(width: 4),
+                    Text('LAB INTERAKTIF', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: ui.onSoft(accent))),
+                  ]),
+                ),
+                const SizedBox(height: 10),
+                Text('Belajar lewat eksperimen', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.4, color: ui.text)),
+                const SizedBox(height: 4),
+                Text(
+                  'Coba simulasi fisika, kimia, biologi, matematika & game edukatif — langsung dari HP-mu, kapan saja.',
+                  style: TextStyle(fontSize: 12, height: 1.45, color: ui.sub),
+                ),
+                const SizedBox(height: 14),
+                Row(children: [
+                  SizedBox(
+                    width: 150,
+                    child: AddonPrimaryButton(
+                      text: 'Mulai jelajah',
+                      icon: Icons.arrow_forward_rounded,
+                      color: accent,
+                      height: 38,
+                      onTap: () => AppRoutes.pushGlobalScreen(child: const AddonStoreScreen()),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(child: Text('$total lab & game', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: ui.faint))),
+                ]),
+              ]),
+            ),
+            if (!isMobile || MediaQuery.of(context).size.width > 380) ...[
+              const SizedBox(width: 12),
+              SizedBox(
+                width: isMobile ? 96 : 150,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final (IconData, Color) b in bubbles.take(isMobile ? 4 : 6))
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(color: ui.soft(b.$2, 0.14), borderRadius: BorderRadius.circular(12)),
+                        child: Icon(b.$1, size: 20, color: b.$2),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  /// Rak "Addon Saya": hanya tampil bila ada addon terpasang di perangkat.
+  /// Dibuka lewat id, jadi tetap bisa diklik walau addon tidak ada di daftar Explore.
+  Widget _buildMyAddonsShelf({required bool isMobile}) {
+    final AddonManager mgr = AddonManager.to;
+    return Obx(() {
+      if (mgr.installed.isEmpty) return const SizedBox.shrink();
+      final Map<String, AddonModel> byId = {for (final AddonModel a in controller.addonItems) if (a.id != null) a.id!: a};
+      final List<InstalledAddon> items = mgr.installed.values.toList()..sort((a, b) => b.installedAtMs.compareTo(a.installedAtMs));
+      final AddonUi ui = AddonUi.of(context);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 26),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _buildSectionHeader(
+            title: 'Lanjutkan Belajar',
+            icon: Icons.history_rounded,
+            color: AppTheme.successColor,
+            onShowAll: () => AppRoutes.pushGlobalScreen(child: const MyAddonsScreen()),
+          ),
+          SizedBox(
+            height: 76,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (ctx, i) {
+                final InstalledAddon ins = items[i];
+                final AddonModel? a = byId[ins.id];
+                final Color c = AddonSubjectStyle.color(a?.subject);
+                return Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => openAddonDetailById(ins.id, context),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Ink(
+                      width: isMobile ? 210 : 240,
+                      padding: const EdgeInsets.all(10),
+                      decoration: ui.card(radius: 16, shadowStrength: 0.5),
+                      child: Row(children: [
+                        SizedBox(
+                          width: 46,
+                          height: 46,
+                          child: a != null
+                              ? AddonCover(item: a, radius: 12, iconSize: 18)
+                              : Container(decoration: BoxDecoration(color: ui.soft(c, 0.16), borderRadius: BorderRadius.circular(12)), child: Icon(Icons.extension_rounded, color: ui.onSoft(c), size: 20)),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Text(ins.title ?? a?.title ?? ins.id, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: ui.text)),
+                            const SizedBox(height: 2),
+                            Text(a != null ? '${AddonKind.short(a.type)} · ${a.subjectLabel}' : 'Lanjutkan belajar', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: ui.sub)),
+                          ]),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: ui.faint, size: 20),
+                      ]),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ]),
+      );
+    });
+  }
+
   // ===========================================================================
-  // CONTENT SHOWCASE (KOMPETISI & E-BOOK)
+  // KOMPETISI & E-BOOK (seperti sebelumnya)
   // ===========================================================================
-  Widget _buildContent({required bool isMobile}) {
+  Widget _buildShowcase({required bool isMobile}) {
     return Obx(() {
       if (controller.firstLoading.value) {
         return _buildShimmer(isMobile);
@@ -282,7 +371,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       final comps = controller.competitionItems;
       final ebooks = controller.ebookItems;
 
-      if (comps.isEmpty && ebooks.isEmpty) {
+      if (comps.isEmpty && ebooks.isEmpty && controller.addonItems.isEmpty) {
         return const Center(
           child: Padding(
             padding: EdgeInsets.all(40),
@@ -349,19 +438,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(7),
+                padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
                   color: color.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(icon, size: 16, color: color),
+                child: Icon(icon, size: 14, color: color),
               ),
               const SizedBox(width: 10),
               Text(
                 title,
                 style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
                   letterSpacing: -0.2,
                   color: theme.colorScheme.onSurface,
                 ),
@@ -373,28 +462,27 @@ class _ExploreScreenState extends State<ExploreScreen> {
             onTap: onShowAll,
             borderRadius: BorderRadius.circular(20),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: theme.scaffoldBackgroundColor,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: theme.dividerColor.withOpacity(0.15)),
+                color: const Color(0xFF6C91F2).withOpacity(0.08),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Lihat Semua',
-                    style: TextStyle(
+                    'Lihat semua',
+                    style: const TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface.withOpacity(0.85),
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF6C91F2),
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Icon(
+                  const Icon(
                     Remix.arrow_right_s_line,
                     size: 14,
-                    color: theme.disabledColor,
+                    color: Color(0xFF6C91F2),
                   ),
                 ],
               ),
@@ -441,10 +529,33 @@ class _ExploreScreenState extends State<ExploreScreen> {
             children: [
               Icon(EvaIcons.trendingUpOutline, size: 17, color: AppTheme.orange),
               const SizedBox(width: 8),
-              const Text('Trending Sekarang', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+              const Text('Trending Sekarang', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
             ],
           ),
           const SizedBox(height: 16),
+          Obx(() {
+            final List<AddonModel> top = (List<AddonModel>.from(controller.addonItems)..sort((a, b) => b.totalInstalls.compareTo(a.totalInstalls))).take(4).toList();
+            if (top.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final AddonModel a in top)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: InkWell(
+                      onTap: () => openAddonDetail(a, context),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Row(children: [
+                        Icon(AddonSubjectStyle.typeIcon(a), size: 16, color: AddonSubjectStyle.color(a.subject)),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(a.title ?? '-', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface))),
+                      ]),
+                    ),
+                  ),
+                Divider(color: theme.dividerColor.withOpacity(0.1)),
+              ]),
+            );
+          }),
           Obx(() {
             return Column(
               children: controller.popularCompetitions.asMap().entries.map((entry) {
@@ -469,7 +580,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             "${entry.key + 1}",
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: theme.primaryColor,
                             ),
                           ),
@@ -554,7 +665,7 @@ class _CompetitionCard extends StatelessWidget {
                   children: [
                     Text(
                       item.title ?? 'Untitled Competition',
-                      style: TextStyle(fontSize: isCompact ? 11 : 13, fontWeight: FontWeight.bold),
+                      style: TextStyle(fontSize: isCompact ? 11 : 13, fontWeight: FontWeight.w600),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -571,7 +682,7 @@ class _CompetitionCard extends StatelessWidget {
                             item.isFree == true ? 'GRATIS' : 'Rp ${_fmtCurrency(item.fee)}',
                             style: TextStyle(
                               fontSize: 9,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w600,
                               color: item.isFree == true ? AppTheme.successColor : theme.colorScheme.onSurface,
                             ),
                           ),
@@ -587,11 +698,11 @@ class _CompetitionCard extends StatelessWidget {
                           children: [
                             Text(
                               'TOTAL HADIAH',
-                              style: TextStyle(fontSize: 7, color: theme.disabledColor, fontWeight: FontWeight.bold),
+                              style: TextStyle(fontSize: 7, color: theme.disabledColor, fontWeight: FontWeight.w600),
                             ),
                             Text(
                               'Rp ${_fmtCurrency(item.prizePool)}',
-                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.successColor),
+                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppTheme.successColor),
                             ),
                           ],
                         ),
@@ -665,7 +776,7 @@ class _ModernEbookCard extends StatelessWidget {
                         ),
                         child: Text(
                           item.format!.toUpperCase(),
-                          style: const TextStyle(fontSize: 8, color: Colors.white, fontWeight: FontWeight.bold),
+                          style: const TextStyle(fontSize: 8, color: Colors.white, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ),
@@ -686,7 +797,7 @@ class _ModernEbookCard extends StatelessWidget {
                             SizedBox(width: 3),
                             Text(
                               'PREMIUM',
-                              style: TextStyle(fontSize: 8, color: Colors.white, fontWeight: FontWeight.bold),
+                              style: TextStyle(fontSize: 8, color: Colors.white, fontWeight: FontWeight.w600),
                             ),
                           ],
                         ),
@@ -720,7 +831,7 @@ class _ModernEbookCard extends StatelessWidget {
                           item.isFree == true ? 'GRATIS' : 'Rp ${_fmtCurrency(item.price)}',
                           style: const TextStyle(
                             fontSize: 11,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: AppTheme.successColor,
                           ),
                         ),
@@ -731,7 +842,7 @@ class _ModernEbookCard extends StatelessWidget {
                               const SizedBox(width: 2),
                               Text(
                                 item.averageRating!.toStringAsFixed(1),
-                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
                               ),
                             ],
                           ),

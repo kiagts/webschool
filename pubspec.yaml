@@ -156,6 +156,8 @@ dependencies:
   flutter_math_fork: any
   google_mlkit_commons: any
   flutter_tts: ^4.2.5
+  speech_to_text: ^7.5.0
+  idb_shim: ^2.11.3
   
   
 dependency_overrides:

@@ -3,10 +3,22 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/models/marketplace/addon/addon_model.dart';
 import 'package:skulhub/models/marketplace/competition/public_competition_model.dart';
 import 'package:skulhub/models/marketplace/ebook/public_ebook_model.dart';
 import 'package:skulhub/models/marketplace/explore_promo_banner_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+
+import '../addon/services/addon_manager.dart';
+
+/// Nilai urut dari dokumen (Timestamp/angka) — query tanpa orderBy, diurutkan di aplikasi.
+int _sortValue(DocumentSnapshot d, String field) {
+  final dynamic v = (d.data() as Map<String, dynamic>?)?[field];
+  if (v is Timestamp) return v.millisecondsSinceEpoch;
+  if (v is num) return v.toInt();
+  return 0;
+}
+
 
 class ExploreController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
@@ -15,6 +27,17 @@ class ExploreController extends GetxController {
   final activeBanner = 0.obs;
   late final PageController bannerController;
   final promoBanners = <ExplorePromoBannerModel>[
+    ExplorePromoBannerModel(
+      id: 'promo-lab',
+      tag: 'BARU · LAB & GAME',
+      title: 'Lab Interaktif Fisika, Kimia, Matematika, Sejarah & Bahasa Inggris',
+      description: 'Pasang hanya yang Anda butuhkan — bisa dipakai offline. Khusus member Premium.',
+      cta: 'Jelajahi Lab',
+      route: '${AppUrl.explore}/addon',
+      bgStart: const Color(0xFF6366F1),
+      bgEnd: const Color(0xFF0EA5E9),
+      icon: Icons.science_rounded,
+    ),
     ExplorePromoBannerModel(
       id: 'promo-1',
       tag: 'FEATURED EVENT',
@@ -43,6 +66,8 @@ class ExploreController extends GetxController {
   final firstLoading = true.obs;
 
   // Data Collections (Showcase Utama)
+  final addonItems = <AddonModel>[].obs;
+  final addonSubject = 'all'.obs; // filter chip Lab & Game
   final competitionItems = <PublicCompetitionModel>[].obs;
   final ebookItems = <PublicEbookModel>[].obs;
   final popularCompetitions = <PublicCompetitionModel>[].obs;
@@ -51,6 +76,7 @@ class ExploreController extends GetxController {
   void onInit() {
     super.onInit();
     bannerController = PageController();
+    AddonManager.to; // muat daftar addon terpasang di perangkat
     fetchExploreItems();
     fetchPopularItems();
   }
@@ -65,6 +91,12 @@ class ExploreController extends GetxController {
     firstLoading.value = true;
     try {
       await Future.wait([
+        _fetchList<AddonModel>(
+          ref: dbRefs.addonRef,
+          limit: 24,
+          fromDoc: (d) => AddonModel.fromFirestore(d),
+          onSuccess: (list) => addonItems.assignAll(list),
+        ).catchError((e) => debugPrint('Error fetching addons: $e')),
         _fetchList<PublicCompetitionModel>(
           ref: dbRefs.publicCompetitionRef,
           limit: 6,
@@ -91,16 +123,19 @@ class ExploreController extends GetxController {
     required T Function(DocumentSnapshot) fromDoc,
     required void Function(List<T>) onSuccess,
   }) async {
-    final snap = await ref.where('status', isEqualTo: 'published').orderBy('created_at', descending: true).limit(limit).get();
-    final items = snap.docs.map(fromDoc).toList();
+    // tanpa orderBy (tidak perlu indeks gabungan); data sedikit → urutkan terbaru di aplikasi
+    final snap = await ref.where('status', isEqualTo: 'published').get();
+    final List<DocumentSnapshot> docs = List<DocumentSnapshot>.from(snap.docs)..sort((a, b) => _sortValue(b, 'created_at').compareTo(_sortValue(a, 'created_at')));
+    final items = docs.take(limit).map(fromDoc).toList();
     onSuccess(items);
   }
 
   Future<void> fetchPopularItems() async {
     try {
-      final snap = await dbRefs.publicCompetitionRef.where('status', isEqualTo: 'published').orderBy('total_registered', descending: true).limit(5).get();
+      final snap = await dbRefs.publicCompetitionRef.where('status', isEqualTo: 'published').get();
+      final List<DocumentSnapshot> docs = List<DocumentSnapshot>.from(snap.docs)..sort((a, b) => _sortValue(b, 'total_registered').compareTo(_sortValue(a, 'total_registered')));
       popularCompetitions.assignAll(
-        snap.docs.map((d) => PublicCompetitionModel.fromFirestore(d)).toList(),
+        docs.take(5).map((d) => PublicCompetitionModel.fromFirestore(d)).toList(),
       );
     } catch (e) {
       debugPrint("Error fetching popular items: $e");

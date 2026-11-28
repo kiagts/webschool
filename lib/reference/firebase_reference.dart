@@ -467,6 +467,11 @@ class FirestoreReferences extends GetxController {
   CollectionReference get publicEbookCategoryRef => _firestore.collection('ebook_categories');
   CollectionReference get publicEbookReaderRef => _firestore.collection('ebook_readers');
 
+  //ADDON (LAB & GAME) — materi diunduh ke perangkat saat dipasang
+  CollectionReference get addonRef => _firestore.collection('addons');
+  CollectionReference get userAddonRef => _firestore.collection('user_addons'); // id: {uid}_{addonId}
+  DocumentReference get addonSettingRef => globalSettingRef.doc('addon_settings'); // force_free_all (teraschool)
+
   // --- SARANA & PRASARANA SEKOLAH (SCHOOL FACILITIES & INVENTORY) ---
   CollectionReference get facilityAssetsRef => _getSubcollectionRef('facility_assets');
   CollectionReference get facilityCategoriesRef => _getSubcollectionRef('facility_categories');

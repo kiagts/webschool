@@ -121,9 +121,44 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
       final barBg = _getBarBg(theme);
 
       if (controller.isLoading.value) {
+        final statusTxt = controller.loadingStatusText.value;
+        final dlProg = controller.downloadProgress.value;
         return Scaffold(
           backgroundColor: viewportBg,
-          body: const Center(child: LoadingAnimationWidget()),
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const LoadingAnimationWidget(),
+                  if (statusTxt.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      statusTxt,
+                      style: TextStyle(color: txt.withOpacity(0.75), fontSize: 12, fontWeight: FontWeight.w500),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                  if (dlProg > 0.01 && dlProg < 1.0) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: 220,
+                      height: 4,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: dlProg,
+                          backgroundColor: txt.withOpacity(0.08),
+                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF059669)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
         );
       }
 
@@ -532,7 +567,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
                   data: htmlContent,
                   mimeType: 'text/html',
                   encoding: 'utf-8',
-                  baseUrl: WebUri('https://mediasekolah.id/'),
+                  baseUrl: WebUri(PublicEbookReaderController.virtualBaseOrigin),
                 ),
           initialSettings: InAppWebViewSettings(
             javaScriptEnabled: true,
@@ -546,6 +581,7 @@ class _PublicEbookReaderScreenState extends State<PublicEbookReaderScreen> {
             horizontalScrollBarEnabled: false,
             disableHorizontalScroll: true,
           ),
+          shouldInterceptRequest: controller.onShouldInterceptRequest,
           onWebViewCreated: controller.onWebViewCreated,
           onLoadStop: (webCtrl, _) => controller.onWebViewLoadStop(webCtrl),
           onConsoleMessage: (_, consoleMessage) => controller.onWebViewConsoleMessage(consoleMessage),

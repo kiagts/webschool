@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "912384941457",
+    "firebase_url": "https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "mediasekolah-1dfe4",
+    "storage_bucket": "mediasekolah-1dfe4.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:912384941457:android:de419371961f152e0dce30",
+        "android_client_info": {
+          "package_name": "com.edukaryanusaprima.mediasekolah"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBMAPz7cvoZAVSKS_AOGNw_4LEVTgkeN5w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

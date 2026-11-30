@@ -98,6 +98,10 @@ class EarthTimeline {
   }
 
   static String formatYear(double y) {
+    if (y <= -1e9) {
+      final double ga = -y / 1e9;
+      return '${ga.toStringAsFixed(ga >= 4 ? 2 : 1).replaceAll('.', ',')} miliar tahun lalu';
+    }
     if (y <= -1e6) {
       final double ma = -y / 1e6;
       return '${ma >= 100 ? ma.round() : ma.toStringAsFixed(1).replaceAll('.', ',')} juta tahun lalu';

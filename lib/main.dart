@@ -84,6 +84,7 @@ void main() async {
   runApp(
     // Wrap the entire app in DevicePreview
     DevicePreview(
+      //enabled: false,
       enabled: !kReleaseMode && kIsWeb, // Automatically disables in production/release mode
       builder: (context) => EasyLocalization(
         supportedLocales: Language.supportedLocales(),

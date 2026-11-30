@@ -183,9 +183,9 @@ class EnglishGrammarEngine extends StatelessWidget {
     title: 'Lab Bahasa Inggris',
     subtitle: 'Simulator tenses, grammar interaktif, plural kata apa saja, reading & speaking',
     icon: Icons.translate_rounded,
-    color: Color(0xFF6366F1),
-    categoryColors: {'Tenses': Color(0xFF6366F1), 'Grammar': Color(0xFF0EA5E9), 'Skills': Color(0xFFF97316)},
-    categoryIcons: {'Tenses': Icons.timeline_rounded, 'Grammar': Icons.spellcheck_rounded, 'Skills': Icons.record_voice_over_rounded},
+    color: Color(0xFFF97316),
+    categoryColors: {'Tenses': Color(0xFFF97316), 'Grammar': Color(0xFF14B8A6), 'Kosakata': Color(0xFFF59E0B), 'Skills': Color(0xFFE11D48)},
+    categoryIcons: {'Tenses': Icons.timeline_rounded, 'Grammar': Icons.spellcheck_rounded, 'Kosakata': Icons.style_rounded, 'Skills': Icons.record_voice_over_rounded},
   );
 
   /// Materi bawaan → (bagian lab, tab grammar).
@@ -198,6 +198,8 @@ class EnglishGrammarEngine extends StatelessWidget {
     'verb_forms': [3, 4],
     'preposition': [3, 5],
     'comparison': [3, 6],
+    'vocab': [0, -1],
+    'games': [1, -1],
     'reading': [4, -1],
     'speaking': [5, -1],
   };

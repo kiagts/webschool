@@ -26,16 +26,38 @@ import '../../services/addon_storage.dart';
 import 'wb/modules/whiteboard/controllers/whiteboard_controller.dart';
 import 'wb/utils/geo/geo_data.dart';
 
+/// Penyebab gagal mengambil aset (untuk pesan & tombol "Coba lagi").
+enum LabAssetError { offline, timeout, missing, other }
+
 class LabAssets {
   static const String root = 'lab_assets';
   static const int maxBytes = 300 * 1024 * 1024;
 
+  /// Batas waktu: cek berkas, macet tanpa progres (HP), dan total unduhan.
+  static const Duration metaTimeout = Duration(seconds: 8);
+  static const Duration stallTimeout = Duration(seconds: 25);
+  static const Duration totalTimeout = Duration(seconds: 120);
+
   static final AddonStorage _store = AddonStorage.create();
-  static final Map<String, Uint8List?> _mem = <String, Uint8List?>{};
+  // hanya hasil BERHASIL yang diingat — kegagalan selalu bisa dicoba lagi
+  static final Map<String, Uint8List> _mem = <String, Uint8List>{};
   static final Map<String, Future<Uint8List?>> _pending = <String, Future<Uint8List?>>{};
 
   /// Progres unduhan per file (0..1, −1 = tanpa info) untuk ditampilkan di UI.
   static final ValueNotifier<Map<String, double>> progress = ValueNotifier<Map<String, double>>(<String, double>{});
+
+  /// Penyebab gagal terakhir per file (kosong = tidak ada masalah).
+  static final ValueNotifier<Map<String, LabAssetError>> errors = ValueNotifier<Map<String, LabAssetError>>(<String, LabAssetError>{});
+
+  static LabAssetError? errorOf(String rel) => errors.value[rel];
+
+  /// Pesan singkat yang ramah untuk pengguna.
+  static String messageOf(LabAssetError e) => switch (e) {
+        LabAssetError.offline => 'Tidak ada koneksi internet. Periksa jaringan lalu coba lagi.',
+        LabAssetError.timeout => 'Unduhan terlalu lama. Coba lagi.',
+        LabAssetError.missing => 'Data belum tersedia di server.',
+        LabAssetError.other => 'Gagal memuat data. Coba lagi.',
+      };
 
   /// Pasang pengait ke kode lab (dipanggil sekali saat engine lab dimuat).
   static void install() {
@@ -59,18 +81,26 @@ class LabAssets {
   static String _key(String rel) => 'labasset__${rel.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')}';
 
   /// Ambil file `lab_assets/<rel>`: cache memori → cache perangkat (bila masih sama) → unduh.
-  /// null bila file belum diunggah admin dan belum pernah tersimpan.
+  /// null bila gagal & belum pernah tersimpan — lihat [errorOf] untuk penyebabnya.
   static Future<Uint8List?> get(String rel) {
-    if (_mem.containsKey(rel)) return Future<Uint8List?>.value(_mem[rel]);
+    final Uint8List? hit = _mem[rel];
+    if (hit != null) return Future<Uint8List?>.value(hit);
     return _pending.putIfAbsent(rel, () async {
       try {
         final Uint8List? b = await _fetch(rel);
-        _mem[rel] = b;
+        if (b != null) _mem[rel] = b;
         return b;
       } finally {
         _pending.remove(rel);
       }
     });
+  }
+
+  /// Coba ambil ulang dari awal (dipakai tombol "Coba lagi").
+  static Future<Uint8List?> retry(String rel) {
+    _mem.remove(rel);
+    _setError(rel, null);
+    return get(rel);
   }
 
   static Future<Uint8List?> _fetch(String rel) async {
@@ -86,23 +116,88 @@ class LabAssets {
     final String stampKey = '${key}_updated';
     try {
       final Reference ref = FirebaseStorage.instance.ref('$root/$rel');
-      final FullMetadata meta = await ref.getMetadata().timeout(const Duration(seconds: 8));
+      final FullMetadata meta = await ref.getMetadata().timeout(metaTimeout);
       final String stamp = '${meta.updated?.millisecondsSinceEpoch ?? ''}_${meta.size ?? ''}';
-      if (local != null && prefs?.getString(stampKey) == stamp) return local;
+      if (local != null && prefs?.getString(stampKey) == stamp) {
+        _setError(rel, null);
+        return local;
+      }
       _setProgress(rel, 0);
-      final Uint8List bytes = await _store.download(ref, maxSize: maxBytes, onProgress: (p) => _setProgress(rel, p));
+      final Uint8List bytes = await _download(ref, rel);
       await _store.write(key, bytes);
       await prefs?.setString(stampKey, stamp);
+      _setError(rel, null);
       return bytes;
+    } on TimeoutException {
+      debugPrint('[LabAssets] $rel: waktu habis');
+      return _fail(rel, local, LabAssetError.timeout);
     } on FirebaseException catch (e) {
-      if (e.code != 'object-not-found') debugPrint('[LabAssets] $rel: ${e.code}');
-      return local; // belum diunggah / offline → pakai salinan lama bila ada
+      if (e.code != 'object-not-found') debugPrint('[LabAssets] $rel: ${e.code} ${e.message}');
+      return _fail(rel, local, _classify(e.code, e.message));
     } catch (e) {
       debugPrint('[LabAssets] $rel: $e');
-      return local;
+      return _fail(rel, local, _classify('', e.toString()));
     } finally {
       _clearProgress(rel);
     }
+  }
+
+  /// Unduh dengan pengawas: gagal bila progres macet terlalu lama / total terlalu lama.
+  static Future<Uint8List> _download(Reference ref, String rel) {
+    final Completer<Uint8List> done = Completer<Uint8List>();
+    DateTime last = DateTime.now();
+    bool reports = false; // web tidak memberi progres → hanya batas total
+    final DateTime start = DateTime.now();
+    final Timer watch = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (done.isCompleted) return;
+      final DateTime now = DateTime.now();
+      if ((reports && now.difference(last) > stallTimeout) || now.difference(start) > totalTimeout) {
+        done.completeError(TimeoutException('unduhan macet'));
+      }
+    });
+    _store.download(ref, maxSize: maxBytes, onProgress: (p) {
+      if (p >= 0) {
+        reports = true;
+        last = DateTime.now();
+      }
+      _setProgress(rel, p);
+    }).then((b) {
+      if (!done.isCompleted) done.complete(b);
+    }, onError: (Object e, StackTrace st) {
+      if (!done.isCompleted) done.completeError(e, st);
+    });
+    return done.future.whenComplete(watch.cancel);
+  }
+
+  static Uint8List? _fail(String rel, Uint8List? local, LabAssetError e) {
+    // ada salinan lama di perangkat → tetap pakai, tanpa pesan gagal
+    if (local != null) {
+      _setError(rel, null);
+      return local;
+    }
+    _setError(rel, e);
+    return null;
+  }
+
+  static LabAssetError _classify(String code, String? message) {
+    if (code == 'object-not-found') return LabAssetError.missing;
+    if (code == 'retry-limit-exceeded') return LabAssetError.timeout;
+    final String m = '${code.toLowerCase()} ${(message ?? '').toLowerCase()}';
+    const List<String> net = ['network', 'socket', 'host lookup', 'connection', 'offline', 'unreachable', 'internet', 'failed to fetch', 'xmlhttprequest'];
+    if (net.any(m.contains)) return LabAssetError.offline;
+    return LabAssetError.other;
+  }
+
+  static void _setError(String rel, LabAssetError? e) {
+    final Map<String, LabAssetError> cur = errors.value;
+    if (cur[rel] == e) return;
+    final Map<String, LabAssetError> next = Map<String, LabAssetError>.from(cur);
+    if (e == null) {
+      next.remove(rel);
+    } else {
+      next[rel] = e;
+    }
+    errors.value = next;
   }
 
   static void _setProgress(String rel, double p) => progress.value = {...progress.value, rel: p};

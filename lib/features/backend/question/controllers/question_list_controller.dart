@@ -47,6 +47,7 @@ class QuestionListController extends GetxController {
   int pageSize = 20;
   final searchQuery = ''.obs;
   String _lastSearchQuery = '';
+  int _updateSeq = 0;
 
   final selectedQuestions = <String>{}.obs;
 
@@ -59,15 +60,14 @@ class QuestionListController extends GetxController {
   void onInit() {
     super.onInit();
 
-    // 🔹 PERBAIKAN: Gunakan worker debounce bawaan GetX
     debounce(searchQuery, (String query) {
-      if (query != _lastSearchQuery) {
-        _lastSearchQuery = query;
+      final normalized = query.trim();
+      if (normalized != _lastSearchQuery) {
+        _lastSearchQuery = normalized;
         currentPage.value = 1;
-        displayItems.clear();
         updateDisplayItems();
       }
-    }, time: const Duration(milliseconds: 500));
+    }, time: const Duration(milliseconds: 300));
 
     getData();
   }
@@ -194,10 +194,12 @@ class QuestionListController extends GetxController {
   }
 
   Future<void> updateDisplayItems() async {
-    List<QuestionModel> filteredItems = items;
-    if (searchQuery.value.trim().isNotEmpty) {
-      final query = searchQuery.value.trim().toLowerCase();
+    final int seq = ++_updateSeq;
 
+    List<QuestionModel> filteredItems = items;
+    final String query = searchQuery.value.trim().toLowerCase();
+
+    if (query.isNotEmpty) {
       filteredItems = items.where((item) {
         if ((item.prompt ?? '').toLowerCase().contains(query)) return true;
         final questionContent = item.questionContent ?? [];
@@ -220,34 +222,44 @@ class QuestionListController extends GetxController {
       currentGroups.assignAll(allFetchedGroups);
     }
 
-    final startIndex = (currentPage.value - 1) * pageSize;
-    final endIndex = startIndex + pageSize;
-    final newItems = filteredItems.take(endIndex).skip(startIndex).toList();
+    // Selalu ambil slice 0..endIndex dengan deduplikasi ID dan assignAll
+    // agar tidak pernah terjadi double result meski dipanggil berulang atau bersamaan.
+    final int endIndex = currentPage.value * pageSize;
+    final Set<String> seenIds = <String>{};
+    final List<QuestionModel> pagedItems = [];
 
-    if (currentPage.value == 1) {
-      displayItems.assignAll(newItems);
-    } else {
-      displayItems.addAll(newItems);
+    for (final item in filteredItems) {
+      if (pagedItems.length >= endIndex) break;
+      final String? id = item.id;
+      if (id == null || seenIds.add(id)) {
+        pagedItems.add(item);
+      }
     }
+
+    displayItems.assignAll(pagedItems);
     hasMorePages.value = endIndex < filteredItems.length;
 
-    List<String> teacherIds = displayItems.map((item) => item.authorId ?? 'xxx').where((id) => id.isNotEmpty && id != 'xxx').toSet().toList();
+    final List<String> teacherIds = displayItems.map((item) => item.authorId ?? 'xxx').where((id) => id.isNotEmpty && id != 'xxx').toSet().toList();
+
     if (teacherIds.isNotEmpty) {
       final existingTeacherIds = teachers.map((teacher) => teacher.id).toSet();
       final newTeacherIds = teacherIds.where((id) => !existingTeacherIds.contains(id)).toList();
       if (newTeacherIds.isNotEmpty) {
         final newTeachers = await UserService.getUserByListId(newTeacherIds);
+        if (seq != _updateSeq) return;
         teachers.addAll(newTeachers);
       }
     }
-    update();
+
+    if (seq == _updateSeq) {
+      update();
+    }
   }
 
   Future<void> refreshData() async {
     isLoading.value = true;
     currentPage.value = 1;
 
-    // 🔹 PERBAIKAN: Reset query saat refresh, enterGroup, dll.
     _lastSearchQuery = '';
     if (searchQuery.value.isNotEmpty) {
       searchQuery.value = '';
@@ -262,7 +274,7 @@ class QuestionListController extends GetxController {
   }
 
   void loadMore() {
-    if (hasMorePages.value) {
+    if (hasMorePages.value && !isLoading.value) {
       currentPage.value++;
       updateDisplayItems();
     }

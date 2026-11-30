@@ -46,10 +46,74 @@ class FacilityCategoryModel {
   }
 }
 
-/// Data Induk Barang / Aset Sekolah Standar SARPRAS / KIB dengan Stok & Kondisi Per-Unit (Real-World Qty)
+
+/// Sumber Dana Dinamis untuk Aset SARPRAS (Dana BOS, APBD, APBN, Komite, Hibah, maupun kustom sekolah)
+class FacilityFundingSourceModel {
+  final String id;
+  final String code;
+  final String name;
+  final String description;
+  final bool isDefault;
+  final int createdAtMs;
+  final int updatedAtMs;
+
+  const FacilityFundingSourceModel({
+    required this.id,
+    required this.code,
+    required this.name,
+    this.description = '',
+    this.isDefault = false,
+    this.createdAtMs = 0,
+    this.updatedAtMs = 0,
+  });
+
+  factory FacilityFundingSourceModel.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>? ?? {};
+    final rawId = (data['id'] as String?)?.isNotEmpty == true ? data['id'] as String : doc.id;
+    return FacilityFundingSourceModel(
+      id: rawId,
+      code: (data['code'] ?? rawId).toString().trim().toLowerCase(),
+      name: (data['name'] ?? '').toString().trim(),
+      description: (data['description'] ?? '').toString().trim(),
+      isDefault: data['is_default'] == true,
+      createdAtMs: (data['created_at_ms'] as num?)?.toInt() ?? 0,
+      updatedAtMs: (data['updated_at_ms'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'id': id,
+      'code': code.trim().toLowerCase(),
+      'name': name.trim(),
+      'description': description.trim(),
+      'is_default': isDefault,
+      'created_at_ms': createdAtMs,
+      'updated_at_ms': updatedAtMs,
+    };
+  }
+}
+
+List<String> _parseStringList(dynamic raw) {
+  if (raw is List) {
+    return raw
+        .map((e) => e?.toString().trim() ?? '')
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+  return const [];
+}
+
+/// Data Induk Barang / Aset Sekolah Standar SARPRAS / KIB dengan Kode Barang, Foto Produk, & Stok Per-Unit (Real-World Qty)
 class FacilityAssetModel {
   final String id;
-  final String assetCode; // Kode Inventaris unik sekaligus data QR Code (misal: INV-MBL-2026-0001)
+
+  /// Kode Inventaris unik sekaligus data QR Code (misal: INV-MBL-2026-0001)
+  final String assetCode;
+
+  /// Kode Barang standar KIB/BMD atau kode katalog internal sekolah (misal: 02.06.02.01.01 atau BRG-ELK-01)
+  final String itemCode;
+
   final String nup;
   final String name;
   final String brandModel;
@@ -60,6 +124,10 @@ class FacilityAssetModel {
   final String fundingSource; // 'bos' | 'apbd' | 'apbn' | 'komite' | 'hibah' | 'other'
   final int acquisitionYear;
   final double acquisitionPrice;
+
+  /// Foto utama produk/barang & galeri foto dokumentasi aset (maks. 5 foto)
+  final String imageUrl;
+  final List<String> imageUrls;
 
   /// Total unit barang pada kode inventaris ini (misal: 40 kursi)
   final int quantity;
@@ -88,6 +156,7 @@ class FacilityAssetModel {
   const FacilityAssetModel({
     required this.id,
     required this.assetCode,
+    this.itemCode = '',
     this.nup = '',
     required this.name,
     this.brandModel = '',
@@ -98,6 +167,8 @@ class FacilityAssetModel {
     this.fundingSource = 'bos',
     required this.acquisitionYear,
     this.acquisitionPrice = 0,
+    this.imageUrl = '',
+    this.imageUrls = const [],
     this.quantity = 1,
     this.borrowedQty = 0,
     this.damagedMinorQty = 0,
@@ -115,10 +186,26 @@ class FacilityAssetModel {
     this.updatedAtMs = 0,
   });
 
+  /// Semua URL foto unik milik barang ini (foto utama selalu berada di indeks 0)
+  List<String> get allImageUrls {
+    final List<String> merged = [];
+    if (imageUrl.trim().isNotEmpty) merged.add(imageUrl.trim());
+    for (final u in imageUrls) {
+      final clean = u.trim();
+      if (clean.isNotEmpty && !merged.contains(clean)) {
+        merged.add(clean);
+      }
+    }
+    return merged;
+  }
+
+  /// URL thumbnail utama untuk tampilan kartu / tabel
+  String get primaryImageUrl => allImageUrls.isNotEmpty ? allImageUrls.first : '';
+
   /// Jumlah unit dalam kondisi baik (tidak rusak ringan/berat, tidak hilang, dan tidak sedang perbaikan)
   int get goodQty => (quantity - damagedMinorQty - damagedHeavyQty - lostQty - maintenanceQty).clamp(0, quantity);
 
-  /// Jumlah unit yang benar-benar tersedia di tempat & siap dipinjam (tidak dipinjam, rusak ringan/berat, hilang, atau perbaikan)
+  /// Jumlah unit yang benar-benar tersedia di tempat & siap dipinjam
   int get availableQty {
     if (status == 'disposed') return 0;
     return (quantity - borrowedQty - damagedMinorQty - damagedHeavyQty - lostQty - maintenanceQty).clamp(0, quantity);
@@ -144,9 +231,14 @@ class FacilityAssetModel {
     final int lQty = data.containsKey('lost_qty') ? ((data['lost_qty'] as num?)?.toInt() ?? 0) : (cond == 'lost' ? qty : 0);
     final int mQty = data.containsKey('maintenance_qty') ? ((data['maintenance_qty'] as num?)?.toInt() ?? 0) : (st == 'maintenance' ? qty : 0);
 
+    final List<String> parsedGallery = _parseStringList(data['image_urls']);
+    final String rawPrimary = (data['image_url'] ?? '').toString().trim();
+    final String resolvedPrimary = rawPrimary.isNotEmpty ? rawPrimary : (parsedGallery.isNotEmpty ? parsedGallery.first : '');
+
     return FacilityAssetModel(
       id: (data['id'] as String?)?.isNotEmpty == true ? data['id'] as String : fallbackId,
       assetCode: (data['asset_code'] ?? '').toString(),
+      itemCode: (data['item_code'] ?? '').toString(),
       nup: (data['nup'] ?? '').toString(),
       name: (data['name'] ?? '').toString(),
       brandModel: (data['brand_model'] ?? '').toString(),
@@ -157,6 +249,8 @@ class FacilityAssetModel {
       fundingSource: (data['funding_source'] ?? 'bos').toString(),
       acquisitionYear: (data['acquisition_year'] as num?)?.toInt() ?? DateTime.now().year,
       acquisitionPrice: (data['acquisition_price'] as num?)?.toDouble() ?? 0.0,
+      imageUrl: resolvedPrimary,
+      imageUrls: parsedGallery,
       quantity: qty,
       borrowedQty: bQty.clamp(0, qty),
       damagedMinorQty: minorQty.clamp(0, qty),
@@ -176,9 +270,11 @@ class FacilityAssetModel {
   }
 
   Map<String, dynamic> toFirestore() {
+    final allImgs = allImageUrls;
     return {
       'id': id,
       'asset_code': assetCode.trim().toUpperCase(),
+      'item_code': itemCode.trim().toUpperCase(),
       'nup': nup.trim(),
       'name': name.trim(),
       'brand_model': brandModel.trim(),
@@ -189,6 +285,8 @@ class FacilityAssetModel {
       'funding_source': fundingSource,
       'acquisition_year': acquisitionYear,
       'acquisition_price': acquisitionPrice,
+      'image_url': allImgs.isNotEmpty ? allImgs.first : '',
+      'image_urls': allImgs,
       'quantity': quantity,
       'borrowed_qty': borrowedQty,
       'damaged_minor_qty': damagedMinorQty,
@@ -210,6 +308,7 @@ class FacilityAssetModel {
   FacilityAssetModel copyWith({
     String? id,
     String? assetCode,
+    String? itemCode,
     String? nup,
     String? name,
     String? brandModel,
@@ -220,6 +319,8 @@ class FacilityAssetModel {
     String? fundingSource,
     int? acquisitionYear,
     double? acquisitionPrice,
+    String? imageUrl,
+    List<String>? imageUrls,
     int? quantity,
     int? borrowedQty,
     int? damagedMinorQty,
@@ -239,6 +340,7 @@ class FacilityAssetModel {
     return FacilityAssetModel(
       id: id ?? this.id,
       assetCode: assetCode ?? this.assetCode,
+      itemCode: itemCode ?? this.itemCode,
       nup: nup ?? this.nup,
       name: name ?? this.name,
       brandModel: brandModel ?? this.brandModel,
@@ -249,6 +351,8 @@ class FacilityAssetModel {
       fundingSource: fundingSource ?? this.fundingSource,
       acquisitionYear: acquisitionYear ?? this.acquisitionYear,
       acquisitionPrice: acquisitionPrice ?? this.acquisitionPrice,
+      imageUrl: imageUrl ?? this.imageUrl,
+      imageUrls: imageUrls ?? this.imageUrls,
       quantity: quantity ?? this.quantity,
       borrowedQty: borrowedQty ?? this.borrowedQty,
       damagedMinorQty: damagedMinorQty ?? this.damagedMinorQty,
@@ -268,15 +372,17 @@ class FacilityAssetModel {
   }
 }
 
-/// Catatan Peminjaman & Pengembalian Barang SARPRAS (dengan Kode Peminjaman, Kode Pengembalian, & Qty)
+/// Catatan Peminjaman & Pengembalian Barang SARPRAS (dengan Multi-Foto Arsip Peminjaman & Pengembalian)
 class FacilityLoanModel {
   final String id;
   final String loanCode; // Kode unik QR Peminjaman, misal: LOAN-20261121-0001
   final String returnCode; // Kode unik Pengembalian, misal: RET-20261121-0001
   final String assetId;
   final String assetCode;
+  final String itemCode;
   final String assetName;
   final String assetLocation;
+  final String assetImageUrl;
 
   /// Jumlah unit yang dipinjam (misal: 2 dari 40)
   final int borrowedQty;
@@ -305,8 +411,13 @@ class FacilityLoanModel {
   final String conditionAfter;
   final String returnNotes;
 
+  /// Arsip multi-foto bukti transaksi (serah terima keluar & kondisi saat kembali)
+  final List<String> borrowImageUrls;
+  final List<String> returnImageUrls;
+
   final String officerId;
   final String officerName;
+  final String returnOfficerName;
 
   const FacilityLoanModel({
     required this.id,
@@ -314,8 +425,10 @@ class FacilityLoanModel {
     this.returnCode = '',
     required this.assetId,
     required this.assetCode,
+    this.itemCode = '',
     required this.assetName,
     this.assetLocation = '',
+    this.assetImageUrl = '',
     this.borrowedQty = 1,
     this.returnedGoodQty = 0,
     this.returnedMinorDamageQty = 0,
@@ -334,8 +447,11 @@ class FacilityLoanModel {
     this.conditionBefore = 'good',
     this.conditionAfter = '',
     this.returnNotes = '',
+    this.borrowImageUrls = const [],
+    this.returnImageUrls = const [],
     this.officerId = '',
     this.officerName = '',
+    this.returnOfficerName = '',
   });
 
   bool get isOverdue => status == 'borrowed' && dueAtMs > 0 && DateTime.now().millisecondsSinceEpoch > dueAtMs;
@@ -349,12 +465,16 @@ class FacilityLoanModel {
     final idStr = (data['id'] as String?)?.isNotEmpty == true ? data['id'] as String : fallbackId;
     return FacilityLoanModel(
       id: idStr,
-      loanCode: (data['loan_code'] ?? '').toString().isNotEmpty ? data['loan_code'].toString() : 'LOAN-${idStr.substring(0, idStr.length >= 6 ? 6 : idStr.length).toUpperCase()}',
+      loanCode: (data['loan_code'] ?? '').toString().isNotEmpty
+          ? data['loan_code'].toString()
+          : 'LOAN-${idStr.substring(0, idStr.length >= 6 ? 6 : idStr.length).toUpperCase()}',
       returnCode: (data['return_code'] ?? '').toString(),
       assetId: (data['asset_id'] ?? '').toString(),
       assetCode: (data['asset_code'] ?? '').toString(),
+      itemCode: (data['item_code'] ?? '').toString(),
       assetName: (data['asset_name'] ?? '').toString(),
       assetLocation: (data['asset_location'] ?? '').toString(),
+      assetImageUrl: (data['asset_image_url'] ?? '').toString(),
       borrowedQty: ((data['borrowed_qty'] as num?)?.toInt() ?? 1).clamp(1, 999999),
       returnedGoodQty: (data['returned_good_qty'] as num?)?.toInt() ?? 0,
       returnedMinorDamageQty: (data['returned_minor_damage_qty'] as num?)?.toInt() ?? 0,
@@ -373,8 +493,11 @@ class FacilityLoanModel {
       conditionBefore: (data['condition_before'] ?? 'good').toString(),
       conditionAfter: (data['condition_after'] ?? '').toString(),
       returnNotes: (data['return_notes'] ?? '').toString(),
+      borrowImageUrls: _parseStringList(data['borrow_image_urls']),
+      returnImageUrls: _parseStringList(data['return_image_urls']),
       officerId: (data['officer_id'] ?? '').toString(),
       officerName: (data['officer_name'] ?? '').toString(),
+      returnOfficerName: (data['return_officer_name'] ?? '').toString(),
     );
   }
 
@@ -385,8 +508,10 @@ class FacilityLoanModel {
       'return_code': returnCode.trim().toUpperCase(),
       'asset_id': assetId,
       'asset_code': assetCode,
+      'item_code': itemCode.trim().toUpperCase(),
       'asset_name': assetName,
       'asset_location': assetLocation,
+      'asset_image_url': assetImageUrl,
       'borrowed_qty': borrowedQty,
       'returned_good_qty': returnedGoodQty,
       'returned_minor_damage_qty': returnedMinorDamageQty,
@@ -405,8 +530,11 @@ class FacilityLoanModel {
       'condition_before': conditionBefore,
       'condition_after': conditionAfter,
       'return_notes': returnNotes.trim(),
+      'borrow_image_urls': borrowImageUrls,
+      'return_image_urls': returnImageUrls,
       'officer_id': officerId,
       'officer_name': officerName,
+      'return_officer_name': returnOfficerName,
     };
   }
 
@@ -420,6 +548,9 @@ class FacilityLoanModel {
     String? status,
     String? conditionAfter,
     String? returnNotes,
+    List<String>? borrowImageUrls,
+    List<String>? returnImageUrls,
+    String? returnOfficerName,
   }) {
     return FacilityLoanModel(
       id: id,
@@ -427,8 +558,10 @@ class FacilityLoanModel {
       returnCode: returnCode ?? this.returnCode,
       assetId: assetId,
       assetCode: assetCode,
+      itemCode: itemCode,
       assetName: assetName,
       assetLocation: assetLocation,
+      assetImageUrl: assetImageUrl,
       borrowedQty: borrowedQty,
       returnedGoodQty: returnedGoodQty ?? this.returnedGoodQty,
       returnedMinorDamageQty: returnedMinorDamageQty ?? this.returnedMinorDamageQty,
@@ -447,17 +580,21 @@ class FacilityLoanModel {
       conditionBefore: conditionBefore,
       conditionAfter: conditionAfter ?? this.conditionAfter,
       returnNotes: returnNotes ?? this.returnNotes,
+      borrowImageUrls: borrowImageUrls ?? this.borrowImageUrls,
+      returnImageUrls: returnImageUrls ?? this.returnImageUrls,
       officerId: officerId,
       officerName: officerName,
+      returnOfficerName: returnOfficerName ?? this.returnOfficerName,
     );
   }
 }
 
-/// Log Aktivitas & Riwayat Perpindahan / Kerusakan / Peminjaman Barang (Audit Trail + Dukungan Undo/Revert)
+/// Log Aktivitas & Riwayat Perpindahan / Kerusakan / Peminjaman / Pengembalian Barang (Audit Trail + Multi-Foto Arsip + Undo/Revert)
 class FacilityMovementLogModel {
   final String id;
   final String assetId;
   final String assetCode;
+  final String itemCode;
   final String assetName;
 
   /// 'create' | 'update' | 'move' | 'borrow' | 'return' | 'damage' | 'found' | 'condition_change' | 'maintenance' | 'dispose' | 'revert'
@@ -472,6 +609,10 @@ class FacilityMovementLogModel {
   final String toStatus;
   final String relatedUserName;
   final String notes;
+
+  /// Arsip multi-foto bukti transaksi (mutasi, peminjaman, pengembalian, kerusakan, perbaikan)
+  final List<String> evidenceImageUrls;
+
   final String actorId;
   final String actorName;
   final int timestampMs;
@@ -486,6 +627,7 @@ class FacilityMovementLogModel {
     required this.id,
     required this.assetId,
     required this.assetCode,
+    this.itemCode = '',
     required this.assetName,
     required this.actionType,
     this.affectedQty = 1,
@@ -498,6 +640,7 @@ class FacilityMovementLogModel {
     this.toStatus = '',
     this.relatedUserName = '',
     this.notes = '',
+    this.evidenceImageUrls = const [],
     this.actorId = '',
     this.actorName = '',
     required this.timestampMs,
@@ -516,6 +659,7 @@ class FacilityMovementLogModel {
       id: (data['id'] as String?)?.isNotEmpty == true ? data['id'] as String : doc.id,
       assetId: (data['asset_id'] ?? '').toString(),
       assetCode: (data['asset_code'] ?? '').toString(),
+      itemCode: (data['item_code'] ?? '').toString(),
       assetName: (data['asset_name'] ?? '').toString(),
       actionType: (data['action_type'] ?? 'update').toString(),
       affectedQty: (data['affected_qty'] as num?)?.toInt() ?? 1,
@@ -528,6 +672,7 @@ class FacilityMovementLogModel {
       toStatus: (data['to_status'] ?? '').toString(),
       relatedUserName: (data['related_user_name'] ?? '').toString(),
       notes: (data['notes'] ?? '').toString(),
+      evidenceImageUrls: _parseStringList(data['evidence_image_urls']),
       actorId: (data['actor_id'] ?? '').toString(),
       actorName: (data['actor_name'] ?? '').toString(),
       timestampMs: (data['timestamp_ms'] as num?)?.toInt() ?? 0,
@@ -543,6 +688,7 @@ class FacilityMovementLogModel {
       'id': id,
       'asset_id': assetId,
       'asset_code': assetCode,
+      'item_code': itemCode.trim().toUpperCase(),
       'asset_name': assetName,
       'action_type': actionType,
       'affected_qty': affectedQty,
@@ -555,6 +701,7 @@ class FacilityMovementLogModel {
       'to_status': toStatus,
       'related_user_name': relatedUserName,
       'notes': notes.trim(),
+      'evidence_image_urls': evidenceImageUrls,
       'actor_id': actorId,
       'actor_name': actorName,
       'timestamp_ms': timestampMs,
@@ -569,11 +716,13 @@ class FacilityMovementLogModel {
     bool? isReverted,
     int? revertedAtMs,
     String? revertedByName,
+    List<String>? evidenceImageUrls,
   }) {
     return FacilityMovementLogModel(
       id: id,
       assetId: assetId,
       assetCode: assetCode,
+      itemCode: itemCode,
       assetName: assetName,
       actionType: actionType,
       affectedQty: affectedQty,
@@ -586,6 +735,7 @@ class FacilityMovementLogModel {
       toStatus: toStatus,
       relatedUserName: relatedUserName,
       notes: notes,
+      evidenceImageUrls: evidenceImageUrls ?? this.evidenceImageUrls,
       actorId: actorId,
       actorName: actorName,
       timestampMs: timestampMs,

@@ -14,19 +14,27 @@
 import 'package:flutter/material.dart';
 
 import 'engine_api.dart';
-import 'english/english_vocab_engine.dart' deferred as en_vocab;
+import 'play/play_engine.dart' deferred as play;
 import 'games/edu_games_engine.dart' deferred as edu_games;
 import 'labs/lab_engines.dart' deferred as labs;
 import 'content/content_engines.dart' deferred as content;
 
 class AddonEngineRegistry {
   static final Map<String, AddonEngineInfo> engines = <String, AddonEngineInfo>{
+    // ---- pintu tunggal: semua materi bermain (format baru + paket kosakata lama)
+    'play': AddonEngineInfo(
+      id: 'play',
+      title: 'Permainan & Kosakata',
+      version: 1,
+      load: () => play.loadLibrary(),
+      build: (ctx) => play.PlayEngine(ctx: ctx),
+    ),
     'english_vocab': AddonEngineInfo(
       id: 'english_vocab',
       title: 'Bahasa Inggris · Kosakata & Game',
-      version: 1,
-      load: () => en_vocab.loadLibrary(),
-      build: (ctx) => en_vocab.EnglishVocabEngine(ctx: ctx),
+      version: 2,
+      load: () => play.loadLibrary(),
+      build: (ctx) => play.PlayEngine(ctx: ctx),
     ),
     'edu_games': AddonEngineInfo(
       id: 'edu_games',

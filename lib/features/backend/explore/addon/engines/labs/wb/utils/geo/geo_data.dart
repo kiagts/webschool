@@ -285,11 +285,22 @@ class GeoRepository {
   bool isLoaded(String path) => _cache.containsKey(path) && _cache[path] != null;
   bool isMissing(String path) => _cache.containsKey(path) && _cache[path] == null;
 
+  static bool _optional(String path) => path.contains('maps/history/');
+
+  /// Lupakan hasil sebelumnya agar [load] berikutnya mengambil ulang.
+  void forget(String path) => _cache.remove(path);
+
   Future<GeoDataset?> load(String path) {
     if (_cache.containsKey(path)) return Future<GeoDataset?>.value(_cache[path]);
     return _pending.putIfAbsent(path, () async {
       try {
         final Uint8List? ext = await GeoRepository.externalBytes?.call(path);
+        // Peta sejarah per tahun bersifat opsional & tidak dibundel di aplikasi:
+        // bila tidak ada di Storage, jangan minta ke bundle (di web memicu 404 di konsol).
+        if (ext == null && _optional(path)) {
+          _cache[path] = null;
+          return null;
+        }
         final String text = ext != null ? utf8.decode(ext, allowMalformed: true) : await rootBundle.loadString(path, cache: false);
         final List<GeoFeature> feats = await compute(parseGeoJsonFeatures, text);
         final GeoDataset ds = GeoDataset(path, feats);
@@ -297,7 +308,8 @@ class GeoRepository {
         return ds;
       } catch (e) {
         debugPrint('[GeoRepository] aset "$path" tidak tersedia: $e');
-        _cache[path] = null;
+        // jangan dikunci: unduhan yang gagal (mis. koneksi putus) boleh dicoba lagi
+        if (_optional(path)) _cache[path] = null;
         return null;
       } finally {
         _pending.remove(path);

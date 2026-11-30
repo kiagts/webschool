@@ -201,6 +201,20 @@ class EnglishGrammar {
       ref: -1.2,
     ),
     EnTense(
+      id: 'past_perfect_continuous',
+      name: 'Past Perfect Continuous',
+      nameId: 'Sudah sedang berlangsung sebelum kejadian lampau lain',
+      formulaPos: 'S + had + been + V-ing',
+      formulaNeg: 'S + had + not + been + V-ing',
+      formulaQ: 'Had + S + been + V-ing …?',
+      use: 'Kegiatan yang sudah berlangsung beberapa lama sebelum kejadian lain di masa lalu (menekankan lamanya).',
+      signals: ['for two hours before', 'since morning when', 'by the time … had been'],
+      start: -2.6,
+      end: -1.25,
+      ref: -1.2,
+      progressive: true,
+    ),
+    EnTense(
       id: 'simple_future',
       name: 'Simple Future (will)',
       nameId: 'Akan terjadi / keputusan spontan',
@@ -211,19 +225,6 @@ class EnglishGrammar {
       signals: ['tomorrow', 'next week', 'soon', 'in 2030', 'I think'],
       start: 1.6,
       end: 1.6,
-    ),
-    EnTense(
-      id: 'going_to',
-      name: 'Be Going To',
-      nameId: 'Rencana / niat yang sudah dipikirkan',
-      formulaPos: 'S + am/is/are + going to + V1',
-      formulaNeg: 'S + am/is/are + not + going to + V1',
-      formulaQ: 'Am/Is/Are + S + going to + V1 …?',
-      use: 'Rencana yang sudah diputuskan sebelumnya atau prediksi berdasarkan bukti yang terlihat.',
-      signals: ['tomorrow', 'next holiday', 'this weekend', 'Look at the clouds!'],
-      start: 1.4,
-      end: 1.4,
-      ref: 0,
     ),
     EnTense(
       id: 'future_continuous',
@@ -252,6 +253,20 @@ class EnglishGrammar {
       ref: 2.1,
     ),
     EnTense(
+      id: 'future_perfect_continuous',
+      name: 'Future Perfect Continuous',
+      nameId: 'Akan sudah sedang berlangsung sampai waktu tertentu di masa depan',
+      formulaPos: 'S + will + have + been + V-ing',
+      formulaNeg: 'S + will + not + have + been + V-ing',
+      formulaQ: 'Will + S + have + been + V-ing …?',
+      use: 'Menekankan lamanya kegiatan yang terus berlangsung sampai suatu titik di masa depan.',
+      signals: ['for 5 years by 2030', 'by next June … for', 'by the time … for'],
+      start: -0.4,
+      end: 2.05,
+      ref: 2.1,
+      progressive: true,
+    ),
+    EnTense(
       id: 'past_future',
       name: 'Past Future (would)',
       nameId: 'Akan … (dilihat dari masa lalu)',
@@ -264,7 +279,70 @@ class EnglishGrammar {
       end: -0.8,
       ref: -1.8,
     ),
+    EnTense(
+      id: 'past_future_continuous',
+      name: 'Past Future Continuous',
+      nameId: 'Akan sedang … (dilihat dari masa lalu)',
+      formulaPos: 'S + would + be + V-ing',
+      formulaNeg: 'S + would + not + be + V-ing',
+      formulaQ: 'Would + S + be + V-ing …?',
+      use: 'Kegiatan yang (menurut sudut pandang masa lalu) akan sedang berlangsung pada saat tertentu sesudahnya.',
+      signals: ['at that time the next day', 'said that … would be'],
+      start: -1.1,
+      end: -0.5,
+      ref: -1.8,
+      progressive: true,
+    ),
+    EnTense(
+      id: 'past_future_perfect',
+      name: 'Past Future Perfect',
+      nameId: 'Akan sudah … (dilihat dari masa lalu); pengandaian lampau',
+      formulaPos: 'S + would + have + V3',
+      formulaNeg: 'S + would + not + have + V3',
+      formulaQ: 'Would + S + have + V3 …?',
+      use: 'Sesuatu yang seharusnya sudah selesai menurut sudut pandang masa lalu; juga dipakai pada conditional tipe 3.',
+      signals: ['by then', 'if … had …, … would have', 'said that … would have'],
+      start: -0.9,
+      end: -0.9,
+      ref: -1.8,
+    ),
+    EnTense(
+      id: 'past_future_perfect_continuous',
+      name: 'Past Future Perfect Continuous',
+      nameId: 'Akan sudah sedang … (dilihat dari masa lalu)',
+      formulaPos: 'S + would + have + been + V-ing',
+      formulaNeg: 'S + would + not + have + been + V-ing',
+      formulaQ: 'Would + S + have + been + V-ing …?',
+      use: 'Menekankan lamanya kegiatan yang (menurut sudut pandang masa lalu) akan sudah berlangsung sampai titik tertentu.',
+      signals: ['for a year by then', 'said that … would have been'],
+      start: -1.5,
+      end: -0.55,
+      ref: -1.8,
+      progressive: true,
+    ),
+    EnTense(
+      id: 'going_to',
+      name: 'Be Going To',
+      nameId: 'Rencana / niat yang sudah dipikirkan',
+      formulaPos: 'S + am/is/are + going to + V1',
+      formulaNeg: 'S + am/is/are + not + going to + V1',
+      formulaQ: 'Am/Is/Are + S + going to + V1 …?',
+      use: 'Rencana yang sudah diputuskan sebelumnya atau prediksi berdasarkan bukti yang terlihat.',
+      signals: ['tomorrow', 'next holiday', 'this weekend', 'Look at the clouds!'],
+      start: 1.4,
+      end: 1.4,
+      ref: 0,
+    ),
   ];
+
+  /// Kelompok 16 tenses (going to = tambahan di luar 16).
+  static String groupOf(String id) {
+    if (id == 'going_to') return 'Tambahan';
+    if (id.startsWith('past_future')) return 'Past Future';
+    if (id.contains('present')) return 'Present';
+    if (id.contains('past')) return 'Past';
+    return 'Future';
+  }
 
   static EnTense tense(String id) => tenses.firstWhere((t) => t.id == id, orElse: () => tenses.first);
 
@@ -336,6 +414,31 @@ class EnglishGrammar {
         neg = '$s would not ${v.base}$o';
         q = 'Would ${_low(s)} ${v.base}$o';
         break;
+      case 'past_perfect_continuous':
+        pos = '$s had been ${v.ingForm}$o';
+        neg = '$s had not been ${v.ingForm}$o';
+        q = 'Had ${_low(s)} been ${v.ingForm}$o';
+        break;
+      case 'future_perfect_continuous':
+        pos = '$s will have been ${v.ingForm}$o';
+        neg = '$s will not have been ${v.ingForm}$o';
+        q = 'Will ${_low(s)} have been ${v.ingForm}$o';
+        break;
+      case 'past_future_continuous':
+        pos = '$s would be ${v.ingForm}$o';
+        neg = '$s would not be ${v.ingForm}$o';
+        q = 'Would ${_low(s)} be ${v.ingForm}$o';
+        break;
+      case 'past_future_perfect':
+        pos = '$s would have ${v.pp}$o';
+        neg = '$s would not have ${v.pp}$o';
+        q = 'Would ${_low(s)} have ${v.pp}$o';
+        break;
+      case 'past_future_perfect_continuous':
+        pos = '$s would have been ${v.ingForm}$o';
+        neg = '$s would not have been ${v.ingForm}$o';
+        q = 'Would ${_low(s)} have been ${v.ingForm}$o';
+        break;
       default:
         pos = neg = q = '';
     }
@@ -387,6 +490,12 @@ class EnglishGrammar {
         break;
       case 'future_perfect':
         be = 'will have been';
+        break;
+      case 'past_future':
+        be = 'would be';
+        break;
+      case 'past_future_perfect':
+        be = 'would have been';
         break;
       default:
         be = objectPlural ? 'are' : 'is';

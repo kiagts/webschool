@@ -56,14 +56,24 @@ class QuizQuestionManagementController extends GetxController {
   void onInit() {
     super.onInit();
     debounce(searchQuery, (String query) {
-      if (query != _lastSearchQuery) {
-        _lastSearchQuery = query;
+      final normalized = query.trim();
+      if (normalized != _lastSearchQuery) {
+        _lastSearchQuery = normalized;
         currentPage.value = 1;
         currentAddedPage.value = 1;
         updateDisplayQuestions();
         updateDisplayAddedQuestions();
       }
     }, time: const Duration(milliseconds: 300));
+  }
+
+  void clearSearch() {
+    _lastSearchQuery = '';
+    if (searchQuery.value.isNotEmpty) {
+      searchQuery.value = '';
+    }
+    currentPage.value = 1;
+    currentAddedPage.value = 1;
   }
 
   void setTypeFilter(String filter) {
@@ -119,7 +129,10 @@ class QuizQuestionManagementController extends GetxController {
     if (isLoading.value) return;
     isLoading.value = true;
 
-    currentPage.value = 1;
+    // Kosongkan pencarian setiap pindah folder / refresh direktori
+    clearSearch();
+    updateDisplayAddedQuestions();
+
     availableQuestions.clear();
     displayQuestions.clear();
     currentGroups.clear();
@@ -222,15 +235,19 @@ class QuizQuestionManagementController extends GetxController {
       currentGroups.assignAll(allFetchedGroups);
     }
 
-    final startIndex = (currentPage.value - 1) * pageSize;
-    final endIndex = startIndex + pageSize;
-    final newItems = filteredQuestions.take(endIndex).skip(startIndex).toList();
+    final int endIndex = currentPage.value * pageSize;
+    final Set<String> seenIds = <String>{};
+    final List<QuestionModel> pagedItems = [];
 
-    if (currentPage.value == 1) {
-      displayQuestions.assignAll(newItems);
-    } else {
-      displayQuestions.addAll(newItems);
+    for (final item in filteredQuestions) {
+      if (pagedItems.length >= endIndex) break;
+      final String? id = item.id;
+      if (id == null || seenIds.add(id)) {
+        pagedItems.add(item);
+      }
     }
+
+    displayQuestions.assignAll(pagedItems);
     hasMorePages.value = endIndex < filteredQuestions.length;
   }
 
@@ -267,27 +284,31 @@ class QuizQuestionManagementController extends GetxController {
 
     final filtered = addedQuestions.where((item) => _matchesTypeAndSearch(item, query, typeFilter)).toList();
 
-    final startIndex = (currentAddedPage.value - 1) * addedPageSize;
-    final endIndex = startIndex + addedPageSize;
-    final newItems = filtered.take(endIndex).skip(startIndex).toList();
+    final int endIndex = currentAddedPage.value * addedPageSize;
+    final Set<String> seenIds = <String>{};
+    final List<QuestionModel> pagedItems = [];
 
-    if (currentAddedPage.value == 1) {
-      displayAddedQuestions.assignAll(newItems);
-    } else {
-      displayAddedQuestions.addAll(newItems);
+    for (final item in filtered) {
+      if (pagedItems.length >= endIndex) break;
+      final String? id = item.id;
+      if (id == null || seenIds.add(id)) {
+        pagedItems.add(item);
+      }
     }
+
+    displayAddedQuestions.assignAll(pagedItems);
     hasMoreAddedPages.value = endIndex < filtered.length;
   }
 
   void loadMore() {
-    if (hasMorePages.value) {
+    if (hasMorePages.value && !isLoading.value) {
       currentPage.value++;
       updateDisplayQuestions();
     }
   }
 
   void loadMoreAddedQuestions() {
-    if (hasMoreAddedPages.value) {
+    if (hasMoreAddedPages.value && !isLoading.value) {
       currentAddedPage.value++;
       updateDisplayAddedQuestions();
     }

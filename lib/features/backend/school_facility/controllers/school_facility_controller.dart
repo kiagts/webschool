@@ -4,9 +4,11 @@ import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:excel/excel.dart' as excel_package;
 import 'package:file_saver/file_saver.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -14,6 +16,7 @@ import 'package:skulhub/models/school_facility/facility_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class FacilityCategorySummary {
@@ -60,6 +63,7 @@ class FacilityTopBorrowedItem {
 class _FacilityHubCache {
   final DateTime cachedAt;
   final List<FacilityCategoryModel> categories;
+  final List<FacilityFundingSourceModel> fundingSources;
   final List<FacilityAssetModel> assets;
   final List<FacilityLoanModel> loans;
   final List<FacilityMovementLogModel> logs;
@@ -67,6 +71,7 @@ class _FacilityHubCache {
   _FacilityHubCache({
     required this.cachedAt,
     required this.categories,
+    required this.fundingSources,
     required this.assets,
     required this.loans,
     required this.logs,
@@ -100,16 +105,37 @@ class SchoolFacilityController extends GetxController {
   // --- Main Hub State ---
   final isLoading = true.obs;
   final isSaving = false.obs;
+  final isUploadingPhotos = false.obs;
   final isExportingExcel = false.obs;
   final isExportingPdf = false.obs;
   final isPrintingLabels = false.obs;
   final isLoadingUsers = false.obs;
 
-  /// 0 = Inventaris, 1 = Perpindahan (Mutasi), 2 = Peminjaman, 3 = Riwayat Log, 4 = Jenis Barang, 5 = Laporan
+  /// 0 = Inventaris, 1 = Perpindahan (Mutasi), 2 = Peminjaman, 3 = Pengembalian, 4 = Riwayat Log, 5 = Jenis Barang, 6 = Laporan
   final activeTab = 0.obs;
+
+  /// Referensi koleksi dinamis Sumber Dana (`school/{schoolId}/facility_funding_sources`) tanpa perlu ubah `FirestoreReferences`
+  CollectionReference<Map<String, dynamic>> get _fundingSourcesRef {
+    final parentDoc = dbRefs.facilityCategoriesRef.parent;
+    if (parentDoc != null) {
+      return parentDoc.collection('facility_funding_sources');
+    }
+    final sid = (dbRefs.schoolId.value ?? 'default').trim();
+    return FirebaseFirestore.instance.collection('school').doc(sid).collection('facility_funding_sources');
+  }
+
+  static const List<FacilityFundingSourceModel> defaultFundingSources = [
+    FacilityFundingSourceModel(id: 'default_bos', code: 'bos', name: 'Dana BOS', description: 'Bantuan Operasional Sekolah', isDefault: true),
+    FacilityFundingSourceModel(id: 'default_apbd', code: 'apbd', name: 'APBD', description: 'Anggaran Pendapatan & Belanja Daerah', isDefault: true),
+    FacilityFundingSourceModel(id: 'default_apbn', code: 'apbn', name: 'APBN', description: 'Anggaran Pendapatan & Belanja Negara', isDefault: true),
+    FacilityFundingSourceModel(id: 'default_komite', code: 'komite', name: 'Komite Sekolah', description: 'Dana Komite / Partisipasi Masyarakat', isDefault: true),
+    FacilityFundingSourceModel(id: 'default_hibah', code: 'hibah', name: 'Hibah / Bantuan', description: 'Bantuan / CSR / Hibah Pihak Ketiga', isDefault: true),
+    FacilityFundingSourceModel(id: 'default_other', code: 'other', name: 'Lainnya', description: 'Sumber dana lainnya', isDefault: true),
+  ];
 
   // --- Master & Operational Lists ---
   final categories = <FacilityCategoryModel>[].obs;
+  final fundingSources = <FacilityFundingSourceModel>[].obs;
   final assets = <FacilityAssetModel>[].obs;
   final loans = <FacilityLoanModel>[].obs;
   final logs = <FacilityMovementLogModel>[].obs;
@@ -121,10 +147,13 @@ class SchoolFacilityController extends GetxController {
   final selectedConditionFilter = 'all'.obs;
   final selectedStatusFilter = 'all'.obs;
   final selectedLocationFilter = 'all'.obs;
-  final loanFilter = 'borrowed'.obs; // 'borrowed' | 'overdue' | 'returned' | 'all'
+  final loanFilter = 'borrowed'.obs; // 'borrowed' | 'overdue' | 'all'
   final loanMonthFilter = 'all'.obs; // 'all' | 'yyyy-MM'
   final loanBorrowerTypeFilter = 'all'.obs; // 'all' | 'user' | 'manual'
   final loanSearchQuery = ''.obs;
+  final returnMonthFilter = 'all'.obs; // 'all' | 'yyyy-MM'
+  final returnConditionFilter = 'all'.obs; // 'all' | 'good' | 'issue'
+  final returnSearchQuery = ''.obs;
   final logActionFilter = 'all'.obs;
 
   // --- Monthly Report Filter & Chart Analytics ---
@@ -145,6 +174,8 @@ class SchoolFacilityController extends GetxController {
   final filteredAssets = <FacilityAssetModel>[].obs;
   final filteredTransfers = <FacilityMovementLogModel>[].obs;
   final filteredLoans = <FacilityLoanModel>[].obs;
+  final activeLoansList = <FacilityLoanModel>[].obs;
+  final filteredReturns = <FacilityLoanModel>[].obs;
   final filteredLogs = <FacilityMovementLogModel>[].obs;
   final uniqueLocations = <String>[].obs;
   final categorySummaries = <FacilityCategorySummary>[].obs;
@@ -162,6 +193,7 @@ class SchoolFacilityController extends GetxController {
   final kpiTotalAssetValue = 0.0.obs;
   final kpiLostAssetValue = 0.0.obs;
   final kpiOverdueLoansCount = 0.obs;
+  final kpiReturnedLoansCount = 0.obs;
 
   @override
   void onInit() {
@@ -184,6 +216,7 @@ class SchoolFacilityController extends GetxController {
 
     if (!forceRefresh && _hubCache != null && _hubCache!.isFresh) {
       categories.assignAll(_hubCache!.categories);
+      fundingSources.assignAll(_hubCache!.fundingSources);
       assets.assignAll(_hubCache!.assets);
       loans.assignAll(_hubCache!.loans);
       logs.assignAll(_hubCache!.logs);
@@ -199,6 +232,7 @@ class SchoolFacilityController extends GetxController {
         dbRefs.facilityAssetsRef.get(),
         dbRefs.facilityLoansRef.orderBy('borrowed_at_ms', descending: true).limit(200).get(),
         dbRefs.facilityLogsRef.orderBy('timestamp_ms', descending: true).limit(200).get(),
+        _fundingSourcesRef.get(),
       ]);
 
       final loadedCats = results[0].docs.map((d) => FacilityCategoryModel.fromFirestore(d)).toList()
@@ -207,8 +241,10 @@ class SchoolFacilityController extends GetxController {
         ..sort((a, b) => a.assetCode.toLowerCase().compareTo(b.assetCode.toLowerCase()));
       final loadedLoans = results[2].docs.map((d) => FacilityLoanModel.fromFirestore(d)).toList();
       final loadedLogs = results[3].docs.map((d) => FacilityMovementLogModel.fromFirestore(d)).toList();
+      final customFunding = results[4].docs.map((d) => FacilityFundingSourceModel.fromFirestore(d)).toList();
 
       categories.assignAll(loadedCats);
+      fundingSources.assignAll(_mergeFundingSources(customFunding));
       assets.assignAll(loadedAssets);
       loans.assignAll(loadedLoans);
       logs.assignAll(loadedLogs);
@@ -222,10 +258,31 @@ class SchoolFacilityController extends GetxController {
     }
   }
 
+  List<FacilityFundingSourceModel> _mergeFundingSources(List<FacilityFundingSourceModel> customList) {
+    final Map<String, FacilityFundingSourceModel> merged = {};
+    for (final def in defaultFundingSources) {
+      merged[def.code.toLowerCase()] = def;
+    }
+    for (final item in customList) {
+      final key = item.code.trim().toLowerCase();
+      if (key.isEmpty || item.name.trim().isEmpty) continue;
+      merged[key] = item;
+    }
+    final list = merged.values.toList();
+    list.sort((a, b) {
+      if (a.code == 'other' && b.code != 'other') return 1;
+      if (b.code == 'other' && a.code != 'other') return -1;
+      if (a.isDefault != b.isDefault) return a.isDefault ? -1 : 1;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return list;
+  }
+
   void _syncHubCache() {
     _hubCache = _FacilityHubCache(
       cachedAt: DateTime.now(),
       categories: categories.toList(),
+      fundingSources: fundingSources.toList(),
       assets: assets.toList(),
       loans: loans.toList(),
       logs: logs.toList(),
@@ -309,6 +366,8 @@ class SchoolFacilityController extends GetxController {
     kpiTotalAssetValue.value = totalVal;
     kpiLostAssetValue.value = lostVal;
     kpiOverdueLoansCount.value = loans.where((l) => l.isOverdue).length;
+    kpiReturnedLoansCount.value = loans.where((l) => l.status == 'returned').length;
+    activeLoansList.assignAll(loans.where((l) => l.status == 'borrowed').toList());
 
     final sortedLocs = locs.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     uniqueLocations.assignAll(sortedLocs);
@@ -329,6 +388,7 @@ class SchoolFacilityController extends GetxController {
     applyAssetFilters();
     applyTransferFilters();
     applyLoanFilters();
+    applyReturnFilters();
     applyLogFilters();
     recomputeReportAnalytics();
   }
@@ -357,7 +417,7 @@ class SchoolFacilityController extends GetxController {
       if (loc != 'all' && a.locationName.trim() != loc) return false;
       if (q.isNotEmpty) {
         final hay =
-        '${a.assetCode} ${a.nup} ${a.name} ${a.brandModel} ${a.serialNumber} ${a.categoryName} ${a.locationName} ${a.currentBorrowerName}'
+        '${a.assetCode} ${a.itemCode} ${a.nup} ${a.name} ${a.brandModel} ${a.serialNumber} ${a.categoryName} ${a.locationName} ${a.currentBorrowerName}'
             .toLowerCase();
         if (!hay.contains(q)) return false;
       }
@@ -400,7 +460,7 @@ class SchoolFacilityController extends GetxController {
       }
       if (q.isNotEmpty) {
         final hay =
-        '${l.loanCode} ${l.returnCode} ${l.assetCode} ${l.assetName} ${l.borrowerName} ${l.purpose} ${l.borrowerContact}'
+        '${l.loanCode} ${l.returnCode} ${l.assetCode} ${l.itemCode} ${l.assetName} ${l.borrowerName} ${l.purpose} ${l.borrowerContact}'
             .toLowerCase();
         if (!hay.contains(q)) return false;
       }
@@ -409,17 +469,60 @@ class SchoolFacilityController extends GetxController {
     filteredLoans.assignAll(res);
   }
 
+  void applyReturnFilters() {
+    final mf = returnMonthFilter.value;
+    final cf = returnConditionFilter.value;
+    final q = (returnSearchQuery.value.trim().isNotEmpty ? returnSearchQuery.value : searchQuery.value).trim().toLowerCase();
+
+    final res = loans.where((l) {
+      if (l.status != 'returned') return false;
+      if (cf == 'good' && (l.returnedMinorDamageQty > 0 || l.returnedHeavyDamageQty > 0 || l.returnedLostQty > 0)) {
+        return false;
+      }
+      if (cf == 'issue' && l.returnedMinorDamageQty == 0 && l.returnedHeavyDamageQty == 0 && l.returnedLostQty == 0) {
+        return false;
+      }
+      if (mf != 'all') {
+        final refMs = l.returnedAtMs > 0 ? l.returnedAtMs : l.borrowedAtMs;
+        if (refMs <= 0) return false;
+        final ym = DateFormat('yyyy-MM').format(DateTime.fromMillisecondsSinceEpoch(refMs));
+        if (ym != mf) return false;
+      }
+      if (q.isNotEmpty) {
+        final hay =
+        '${l.returnCode} ${l.loanCode} ${l.assetCode} ${l.itemCode} ${l.assetName} ${l.borrowerName} ${l.returnNotes} ${l.returnOfficerName}'
+            .toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+      return true;
+    }).toList()
+      ..sort((a, b) => b.returnedAtMs.compareTo(a.returnedAtMs));
+    filteredReturns.assignAll(res);
+  }
+
   void setLoanSearchQuery(String val) {
     loanSearchQuery.value = val;
     applyLoanFilters();
   }
 
   void resetLoanFilters() {
-    loanFilter.value = 'all';
+    loanFilter.value = 'borrowed';
     loanMonthFilter.value = 'all';
     loanBorrowerTypeFilter.value = 'all';
     loanSearchQuery.value = '';
     applyLoanFilters();
+  }
+
+  void setReturnSearchQuery(String val) {
+    returnSearchQuery.value = val;
+    applyReturnFilters();
+  }
+
+  void resetReturnFilters() {
+    returnMonthFilter.value = 'all';
+    returnConditionFilter.value = 'all';
+    returnSearchQuery.value = '';
+    applyReturnFilters();
   }
 
   String formatMonthKeyLabel(String ym) {
@@ -573,6 +676,7 @@ class SchoolFacilityController extends GetxController {
     applyAssetFilters();
     applyTransferFilters();
     applyLoanFilters();
+    applyReturnFilters();
     applyLogFilters();
   }
 
@@ -580,7 +684,10 @@ class SchoolFacilityController extends GetxController {
     final clean = rawCode.trim().toUpperCase();
     if (clean.isEmpty) return null;
     return assets.firstWhereOrNull(
-          (a) => a.assetCode.trim().toUpperCase() == clean || a.serialNumber.trim().toUpperCase() == clean,
+          (a) =>
+      a.assetCode.trim().toUpperCase() == clean ||
+          (a.itemCode.trim().isNotEmpty && a.itemCode.trim().toUpperCase() == clean) ||
+          (a.serialNumber.trim().isNotEmpty && a.serialNumber.trim().toUpperCase() == clean),
     );
   }
 
@@ -593,23 +700,23 @@ class SchoolFacilityController extends GetxController {
     );
   }
 
-  /// Smart Search barang berdasarkan kode inventaris, nama barang, merek, atau lokasi
+  /// Smart Search barang berdasarkan kode barang, kode inventaris, nama barang, merek, atau lokasi
   List<FacilityAssetModel> searchAssetsSmart(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return const [];
     return assets.where((a) {
-      final hay = '${a.assetCode} ${a.name} ${a.brandModel} ${a.locationName} ${a.categoryName}'.toLowerCase();
+      final hay = '${a.assetCode} ${a.itemCode} ${a.name} ${a.brandModel} ${a.locationName} ${a.categoryName}'.toLowerCase();
       return hay.contains(q);
     }).take(8).toList();
   }
 
-  /// Smart Search peminjaman aktif berdasarkan kode pinjam, nama barang, atau nama peminjam
+  /// Smart Search peminjaman aktif berdasarkan kode pinjam, kode barang, nama barang, atau nama peminjam
   List<FacilityLoanModel> searchActiveLoansSmart(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return const [];
     return loans.where((l) {
       if (l.status != 'borrowed') return false;
-      final hay = '${l.loanCode} ${l.assetCode} ${l.assetName} ${l.borrowerName}'.toLowerCase();
+      final hay = '${l.loanCode} ${l.assetCode} ${l.itemCode} ${l.assetName} ${l.borrowerName}'.toLowerCase();
       return hay.contains(q);
     }).take(8).toList();
   }
@@ -669,6 +776,56 @@ class SchoolFacilityController extends GetxController {
       }
     }
     return '$prefix${(maxSeq + 1).toString().padLeft(4, '0')}';
+  }
+
+  /// Generate saran Kode Barang internal (misal: BRG-ELK-001) — tetap dapat diedit ke format KIB/BMD
+  String generateNextItemCode(String categoryCode) {
+    final cleanCat = categoryCode.trim().isEmpty ? 'GEN' : categoryCode.trim().toUpperCase();
+    final prefix = 'BRG-$cleanCat-';
+    int maxSeq = 0;
+    for (final a in assets) {
+      if (a.itemCode.toUpperCase().startsWith(prefix)) {
+        final tail = a.itemCode.substring(prefix.length);
+        final parsed = int.tryParse(tail);
+        if (parsed != null && parsed > maxSeq) maxSeq = parsed;
+      }
+    }
+    return '$prefix${(maxSeq + 1).toString().padLeft(3, '0')}';
+  }
+
+  /// Unggah multi-foto secara paralel ke Firebase Storage (arsip produk & bukti transaksi)
+  Future<List<String>> uploadFacilityPhotos({
+    required List<XFile> files,
+    required String folder,
+    int maxPhotos = 5,
+  }) async {
+    if (files.isEmpty) return const [];
+    final limited = files.take(maxPhotos).toList();
+    isUploadingPhotos.value = true;
+    try {
+      final sid = (dbRefs.schoolId.value ?? 'default').trim();
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final futures = <Future<String?>>[];
+      for (int i = 0; i < limited.length; i++) {
+        final f = limited[i];
+        final uploadPath = '$sid/school_facility/$folder/${ts}_$i.jpg';
+        futures.add(() async {
+          final TaskSnapshot? snap = await StorageService.uploadFile(
+            file: f,
+            path: uploadPath,
+            contentType: 'image/jpeg',
+          );
+          if (snap != null) {
+            return await snap.ref.getDownloadURL();
+          }
+          return null;
+        }());
+      }
+      final results = await Future.wait(futures);
+      return results.whereType<String>().where((u) => u.trim().isNotEmpty).toList();
+    } finally {
+      isUploadingPhotos.value = false;
+    }
   }
 
   // ===========================================================================
@@ -789,6 +946,86 @@ class SchoolFacilityController extends GetxController {
     }
   }
 
+
+  // ===========================================================================
+  // 3B. FUNDING SOURCES (SUMBER DANA DINAMIS) CRUD
+  // ===========================================================================
+  String _slugifyFundingCode(String rawName) {
+    final clean = rawName
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    return clean.isNotEmpty ? clean : 'src_${DateTime.now().millisecondsSinceEpoch}';
+  }
+
+  Future<FacilityFundingSourceModel?> saveFundingSource({
+    required BuildContext context,
+    FacilityFundingSourceModel? existing,
+    required String name,
+    String code = '',
+    String description = '',
+  }) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) {
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('fill_required_field'));
+      return null;
+    }
+    if (isSaving.value) return null;
+    isSaving.value = true;
+    try {
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      final resolvedCode = code.trim().isNotEmpty ? _slugifyFundingCode(code) : (existing != null ? existing.code : _slugifyFundingCode(cleanName));
+      final bool isUpdatingCustom = existing != null && !existing.isDefault;
+      final docRef = isUpdatingCustom ? _fundingSourcesRef.doc(existing.id) : _fundingSourcesRef.doc();
+
+      final model = FacilityFundingSourceModel(
+        id: docRef.id,
+        code: resolvedCode,
+        name: cleanName,
+        description: description.trim(),
+        isDefault: false,
+        createdAtMs: existing?.createdAtMs ?? nowMs,
+        updatedAtMs: nowMs,
+      );
+      await docRef.set(model.toFirestore(), SetOptions(merge: true));
+
+      final currentCustom = fundingSources.where((f) => !f.isDefault && f.id != model.id && f.code != model.code).toList()..add(model);
+      fundingSources.assignAll(_mergeFundingSources(currentCustom));
+      _syncHubCache();
+
+      if (context.mounted) {
+        AppSnackbar.success(context, AppHelper.translate('facility_funding_source_saved'));
+      }
+      return model;
+    } catch (e) {
+      if (context.mounted) AppSnackbar.error(context, e.toString());
+      return null;
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
+  Future<bool> deleteFundingSource(FacilityFundingSourceModel item, BuildContext context) async {
+    if (item.isDefault || isSaving.value) return false;
+    isSaving.value = true;
+    try {
+      await _fundingSourcesRef.doc(item.id).delete();
+      final remainingCustom = fundingSources.where((f) => !f.isDefault && f.id != item.id).toList();
+      fundingSources.assignAll(_mergeFundingSources(remainingCustom));
+      _syncHubCache();
+      if (context.mounted) {
+        AppSnackbar.success(context, AppHelper.translate('facility_funding_source_deleted'));
+      }
+      return true;
+    } catch (e) {
+      if (context.mounted) AppSnackbar.error(context, e.toString());
+      return false;
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
   // ===========================================================================
   // 4. ASSET CRUD & PERPINDAHAN BARANG (MUTASI LOKASI — TERPISAH DARI PEMINJAMAN)
   // ===========================================================================
@@ -804,6 +1041,7 @@ class SchoolFacilityController extends GetxController {
     required BuildContext context,
     FacilityAssetModel? existing,
     required String assetCode,
+    String itemCode = '',
     required String nup,
     required String name,
     required String brandModel,
@@ -818,6 +1056,8 @@ class SchoolFacilityController extends GetxController {
     required String condition,
     required String status,
     required String notes,
+    List<String> existingImageUrls = const [],
+    List<XFile> newImageFiles = const [],
   }) async {
     if (isSaving.value) return false;
     isSaving.value = true;
@@ -829,9 +1069,20 @@ class SchoolFacilityController extends GetxController {
           ? dbRefs.facilityAssetsRef.doc(existing.id)
           : dbRefs.facilityAssetsRef.doc();
 
+      final uploadedUrls = await uploadFacilityPhotos(
+        files: newImageFiles,
+        folder: 'assets',
+        maxPhotos: 5,
+      );
+      final List<String> finalImages = [
+        ...existingImageUrls.where((u) => u.trim().isNotEmpty),
+        ...uploadedUrls,
+      ].take(5).toList();
+
       final model = FacilityAssetModel(
         id: docRef.id,
         assetCode: assetCode.trim().toUpperCase(),
+        itemCode: itemCode.trim().toUpperCase(),
         nup: nup.trim(),
         name: name.trim(),
         brandModel: brandModel.trim(),
@@ -842,6 +1093,8 @@ class SchoolFacilityController extends GetxController {
         fundingSource: fundingSource,
         acquisitionYear: acquisitionYear,
         acquisitionPrice: acquisitionPrice,
+        imageUrl: finalImages.isNotEmpty ? finalImages.first : '',
+        imageUrls: finalImages,
         quantity: quantity <= 0 ? 1 : quantity,
         borrowedQty: existing?.borrowedQty ?? 0,
         damagedMinorQty: existing?.damagedMinorQty ?? (condition == 'minor_damage' ? (quantity <= 0 ? 1 : quantity) : 0),
@@ -874,6 +1127,7 @@ class SchoolFacilityController extends GetxController {
           id: logDoc.id,
           assetId: model.id,
           assetCode: model.assetCode,
+          itemCode: model.itemCode,
           assetName: model.name,
           actionType: logAction,
           fromLocation: existing?.locationName ?? '',
@@ -885,6 +1139,7 @@ class SchoolFacilityController extends GetxController {
           notes: isCreate
               ? 'Penambahan inventaris baru (${model.categoryName}) di ${model.locationName}'
               : (notes.trim().isNotEmpty ? notes.trim() : 'Pembaruan data inventaris'),
+          evidenceImageUrls: uploadedUrls,
           actorId: actorId,
           actorName: actorName,
           timestampMs: nowMs,
@@ -926,6 +1181,7 @@ class SchoolFacilityController extends GetxController {
     int? transferQty,
     String responsiblePerson = '',
     required String notes,
+    List<XFile> evidencePhotos = const [],
   }) async {
     if (isSaving.value) return false;
     final cleanDest = destinationLocation.trim();
@@ -963,6 +1219,11 @@ class SchoolFacilityController extends GetxController {
       final nowMs = DateTime.now().millisecondsSinceEpoch;
       final actorId = currentUser?.id ?? 'unknown';
       final actorName = currentUser?.name ?? 'Petugas SARPRAS';
+      final uploadedEvidence = await uploadFacilityPhotos(
+        files: evidencePhotos,
+        folder: 'transactions/transfers',
+        maxPhotos: 5,
+      );
 
       if (isPartialSplit) {
         // Mutasi sebagian Qty (mis. 10 dari 40): kurangi stok asal & buat stok baru di lokasi tujuan
@@ -980,6 +1241,7 @@ class SchoolFacilityController extends GetxController {
         var destAsset = FacilityAssetModel(
           id: destDoc.id,
           assetCode: newCode,
+          itemCode: asset.itemCode,
           nup: asset.nup,
           name: asset.name,
           brandModel: asset.brandModel,
@@ -990,6 +1252,8 @@ class SchoolFacilityController extends GetxController {
           fundingSource: asset.fundingSource,
           acquisitionYear: asset.acquisitionYear,
           acquisitionPrice: asset.acquisitionPrice,
+          imageUrl: asset.imageUrl,
+          imageUrls: asset.imageUrls,
           quantity: qtyToMove,
           borrowedQty: 0,
           damagedMinorQty: newCondition == 'minor_damage' ? qtyToMove : 0,
@@ -1013,6 +1277,7 @@ class SchoolFacilityController extends GetxController {
           id: logDoc.id,
           assetId: asset.id,
           assetCode: asset.assetCode,
+          itemCode: asset.itemCode,
           assetName: asset.name,
           actionType: 'move',
           affectedQty: qtyToMove,
@@ -1025,6 +1290,7 @@ class SchoolFacilityController extends GetxController {
           toStatus: destAsset.status,
           relatedUserName: responsiblePerson.trim(),
           notes: 'Mutasi $qtyToMove/${asset.quantity} unit dari ${asset.locationName} ke $cleanDest (Kode baru: ${destAsset.assetCode})${notes.trim().isNotEmpty ? " - ${notes.trim()}" : ""}',
+          evidenceImageUrls: uploadedEvidence,
           actorId: actorId,
           actorName: actorName,
           timestampMs: nowMs,
@@ -1069,6 +1335,7 @@ class SchoolFacilityController extends GetxController {
             id: logDoc.id,
             assetId: asset.id,
             assetCode: asset.assetCode,
+            itemCode: asset.itemCode,
             assetName: asset.name,
             actionType: actionType,
             affectedQty: asset.quantity,
@@ -1084,6 +1351,7 @@ class SchoolFacilityController extends GetxController {
                 : (locChanged
                 ? 'Perpindahan resmi ${asset.quantity} unit dari ${asset.locationName} ke $cleanDest'
                 : 'Pembaruan kondisi/status barang'),
+            evidenceImageUrls: uploadedEvidence,
             actorId: actorId,
             actorName: actorName,
             timestampMs: nowMs,
@@ -1117,6 +1385,7 @@ class SchoolFacilityController extends GetxController {
     required String damageType, // 'minor_damage' | 'heavy_damage' | 'lost' | 'maintenance' | 'repaired'
     required int affectedQty,
     required String notes,
+    List<XFile> evidencePhotos = const [],
   }) async {
     if (isSaving.value) return false;
     if (affectedQty <= 0) {
@@ -1172,6 +1441,11 @@ class SchoolFacilityController extends GetxController {
       final actorId = currentUser?.id ?? 'unknown';
       final actorName = currentUser?.name ?? 'Petugas SARPRAS';
 
+      final uploadedEvidence = await uploadFacilityPhotos(
+        files: evidencePhotos,
+        folder: 'transactions/damage',
+        maxPhotos: 5,
+      );
       final nextCond = _deriveDominantCondition(asset.quantity, nextMinor, nextHeavy, nextLost);
       var updated = asset.copyWith(
         damagedMinorQty: nextMinor.clamp(0, asset.quantity),
@@ -1191,6 +1465,7 @@ class SchoolFacilityController extends GetxController {
           id: logDoc.id,
           assetId: asset.id,
           assetCode: asset.assetCode,
+          itemCode: asset.itemCode,
           assetName: asset.name,
           actionType: damageType == 'found'
               ? 'found'
@@ -1203,6 +1478,7 @@ class SchoolFacilityController extends GetxController {
           notes: notes.trim().isNotEmpty
               ? '$affectedQty unit (${damageType == "found" ? "Ditemukan" : (damageType == "repaired" ? "Diperbaiki" : conditionLabel(damageType))}): ${notes.trim()}'
               : 'Pencatatan $affectedQty unit ${damageType == "found" ? "ditemukan kembali" : (damageType == "repaired" ? "selesai diperbaiki" : conditionLabel(damageType))}',
+          evidenceImageUrls: uploadedEvidence,
           actorId: actorId,
           actorName: actorName,
           timestampMs: nowMs,
@@ -1293,6 +1569,7 @@ class SchoolFacilityController extends GetxController {
     String borrowerContact = '',
     required String purpose,
     int? dueAtMs,
+    List<XFile> evidencePhotos = const [],
   }) async {
     if (isSaving.value) return null;
     if (borrowQty <= 0 || borrowQty > asset.availableQty) {
@@ -1315,6 +1592,11 @@ class SchoolFacilityController extends GetxController {
       final actorId = currentUser?.id ?? 'unknown';
       final actorName = currentUser?.name ?? 'Petugas SARPRAS';
       final String loanCode = generateLoanCode();
+      final uploadedEvidence = await uploadFacilityPhotos(
+        files: evidencePhotos,
+        folder: 'transactions/borrow',
+        maxPhotos: 5,
+      );
 
       final loanRef = dbRefs.facilityLoansRef.doc();
       final loan = FacilityLoanModel(
@@ -1322,8 +1604,10 @@ class SchoolFacilityController extends GetxController {
         loanCode: loanCode,
         assetId: asset.id,
         assetCode: asset.assetCode,
+        itemCode: asset.itemCode,
         assetName: asset.name,
         assetLocation: asset.locationName,
+        assetImageUrl: asset.primaryImageUrl,
         borrowedQty: borrowQty,
         borrowerType: borrowerType,
         borrowerUserId: borrowerUserId,
@@ -1335,6 +1619,7 @@ class SchoolFacilityController extends GetxController {
         dueAtMs: dueAtMs ?? 0,
         status: 'borrowed',
         conditionBefore: asset.condition,
+        borrowImageUrls: uploadedEvidence,
         officerId: actorId,
         officerName: actorName,
       );
@@ -1355,6 +1640,7 @@ class SchoolFacilityController extends GetxController {
         id: logDoc.id,
         assetId: asset.id,
         assetCode: asset.assetCode,
+        itemCode: asset.itemCode,
         assetName: asset.name,
         actionType: 'borrow',
         affectedQty: borrowQty,
@@ -1365,6 +1651,7 @@ class SchoolFacilityController extends GetxController {
         toStatus: updatedAsset.status,
         relatedUserName: borrowerName.trim(),
         notes: '[$loanCode] Pinjam $borrowQty unit${purpose.trim().isNotEmpty ? " - ${purpose.trim()}" : ""}',
+        evidenceImageUrls: uploadedEvidence,
         actorId: actorId,
         actorName: actorName,
         timestampMs: nowMs,
@@ -1408,6 +1695,7 @@ class SchoolFacilityController extends GetxController {
     required int returnedHeavyDamageQty,
     required int returnedLostQty,
     required String returnNotes,
+    List<XFile> evidencePhotos = const [],
   }) async {
     if (isSaving.value) return null;
     final int sumReturned = returnedGoodQty + returnedMinorDamageQty + returnedHeavyDamageQty + returnedLostQty;
@@ -1427,6 +1715,11 @@ class SchoolFacilityController extends GetxController {
       final actorId = currentUser?.id ?? 'unknown';
       final actorName = currentUser?.name ?? 'Petugas SARPRAS';
       final String retCode = generateReturnCode();
+      final uploadedEvidence = await uploadFacilityPhotos(
+        files: evidencePhotos,
+        folder: 'transactions/return',
+        maxPhotos: 5,
+      );
 
       final String dominantAfter = returnedLostQty > 0
           ? 'lost'
@@ -1444,6 +1737,8 @@ class SchoolFacilityController extends GetxController {
         status: 'returned',
         conditionAfter: dominantAfter,
         returnNotes: returnNotes.trim(),
+        returnImageUrls: uploadedEvidence,
+        returnOfficerName: actorName,
       );
 
       final assetIdx = assets.indexWhere((a) => a.id == loan.assetId);
@@ -1476,6 +1771,7 @@ class SchoolFacilityController extends GetxController {
         id: logDoc.id,
         assetId: loan.assetId,
         assetCode: loan.assetCode,
+        itemCode: loan.itemCode,
         assetName: loan.assetName,
         actionType: 'return',
         affectedQty: loan.borrowedQty,
@@ -1488,6 +1784,7 @@ class SchoolFacilityController extends GetxController {
         toStatus: updatedAsset?.status ?? 'available',
         relatedUserName: loan.borrowerName,
         notes: '[$retCode | Ref ${loan.loanCode}] Kembali ${loan.borrowedQty} unit (Baik:$returnedGoodQty, R.Ringan:$returnedMinorDamageQty, R.Berat:$returnedHeavyDamageQty, Hilang:$returnedLostQty)${returnNotes.trim().isNotEmpty ? " - ${returnNotes.trim()}" : ""}',
+        evidenceImageUrls: uploadedEvidence,
         actorId: actorId,
         actorName: actorName,
         timestampMs: nowMs,
@@ -1850,7 +2147,13 @@ class SchoolFacilityController extends GetxController {
   }
 
   String fundingLabel(String f) {
-    switch (f) {
+    final key = f.trim().toLowerCase();
+    if (key.isEmpty) return '-';
+    final matched = fundingSources.firstWhereOrNull(
+          (s) => s.code.toLowerCase() == key || s.id.toLowerCase() == key || s.name.toLowerCase() == key,
+    );
+    if (matched != null) return matched.name;
+    switch (key) {
       case 'bos':
         return 'Dana BOS';
       case 'apbd':
@@ -1861,8 +2164,10 @@ class SchoolFacilityController extends GetxController {
         return 'Komite Sekolah';
       case 'hibah':
         return 'Hibah / Bantuan';
-      default:
+      case 'other':
         return AppHelper.translate('other');
+      default:
+        return f;
     }
   }
 
@@ -1940,34 +2245,29 @@ class SchoolFacilityController extends GetxController {
   }
 
 
-  /// Cetak Bukti QR Peminjaman PDF (bisa discan langsung saat pengembalian!)
+  /// Cetak Berita Acara / Bukti Serah Terima Peminjaman & Pengembalian Modern (A4 Portrait + QR Code + Tanda Tangan)
   Future<void> printLoanQrReceiptPdf(BuildContext context, FacilityLoanModel loan) async {
     if (isPrintingLabels.value) return;
     isPrintingLabels.value = true;
     await Future.delayed(const Duration(milliseconds: 50));
     try {
       final schoolName = settingController.schoolSetting.value?.name ?? 'SkulHub';
-      final fakeAsset = FacilityAssetModel(
-        id: loan.id,
-        assetCode: loan.loanCode,
-        name: '${loan.assetName} (${loan.borrowedQty} unit)',
-        categoryId: '',
-        categoryName: loan.borrowerName,
-        locationName: loan.assetCode,
-        acquisitionYear: DateTime.now().year,
+      final schoolAddress = settingController.schoolSetting.value?.address ?? '';
+      final printedAt = DateFormat('dd MMM yyyy, HH:mm').format(DateTime.now());
+      final pdfBytes = _PureDartFacilityPdfBuilder.buildLoanHandoverReceiptPdf(
+        schoolName: schoolName,
+        schoolAddress: schoolAddress,
+        printedAt: printedAt,
+        loan: loan,
       );
-      final pdfBytes = _PureDartFacilityPdfBuilder.buildQrStickerSheetPdf(
-        schoolName: '$schoolName - BUKTI PINJAM',
-        assets: [fakeAsset],
-      );
-      final fileName = 'Bukti_Pinjam_${loan.loanCode}';
+      final prefix = loan.status == 'returned' ? 'Bukti_Kembali_${loan.returnCode}' : 'Bukti_Pinjam_${loan.loanCode}';
       if (kIsWeb) {
-        await FileSaver.instance.saveFile(name: fileName, bytes: pdfBytes, fileExtension: 'pdf', mimeType: MimeType.pdf);
+        await FileSaver.instance.saveFile(name: prefix, bytes: pdfBytes, fileExtension: 'pdf', mimeType: MimeType.pdf);
       } else {
-        await FileSaver.instance.saveAs(name: fileName, bytes: pdfBytes, fileExtension: 'pdf', mimeType: MimeType.pdf);
+        await FileSaver.instance.saveAs(name: prefix, bytes: pdfBytes, fileExtension: 'pdf', mimeType: MimeType.pdf);
       }
       if (context.mounted) {
-        AppSnackbar.success(context, AppHelper.translate('facility_qr_labels_printed_success'));
+        AppSnackbar.success(context, AppHelper.translate('pdf_report_printed_successfully'));
       }
     } catch (e) {
       if (context.mounted) AppSnackbar.error(context, e.toString());
@@ -1976,12 +2276,13 @@ class SchoolFacilityController extends GetxController {
     }
   }
 
-  // ===========================================================================
-  // 8. EXPORT LAPORAN SARPRAS (VECTOR PDF & MULTI-SHEET EXCEL)
-  // ===========================================================================
-  Future<void> exportReportPdf(BuildContext context) async {
+  /// Cetak Kartu Inventaris Ruangan (KIR) Modern — Dikelompokkan Otomatis per Ruangan + Blok Tanda Tangan
+  Future<void> printRoomInventoryPdf(BuildContext context, {String? specificRoom}) async {
     if (isExportingPdf.value || isExportingExcel.value) return;
-    if (filteredAssets.isEmpty) {
+    final source = specificRoom != null && specificRoom.trim().isNotEmpty
+        ? assets.where((a) => a.locationName.trim() == specificRoom.trim()).toList()
+        : filteredAssets.toList();
+    if (source.isEmpty) {
       if (context.mounted) AppSnackbar.error(context, AppHelper.translate('no_data_to_export'));
       return;
     }
@@ -1990,28 +2291,105 @@ class SchoolFacilityController extends GetxController {
     await Future.delayed(const Duration(milliseconds: 50));
     try {
       final schoolName = settingController.schoolSetting.value?.name ?? 'SkulHub';
+      final schoolAddress = settingController.schoolSetting.value?.address ?? '';
       final printedAt = DateFormat('dd MMM yyyy, HH:mm').format(DateTime.now());
+      final pdfBytes = _PureDartFacilityPdfBuilder.buildRoomInventoryKirPdf(
+        schoolName: schoolName,
+        schoolAddress: schoolAddress,
+        printedAt: printedAt,
+        assets: source,
+        fundingLabelFn: fundingLabel,
+        formatPriceFn: formatRupiah,
+      );
+      final slug = specificRoom != null && specificRoom.trim().isNotEmpty
+          ? specificRoom.trim().replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_')
+          : 'Semua_Ruangan';
+      final fileName = 'KIR_SARPRAS_${slug}_${DateFormat('yyyyMMdd').format(DateTime.now())}';
+      if (kIsWeb) {
+        await FileSaver.instance.saveFile(name: fileName, bytes: pdfBytes, fileExtension: 'pdf', mimeType: MimeType.pdf);
+      } else {
+        await FileSaver.instance.saveAs(name: fileName, bytes: pdfBytes, fileExtension: 'pdf', mimeType: MimeType.pdf);
+      }
+      if (context.mounted) {
+        AppSnackbar.success(context, AppHelper.translate('pdf_report_printed_successfully'));
+      }
+    } catch (e) {
+      debugPrint('Error exporting KIR PDF: $e');
+      if (context.mounted) AppSnackbar.error(context, e.toString());
+    } finally {
+      isExportingPdf.value = false;
+    }
+  }
+
+  // ===========================================================================
+  // 8. EXPORT LAPORAN SARPRAS (DAFTAR BARANG MODERN PDF & MULTI-SHEET EXCEL)
+  // ===========================================================================
+  Future<void> exportReportPdf(BuildContext context, {bool onlyFiltered = true}) async {
+    if (isExportingPdf.value || isExportingExcel.value) return;
+    final targetList = onlyFiltered ? filteredAssets.toList() : assets.toList();
+    if (targetList.isEmpty) {
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('no_data_to_export'));
+      return;
+    }
+
+    isExportingPdf.value = true;
+    await Future.delayed(const Duration(milliseconds: 50));
+    try {
+      final schoolName = settingController.schoolSetting.value?.name ?? 'SkulHub';
+      final schoolAddress = settingController.schoolSetting.value?.address ?? '';
+      final printedAt = DateFormat('dd MMM yyyy, HH:mm').format(DateTime.now());
+
+      int totQty = 0, good = 0, minor = 0, heavy = 0, lost = 0, avail = 0, borrowed = 0, maint = 0;
+      double totVal = 0;
+      for (final a in targetList) {
+        totQty += a.quantity;
+        totVal += a.acquisitionPrice * a.quantity;
+        good += a.goodQty;
+        minor += a.damagedMinorQty;
+        heavy += a.damagedHeavyQty;
+        lost += a.lostQty;
+        avail += a.availableQty;
+        borrowed += a.borrowedQty;
+        maint += a.maintenanceQty;
+      }
+
+      final filterNotes = <String>[];
+      if (onlyFiltered) {
+        if (selectedCategoryId.value != 'all') {
+          final cat = categories.firstWhereOrNull((c) => c.id == selectedCategoryId.value);
+          if (cat != null) filterNotes.add('Kategori: ${cat.name}');
+        }
+        if (selectedLocationFilter.value != 'all') {
+          filterNotes.add('Lokasi: ${selectedLocationFilter.value}');
+        }
+        if (selectedConditionFilter.value != 'all') {
+          filterNotes.add('Kondisi: ${conditionLabel(selectedConditionFilter.value)}');
+        }
+      }
+
       final pdfBytes = _PureDartFacilityPdfBuilder.buildInventoryReportPdf(
         schoolName: schoolName,
+        schoolAddress: schoolAddress,
+        filterSummary: filterNotes.isEmpty ? 'Seluruh Inventaris Sekolah' : filterNotes.join('  |  '),
         printedAt: printedAt,
-        totalAssets: kpiTotalAssets.value,
-        totalValueFormatted: formatRupiah(kpiTotalAssetValue.value),
-        goodCount: kpiGoodCount.value,
-        minorDamageCount: kpiMinorDamageCount.value,
-        heavyDamageCount: kpiHeavyDamageCount.value,
-        lostCount: kpiLostCount.value,
-        availableCount: kpiAvailableCount.value,
-        borrowedCount: kpiBorrowedCount.value,
-        maintenanceCount: kpiMaintenanceCount.value,
+        totalAssets: totQty,
+        totalValueFormatted: formatRupiah(totVal),
+        goodCount: good,
+        minorDamageCount: minor,
+        heavyDamageCount: heavy,
+        lostCount: lost,
+        availableCount: avail,
+        borrowedCount: borrowed,
+        maintenanceCount: maint,
         categorySummaries: categorySummaries.toList(),
-        assets: filteredAssets.toList(),
+        assets: targetList,
         conditionLabelFn: conditionLabel,
         statusLabelFn: statusLabel,
         fundingLabelFn: fundingLabel,
         formatPriceFn: formatRupiah,
       );
 
-      final fileName = 'Laporan_SARPRAS_PDF_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}';
+      final fileName = 'Daftar_Inventaris_SARPRAS_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}';
       if (kIsWeb) {
         await FileSaver.instance.saveFile(name: fileName, bytes: pdfBytes, fileExtension: 'pdf', mimeType: MimeType.pdf);
       } else {
@@ -2053,9 +2431,9 @@ class SchoolFacilityController extends GetxController {
       sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0)).value =
           excel_package.TextCellValue('LAPORAN INVENTARIS SARANA & PRASARANA (${settingController.schoolSetting.value?.name ?? ""})');
       final headers = [
-        'No', 'Kode Inventaris / QR', 'NUP', 'Nama Barang', 'Merek / Tipe', 'No Seri',
+        'No', 'Kode Barang', 'Kode Inventaris / QR', 'NUP', 'Nama Barang', 'Merek / Tipe', 'No Seri',
         'Jenis / Kategori', 'Lokasi / Ruangan', 'Sumber Dana', 'Tahun', 'Qty',
-        'Tersedia', 'Dipinjam', 'Rusak', 'Hilang', 'Harga (Rp)', 'Kondisi', 'Status', 'Peminjam Aktif'
+        'Tersedia', 'Dipinjam', 'Rusak', 'Hilang', 'Harga Satuan (Rp)', 'Total Nilai (Rp)', 'Kondisi', 'Status', 'Foto'
       ];
       for (int c = 0; c < headers.length; c++) {
         final cell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: c, rowIndex: 2));
@@ -2065,10 +2443,10 @@ class SchoolFacilityController extends GetxController {
       for (int i = 0; i < filteredAssets.length; i++) {
         final a = filteredAssets[i];
         final vals = [
-          '${i + 1}', a.assetCode, a.nup, a.name, a.brandModel, a.serialNumber,
+          '${i + 1}', a.itemCode, a.assetCode, a.nup, a.name, a.brandModel, a.serialNumber,
           a.categoryName, a.locationName, fundingLabel(a.fundingSource), '${a.acquisitionYear}',
           '${a.quantity}', '${a.availableQty}', '${a.borrowedQty}', '${a.damagedMinorQty + a.damagedHeavyQty}', '${a.lostQty}',
-          '${a.acquisitionPrice.toInt()}', conditionLabel(a.condition), statusLabel(a.status), a.currentBorrowerName
+          '${a.acquisitionPrice.toInt()}', '${(a.acquisitionPrice * a.quantity).toInt()}', conditionLabel(a.condition), statusLabel(a.status), '${a.allImageUrls.length} foto'
         ];
         for (int c = 0; c < vals.length; c++) {
           final cell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: c, rowIndex: 3 + i));
@@ -2472,8 +2850,11 @@ class _PureDartFacilityPdfBuilder {
     sb.writeln('S');
   }
 
+  /// Cetak Daftar Inventaris Barang Modern (A4 Landscape: Kop Modern, KPI Strip, Grafik, Tabel Kode Barang & Qty Rinci, Total, & Tanda Tangan)
   static Uint8List buildInventoryReportPdf({
     required String schoolName,
+    String schoolAddress = '',
+    String filterSummary = 'Seluruh Inventaris Sekolah',
     required String printedAt,
     required int totalAssets,
     required String totalValueFormatted,
@@ -2493,22 +2874,23 @@ class _PureDartFacilityPdfBuilder {
   }) {
     const double pageW = 841.89;
     const double pageH = 595.28;
-    const double margin = 30.0;
+    const double margin = 28.0;
     final double contentW = pageW - margin * 2;
     final List<String> pages = [];
 
     final cols = [
-      (title: 'No', width: 22.0),
-      (title: 'Kode Inventaris', width: 92.0),
-      (title: 'Nama Barang', width: 126.0),
-      (title: 'Merek / Tipe', width: 82.0),
-      (title: 'Kategori', width: 80.0),
-      (title: 'Lokasi', width: 84.0),
-      (title: 'Sumber', width: 54.0),
-      (title: 'Thn', width: 32.0),
-      (title: 'Harga', width: 76.0),
-      (title: 'Kondisi', width: 68.0),
-      (title: 'Status', width: 65.89),
+      (title: 'No', width: 20.0),
+      (title: 'Kode Barang', width: 68.0),
+      (title: 'Kode Inventaris', width: 84.0),
+      (title: 'Nama Barang & Merek', width: 142.0),
+      (title: 'Kategori', width: 72.0),
+      (title: 'Lokasi / Ruang', width: 76.0),
+      (title: 'Dana / Thn', width: 62.0),
+      (title: 'Qty', width: 24.0),
+      (title: 'B/P/R/H', width: 52.0),
+      (title: 'Total Nilai', width: 78.0),
+      (title: 'Kondisi', width: 56.0),
+      (title: 'Status', width: 51.89),
     ];
 
     int idx = 0;
@@ -2517,34 +2899,73 @@ class _PureDartFacilityPdfBuilder {
       final sb = StringBuffer();
       double curY = pageH - margin;
 
-      sb.writeln('0.96 0.97 0.99 rg');
-      sb.writeln('$margin ${curY - 44} $contentW 44 re f');
-      sb.writeln('0.36 0.55 0.94 rg');
-      sb.writeln('$margin ${curY - 44} 4 44 re f');
-      sb.writeln('0.10 0.14 0.22 rg');
-      _drawText(sb, font: 'F2', size: 11.2, x: margin + 14, y: curY - 15, text: '$schoolName - LAPORAN INVENTARIS SARANA & PRASARANA');
-      sb.writeln('0.39 0.45 0.55 rg');
-      _drawText(sb, font: 'F1', size: 7.8, x: margin + 14, y: curY - 28, text: 'Total Aset: $totalAssets barang   |   Total Nilai Perolehan: $totalValueFormatted   |   Dicetak: $printedAt');
-      sb.writeln('0.15 0.23 0.36 rg');
-      _drawText(sb, font: 'F2', size: 7.8, x: margin + 14, y: curY - 39, text: 'Tersedia: $availableCount  |  Dipinjam: $borrowedCount  |  Baik: $goodCount  |  Rusak: ${minorDamageCount + heavyDamageCount}  |  Perbaikan: $maintenanceCount  |  Hilang: $lostCount');
+      // Header Modern (Dark Slate Navy Top Accent + Soft Surface)
+      sb.writeln('0.96 0.97 0.99 rg 0.86 0.89 0.94 RG 0.7 w');
+      sb.writeln('$margin ${curY - 52} $contentW 52 re B');
+      sb.writeln('0.14 0.30 0.62 rg');
+      sb.writeln('$margin ${curY - 52} 5 52 re f');
+      sb.writeln('0.10 0.14 0.24 rg');
+      _drawText(sb, font: 'F2', size: 12.0, x: margin + 15, y: curY - 16, text: 'DAFTAR INVENTARIS SARANA & PRASARANA SEKOLAH');
+      sb.writeln('0.20 0.35 0.65 rg');
+      _drawText(sb, font: 'F2', size: 8.5, x: margin + 15, y: curY - 29, text: _clip(schoolName.toUpperCase() + (schoolAddress.trim().isNotEmpty ? '  |  $schoolAddress' : ''), 98));
+      sb.writeln('0.42 0.48 0.58 rg');
+      _drawText(sb, font: 'F1', size: 7.4, x: margin + 15, y: curY - 42, text: 'Cakupan: ${_clip(filterSummary, 68)}   |   Dicetak: $printedAt');
 
-      curY -= 54;
+      // Badge Kanan Atas: Total Nilai
+      final double pillW = 162.0;
+      final double pillX = margin + contentW - pillW - 10;
+      sb.writeln('0.14 0.30 0.62 rg');
+      sb.writeln('${pillX.toStringAsFixed(1)} ${curY - 42} $pillW 32 re f');
+      sb.writeln('0.82 0.90 1.00 rg');
+      _drawText(sb, font: 'F1', size: 6.6, x: pillX + 10, y: curY - 21, text: 'TOTAL NILAI PEROLEHAN ($totalAssets UNIT)');
+      sb.writeln('1 1 1 rg');
+      _drawText(sb, font: 'F2', size: 9.2, x: pillX + 10, y: curY - 34, text: _clip(totalValueFormatted, 22));
+
+      curY -= 62;
 
       if (firstPage) {
-        const double cardH = 112.0;
-        const double gap = 12.0;
-        final double c1W = 240.0;
-        final double c2W = contentW - c1W - gap;
+        // 5 Modern Mini KPI Cards
+        final kpiCards = [
+          (label: 'TOTAL UNIT', val: '$totalAssets', sub: '${assets.length} kode aset', rgb: '0.24 0.45 0.85'),
+          (label: 'TERSEDIA', val: '$availableCount', sub: 'Siap digunakan', rgb: '0.12 0.66 0.38'),
+          (label: 'DIPINJAM', val: '$borrowedCount', sub: 'Sedang keluar', rgb: '0.88 0.62 0.12'),
+          (label: 'RUSAK / SERVIS', val: '${minorDamageCount + heavyDamageCount + maintenanceCount}', sub: 'R:$minorDamageCount B:$heavyDamageCount S:$maintenanceCount', rgb: '0.85 0.36 0.32'),
+          (label: 'HILANG', val: '$lostCount', sub: 'Perlu tindak lanjut', rgb: '0.45 0.52 0.62'),
+        ];
+        const double kpiGap = 8.0;
+        final double kpiW = (contentW - kpiGap * (kpiCards.length - 1)) / kpiCards.length;
+        const double kpiH = 38.0;
+        for (int k = 0; k < kpiCards.length; k++) {
+          final kx = margin + k * (kpiW + kpiGap);
+          final ky = curY - kpiH;
+          sb.writeln('1 1 1 rg 0.88 0.91 0.95 RG 0.7 w');
+          sb.writeln('${kx.toStringAsFixed(1)} ${ky.toStringAsFixed(1)} ${kpiW.toStringAsFixed(1)} $kpiH re B');
+          sb.writeln('${kpiCards[k].rgb} rg');
+          sb.writeln('${kx.toStringAsFixed(1)} ${(curY - 3).toStringAsFixed(1)} ${kpiW.toStringAsFixed(1)} 3 re f');
+          sb.writeln('0.45 0.50 0.58 rg');
+          _drawText(sb, font: 'F2', size: 6.3, x: kx + 8, y: curY - 12, text: kpiCards[k].label);
+          sb.writeln('0.10 0.14 0.22 rg');
+          _drawText(sb, font: 'F2', size: 11.0, x: kx + 8, y: curY - 24, text: kpiCards[k].val);
+          sb.writeln('0.48 0.54 0.62 rg');
+          _drawText(sb, font: 'F1', size: 6.2, x: kx + 8, y: curY - 33, text: _clip(kpiCards[k].sub, 22));
+        }
+        curY -= (kpiH + 10);
 
+        // Analytics Row: Donut Condition + Category Bar
+        const double cardH = 98.0;
+        const double gap = 10.0;
+        const double c1W = 235.0;
+        final double c2W = contentW - c1W - gap;
         final double c1y = curY - cardH;
-        sb.writeln('0.98 0.99 1.00 rg 0.88 0.91 0.95 RG 0.8 w');
+
+        sb.writeln('0.98 0.99 1.00 rg 0.88 0.91 0.95 RG 0.7 w');
         sb.writeln('$margin ${c1y.toStringAsFixed(1)} ${c1W.toStringAsFixed(1)} ${cardH.toStringAsFixed(1)} re B');
         sb.writeln('0.12 0.16 0.24 rg');
-        _drawText(sb, font: 'F2', size: 8.3, x: margin + 12, y: curY - 15, text: 'DISTRIBUSI KONDISI BARANG');
+        _drawText(sb, font: 'F2', size: 7.8, x: margin + 10, y: curY - 14, text: 'DISTRIBUSI KONDISI ASET');
 
-        final double cx = margin + 52;
+        final double cx = margin + 48;
         final double cy = c1y + (cardH - 14) / 2;
-        _drawVectorArc(sb, cx: cx, cy: cy, r: 30, startAngle: 0, sweepAngle: math.pi * 2, strokeWidth: 9, rgbStroke: '0.90 0.92 0.95');
+        _drawVectorArc(sb, cx: cx, cy: cy, r: 26, startAngle: 0, sweepAngle: math.pi * 2, strokeWidth: 8, rgbStroke: '0.90 0.92 0.95');
         final segs = [
           (label: 'Baik', count: goodCount, rgb: '0.14 0.76 0.42'),
           (label: 'Rusak Ringan', count: minorDamageCount, rgb: '0.96 0.76 0.24'),
@@ -2557,108 +2978,434 @@ class _PureDartFacilityPdfBuilder {
           for (final s in segs) {
             if (s.count <= 0) continue;
             final sweep = -(s.count / totC) * math.pi * 2;
-            _drawVectorArc(sb, cx: cx, cy: cy, r: 30, startAngle: ang, sweepAngle: sweep, strokeWidth: 9, rgbStroke: s.rgb);
+            _drawVectorArc(sb, cx: cx, cy: cy, r: 26, startAngle: ang, sweepAngle: sweep, strokeWidth: 8, rgbStroke: s.rgb);
             ang += sweep;
           }
         }
         final goodPct = totC > 0 ? ((goodCount / totC) * 100).toStringAsFixed(0) : '0';
         sb.writeln('0.08 0.12 0.20 rg');
-        _drawText(sb, font: 'F2', size: 10.2, x: cx - 12, y: cy + 1, text: '$goodPct%');
+        _drawText(sb, font: 'F2', size: 9.2, x: cx - 10, y: cy + 1, text: '$goodPct%');
         sb.writeln('0.45 0.50 0.58 rg');
-        _drawText(sb, font: 'F1', size: 6.5, x: cx - 10, y: cy - 8, text: 'Baik');
+        _drawText(sb, font: 'F1', size: 6.0, x: cx - 8, y: cy - 7, text: 'Baik');
 
-        double ly = curY - 34;
+        double ly = curY - 30;
         for (final s in segs) {
           sb.writeln('${s.rgb} rg');
-          sb.writeln('${(margin + 96).toStringAsFixed(1)} ${(ly + 1).toStringAsFixed(1)} 5.5 5.5 re f');
+          sb.writeln('${(margin + 90).toStringAsFixed(1)} ${(ly + 1).toStringAsFixed(1)} 5.0 5.0 re f');
           sb.writeln('0.18 0.23 0.31 rg');
-          _drawText(sb, font: 'F2', size: 7.2, x: margin + 105, y: ly + 1, text: '${s.label}: ${s.count}');
-          ly -= 16;
+          _drawText(sb, font: 'F2', size: 6.9, x: margin + 99, y: ly + 1, text: '${s.label}: ${s.count}');
+          ly -= 14.5;
         }
 
         final double c2x = margin + c1W + gap;
-        sb.writeln('0.98 0.99 1.00 rg 0.88 0.91 0.95 RG 0.8 w');
+        sb.writeln('0.98 0.99 1.00 rg 0.88 0.91 0.95 RG 0.7 w');
         sb.writeln('${c2x.toStringAsFixed(1)} ${c1y.toStringAsFixed(1)} ${c2W.toStringAsFixed(1)} ${cardH.toStringAsFixed(1)} re B');
         sb.writeln('0.12 0.16 0.24 rg');
-        _drawText(sb, font: 'F2', size: 8.3, x: c2x + 12, y: curY - 15, text: 'REKAPITULASI ASET PER KATEGORI');
+        _drawText(sb, font: 'F2', size: 7.8, x: c2x + 10, y: curY - 14, text: 'REKAPITULASI PER KATEGORI BARANG');
 
         final topCats = categorySummaries.take(5).toList();
         final int maxCat = topCats.isNotEmpty ? topCats.map((e) => e.count).reduce(math.max) : 1;
-        double by = curY - 34;
+        double by = curY - 30;
         for (final c in topCats) {
           sb.writeln('0.18 0.23 0.31 rg');
-          _drawText(sb, font: 'F2', size: 7.2, x: c2x + 12, y: by + 1, text: _clip(c.categoryName, 22));
-          final double barX = c2x + 130;
-          final double barMaxW = c2W - 245;
+          _drawText(sb, font: 'F2', size: 6.9, x: c2x + 10, y: by + 1, text: _clip(c.categoryName, 22));
+          final double barX = c2x + 124;
+          final double barMaxW = c2W - 242;
           final double fillW = maxCat > 0 ? (barMaxW * (c.count / maxCat)).clamp(2.0, barMaxW) : 2.0;
           sb.writeln('0.91 0.93 0.96 rg');
-          sb.writeln('${barX.toStringAsFixed(1)} ${by.toStringAsFixed(1)} ${barMaxW.toStringAsFixed(1)} 7 re f');
-          sb.writeln('0.36 0.55 0.94 rg');
-          sb.writeln('${barX.toStringAsFixed(1)} ${by.toStringAsFixed(1)} ${fillW.toStringAsFixed(1)} 7 re f');
+          sb.writeln('${barX.toStringAsFixed(1)} ${by.toStringAsFixed(1)} ${barMaxW.toStringAsFixed(1)} 6.5 re f');
+          sb.writeln('0.24 0.45 0.85 rg');
+          sb.writeln('${barX.toStringAsFixed(1)} ${by.toStringAsFixed(1)} ${fillW.toStringAsFixed(1)} 6.5 re f');
           sb.writeln('0.18 0.23 0.31 rg');
-          _drawText(sb, font: 'F1', size: 7.0, x: barX + barMaxW + 8, y: by + 1, text: '${c.count} unit (${formatPriceFn(c.totalValue)})');
-          by -= 16;
+          _drawText(sb, font: 'F1', size: 6.7, x: barX + barMaxW + 8, y: by + 1, text: '${c.count} unit (${formatPriceFn(c.totalValue)})');
+          by -= 14.5;
         }
 
-        curY -= (cardH + 14);
+        curY -= (cardH + 10);
         firstPage = false;
       }
 
-      const double headerH = 18.0;
-      sb.writeln('0.14 0.22 0.38 rg');
+      // Table Header
+      const double headerH = 19.0;
+      sb.writeln('0.11 0.20 0.38 rg');
       sb.writeln('$margin ${curY - headerH} $contentW $headerH re f');
       sb.writeln('1 1 1 rg');
       double colX = margin;
       for (final col in cols) {
-        _drawText(sb, font: 'F2', size: 6.9, x: colX + 3, y: curY - 12, text: col.title);
+        _drawText(sb, font: 'F2', size: 6.7, x: colX + 3, y: curY - 12.5, text: col.title);
         colX += col.width;
       }
       curY -= headerH;
 
-      const double rowH = 16.5;
-      while (idx < assets.length && curY - rowH >= margin + 22) {
+      const double rowH = 17.0;
+      while (idx < assets.length && curY - rowH >= margin + 26) {
         final a = assets[idx];
         if (idx.isOdd) {
           sb.writeln('0.97 0.98 1.00 rg');
           sb.writeln('$margin ${curY - rowH} $contentW $rowH re f');
         }
-        sb.writeln('0.90 0.92 0.95 RG 0.45 w');
+        sb.writeln('0.89 0.91 0.95 RG 0.4 w');
         sb.writeln('$margin ${curY - rowH} m ${margin + contentW} ${curY - rowH} l S');
 
+        final String nameBrand = a.brandModel.isNotEmpty ? '${a.name} (${a.brandModel})' : a.name;
+        final String qtySplit = '${a.goodQty}/${a.borrowedQty}/${a.damagedMinorQty + a.damagedHeavyQty}/${a.lostQty}';
         final vals = [
           '${idx + 1}',
-          _clip(a.assetCode, 18),
-          _clip(a.name, 24),
-          _clip(a.brandModel.isNotEmpty ? a.brandModel : '-', 16),
-          _clip(a.categoryName, 15),
-          _clip(a.locationName, 16),
-          _clip(fundingLabelFn(a.fundingSource), 10),
-          '${a.acquisitionYear}',
-          _clip(formatPriceFn(a.acquisitionPrice), 15),
-          _clip(conditionLabelFn(a.condition), 13),
-          _clip(statusLabelFn(a.status), 12),
+          _clip(a.itemCode.isNotEmpty ? a.itemCode : '-', 13),
+          _clip(a.assetCode, 17),
+          _clip(nameBrand, 29),
+          _clip(a.categoryName, 14),
+          _clip(a.locationName, 15),
+          _clip('${fundingLabelFn(a.fundingSource)} ${a.acquisitionYear}', 13),
+          '${a.quantity}',
+          qtySplit,
+          _clip(formatPriceFn(a.acquisitionPrice * a.quantity), 15),
+          _clip(conditionLabelFn(a.condition), 11),
+          _clip(statusLabelFn(a.status), 10),
         ];
-        sb.writeln('0.15 0.20 0.28 rg');
+        sb.writeln('0.14 0.19 0.28 rg');
         double rx = margin;
         for (int i = 0; i < vals.length; i++) {
-          _drawText(sb, font: i == 1 || i == 2 ? 'F2' : 'F1', size: 6.7, x: rx + 3, y: curY - 11.5, text: vals[i]);
+          _drawText(sb, font: (i == 1 || i == 2 || i == 3) ? 'F2' : 'F1', size: 6.4, x: rx + 3, y: curY - 11.5, text: vals[i]);
           rx += cols[i].width;
         }
         curY -= rowH;
         idx++;
       }
-      pages.add(sb.toString());
+
+      // Grand Total + Signature Block at the end of the last page
+      if (idx >= assets.length) {
+        if (curY - 96 < margin + 22) {
+          pages.add(sb.toString());
+          final sigSb = StringBuffer();
+          curY = pageH - margin - 20;
+          _drawInventoryGrandTotalAndSignatures(
+            sigSb,
+            margin: margin,
+            contentW: contentW,
+            curY: curY,
+            totalAssets: totalAssets,
+            totalValueFormatted: totalValueFormatted,
+            printedAt: printedAt,
+          );
+          pages.add(sigSb.toString());
+        } else {
+          _drawInventoryGrandTotalAndSignatures(
+            sb,
+            margin: margin,
+            contentW: contentW,
+            curY: curY - 4,
+            totalAssets: totalAssets,
+            totalValueFormatted: totalValueFormatted,
+            printedAt: printedAt,
+          );
+          pages.add(sb.toString());
+        }
+      } else {
+        pages.add(sb.toString());
+      }
     }
 
     for (int i = 0; i < pages.length; i++) {
       final fSb = StringBuffer(pages[i]);
       fSb.writeln('0.48 0.54 0.62 rg');
-      _drawText(fSb, font: 'F1', size: 7.2, x: margin, y: 16, text: 'Laporan Inventaris SARPRAS - $schoolName ($printedAt)');
-      _drawText(fSb, font: 'F2', size: 7.2, x: pageW - margin - 62, y: 16, text: 'Halaman ${i + 1} / ${pages.length}');
+      _drawText(fSb, font: 'F1', size: 7.0, x: margin, y: 15, text: 'Daftar Inventaris SARPRAS (B=Baik, P=Dipinjam, R=Rusak, H=Hilang) - $schoolName');
+      _drawText(fSb, font: 'F2', size: 7.0, x: pageW - margin - 66, y: 15, text: 'Halaman ${i + 1} / ${pages.length}');
       pages[i] = fSb.toString();
     }
 
     return _compilePdf(pages, pageW: pageW, pageH: pageH);
+  }
+
+  static void _drawInventoryGrandTotalAndSignatures(
+      StringBuffer sb, {
+        required double margin,
+        required double contentW,
+        required double curY,
+        required int totalAssets,
+        required String totalValueFormatted,
+        required String printedAt,
+      }) {
+    // Grand Total Row
+    sb.writeln('0.93 0.96 1.00 rg 0.72 0.80 0.94 RG 0.7 w');
+    sb.writeln('$margin ${curY - 19} $contentW 19 re B');
+    sb.writeln('0.11 0.20 0.38 rg');
+    _drawText(sb, font: 'F2', size: 7.4, x: margin + 8, y: curY - 12.5, text: 'TOTAL REKAPITULASI INVENTARIS: $totalAssets UNIT');
+    _drawText(sb, font: 'F2', size: 7.6, x: margin + contentW - 190, y: curY - 12.5, text: 'TOTAL NILAI: $totalValueFormatted');
+
+    final double sigY = curY - 36;
+    sb.writeln('0.20 0.25 0.34 rg');
+    _drawText(sb, font: 'F1', size: 7.5, x: margin + 40, y: sigY, text: 'Mengetahui,');
+    _drawText(sb, font: 'F2', size: 7.8, x: margin + 40, y: sigY - 11, text: 'Kepala Sekolah');
+    _drawText(sb, font: 'F1', size: 7.4, x: margin + 40, y: sigY - 50, text: '( ................................................ )');
+
+    final double rightX = margin + contentW - 210;
+    _drawText(sb, font: 'F1', size: 7.5, x: rightX, y: sigY, text: 'Dicetak pada $printedAt');
+    _drawText(sb, font: 'F2', size: 7.8, x: rightX, y: sigY - 11, text: 'Waka Sarpras / Pengurus Barang');
+    _drawText(sb, font: 'F1', size: 7.4, x: rightX, y: sigY - 50, text: '( ................................................ )');
+  }
+
+  /// Cetak Kartu Inventaris Ruangan (KIR) Modern — 1 Bagian per Ruangan (A4 Landscape)
+  static Uint8List buildRoomInventoryKirPdf({
+    required String schoolName,
+    String schoolAddress = '',
+    required String printedAt,
+    required List<FacilityAssetModel> assets,
+    required String Function(String) fundingLabelFn,
+    required String Function(double) formatPriceFn,
+  }) {
+    const double pageW = 841.89;
+    const double pageH = 595.28;
+    const double margin = 28.0;
+    final double contentW = pageW - margin * 2;
+    final List<String> pages = [];
+
+    final Map<String, List<FacilityAssetModel>> grouped = {};
+    for (final a in assets) {
+      final room = a.locationName.trim().isNotEmpty ? a.locationName.trim() : 'Tanpa Lokasi';
+      grouped.putIfAbsent(room, () => []).add(a);
+    }
+    final rooms = grouped.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+    final cols = [
+      (title: 'No', width: 24.0),
+      (title: 'Kode Barang', width: 76.0),
+      (title: 'Kode Inventaris', width: 94.0),
+      (title: 'Nama Barang & Merek / Tipe', width: 184.0),
+      (title: 'Kategori', width: 82.0),
+      (title: 'Dana / Thn', width: 72.0),
+      (title: 'Qty', width: 32.0),
+      (title: 'Baik', width: 34.0),
+      (title: 'Pinjam', width: 38.0),
+      (title: 'Rusak/Hlg', width: 48.0),
+      (title: 'Total Nilai', width: 101.89),
+    ];
+
+    for (final room in rooms) {
+      final roomAssets = grouped[room]!;
+      int roomQty = 0;
+      double roomVal = 0;
+      for (final a in roomAssets) {
+        roomQty += a.quantity;
+        roomVal += a.acquisitionPrice * a.quantity;
+      }
+
+      int idx = 0;
+      while (idx < roomAssets.length) {
+        final sb = StringBuffer();
+        double curY = pageH - margin;
+
+        // Kop KIR Modern
+        sb.writeln('0.95 0.98 0.97 rg 0.76 0.89 0.85 RG 0.8 w');
+        sb.writeln('$margin ${curY - 50} $contentW 50 re B');
+        sb.writeln('0.05 0.58 0.53 rg');
+        sb.writeln('$margin ${curY - 50} 5 50 re f');
+        sb.writeln('0.08 0.14 0.22 rg');
+        _drawText(sb, font: 'F2', size: 11.8, x: margin + 15, y: curY - 16, text: 'KARTU INVENTARIS RUANGAN (KIR)  -  ${room.toUpperCase()}');
+        sb.writeln('0.10 0.45 0.42 rg');
+        _drawText(sb, font: 'F2', size: 8.2, x: margin + 15, y: curY - 29, text: _clip(schoolName + (schoolAddress.trim().isNotEmpty ? '  |  $schoolAddress' : ''), 96));
+        sb.writeln('0.40 0.46 0.55 rg');
+        _drawText(sb, font: 'F1', size: 7.4, x: margin + 15, y: curY - 41, text: 'Total Item: ${roomAssets.length} jenis ($roomQty unit)   |   Total Nilai Ruangan: ${formatPriceFn(roomVal)}   |   Dicetak: $printedAt');
+
+        curY -= 60;
+
+        // Table Header
+        const double headerH = 19.0;
+        sb.writeln('0.05 0.42 0.39 rg');
+        sb.writeln('$margin ${curY - headerH} $contentW $headerH re f');
+        sb.writeln('1 1 1 rg');
+        double colX = margin;
+        for (final col in cols) {
+          _drawText(sb, font: 'F2', size: 6.8, x: colX + 3, y: curY - 12.5, text: col.title);
+          colX += col.width;
+        }
+        curY -= headerH;
+
+        const double rowH = 17.5;
+        while (idx < roomAssets.length && curY - rowH >= margin + 88) {
+          final a = roomAssets[idx];
+          if (idx.isOdd) {
+            sb.writeln('0.96 0.99 0.98 rg');
+            sb.writeln('$margin ${curY - rowH} $contentW $rowH re f');
+          }
+          sb.writeln('0.88 0.92 0.91 RG 0.4 w');
+          sb.writeln('$margin ${curY - rowH} m ${margin + contentW} ${curY - rowH} l S');
+
+          final vals = [
+            '${idx + 1}',
+            _clip(a.itemCode.isNotEmpty ? a.itemCode : '-', 15),
+            _clip(a.assetCode, 18),
+            _clip(a.brandModel.isNotEmpty ? '${a.name} (${a.brandModel})' : a.name, 36),
+            _clip(a.categoryName, 16),
+            _clip('${fundingLabelFn(a.fundingSource)} ${a.acquisitionYear}', 14),
+            '${a.quantity}',
+            '${a.goodQty}',
+            '${a.borrowedQty}',
+            '${a.totalDamagedOrLostQty}',
+            _clip(formatPriceFn(a.acquisitionPrice * a.quantity), 17),
+          ];
+          sb.writeln('0.14 0.19 0.28 rg');
+          double rx = margin;
+          for (int i = 0; i < vals.length; i++) {
+            _drawText(sb, font: (i == 1 || i == 2 || i == 3) ? 'F2' : 'F1', size: 6.6, x: rx + 3, y: curY - 11.8, text: vals[i]);
+            rx += cols[i].width;
+          }
+          curY -= rowH;
+          idx++;
+        }
+
+        if (idx >= roomAssets.length) {
+          final double sigY = curY - 22;
+          sb.writeln('0.20 0.25 0.34 rg');
+          _drawText(sb, font: 'F2', size: 7.5, x: margin + 25, y: sigY, text: 'Kepala Sekolah');
+          _drawText(sb, font: 'F1', size: 7.2, x: margin + 25, y: sigY - 38, text: '( ...................................... )');
+
+          _drawText(sb, font: 'F2', size: 7.5, x: margin + contentW / 2 - 70, y: sigY, text: 'Waka Sarpras / Pengurus Barang');
+          _drawText(sb, font: 'F1', size: 7.2, x: margin + contentW / 2 - 70, y: sigY - 38, text: '( ...................................... )');
+
+          _drawText(sb, font: 'F2', size: 7.5, x: margin + contentW - 190, y: sigY, text: 'Penanggung Jawab Ruangan');
+          _drawText(sb, font: 'F1', size: 7.2, x: margin + contentW - 190, y: sigY - 38, text: '( ...................................... )');
+        }
+
+        pages.add(sb.toString());
+      }
+    }
+
+    for (int i = 0; i < pages.length; i++) {
+      final fSb = StringBuffer(pages[i]);
+      fSb.writeln('0.48 0.54 0.62 rg');
+      _drawText(fSb, font: 'F1', size: 7.0, x: margin, y: 15, text: 'Kartu Inventaris Ruangan (KIR) - $schoolName ($printedAt)');
+      _drawText(fSb, font: 'F2', size: 7.0, x: pageW - margin - 66, y: 15, text: 'Halaman ${i + 1} / ${pages.length}');
+      pages[i] = fSb.toString();
+    }
+
+    return _compilePdf(pages, pageW: pageW, pageH: pageH);
+  }
+
+  /// Cetak Bukti Serah Terima Peminjaman / Pengembalian Modern (A4 Portrait + QR Verifikasi + Tanda Tangan)
+  static Uint8List buildLoanHandoverReceiptPdf({
+    required String schoolName,
+    String schoolAddress = '',
+    required String printedAt,
+    required FacilityLoanModel loan,
+  }) {
+    const double pageW = 595.28;
+    const double pageH = 841.89;
+    const double margin = 36.0;
+    final double contentW = pageW - margin * 2;
+    final sb = StringBuffer();
+    final bool isReturned = loan.status == 'returned';
+    double curY = pageH - margin;
+
+    // Header Banner
+    sb.writeln(isReturned ? '0.94 0.99 0.96 rg 0.72 0.90 0.80 RG 0.8 w' : '0.95 0.97 1.00 rg 0.76 0.84 0.96 RG 0.8 w');
+    sb.writeln('$margin ${curY - 64} $contentW 64 re B');
+    sb.writeln(isReturned ? '0.09 0.64 0.36 rg' : '0.24 0.45 0.85 rg');
+    sb.writeln('$margin ${curY - 64} 5 64 re f');
+    sb.writeln('0.10 0.14 0.24 rg');
+    _drawText(
+      sb,
+      font: 'F2',
+      size: 13.0,
+      x: margin + 16,
+      y: curY - 22,
+      text: isReturned ? 'BUKTI PENGEMBALIAN BARANG SARPRAS' : 'BUKTI SERAH TERIMA PEMINJAMAN SARPRAS',
+    );
+    sb.writeln('0.25 0.32 0.44 rg');
+    _drawText(sb, font: 'F2', size: 9.0, x: margin + 16, y: curY - 37, text: _clip(schoolName.toUpperCase(), 62));
+    sb.writeln('0.45 0.50 0.58 rg');
+    _drawText(
+      sb,
+      font: 'F1',
+      size: 7.8,
+      x: margin + 16,
+      y: curY - 50,
+      text: _clip((schoolAddress.trim().isNotEmpty ? '$schoolAddress  |  ' : '') + 'Dicetak: $printedAt', 78),
+    );
+    curY -= 80;
+
+    // Top Summary Card + QR Code
+    const double boxH = 126.0;
+    sb.writeln('1 1 1 rg 0.85 0.88 0.93 RG 0.8 w');
+    sb.writeln('$margin ${curY - boxH} $contentW $boxH re B');
+
+    final qrPayload = isReturned && loan.returnCode.isNotEmpty ? loan.returnCode : loan.loanCode;
+    _drawVectorQr(sb, code: qrPayload, x: margin + 14, y: curY - boxH + 15, size: 96);
+
+    final double tx = margin + 126;
+    sb.writeln(isReturned ? '0.09 0.64 0.36 rg' : '0.24 0.45 0.85 rg');
+    _drawText(sb, font: 'F2', size: 11.0, x: tx, y: curY - 22, text: 'KODE PINJAM: ${loan.loanCode}');
+    if (isReturned && loan.returnCode.isNotEmpty) {
+      sb.writeln('0.05 0.55 0.48 rg');
+      _drawText(sb, font: 'F2', size: 10.0, x: tx, y: curY - 37, text: 'KODE KEMBALI: ${loan.returnCode}');
+    }
+    sb.writeln('0.12 0.16 0.24 rg');
+    _drawText(sb, font: 'F2', size: 10.2, x: tx, y: curY - 56, text: _clip(loan.assetName, 44));
+    sb.writeln('0.35 0.42 0.52 rg');
+    final codeLine = 'Inventaris: ${loan.assetCode}' + (loan.itemCode.isNotEmpty ? '  |  Kode Barang: ${loan.itemCode}' : '');
+    _drawText(sb, font: 'F1', size: 8.2, x: tx, y: curY - 71, text: _clip(codeLine, 54));
+    _drawText(sb, font: 'F1', size: 8.2, x: tx, y: curY - 85, text: 'Jumlah Unit: ${loan.borrowedQty} unit   |   Lokasi Asal: ${_clip(loan.assetLocation.isNotEmpty ? loan.assetLocation : "-", 26)}');
+    _drawText(sb, font: 'F1', size: 8.2, x: tx, y: curY - 99, text: 'Arsip Foto: ${loan.borrowImageUrls.length} foto pinjam${isReturned ? "  |  ${loan.returnImageUrls.length} foto kembali" : ""}');
+    _drawText(sb, font: 'F1', size: 7.4, x: tx, y: curY - 114, text: 'Scan QR Code di samping untuk verifikasi cepat pengembalian/arsip.');
+
+    curY -= (boxH + 16);
+
+    // Detail Rows
+    final bDate = loan.borrowedAtMs > 0 ? DateFormat('dd MMM yyyy, HH:mm').format(DateTime.fromMillisecondsSinceEpoch(loan.borrowedAtMs)) : '-';
+    final dueDate = loan.dueAtMs > 0 ? DateFormat('dd MMM yyyy').format(DateTime.fromMillisecondsSinceEpoch(loan.dueAtMs)) : '-';
+    final rDate = loan.returnedAtMs > 0 ? DateFormat('dd MMM yyyy, HH:mm').format(DateTime.fromMillisecondsSinceEpoch(loan.returnedAtMs)) : '-';
+
+    final details = <(String, String)>[
+      ('Nama Peminjam', loan.borrowerName),
+      ('Kontak / Peran', '${loan.borrowerContact.isNotEmpty ? loan.borrowerContact : "-"}${loan.borrowerRole.isNotEmpty ? " (${loan.borrowerRole})" : ""}'),
+      ('Keperluan Peminjaman', loan.purpose.isNotEmpty ? loan.purpose : '-'),
+      ('Tanggal Peminjaman', bDate),
+      ('Batas Waktu Kembali', dueDate),
+      ('Petugas Serah Terima', loan.officerName.isNotEmpty ? loan.officerName : '-'),
+      if (isReturned) ...[
+        ('Tanggal Pengembalian', rDate),
+        ('Kondisi Kembali', 'Baik: ${loan.returnedGoodQty}  |  R.Ringan: ${loan.returnedMinorDamageQty}  |  R.Berat: ${loan.returnedHeavyDamageQty}  |  Hilang: ${loan.returnedLostQty}'),
+        ('Petugas Penerima', loan.returnOfficerName.isNotEmpty ? loan.returnOfficerName : loan.officerName),
+        ('Catatan Pengembalian', loan.returnNotes.isNotEmpty ? loan.returnNotes : '-'),
+      ],
+    ];
+
+    sb.writeln('0.11 0.20 0.38 rg');
+    sb.writeln('$margin ${curY - 22} $contentW 22 re f');
+    sb.writeln('1 1 1 rg');
+    _drawText(sb, font: 'F2', size: 8.4, x: margin + 10, y: curY - 14.5, text: 'RINCIAN TRANSAKSI SARANA & PRASARANA');
+    curY -= 22;
+
+    for (int i = 0; i < details.length; i++) {
+      const double rh = 24.0;
+      if (i.isOdd) {
+        sb.writeln('0.97 0.98 1.00 rg');
+        sb.writeln('$margin ${curY - rh} $contentW $rh re f');
+      }
+      sb.writeln('0.88 0.90 0.94 RG 0.5 w');
+      sb.writeln('$margin ${curY - rh} $contentW $rh re S');
+      sb.writeln('0.38 0.44 0.54 rg');
+      _drawText(sb, font: 'F2', size: 8.0, x: margin + 10, y: curY - 15, text: details[i].$1);
+      sb.writeln('0.12 0.16 0.24 rg');
+      _drawText(sb, font: 'F1', size: 8.2, x: margin + 165, y: curY - 15, text: _clip(details[i].$2, 62));
+      curY -= rh;
+    }
+
+    // Signatures
+    curY -= 32;
+    sb.writeln('0.18 0.23 0.32 rg');
+    _drawText(sb, font: 'F1', size: 8.2, x: margin + 35, y: curY, text: 'Peminjam / Penanggung Jawab,');
+    _drawText(sb, font: 'F2', size: 8.4, x: margin + 35, y: curY - 56, text: '( ${_clip(loan.borrowerName, 30)} )');
+
+    final double rx = margin + contentW - 195;
+    _drawText(sb, font: 'F1', size: 8.2, x: rx, y: curY, text: 'Petugas Sarana & Prasarana,');
+    final officerDisplay = isReturned && loan.returnOfficerName.isNotEmpty ? loan.returnOfficerName : loan.officerName;
+    _drawText(sb, font: 'F2', size: 8.4, x: rx, y: curY - 56, text: '( ${_clip(officerDisplay.isNotEmpty ? officerDisplay : "Petugas SARPRAS", 30)} )');
+
+    sb.writeln('0.48 0.54 0.62 rg');
+    _drawText(sb, font: 'F1', size: 7.2, x: margin, y: 20, text: 'Dokumen Bukti Transaksi SARPRAS - $schoolName ($printedAt)');
+
+    return _compilePdf([sb.toString()], pageW: pageW, pageH: pageH);
   }
 
   static Uint8List _compilePdf(List<String> pageContents, {required double pageW, required double pageH}) {

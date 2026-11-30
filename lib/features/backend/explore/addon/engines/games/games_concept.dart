@@ -386,18 +386,63 @@ class _CategorizeGameState extends State<CategorizeGame> {
     if (items.isEmpty) return const GameEmpty('Kategori belum berisi item.');
     final Color col = widget.args.color;
     final (String, int) it = items[math.min(_i, items.length - 1)];
+    final Color border = _ok == null ? col : (_ok! ? GameColors.good : GameColors.bad);
+    // Kartu berukuran tetap (Container + alignment tanpa ukuran akan melebar
+    // memenuhi layar — itu yang membuat kartu tampak tinggi sekali).
     final Widget card = Container(
-      width: 220,
-      constraints: const BoxConstraints(minHeight: 120),
-      padding: const EdgeInsets.all(16),
-      alignment: Alignment.center,
+      width: 240,
+      height: 150,
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _ok == null ? col : (_ok! ? GameColors.good : GameColors.bad), width: 2.5),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 14, offset: const Offset(0, 6))],
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: border, width: 2.5),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.10), blurRadius: 18, offset: const Offset(0, 8))],
       ),
-      child: _Face(it.$1, widget.args, size: 80, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+      child: Column(children: [
+        Icon(Icons.drag_indicator_rounded, size: 18, color: col.withOpacity(0.4)),
+        Expanded(
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: _Face(it.$1, widget.args, size: 76, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
+            ),
+          ),
+        ),
+      ]),
+    );
+    Widget ghost(double o, double angle, double dy) => Transform.translate(
+          offset: Offset(0, dy),
+          child: Transform.rotate(
+            angle: angle,
+            child: Container(
+              width: 240,
+              height: 150,
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor.withOpacity(o),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: col.withOpacity(0.22), width: 1.5),
+              ),
+            ),
+          ),
+        );
+    final int remaining = items.length - _i;
+    final Widget top = _ok == null
+        ? Draggable<int>(data: 0, feedback: Material(color: Colors.transparent, child: Transform.rotate(angle: 0.05, child: card)), childWhenDragging: Opacity(opacity: 0.25, child: card), child: card)
+        : card;
+    // tumpukan kartu: sisa kartu tampak di belakang, kartu baru muncul dengan animasi
+    final Widget deck = SizedBox(
+      width: 268,
+      height: 178,
+      child: Stack(alignment: Alignment.center, children: [
+        if (remaining > 2) ghost(0.55, -0.05, 14),
+        if (remaining > 1) ghost(0.8, 0.035, 7),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          transitionBuilder: (child, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween<double>(begin: 0.92, end: 1).animate(a), child: child)),
+          child: KeyedSubtree(key: ValueKey<int>(_i), child: top),
+        ),
+      ]),
     );
     return Column(children: [
       GameHud([
@@ -408,13 +453,22 @@ class _CategorizeGameState extends State<CategorizeGame> {
       Text(gStr(widget.args.data['prompt'], 'Seret kartu ke kelompok yang tepat (atau ketuk kelompoknya)'), textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).disabledColor)),
       Expanded(
         child: Center(
-          child: _ok == null
-              ? Draggable<int>(data: 0, feedback: Material(color: Colors.transparent, child: Transform.rotate(angle: 0.05, child: card)), childWhenDragging: Opacity(opacity: 0.25, child: card), child: card)
-              : Column(mainAxisSize: MainAxisSize.min, children: [
-                  card,
-                  const SizedBox(height: 10),
-                  Text(_ok! ? 'Tepat!' : 'Seharusnya: ${gStr(cats[it.$2]['name'])}', style: TextStyle(fontWeight: FontWeight.w700, color: _ok! ? GameColors.good : GameColors.bad)),
-                ]),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            deck,
+            const SizedBox(height: 10),
+            // tinggi tetap agar kartu tidak melompat saat umpan balik muncul
+            SizedBox(
+              height: 22,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 150),
+                opacity: _ok == null ? 0 : 1,
+                child: Text(
+                  _ok == null ? '' : (_ok! ? 'Tepat!' : 'Seharusnya: ${gStr(cats[it.$2]['name'])}'),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: _ok == true ? GameColors.good : GameColors.bad),
+                ),
+              ),
+            ),
+          ]),
         ),
       ),
       Padding(

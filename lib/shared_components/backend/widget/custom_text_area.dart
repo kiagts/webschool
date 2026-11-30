@@ -510,26 +510,6 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                 builder: (context, child) {
                   return Row(
                     children: [
-                      // GROUP 1: Text Styles
-                      _buildFormatButton(context, Remix.bold, quill.Attribute.bold),
-                      _buildFormatButton(context, Remix.italic, quill.Attribute.italic),
-                      _buildFormatButton(context, Remix.underline, quill.Attribute.underline),
-                      _buildFormatButton(context, Remix.strikethrough, quill.Attribute.strikeThrough),
-
-                      _buildDivider(context),
-
-                      // GROUP 2: Lists
-                      _buildFormatButton(context, Remix.list_unordered, quill.Attribute.ul),
-                      _buildFormatButton(context, Remix.list_ordered, quill.Attribute.ol),
-
-                      _buildDivider(context),
-
-                      // GROUP 3: Sub/Super
-                      _buildFormatButton(context, Icons.subscript, quill.Attribute.subscript),
-                      _buildFormatButton(context, Icons.superscript, quill.Attribute.superscript),
-
-                      _buildDivider(context),
-
                       // GROUP 4: Media
                       if (widget.enableImageButtons) ...[
                         _buildMediaButton(
@@ -564,6 +544,24 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                           color: Colors.redAccent,
                           onTap: () => _showYouTubeModal(context),
                         ),
+                      _buildDivider(context),
+                      // GROUP 1: Text Styles
+                      _buildFormatButton(context, Remix.bold, quill.Attribute.bold),
+                      _buildFormatButton(context, Remix.italic, quill.Attribute.italic),
+                      _buildFormatButton(context, Remix.underline, quill.Attribute.underline),
+                      _buildFormatButton(context, Remix.strikethrough, quill.Attribute.strikeThrough),
+
+                      _buildDivider(context),
+
+                      // GROUP 2: Lists
+                      _buildFormatButton(context, Remix.list_unordered, quill.Attribute.ul),
+                      _buildFormatButton(context, Remix.list_ordered, quill.Attribute.ol),
+
+                      _buildDivider(context),
+
+                      // GROUP 3: Sub/Super
+                      _buildFormatButton(context, Icons.subscript, quill.Attribute.subscript),
+                      _buildFormatButton(context, Icons.superscript, quill.Attribute.superscript),
                     ],
                   );
                 },

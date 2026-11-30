@@ -36,7 +36,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Used to demonstrate image picker plugin</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Used to capture audio for image picker plugin</string>
+	<string>Mikrofon dipakai untuk merekam video dan untuk latihan pengucapan bahasa Inggris.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Pengenalan suara dipakai untuk menilai pengucapan bahasa Inggrismu.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Used to demonstrate image picker plugin</string>
 	<key>UIApplicationSceneManifest</key>

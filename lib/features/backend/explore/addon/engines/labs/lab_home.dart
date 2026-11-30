@@ -232,11 +232,24 @@ class _LabHomeState extends State<LabHome> {
     final List<String> titles = widget.ctx.addon.contentPreview;
     final List<String> cats = widget.ctx.addon.contentCategories;
     final Set<String> pkg = widget.ctx.addon.packageIds.toSet();
-    return [
+    final List<LabItem> out = [
       for (int i = 0; i < ids.length; i++)
         if (!pkg.contains(ids[i]) && (i >= cats.length || cats[i] != 'Materi Tambahan'))
           byId[ids[i]] ?? LabItem(ids[i], i < titles.length ? titles[i] : ids[i], i < cats.length ? cats[i] : 'Lainnya'),
     ];
+    // inti lab selalu ada, di posisi sesuai urutan katalog
+    final Set<String> have = out.map((i) => i.id).toSet();
+    for (final String id in LabCatalog.coreOf(widget.spec.engine)) {
+      if (have.contains(id) || byId[id] == null) continue;
+      final int at = catalog.indexWhere((c) => c.id == id);
+      final int pos = out.indexWhere((o) => catalog.indexWhere((c) => c.id == o.id) > at);
+      if (pos < 0) {
+        out.add(byId[id]!);
+      } else {
+        out.insert(pos, byId[id]!);
+      }
+    }
+    return out;
   }
 
   List<Map<String, dynamic>> get extras => widget.ctx.pack.modules;

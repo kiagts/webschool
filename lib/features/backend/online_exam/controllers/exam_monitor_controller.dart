@@ -49,12 +49,41 @@ class ExamMonitorController extends GetxController {
   // --- ROLE IDENTIFICATION HELPERS ---
   bool get isAdmin => ['admin', 'principal'].contains(userController.userData.value?.role);
 
+  /// Cek apakah user di-assign sebagai Guru Mapel pada kelas tertentu.
+  /// Jika user sudah tercatat di map per-kelas (`classTeachers`), haknya dibatasi HANYA pada kelas tersebut
+  /// (tidak bocor ke semua kelas hanya karena ID-nya juga ada di array indeks `teacherIds`).
+  bool _isTeacherForClass(OnlineExamModel e, String uid, String classId) {
+    final bool hasPerClassAssignment = e.classTeachers.values.any((list) => list.contains(uid));
+    if (hasPerClassAssignment) {
+      return e.classTeachers[classId]?.contains(uid) ?? false;
+    }
+    return e.teacherIds.contains(uid);
+  }
+
+  /// Cek apakah user di-assign sebagai Proktor pada kelas tertentu (mendukung proktor per-kelas maupun global).
+  bool _isProctorForClass(OnlineExamModel e, String uid, String classId) {
+    final bool hasPerClassAssignment = e.classProctors.values.any((list) => list.contains(uid));
+    if (hasPerClassAssignment) {
+      return e.classProctors[classId]?.contains(uid) ?? false;
+    }
+    return e.proctorIds.contains(uid);
+  }
+
+  /// Cek apakah user di-assign sebagai Pengawas pada kelas tertentu (mendukung pengawas per-kelas maupun global).
+  bool _isPengawasForClass(OnlineExamModel e, String uid, String classId) {
+    final bool hasPerClassAssignment = e.classPengawas.values.any((list) => list.contains(uid));
+    if (hasPerClassAssignment) {
+      return e.classPengawas[classId]?.contains(uid) ?? false;
+    }
+    return e.pengawasIds.contains(uid);
+  }
+
   bool hasAcademicRights(String classId) {
     if (isAdmin) return true;
     final uid = userController.userData.value?.id;
     final e = exam.value;
     if (e == null || uid == null) return false;
-    return e.teacherIds.contains(uid) || (e.classTeachers[classId]?.contains(uid) ?? false);
+    return _isTeacherForClass(e, uid, classId);
   }
 
   bool hasTechnicalRights(String classId) {
@@ -62,7 +91,7 @@ class ExamMonitorController extends GetxController {
     final uid = userController.userData.value?.id;
     final e = exam.value;
     if (e == null || uid == null) return false;
-    return e.proctorIds.contains(uid) || e.pengawasIds.contains(uid) || (e.classProctors[classId]?.contains(uid) ?? false) || (e.classPengawas[classId]?.contains(uid) ?? false);
+    return _isProctorForClass(e, uid, classId) || _isPengawasForClass(e, uid, classId);
   }
 
   bool canPrintToken() {
@@ -115,10 +144,11 @@ class ExamMonitorController extends GetxController {
       if (isAdmin) {
         relevantClassIds = examData.assignedClassIds;
       } else {
+        final uid = currentUser.id ?? '';
         for (var classId in examData.assignedClassIds) {
-          bool isTeacher = examData.teacherIds.contains(currentUser.id) || (examData.classTeachers[classId]?.contains(currentUser.id) ?? false);
-          bool isProctor = examData.proctorIds.contains(currentUser.id) || (examData.classProctors[classId]?.contains(currentUser.id) ?? false);
-          bool isPengawas = examData.pengawasIds.contains(currentUser.id) || (examData.classPengawas[classId]?.contains(currentUser.id) ?? false);
+          final bool isTeacher = _isTeacherForClass(examData, uid, classId);
+          final bool isProctor = _isProctorForClass(examData, uid, classId);
+          final bool isPengawas = _isPengawasForClass(examData, uid, classId);
 
           if (isTeacher || isProctor || isPengawas) relevantClassIds.add(classId);
         }
@@ -266,15 +296,55 @@ class ExamMonitorController extends GetxController {
     }
   }
 
-  // --- ACTIONS: BUKA AKSES KEMBALI (RESET STATUS TANPA RESET WAKTU) ---
+  // --- ACTIONS: BUKA AKSES KEMBALI (LANJUTKAN UJIAN TANPA MENGHAPUS JAWABAN) ---
   Future<void> reactivateStudentExam(BuildContext context, String resultId) async {
     try {
-      await dbRefs.examResultsRef.doc(resultId).update({
-        'status': examResultStatusRequest(ExamResultStatus.pending),
+      final resultDoc = await dbRefs.examResultsRef.doc(resultId).get();
+      if (!resultDoc.exists) {
+        throw Exception(AppHelper.translate('exam_result_not_found'));
+      }
+
+      final result = ExamResultModel.fromFirestore(resultDoc);
+      final now = trueTimeNowUtc;
+      final currentExam = exam.value;
+
+      // Hitung ulang batas waktu (`endAt`) jika sudah habis/terlewat saat siswa sebelumnya submit atau suspended,
+      // agar siswa tidak langsung ter-auto-submit begitu melanjutkan ujian.
+      DateTime? restoredEndAt;
+      if (result.endAt != null && result.endAt!.toDate().toUtc().isAfter(now)) {
+        restoredEndAt = result.endAt!.toDate().toUtc();
+      } else {
+        int remainingSec = 0;
+        if (result.remainingSeconds > 0) {
+          remainingSec = result.remainingSeconds;
+        } else if (result.endAt != null && result.finishAt != null) {
+          final diff = result.endAt!.toDate().toUtc().difference(result.finishAt!.toDate().toUtc()).inSeconds;
+          if (diff > 0) remainingSec = diff;
+        }
+        if (remainingSec <= 0 && currentExam != null && currentExam.durationMinutes > 0) {
+          final totalAllowedSec = currentExam.durationMinutes * 60;
+          final leftFromDuration = totalAllowedSec - result.timeSpentSeconds;
+          if (leftFromDuration > 0) remainingSec = leftFromDuration;
+        }
+        if (remainingSec > 0) {
+          restoredEndAt = now.add(Duration(seconds: remainingSec));
+        }
+      }
+
+      // PENTING: Gunakan status `working` (BUKAN `pending`) agar ExamPlayer langsung melanjutkan
+      // sesi aktif dan TIDAK menginisialisasi ulang dokumen / menghapus `answers` yang sudah tersimpan.
+      final Map<String, dynamic> updatePayload = {
+        'status': examResultStatusRequest(ExamResultStatus.working),
         'finishAt': FieldValue.delete(),
         'isPaused': false,
+        'remainingSeconds': 0,
         'proctorMessage': AppHelper.translate("exam_access_reopened_continue"),
-      });
+      };
+      if (restoredEndAt != null) {
+        updatePayload['endAt'] = Timestamp.fromDate(restoredEndAt);
+      }
+
+      await dbRefs.examResultsRef.doc(resultId).update(updatePayload);
       showSnackBar(context, AppHelper.translate("exam_access_reopened_time_resumed"));
     } catch (e) {
       showSnackBar(context, AppHelper.translate('failed_reopen_exam_access', args: [e.toString()]), isError: true);

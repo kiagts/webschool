@@ -163,7 +163,9 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Gagal memuat model: $e';
+        // pesan ramah — detail teknis cukup di log
+        debugPrint('[Model3D] $id: $e');
+        _error = '$e'.contains('belum diunggah') ? 'Model ini belum tersedia di server.' : 'Model gagal dimuat. Periksa koneksi internet lalu coba lagi.';
       });
     }
   }
@@ -349,7 +351,20 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
               Center(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFCA5A5))),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.cloud_off_rounded, size: 26, color: Color(0xFFFCA5A5)),
+                    const SizedBox(height: 8),
+                    Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 12.5)),
+                    if (_currentId != null) ...[
+                      const SizedBox(height: 10),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: Colors.white.withOpacity(0.14), foregroundColor: Colors.white, minimumSize: const Size(0, 36), textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        onPressed: () => _loadEntry(_currentId!),
+                        icon: const Icon(Icons.refresh_rounded, size: 16),
+                        label: const Text('Coba lagi'),
+                      ),
+                    ],
+                  ]),
                 ),
               ),
             if (_model == null && !_loading && _error == null)

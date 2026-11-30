@@ -114,17 +114,27 @@ class LabCatalog {
     ],
     'english_grammar': [
       LabItem('tense_simulator', 'Simulator Tenses (adegan beranimasi)', 'Tenses'),
-      LabItem('tense_timeline', 'Garis Waktu 12 Tenses', 'Tenses'),
+      LabItem('tense_timeline', '16 Tenses (garis waktu & rumus)', 'Tenses'),
       LabItem('sentence_builder', 'Susun Kalimat (drag & drop)', 'Grammar'),
       LabItem('passive', 'Kalimat Aktif → Pasif', 'Grammar'),
       LabItem('plural', 'Singular & Plural (kata apa saja)', 'Grammar'),
-      LabItem('verb_forms', 'Kata Kerja V1–V2–V3 (120 irregular)', 'Grammar'),
-      LabItem('preposition', 'Preposisi Tempat', 'Grammar'),
+      LabItem('verb_forms', 'Pengubah Kata: V1–V2–V3 (±205 irregular)', 'Grammar'),
+      LabItem('preposition', 'Preposisi lengkap (tempat, waktu, arah)', 'Grammar'),
       LabItem('comparison', 'Perbandingan (-er/-est, more/most)', 'Grammar'),
+      LabItem('vocab', 'Kosakata bergambar (21 tema)', 'Kosakata'),
+      LabItem('games', 'Permainan: Hujan Gambar, Tebak Gambar, Pasangkan', 'Kosakata'),
       LabItem('reading', 'Reading & Listening (7 jenis teks)', 'Skills'),
       LabItem('speaking', 'Speaking & Dialog (penilaian ucapan)', 'Skills'),
     ],
   };
 
   static List<LabItem> of(String? engine) => byEngine[engine] ?? const <LabItem>[];
+
+  /// Inti lab yang SELALU tampil — tidak ikut daftar isi addon (contentIds)
+  /// yang diatur superadmin. Dipakai untuk fitur bawaan gratis.
+  static const Map<String, Set<String>> core = {
+    'english_grammar': {'vocab', 'games'},
+  };
+
+  static Set<String> coreOf(String? engine) => core[engine] ?? const <String>{};
 }

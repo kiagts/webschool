@@ -27,6 +27,7 @@ import 'package:skulhub/models/marketplace/addon/addon_pack.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
 import '../engines/engine_registry.dart';
+import 'addon_assets.dart';
 import 'addon_storage.dart';
 
 /// Status hak akses sebuah addon untuk user saat ini.
@@ -208,11 +209,14 @@ class AddonManager extends GetxService {
       final List<AddonIssue> issues = AddonPackValidator.validate(pack);
       if (AddonPackValidator.hasErrors(issues)) {
         debugPrint('Addon $id tidak valid:\n${issues.join('\n')}');
-        throw AddonException('Materi addon tidak valid (${issues.where((e) => e.error).length} kesalahan). Hubungi admin.');
+        final List<AddonIssue> errs = issues.where((e) => e.error).toList();
+        final String first = errs.take(2).map((e) => '• ${e.path}: ${e.message}').join('\n');
+        throw AddonException('Materi addon tidak valid (${errs.length} kesalahan). Hubungi admin.\n\n$first');
       }
-      // 3. aset (gambar, model 3D, peta) ikut diunduh agar bisa dipakai offline
+      // 3. aset (gambar, model 3D, peta) ikut diunduh agar bisa dipakai offline.
+      //    Aset "lazy" dilewati — diunduh per level saat game dibuka (AddonAssets).
       Uint8List stored = bytes;
-      if (pack.assetUrls.isNotEmpty && !AddonPack.isZip(bytes)) {
+      if (pack.assetUrls.keys.any((k) => !pack.isLazy(k)) && !AddonPack.isZip(bytes)) {
         stored = await _bundleAssets(id, pack);
       }
       // 4. simpan
@@ -240,10 +244,9 @@ class AddonManager extends GetxService {
   /// (manifest.json berisi modul + folder assets/). Progres 0..1 dibagi rata.
   Future<Uint8List> _bundleAssets(String id, AddonPack pack) async {
     final Archive arc = Archive();
-    final Map<String, dynamic> man = {...pack.manifest, 'modules': pack.modules};
-    final List<int> mj = utf8.encode(jsonEncode(man));
+    final List<int> mj = utf8.encode(jsonEncode(pack.bundleManifest()));
     arc.addFile(ArchiveFile('manifest.json', mj.length, mj));
-    final List<MapEntry<String, String>> list = pack.assetUrls.entries.toList();
+    final List<MapEntry<String, String>> list = pack.assetUrls.entries.where((e) => !pack.isLazy(e.key)).toList();
     for (int i = 0; i < list.length; i++) {
       progress[id] = (i + 1) / (list.length + 1);
       Uint8List? b;
@@ -265,6 +268,7 @@ class AddonManager extends GetxService {
 
   Future<void> uninstall(String id) async {
     await _storage.delete(id);
+    unawaited(AddonAssets.instance.clear(id));
     installed.remove(id);
     _packCache.remove(id);
     _cacheOrder.remove(id);

@@ -13,13 +13,20 @@ class EnWord {
   final String meaning;
   final String example;
   final String emoji;
-  const EnWord(this.word, this.pos, this.ipa, this.meaning, this.example, this.emoji);
+
+  /// Gambar dari paket JSON ("assets/x.png" atau URL) — null = pakai emoji.
+  final String? image;
+  const EnWord(this.word, this.pos, this.ipa, this.meaning, this.example, this.emoji, {this.image});
 }
 
 class EnTheme {
   final String id, title, titleId, emoji;
   final List<EnWord> words;
-  const EnTheme(this.id, this.title, this.titleId, this.emoji, this.words);
+
+  /// Mode/game yang diizinkan paket JSON (kosong = semua).
+  final List<String> games;
+  const EnTheme(this.id, this.title, this.titleId, this.emoji, this.words, {this.games = const []});
+  bool allows(String g) => games.isEmpty || games.contains(g);
 }
 
 class EnQuestion {

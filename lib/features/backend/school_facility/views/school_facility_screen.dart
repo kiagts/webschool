@@ -1,6 +1,8 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
@@ -13,6 +15,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../controllers/school_facility_controller.dart';
+import '../widgets/facility_media_widgets.dart';
 
 class SchoolFacilityScreen extends StatefulWidget {
   const SchoolFacilityScreen({super.key});
@@ -27,8 +30,11 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
   final TextEditingController _transferScanTX = TextEditingController();
   final TextEditingController _loanScanTX = TextEditingController();
   final TextEditingController _loanFilterSearchTX = TextEditingController();
+  final TextEditingController _returnScanTX = TextEditingController();
+  final TextEditingController _returnFilterSearchTX = TextEditingController();
   final ValueNotifier<String> _transferQueryVN = ValueNotifier<String>('');
   final ValueNotifier<String> _loanQueryVN = ValueNotifier<String>('');
+  final ValueNotifier<String> _returnQueryVN = ValueNotifier<String>('');
 
   // Soft Palette senada dengan Attendance Report
   static const Color _blueAccent = Color(0xFF5B8DEF);
@@ -51,8 +57,11 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     _transferScanTX.dispose();
     _loanScanTX.dispose();
     _loanFilterSearchTX.dispose();
+    _returnScanTX.dispose();
+    _returnFilterSearchTX.dispose();
     _transferQueryVN.dispose();
     _loanQueryVN.dispose();
+    _returnQueryVN.dispose();
     Get.delete<SchoolFacilityController>();
     super.dispose();
   }
@@ -209,9 +218,9 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
             () => _buildCompactBtn(
               context,
               icon: Remix.printer_line,
-              label: controller.isPrintingLabels.value ? 'PDF...' : AppHelper.translate('facility_print_qr_labels'),
+              label: (controller.isPrintingLabels.value || controller.isExportingPdf.value) ? 'PDF...' : AppHelper.translate('facility_print_menu'),
               accent: _tealAccent,
-              onTap: controller.isPrintingLabels.value ? null : () => controller.printAssetQrLabelsPdf(context, controller.filteredAssets.toList()),
+              onTap: (controller.isPrintingLabels.value || controller.isExportingPdf.value) ? null : () => _showModernPrintMenuSheet(context),
             ),
           ),
           const SizedBox(width: 6),
@@ -472,16 +481,17 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
   }
 
   // ===========================================================================
-  // 3. COMPACT 6-TAB STRIP (PERPINDAHAN TERPISAH DARI PEMINJAMAN)
+  // 3. COMPACT 7-TAB STRIP (PEMINJAMAN & PENGEMBALIAN TERPISAH)
   // ===========================================================================
   Widget _buildTabStrip(BuildContext context) {
     final tabs = [
       (idx: 0, icon: Remix.box_3_line, label: '${AppHelper.translate("facility_tab_inventory")} (${controller.assets.length})'),
       (idx: 1, icon: Remix.arrow_left_right_line, label: '${AppHelper.translate("facility_tab_transfers")} (${controller.kpiTransfersCount.value})'),
       (idx: 2, icon: Remix.hand_coin_line, label: '${AppHelper.translate("facility_tab_loans")} (${controller.kpiBorrowedCount.value})'),
-      (idx: 3, icon: Remix.history_line, label: '${AppHelper.translate("facility_tab_logs")} (${controller.logs.length})'),
-      (idx: 4, icon: Remix.price_tag_3_line, label: '${AppHelper.translate("facility_tab_categories")} (${controller.categories.length})'),
-      (idx: 5, icon: Remix.file_chart_line, label: AppHelper.translate('facility_tab_reports')),
+      (idx: 3, icon: Remix.arrow_go_back_line, label: '${AppHelper.translate("facility_tab_returns")} (${controller.kpiReturnedLoansCount.value})'),
+      (idx: 4, icon: Remix.history_line, label: '${AppHelper.translate("facility_tab_logs")} (${controller.logs.length})'),
+      (idx: 5, icon: Remix.price_tag_3_line, label: '${AppHelper.translate("facility_tab_categories")} (${controller.categories.length})'),
+      (idx: 6, icon: Remix.file_chart_line, label: AppHelper.translate('facility_tab_reports')),
     ];
 
     return SingleChildScrollView(
@@ -539,10 +549,12 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       case 2:
         return _buildLoansTab(context, isMobile: isMobile);
       case 3:
-        return _buildLogsTab(context);
+        return _buildReturnsTab(context, isMobile: isMobile);
       case 4:
-        return _buildCategoriesTab(context, isMobile: isMobile);
+        return _buildLogsTab(context);
       case 5:
+        return _buildCategoriesTab(context, isMobile: isMobile);
+      case 6:
         return _buildReportsTab(context, isDesktop: isDesktop);
       default:
         return _buildInventoryTab(context, isMobile: isMobile);
@@ -732,30 +744,67 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 5,
-            runSpacing: 5,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildBadge(a.assetCode, _blueAccent),
-              _buildBadge(
-                '${AppHelper.translate("facility_status_available")}: ${a.availableQty}/${a.quantity}',
-                a.availableQty > 0 ? _emeraldAccent : _roseAccent,
+              FacilityAssetThumbnail(
+                imageUrls: a.allImageUrls,
+                fallbackInitial: AppHelper.getInitials(a.name),
+                title: a.name,
+                subtitle: '${a.itemCode.isNotEmpty ? "${a.itemCode} • " : ""}${a.assetCode} • ${a.locationName}',
+                size: 56,
+                accentColor: _blueAccent,
               ),
-              if (a.borrowedQty > 0) _buildBadge('${AppHelper.translate("facility_status_borrowed")}: ${a.borrowedQty}', _amberAccent),
-              if (a.totalDamagedOrLostQty > 0) _buildBadge('${AppHelper.translate("facility_damaged_short")}: ${a.totalDamagedOrLostQty}', _roseAccent),
-              if (a.totalDamagedOrLostQty == 0) _buildBadge(controller.conditionLabel(a.condition), condColor),
-              if (a.categoryName.isNotEmpty) _buildBadge(a.categoryName, _slateAccent),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 5,
+                      runSpacing: 5,
+                      children: [
+                        if (a.itemCode.isNotEmpty)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(5),
+                            onTap: () {
+                              Clipboard.setData(ClipboardData(text: a.itemCode));
+                              AppSnackbar.success(context, '${AppHelper.translate("facility_code_copied")}: ${a.itemCode}');
+                            },
+                            child: _buildBadge(a.itemCode, _tealAccent),
+                          ),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(5),
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: a.assetCode));
+                            AppSnackbar.success(context, '${AppHelper.translate("facility_code_copied")}: ${a.assetCode}');
+                          },
+                          child: _buildBadge(a.assetCode, _blueAccent),
+                        ),
+                        _buildBadge(
+                          '${AppHelper.translate("facility_status_available")}: ${a.availableQty}/${a.quantity}',
+                          a.availableQty > 0 ? _emeraldAccent : _roseAccent,
+                        ),
+                        if (a.borrowedQty > 0) _buildBadge('${AppHelper.translate("facility_status_borrowed")}: ${a.borrowedQty}', _amberAccent),
+                        if (a.totalDamagedOrLostQty > 0) _buildBadge('${AppHelper.translate("facility_damaged_short")}: ${a.totalDamagedOrLostQty}', _roseAccent),
+                        if (a.totalDamagedOrLostQty == 0) _buildBadge(controller.conditionLabel(a.condition), condColor),
+                        if (a.categoryName.isNotEmpty) _buildBadge(a.categoryName, _slateAccent),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      a.name,
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textMain(context)),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${a.locationName.isNotEmpty ? a.locationName : "-"}${a.brandModel.isNotEmpty ? " • ${a.brandModel}" : ""} • ${controller.fundingLabel(a.fundingSource)} (${a.acquisitionYear}) • ${controller.formatRupiah(a.acquisitionPrice)}',
+                      style: TextStyle(fontSize: 11, color: AppTheme.textSub(context)),
+                    ),
+                  ],
+                ),
+              ),
             ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            a.name,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textMain(context)),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '${a.locationName.isNotEmpty ? a.locationName : "-"}${a.brandModel.isNotEmpty ? " • ${a.brandModel}" : ""} • ${controller.fundingLabel(a.fundingSource)} (${a.acquisitionYear}) • ${controller.formatRupiah(a.acquisitionPrice)}',
-            style: TextStyle(fontSize: 11, color: AppTheme.textSub(context)),
           ),
           if (a.borrowedQty > 0 && a.currentBorrowerName.isNotEmpty) ...[
             const SizedBox(height: 4),
@@ -992,6 +1041,14 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       const SizedBox(height: 2),
                       Text(tr.notes, style: TextStyle(fontSize: 11, color: AppTheme.textSub(context))),
                     ],
+                    if (tr.evidenceImageUrls.isNotEmpty)
+                      FacilityEvidencePhotoStrip(
+                        imageUrls: tr.evidenceImageUrls,
+                        label: AppHelper.translate('facility_evidence_photos'),
+                        lightboxTitle: '${tr.assetName} (${tr.assetCode})',
+                        lightboxSubtitle: '${tr.fromLocation} → ${tr.toLocation} • $dt',
+                        accentColor: _blueAccent,
+                      ),
                   ],
                 ),
               );
@@ -1002,13 +1059,14 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
   }
 
   // ===========================================================================
-  // TAB 2: PEMINJAMAN & PENGEMBALIAN (SMART SEARCH + SCAN QR BARANG / KODE PINJAM)
+  // TAB 2: PEMINJAMAN BARANG (KHUSUS LOKET PINJAM BARU & DAFTAR PINJAMAN AKTIF)
   // ===========================================================================
   Widget _buildLoansTab(BuildContext context, {required bool isMobile}) {
     final loansList = controller.filteredLoans;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Loket Peminjaman Cepat (Scan QR Barang / Smart Search Barang Tersedia)
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(12),
@@ -1028,12 +1086,12 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          AppHelper.translate('facility_loan_scan_title'),
+                          AppHelper.translate('facility_borrow_desk_title'),
                           style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppTheme.textMain(context)),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          AppHelper.translate('facility_loan_smart_sub'),
+                          AppHelper.translate('facility_borrow_desk_sub'),
                           style: TextStyle(fontSize: 11, color: AppTheme.textSub(context)),
                         ),
                       ],
@@ -1044,7 +1102,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     context,
                     icon: Remix.camera_line,
                     label: isMobile ? null : AppHelper.translate('facility_open_camera'),
-                    accent: _emeraldAccent,
+                    accent: _blueAccent,
                     onTap: () => _showQrScannerModal(context, mode: 'loan'),
                   ),
                 ],
@@ -1060,7 +1118,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         onChanged: (v) => _loanQueryVN.value = v,
                         onSubmitted: (v) => _handleQrCode(context, v, mode: 'loan'),
                         style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w400, color: AppTheme.textMain(context)),
-                        decoration: _compactSearchDeco(context, AppHelper.translate('facility_smart_search_loan_hint'), icon: Remix.qr_scan_2_line),
+                        decoration: _compactSearchDeco(context, AppHelper.translate('facility_smart_search_asset_hint'), icon: Remix.qr_scan_2_line),
                       ),
                     ),
                   ),
@@ -1068,19 +1126,17 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   _buildCompactBtn(
                     context,
                     icon: Remix.arrow_right_line,
-                    label: AppHelper.translate('facility_process_scan'),
-                    filledColor: _emeraldAccent,
+                    label: AppHelper.translate('facility_borrow_btn'),
+                    filledColor: _blueAccent,
                     onTap: () => _handleQrCode(context, _loanScanTX.text, mode: 'loan'),
                   ),
                 ],
               ),
-              // Live Smart Search Dropdown (matches BOTH active LOAN-... codes and Assets by name/code!)
               ValueListenableBuilder<String>(
                 valueListenable: _loanQueryVN,
                 builder: (ctx, q, _) {
-                  final activeLoans = controller.searchActiveLoansSmart(q);
                   final matchedAssets = controller.searchAssetsSmart(q);
-                  if (activeLoans.isEmpty && matchedAssets.isEmpty) return const SizedBox.shrink();
+                  if (matchedAssets.isEmpty) return const SizedBox.shrink();
                   return Container(
                     margin: const EdgeInsets.only(top: 8),
                     decoration: BoxDecoration(
@@ -1091,27 +1147,18 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (final l in activeLoans)
-                          ListTile(
-                            dense: true,
-                            visualDensity: const VisualDensity(vertical: -3),
-                            leading: const Icon(Remix.qr_code_line, size: 16, color: _amberAccent),
-                            title: Text('${l.loanCode} • ${l.assetName} (${l.borrowedQty} unit)', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500)),
-                            subtitle: Text('${AppHelper.translate("facility_borrower_label")}: ${l.borrowerName}', style: const TextStyle(fontSize: 10.5)),
-                            trailing: _buildBadge(AppHelper.translate('facility_return_btn'), _emeraldAccent),
-                            onTap: () {
-                              _loanScanTX.clear();
-                              _loanQueryVN.value = '';
-                              _showReturnLoanDialog(context, l);
-                            },
-                          ),
                         for (final a in matchedAssets)
                           ListTile(
                             dense: true,
                             visualDensity: const VisualDensity(vertical: -3),
-                            leading: const Icon(Remix.box_3_line, size: 16, color: _blueAccent),
+                            leading: FacilityAssetThumbnail(
+                              imageUrls: a.allImageUrls,
+                              fallbackInitial: AppHelper.getInitials(a.name),
+                              title: a.name,
+                              size: 32,
+                            ),
                             title: Text('${a.name} (${a.assetCode})', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500)),
-                            subtitle: Text('${a.locationName} • ${AppHelper.translate("facility_status_available")}: ${a.availableQty}/${a.quantity}', style: const TextStyle(fontSize: 10.5)),
+                            subtitle: Text('${a.itemCode.isNotEmpty ? "${a.itemCode} • " : ""}${a.locationName} • ${AppHelper.translate("facility_status_available")}: ${a.availableQty}/${a.quantity}', style: const TextStyle(fontSize: 10.5)),
                             trailing: _buildBadge(
                               a.availableQty > 0 ? AppHelper.translate('facility_borrow_btn') : AppHelper.translate('facility_out_of_stock'),
                               a.availableQty > 0 ? _blueAccent : _roseAccent,
@@ -1133,7 +1180,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
           ),
         ),
         const SizedBox(height: 10),
-        // Professional Borrowing Filter Bar (Search + Status + Monthly + Borrower Type)
+        // Filter Peminjaman (Aktif / Terlambat / Semua + Bulan + Tipe Peminjam)
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
@@ -1158,7 +1205,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   children: [
                     _buildSelectablePill(
                       context,
-                      label: AppHelper.translate('facility_status_borrowed'),
+                      label: '${AppHelper.translate("facility_status_borrowed")} (${controller.activeLoansList.length})',
                       selected: controller.loanFilter.value == 'borrowed',
                       onTap: () {
                         controller.loanFilter.value = 'borrowed';
@@ -1172,16 +1219,6 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       selected: controller.loanFilter.value == 'overdue',
                       onTap: () {
                         controller.loanFilter.value = 'overdue';
-                        controller.applyLoanFilters();
-                      },
-                    ),
-                    const SizedBox(width: 6),
-                    _buildSelectablePill(
-                      context,
-                      label: AppHelper.translate('facility_loan_returned'),
-                      selected: controller.loanFilter.value == 'returned',
-                      onTap: () {
-                        controller.loanFilter.value = 'returned';
                         controller.applyLoanFilters();
                       },
                     ),
@@ -1270,46 +1307,358 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
             physics: const NeverScrollableScrollPhysics(),
             itemCount: loansList.length,
             separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (context, idx) {
-              final l = loansList[idx];
-              final isReturned = l.status == 'returned';
-              final bDate = l.borrowedAtMs > 0 ? DateFormat('dd MMM yyyy, HH:mm').format(DateTime.fromMillisecondsSinceEpoch(l.borrowedAtMs)) : '-';
-              final dueStr = l.dueAtMs > 0 ? DateFormat('dd MMM yyyy').format(DateTime.fromMillisecondsSinceEpoch(l.dueAtMs)) : '-';
+            itemBuilder: (context, idx) => _buildLoanCard(context, loansList[idx], isReturnView: false),
+          ),
+      ],
+    );
+  }
 
-              return Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppTheme.cardBg(context),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: l.isOverdue ? _roseAccent.withOpacity(0.45) : AppTheme.borderColor(context),
-                    width: 0.85,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+  // ===========================================================================
+  // TAB 3: PENGEMBALIAN BARANG (LOKET PENGEMBALIAN + ARSIP PENGEMBALIAN)
+  // ===========================================================================
+  Widget _buildReturnsTab(BuildContext context, {required bool isMobile}) {
+    final returnsList = controller.filteredReturns;
+    final pendingLoans = controller.activeLoansList;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Loket Pengembalian Cepat (Scan QR Kode Pinjam LOAN-... atau Pilih Pinjaman Aktif)
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppTheme.subtleBg(context),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: _emeraldAccent.withOpacity(0.3), width: 0.9),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Wrap(
-                            spacing: 5,
-                            runSpacing: 5,
+                        Text(
+                          AppHelper.translate('facility_return_desk_title'),
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppTheme.textMain(context)),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          AppHelper.translate('facility_return_desk_sub'),
+                          style: TextStyle(fontSize: 11, color: AppTheme.textSub(context)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _buildCompactBtn(
+                    context,
+                    icon: Remix.camera_line,
+                    label: isMobile ? null : AppHelper.translate('facility_open_camera'),
+                    accent: _emeraldAccent,
+                    onTap: () => _showQrScannerModal(context, mode: 'return'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 35,
+                      child: TextField(
+                        controller: _returnScanTX,
+                        onChanged: (v) => _returnQueryVN.value = v,
+                        onSubmitted: (v) => _handleQrCode(context, v, mode: 'return'),
+                        style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w400, color: AppTheme.textMain(context)),
+                        decoration: _compactSearchDeco(context, AppHelper.translate('facility_return_scan_hint'), icon: Remix.qr_scan_2_line),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _buildCompactBtn(
+                    context,
+                    icon: Remix.checkbox_circle_line,
+                    label: AppHelper.translate('facility_return_btn'),
+                    filledColor: _emeraldAccent,
+                    onTap: () => _handleQrCode(context, _returnScanTX.text, mode: 'return'),
+                  ),
+                ],
+              ),
+              ValueListenableBuilder<String>(
+                valueListenable: _returnQueryVN,
+                builder: (ctx, q, _) {
+                  final activeMatches = controller.searchActiveLoansSmart(q);
+                  if (activeMatches.isEmpty) return const SizedBox.shrink();
+                  return Container(
+                    margin: const EdgeInsets.only(top: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.cardBg(ctx),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.borderColor(ctx), width: 0.85),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final l in activeMatches)
+                          ListTile(
+                            dense: true,
+                            visualDensity: const VisualDensity(vertical: -3),
+                            leading: const Icon(Remix.qr_code_line, size: 16, color: _emeraldAccent),
+                            title: Text('${l.loanCode} • ${l.assetName} (${l.borrowedQty} unit)', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500)),
+                            subtitle: Text('${AppHelper.translate("facility_borrower_label")}: ${l.borrowerName}', style: const TextStyle(fontSize: 10.5)),
+                            trailing: _buildBadge(AppHelper.translate('facility_return_btn'), _emeraldAccent),
+                            onTap: () {
+                              _returnScanTX.clear();
+                              _returnQueryVN.value = '';
+                              _showReturnLoanDialog(context, l);
+                            },
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              if (pendingLoans.isNotEmpty) ...[
+                const SizedBox(height: 9),
+                Text(
+                  '${AppHelper.translate("facility_pending_returns_queue")} (${pendingLoans.length})',
+                  style: TextStyle(fontSize: 10.8, fontWeight: FontWeight.w600, color: AppTheme.textSub(context)),
+                ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  height: 66,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: pendingLoans.take(12).length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (ctx, i) {
+                      final l = pendingLoans[i];
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => _showReturnLoanDialog(context, l),
+                        child: Container(
+                          width: 230,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: AppTheme.cardBg(ctx),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: l.isOverdue ? _roseAccent.withOpacity(0.5) : AppTheme.borderColor(ctx),
+                              width: 0.85,
+                            ),
+                          ),
+                          child: Row(
                             children: [
-                              _buildBadge(l.loanCode, _violetAccent),
-                              if (isReturned && l.returnCode.isNotEmpty) _buildBadge(l.returnCode, _tealAccent),
-                              _buildBadge('${l.borrowedQty} ${AppHelper.translate("facility_unit_short")}', _blueAccent),
-                              _buildBadge(
-                                isReturned ? AppHelper.translate('facility_loan_returned') : (l.isOverdue ? AppHelper.translate('facility_overdue') : AppHelper.translate('facility_status_borrowed')),
-                                isReturned ? _emeraldAccent : (l.isOverdue ? _roseAccent : _amberAccent),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      '${l.assetName} (${l.borrowedQty})',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w600, color: AppTheme.textMain(ctx)),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${l.borrowerName} • ${l.loanCode}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 10, color: l.isOverdue ? _roseAccent : AppTheme.textSub(ctx)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: _emeraldAccent.withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(7),
+                                ),
+                                child: const Icon(Remix.checkbox_circle_line, size: 15, color: _emeraldAccent),
                               ),
                             ],
                           ),
                         ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Filter Arsip Pengembalian
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: AppTheme.cardBg(context),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _returnFilterSearchTX,
+                onChanged: controller.setReturnSearchQuery,
+                style: TextStyle(fontSize: 12, color: AppTheme.textMain(context)),
+                decoration: _compactSearchDeco(context, AppHelper.translate('facility_return_archive_search_hint')),
+              ),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  children: [
+                    _buildSelectablePill(
+                      context,
+                      label: AppHelper.translate('all'),
+                      selected: controller.returnConditionFilter.value == 'all',
+                      onTap: () {
+                        controller.returnConditionFilter.value = 'all';
+                        controller.applyReturnFilters();
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    _buildSelectablePill(
+                      context,
+                      label: AppHelper.translate('facility_return_all_good'),
+                      selected: controller.returnConditionFilter.value == 'good',
+                      onTap: () {
+                        controller.returnConditionFilter.value = 'good';
+                        controller.applyReturnFilters();
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    _buildSelectablePill(
+                      context,
+                      label: AppHelper.translate('facility_return_with_issue'),
+                      selected: controller.returnConditionFilter.value == 'issue',
+                      onTap: () {
+                        controller.returnConditionFilter.value = 'issue';
+                        controller.applyReturnFilters();
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 30,
+                      child: _buildFilterSheetPill(
+                        context,
+                        icon: Remix.calendar_event_line,
+                        label: controller.returnMonthFilter.value == 'all' ? AppHelper.translate('facility_all_months') : controller.formatMonthKeyLabel(controller.returnMonthFilter.value),
+                        isActive: controller.returnMonthFilter.value != 'all',
+                        onTap: () => _showFilterPickerSheet(
+                          context,
+                          title: AppHelper.translate('facility_filter_month'),
+                          currentValue: controller.returnMonthFilter.value,
+                          options: [
+                            (value: 'all', label: AppHelper.translate('facility_all_months')),
+                            for (final ym in controller.availableLoanMonths) (value: ym, label: controller.formatMonthKeyLabel(ym)),
+                          ],
+                          onSelected: (k) {
+                            controller.returnMonthFilter.value = k;
+                            controller.applyReturnFilters();
+                          },
+                        ),
+                      ),
+                    ),
+                    if (controller.returnMonthFilter.value != 'all' || controller.returnConditionFilter.value != 'all' || controller.returnSearchQuery.value.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      _buildSmallChipAction(
+                        context,
+                        icon: Remix.refresh_line,
+                        label: AppHelper.translate('reset'),
+                        color: _roseAccent,
+                        onTap: () {
+                          _returnFilterSearchTX.clear();
+                          controller.resetReturnFilters();
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (returnsList.isEmpty)
+          _buildEmptyStateCard(context, icon: Remix.arrow_go_back_line, text: AppHelper.translate('facility_empty_returns'))
+        else
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: returnsList.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (context, idx) => _buildLoanCard(context, returnsList[idx], isReturnView: true),
+          ),
+      ],
+    );
+  }
+
+  /// Kartu Bersama Peminjaman & Pengembalian dengan Thumbnail Produk + Strip Arsip Multi-Foto
+  Widget _buildLoanCard(BuildContext context, FacilityLoanModel l, {required bool isReturnView}) {
+    final isReturned = l.status == 'returned';
+    final bDate = l.borrowedAtMs > 0 ? DateFormat('dd MMM yyyy, HH:mm').format(DateTime.fromMillisecondsSinceEpoch(l.borrowedAtMs)) : '-';
+    final dueStr = l.dueAtMs > 0 ? DateFormat('dd MMM yyyy').format(DateTime.fromMillisecondsSinceEpoch(l.dueAtMs)) : '-';
+    final rDate = l.returnedAtMs > 0 ? DateFormat('dd MMM yyyy, HH:mm').format(DateTime.fromMillisecondsSinceEpoch(l.returnedAtMs)) : '-';
+    final assetRef = controller.assets.firstWhereOrNull((a) => a.id == l.assetId);
+    final thumbUrls = l.assetImageUrl.isNotEmpty ? [l.assetImageUrl] : (assetRef?.allImageUrls ?? const <String>[]);
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.cardBg(context),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: l.isOverdue ? _roseAccent.withOpacity(0.45) : AppTheme.borderColor(context),
+          width: 0.85,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FacilityAssetThumbnail(
+                imageUrls: thumbUrls,
+                fallbackInitial: AppHelper.getInitials(l.assetName),
+                title: l.assetName,
+                subtitle: '${l.assetCode} • ${l.loanCode}',
+                size: 48,
+                accentColor: isReturnView ? _emeraldAccent : _violetAccent,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 5,
+                      runSpacing: 5,
+                      children: [
+                        if (isReturned && l.returnCode.isNotEmpty) _buildBadge(l.returnCode, _tealAccent),
+                        _buildBadge(l.loanCode, _violetAccent),
+                        if (l.itemCode.isNotEmpty) _buildBadge(l.itemCode, _slateAccent),
+                        _buildBadge('${l.borrowedQty} ${AppHelper.translate("facility_unit_short")}', _blueAccent),
+                        _buildBadge(
+                          isReturned ? AppHelper.translate('facility_loan_returned') : (l.isOverdue ? AppHelper.translate('facility_overdue') : AppHelper.translate('facility_status_borrowed')),
+                          isReturned ? _emeraldAccent : (l.isOverdue ? _roseAccent : _amberAccent),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 5),
                     Text(
                       '${l.assetName} (${l.assetCode})',
                       style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppTheme.textMain(context)),
@@ -1319,47 +1668,78 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       '${AppHelper.translate("facility_borrower_label")}: ${l.borrowerName}${l.borrowerContact.isNotEmpty ? " (${l.borrowerContact})" : ""}',
                       style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: AppTheme.textMain(context)),
                     ),
-                    if (l.purpose.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(l.purpose, style: TextStyle(fontSize: 11, color: AppTheme.textSub(context))),
-                    ],
-                    if (isReturned) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        '${AppHelper.translate("facility_return_breakdown")}: ${AppHelper.translate("facility_cond_good")} ${l.returnedGoodQty} • ${AppHelper.translate("facility_cond_minor")} ${l.returnedMinorDamageQty} • ${AppHelper.translate("facility_cond_heavy")} ${l.returnedHeavyDamageQty} • ${AppHelper.translate("facility_cond_lost")} ${l.returnedLostQty}',
-                        style: TextStyle(fontSize: 10.5, color: AppTheme.textSub(context)),
-                      ),
-                    ],
-                    const SizedBox(height: 5),
-                    Text('Pinjam: $bDate • Kembali: $dueStr • ${l.officerName}', style: TextStyle(fontSize: 10.5, color: AppTheme.textSub(context))),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _buildSmallChipAction(
-                          context,
-                          icon: Remix.qr_code_line,
-                          label: AppHelper.translate('facility_loan_qr_btn'),
-                          color: _violetAccent,
-                          onTap: () => _showLoanQrReceiptDialog(context, l),
-                        ),
-                        if (!isReturned)
-                          _buildSmallChipAction(
-                            context,
-                            icon: Remix.checkbox_circle_line,
-                            label: AppHelper.translate('facility_return_btn'),
-                            color: _emeraldAccent,
-                            onTap: () => _showReturnLoanDialog(context, l),
-                          ),
-                      ],
-                    ),
                   ],
                 ),
-              );
-            },
+              ),
+            ],
           ),
-      ],
+          if (l.purpose.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(l.purpose, style: TextStyle(fontSize: 11, color: AppTheme.textSub(context))),
+          ],
+          if (isReturned) ...[
+            const SizedBox(height: 5),
+            Text(
+              '${AppHelper.translate("facility_return_breakdown")}: ${AppHelper.translate("facility_cond_good")} ${l.returnedGoodQty} • ${AppHelper.translate("facility_cond_minor")} ${l.returnedMinorDamageQty} • ${AppHelper.translate("facility_cond_heavy")} ${l.returnedHeavyDamageQty} • ${AppHelper.translate("facility_cond_lost")} ${l.returnedLostQty}',
+              style: TextStyle(fontSize: 10.6, fontWeight: FontWeight.w500, color: AppTheme.textMain(context)),
+            ),
+            if (l.returnNotes.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(l.returnNotes, style: TextStyle(fontSize: 10.8, color: AppTheme.textSub(context))),
+            ],
+          ],
+          const SizedBox(height: 5),
+          Text(
+            isReturned ? 'Pinjam: $bDate • Dikembalikan: $rDate • ${l.returnOfficerName.isNotEmpty ? l.returnOfficerName : l.officerName}' : 'Pinjam: $bDate • Batas Kembali: $dueStr • ${l.officerName}',
+            style: TextStyle(fontSize: 10.5, color: AppTheme.textSub(context)),
+          ),
+          if (l.borrowImageUrls.isNotEmpty)
+            FacilityEvidencePhotoStrip(
+              imageUrls: l.borrowImageUrls,
+              label: AppHelper.translate('facility_borrow_photos'),
+              lightboxTitle: '${l.loanCode} • ${l.assetName}',
+              lightboxSubtitle: '${l.borrowerName} • $bDate',
+              accentColor: _blueAccent,
+            ),
+          if (l.returnImageUrls.isNotEmpty)
+            FacilityEvidencePhotoStrip(
+              imageUrls: l.returnImageUrls,
+              label: AppHelper.translate('facility_return_photos'),
+              lightboxTitle: '${l.returnCode.isNotEmpty ? l.returnCode : l.loanCode} • ${l.assetName}',
+              lightboxSubtitle: '${l.borrowerName} • $rDate',
+              accentColor: _emeraldAccent,
+            ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _buildSmallChipAction(
+                context,
+                icon: Remix.qr_code_line,
+                label: AppHelper.translate('facility_loan_qr_btn'),
+                color: _violetAccent,
+                onTap: () => _showLoanQrReceiptDialog(context, l),
+              ),
+              _buildSmallChipAction(
+                context,
+                icon: Remix.printer_line,
+                label: AppHelper.translate('facility_print_handover_pdf'),
+                color: _tealAccent,
+                onTap: () => controller.printLoanQrReceiptPdf(context, l),
+              ),
+              if (!isReturned)
+                _buildSmallChipAction(
+                  context,
+                  icon: Remix.checkbox_circle_line,
+                  label: AppHelper.translate('facility_return_btn'),
+                  color: _emeraldAccent,
+                  onTap: () => _showReturnLoanDialog(context, l),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -1450,6 +1830,14 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       const SizedBox(height: 2),
                       Text(lg.notes, style: TextStyle(fontSize: 11, color: AppTheme.textSub(context))),
                     ],
+                    if (lg.evidenceImageUrls.isNotEmpty)
+                      FacilityEvidencePhotoStrip(
+                        imageUrls: lg.evidenceImageUrls,
+                        label: AppHelper.translate('facility_evidence_photos'),
+                        lightboxTitle: '${controller.actionTypeLabel(lg.actionType)} • ${lg.assetName}',
+                        lightboxSubtitle: '${lg.assetCode} • $dt • ${lg.actorName}',
+                        accentColor: _logActionColor(lg.actionType),
+                      ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
@@ -1582,6 +1970,97 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
               );
             },
           ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                AppHelper.translate('facility_funding_sources_section'),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textMain(context)),
+              ),
+            ),
+            _buildCompactBtn(
+              context,
+              icon: Remix.add_line,
+              label: AppHelper.translate('facility_add_funding_source'),
+              accent: _tealAccent,
+              onTap: () => _showFundingSourceFormDialog(context),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: isMobile ? 380 : 300,
+            mainAxisExtent: 86,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+          ),
+          itemCount: controller.fundingSources.length,
+          itemBuilder: (context, idx) {
+            final fs = controller.fundingSources[idx];
+            final usedCount = controller.assets.where((a) => a.fundingSource.toLowerCase() == fs.code.toLowerCase()).length;
+            return Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppTheme.cardBg(context),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      _buildBadge(
+                        fs.isDefault ? AppHelper.translate('facility_default_badge') : AppHelper.translate('facility_custom_badge'),
+                        fs.isDefault ? _slateAccent : _tealAccent,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          fs.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.2, fontWeight: FontWeight.w600, color: AppTheme.textMain(context)),
+                        ),
+                      ),
+                      if (!fs.isDefault) ...[
+                        InkWell(
+                          onTap: () => _showFundingSourceFormDialog(context, existing: fs),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(Remix.edit_line, size: 14, color: AppTheme.textSub(context)),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => controller.deleteFundingSource(fs, context),
+                          child: const Padding(
+                            padding: EdgeInsets.all(4),
+                            child: Icon(Remix.delete_bin_6_line, size: 14, color: _roseAccent),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  Text(
+                    fs.description.isNotEmpty ? fs.description : fs.code,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.8, color: AppTheme.textSub(context)),
+                  ),
+                  Text(
+                    '$usedCount ${AppHelper.translate("facility_items_unit")}',
+                    style: const TextStyle(fontSize: 10.3, fontWeight: FontWeight.w500, color: _tealAccent),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ],
     );
   }
@@ -1692,7 +2171,16 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   icon: Remix.ri_file_pdf_2_line,
                   label: controller.isExportingPdf.value ? 'PDF...' : AppHelper.translate('facility_export_pdf'),
                   accent: _roseAccent,
-                  onTap: controller.isExportingPdf.value ? null : () => controller.exportReportPdf(context),
+                  onTap: controller.isExportingPdf.value ? null : () => controller.exportReportPdf(context, onlyFiltered: false),
+                ),
+              ),
+              Obx(
+                () => _buildCompactBtn(
+                  context,
+                  icon: Remix.building_2_line,
+                  label: controller.isExportingPdf.value ? 'PDF...' : AppHelper.translate('facility_print_kir_pdf'),
+                  accent: _tealAccent,
+                  onTap: controller.isExportingPdf.value ? null : () => controller.printRoomInventoryPdf(context),
                 ),
               ),
               Obx(
@@ -2193,11 +2681,13 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     if (matchedLoan != null) {
       _loanScanTX.clear();
       _loanQueryVN.value = '';
+      _returnScanTX.clear();
+      _returnQueryVN.value = '';
       _showReturnLoanDialog(context, matchedLoan);
       return;
     }
 
-    // 2. Cek kode inventaris / nomor seri barang
+    // 2. Cek kode inventaris / kode barang / nomor seri barang
     final asset = controller.findAssetByScannedCode(clean);
     if (asset == null) {
       AppSnackbar.error(context, '${AppHelper.translate("facility_asset_not_found")}: $clean');
@@ -2207,9 +2697,20 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     _transferQueryVN.value = '';
     _loanScanTX.clear();
     _loanQueryVN.value = '';
+    _returnScanTX.clear();
+    _returnQueryVN.value = '';
 
     if (mode == 'transfer') {
       _showTransferAssetDialog(context, asset);
+      return;
+    }
+    if (mode == 'return') {
+      final activeLoan = controller.loans.firstWhereOrNull((l) => l.assetId == asset.id && l.status == 'borrowed');
+      if (activeLoan != null) {
+        _showReturnLoanDialog(context, activeLoan);
+      } else {
+        AppSnackbar.error(context, AppHelper.translate('facility_no_active_loan_for_asset'));
+      }
       return;
     }
     if (mode == 'loan') {
@@ -2307,11 +2808,160 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     showDialog(
       context: context,
       builder: (ctx) => _FacilityQrScannerDialog(
-        title: mode == 'transfer' ? AppHelper.translate('facility_transfer_scan_title') : (mode == 'loan' ? AppHelper.translate('facility_loan_scan_title') : AppHelper.translate('facility_scan_qr')),
+        title: mode == 'transfer' ? AppHelper.translate('facility_transfer_scan_title') : (mode == 'return' ? AppHelper.translate('facility_return_desk_title') : (mode == 'loan' ? AppHelper.translate('facility_borrow_desk_title') : AppHelper.translate('facility_scan_qr'))),
         onCodeDetected: (code) {
           Navigator.pop(ctx);
           _handleQrCode(context, code, mode: mode);
         },
+      ),
+    );
+  }
+
+  /// Menu Cetak & Ekspor Modern SARPRAS (Daftar Barang Modern, KIR per Ruangan, Stiker QR, & Excel)
+  void _showModernPrintMenuSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.cardBg(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: _tealAccent.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: const Icon(Remix.printer_line, size: 17, color: _tealAccent),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppHelper.translate('facility_print_menu_title'),
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppTheme.textMain(ctx)),
+                        ),
+                        Text(
+                          AppHelper.translate('facility_print_menu_sub'),
+                          style: TextStyle(fontSize: 11, color: AppTheme.textSub(ctx)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _buildPrintOptionTile(
+                ctx,
+                icon: Remix.file_list_3_line,
+                accent: _blueAccent,
+                title: AppHelper.translate('facility_print_modern_list'),
+                subtitle: '${controller.filteredAssets.length} ${AppHelper.translate("facility_items_unit")} • A4 Landscape + KPI & Tanda Tangan',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  controller.exportReportPdf(context, onlyFiltered: true);
+                },
+              ),
+              const SizedBox(height: 7),
+              _buildPrintOptionTile(
+                ctx,
+                icon: Remix.building_2_line,
+                accent: _tealAccent,
+                title: AppHelper.translate('facility_print_kir_pdf'),
+                subtitle: '${controller.uniqueLocations.length} ${AppHelper.translate("facility_location")} • Kartu Inventaris Ruangan (KIR)',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  controller.printRoomInventoryPdf(
+                    context,
+                    specificRoom: controller.selectedLocationFilter.value != 'all' ? controller.selectedLocationFilter.value : null,
+                  );
+                },
+              ),
+              const SizedBox(height: 7),
+              _buildPrintOptionTile(
+                ctx,
+                icon: Remix.qr_code_line,
+                accent: _violetAccent,
+                title: AppHelper.translate('facility_print_qr_labels'),
+                subtitle: '${controller.filteredAssets.length} ${AppHelper.translate("facility_items_unit")} • Stiker Label QR A4',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  controller.printAssetQrLabelsPdf(context, controller.filteredAssets.toList());
+                },
+              ),
+              const SizedBox(height: 7),
+              _buildPrintOptionTile(
+                ctx,
+                icon: Remix.file_excel_2_line,
+                accent: _emeraldAccent,
+                title: AppHelper.translate('facility_export_excel'),
+                subtitle: 'Multi-sheet (.xlsx) Inventaris, Mutasi, & Peminjaman',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  controller.exportReportExcel(context);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPrintOptionTile(
+    BuildContext context, {
+    required IconData icon,
+    required Color accent,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(11),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppTheme.subtleBg(context),
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: accent.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, size: 16, color: accent),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(fontSize: 12.2, fontWeight: FontWeight.w600, color: AppTheme.textMain(context)),
+                  ),
+                  Text(subtitle, style: TextStyle(fontSize: 10.5, color: AppTheme.textSub(context))),
+                ],
+              ),
+            ),
+            Icon(Remix.arrow_right_s_line, size: 16, color: AppTheme.textSub(context)),
+          ],
+        ),
       ),
     );
   }
@@ -2422,6 +3072,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     final notesTX = TextEditingController();
     final condVN = ValueNotifier<String>(asset.condition);
     final statusVN = ValueNotifier<String>(asset.status == 'borrowed' ? 'available' : asset.status);
+    final existingPhotosVN = ValueNotifier<List<String>>([]);
+    final pickedPhotosVN = ValueNotifier<List<XFile>>([]);
 
     showDialog(
       context: context,
@@ -2560,6 +3212,15 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: AppTheme.textMain(ctx)),
                   decoration: _fieldDeco(ctx, AppHelper.translate('facility_movement_notes')),
                 ),
+                const SizedBox(height: 10),
+                FacilityMultiPhotoPicker(
+                  existingUrlsVN: existingPhotosVN,
+                  pickedFilesVN: pickedPhotosVN,
+                  maxPhotos: 5,
+                  title: AppHelper.translate('facility_evidence_photos'),
+                  subtitle: AppHelper.translate('facility_evidence_photos_hint'),
+                  accentColor: _blueAccent,
+                ),
               ],
             ),
           ),
@@ -2585,6 +3246,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                 transferQty: parsedQty,
                 responsiblePerson: picTX.text,
                 notes: notesTX.text,
+                evidencePhotos: pickedPhotosVN.value,
               );
               if (ok && ctx.mounted) Navigator.pop(ctx);
             },
@@ -2608,7 +3270,12 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     final codeTX = TextEditingController(
       text: existing?.assetCode ?? controller.generateNextAssetCode(defaultCat?.code ?? 'GEN'),
     );
+    final itemCodeTX = TextEditingController(
+      text: existing?.itemCode ?? controller.generateNextItemCode(defaultCat?.code ?? 'GEN'),
+    );
     final nupTX = TextEditingController(text: existing?.nup ?? '');
+    final existingPhotosVN = ValueNotifier<List<String>>(existing?.allImageUrls ?? const []);
+    final pickedPhotosVN = ValueNotifier<List<XFile>>([]);
     final nameTX = TextEditingController(text: existing?.name ?? '');
     final brandTX = TextEditingController(text: existing?.brandModel ?? '');
     final serialTX = TextEditingController(text: existing?.serialNumber ?? '');
@@ -2648,6 +3315,16 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   padding: const EdgeInsets.all(14),
                   child: Column(
                     children: [
+                      FacilityMultiPhotoPicker(
+                        existingUrlsVN: existingPhotosVN,
+                        pickedFilesVN: pickedPhotosVN,
+                        maxPhotos: 5,
+                        showPrimaryBadge: true,
+                        title: AppHelper.translate('facility_asset_photos'),
+                        subtitle: AppHelper.translate('facility_asset_photos_hint'),
+                        accentColor: _blueAccent,
+                      ),
+                      const SizedBox(height: 10),
                       ValueListenableBuilder<FacilityCategoryModel?>(
                         valueListenable: selectedCatVN,
                         builder: (_, selCat, __) => DropdownButtonFormField<FacilityCategoryModel>(
@@ -2660,6 +3337,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                             selectedCatVN.value = c;
                             if (existing == null && c != null) {
                               codeTX.text = controller.generateNextAssetCode(c.code);
+                              itemCodeTX.text = controller.generateNextItemCode(c.code);
                             }
                           },
                         ),
@@ -2670,9 +3348,9 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                           Expanded(
                             flex: 2,
                             child: TextField(
-                              controller: codeTX,
+                              controller: itemCodeTX,
                               style: TextStyle(fontSize: 12, color: AppTheme.textMain(ctx)),
-                              decoration: _fieldDeco(ctx, '${AppHelper.translate("facility_qr_code_field")} *'),
+                              decoration: _fieldDeco(ctx, AppHelper.translate('facility_item_code_field')),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -2684,6 +3362,12 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: codeTX,
+                        style: TextStyle(fontSize: 12, color: AppTheme.textMain(ctx)),
+                        decoration: _fieldDeco(ctx, '${AppHelper.translate("facility_qr_code_field")} *'),
                       ),
                       const SizedBox(height: 8),
                       TextField(
@@ -2721,25 +3405,65 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: ValueListenableBuilder<String>(
-                              valueListenable: fundingVN,
-                              builder: (_, val, __) => DropdownButtonFormField<String>(
-                                value: val,
-                                isDense: true,
-                                style: TextStyle(fontSize: 12, color: AppTheme.textMain(ctx)),
-                                decoration: _fieldDeco(ctx, AppHelper.translate('facility_funding_source')),
-                                items: const [
-                                  DropdownMenuItem(value: 'bos', child: Text('Dana BOS')),
-                                  DropdownMenuItem(value: 'apbd', child: Text('APBD')),
-                                  DropdownMenuItem(value: 'apbn', child: Text('APBN')),
-                                  DropdownMenuItem(value: 'komite', child: Text('Komite Sekolah')),
-                                  DropdownMenuItem(value: 'hibah', child: Text('Hibah / Bantuan')),
-                                  DropdownMenuItem(value: 'other', child: Text('Lainnya')),
-                                ],
-                                onChanged: (v) {
-                                  if (v != null) fundingVN.value = v;
-                                },
-                              ),
+                            flex: 2,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Obx(() {
+                                    final sources = controller.fundingSources.isNotEmpty ? controller.fundingSources.toList() : SchoolFacilityController.defaultFundingSources;
+                                    return ValueListenableBuilder<String>(
+                                      valueListenable: fundingVN,
+                                      builder: (_, val, __) {
+                                        final hasMatch = sources.any((s) => s.code == val);
+                                        final dropdownItems = <DropdownMenuItem<String>>[
+                                          for (final s in sources)
+                                            DropdownMenuItem<String>(
+                                              value: s.code,
+                                              child: Text(s.name, overflow: TextOverflow.ellipsis),
+                                            ),
+                                          if (!hasMatch && val.trim().isNotEmpty)
+                                            DropdownMenuItem<String>(
+                                              value: val,
+                                              child: Text(controller.fundingLabel(val), overflow: TextOverflow.ellipsis),
+                                            ),
+                                        ];
+                                        return DropdownButtonFormField<String>(
+                                          value: dropdownItems.any((e) => e.value == val) ? val : dropdownItems.first.value,
+                                          isExpanded: true,
+                                          isDense: true,
+                                          style: TextStyle(fontSize: 12, color: AppTheme.textMain(ctx)),
+                                          decoration: _fieldDeco(ctx, AppHelper.translate('facility_funding_source')),
+                                          items: dropdownItems,
+                                          onChanged: (v) {
+                                            if (v != null) fundingVN.value = v;
+                                          },
+                                        );
+                                      },
+                                    );
+                                  }),
+                                ),
+                                const SizedBox(width: 5),
+                                Tooltip(
+                                  message: AppHelper.translate('facility_add_funding_source'),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(9),
+                                    onTap: () => _showFundingSourceFormDialog(
+                                      ctx,
+                                      onSaved: (created) => fundingVN.value = created.code,
+                                    ),
+                                    child: Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        color: _blueAccent.withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(9),
+                                        border: Border.all(color: _blueAccent.withOpacity(0.3), width: 0.85),
+                                      ),
+                                      child: const Icon(Remix.add_line, size: 16, color: _blueAccent),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -2858,6 +3582,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                           context: ctx,
                           existing: existing,
                           assetCode: codeTX.text,
+                          itemCode: itemCodeTX.text,
                           nup: nupTX.text,
                           name: nameTX.text,
                           brandModel: brandTX.text,
@@ -2872,6 +3597,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                           condition: conditionVN.value,
                           status: statusVN.value,
                           notes: notesTX.text,
+                          existingImageUrls: existingPhotosVN.value,
+                          newImageFiles: pickedPhotosVN.value,
                         );
                         if (ok && ctx.mounted) Navigator.pop(ctx);
                       },
@@ -2895,6 +3622,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     final selectedUserVN = ValueNotifier<UserModel?>(null);
     final userSearchVN = ValueNotifier<String>('');
     final dueDateVN = ValueNotifier<DateTime?>(DateTime.now().add(const Duration(days: 3)));
+    final existingPhotosVN = ValueNotifier<List<String>>([]);
+    final pickedPhotosVN = ValueNotifier<List<XFile>>([]);
 
     final qtyTX = TextEditingController(text: '1');
     final manualNameTX = TextEditingController();
@@ -3084,6 +3813,15 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 10),
+                      FacilityMultiPhotoPicker(
+                        existingUrlsVN: existingPhotosVN,
+                        pickedFilesVN: pickedPhotosVN,
+                        maxPhotos: 5,
+                        title: AppHelper.translate('facility_borrow_photos'),
+                        subtitle: AppHelper.translate('facility_evidence_photos_hint'),
+                        accentColor: _emeraldAccent,
+                      ),
                     ],
                   ),
                 ),
@@ -3128,6 +3866,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                           borrowerContact: isManual ? manualContactTX.text.trim() : (u?.phone ?? u?.regId ?? ''),
                           purpose: purposeTX.text,
                           dueAtMs: dueDateVN.value?.millisecondsSinceEpoch,
+                          evidencePhotos: pickedPhotosVN.value,
                         );
                         if (createdLoan != null && ctx.mounted) {
                           Navigator.pop(ctx);
@@ -3245,6 +3984,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     final heavyTX = TextEditingController(text: '0');
     final lostTX = TextEditingController(text: '0');
     final notesTX = TextEditingController();
+    final existingPhotosVN = ValueNotifier<List<String>>([]);
+    final pickedPhotosVN = ValueNotifier<List<XFile>>([]);
 
     showDialog(
       context: context,
@@ -3324,6 +4065,15 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   style: TextStyle(fontSize: 12, color: AppTheme.textMain(ctx)),
                   decoration: _fieldDeco(ctx, AppHelper.translate('notes')),
                 ),
+                const SizedBox(height: 10),
+                FacilityMultiPhotoPicker(
+                  existingUrlsVN: existingPhotosVN,
+                  pickedFilesVN: pickedPhotosVN,
+                  maxPhotos: 5,
+                  title: AppHelper.translate('facility_return_photos'),
+                  subtitle: AppHelper.translate('facility_evidence_photos_hint'),
+                  accentColor: _emeraldAccent,
+                ),
               ],
             ),
           ),
@@ -3351,6 +4101,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                 returnedHeavyDamageQty: h,
                 returnedLostQty: l,
                 returnNotes: notesTX.text,
+                evidencePhotos: pickedPhotosVN.value,
               );
               if (res != null && ctx.mounted) Navigator.pop(ctx);
             },
@@ -3365,6 +4116,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     final typeVN = ValueNotifier<String>('minor_damage');
     final qtyTX = TextEditingController(text: '1');
     final notesTX = TextEditingController();
+    final existingPhotosVN = ValueNotifier<List<String>>([]);
+    final pickedPhotosVN = ValueNotifier<List<XFile>>([]);
 
     showDialog(
       context: context,
@@ -3437,6 +4190,15 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   style: TextStyle(fontSize: 12, color: AppTheme.textMain(ctx)),
                   decoration: _fieldDeco(ctx, AppHelper.translate('facility_damage_notes')),
                 ),
+                const SizedBox(height: 10),
+                FacilityMultiPhotoPicker(
+                  existingUrlsVN: existingPhotosVN,
+                  pickedFilesVN: pickedPhotosVN,
+                  maxPhotos: 5,
+                  title: AppHelper.translate('facility_evidence_photos'),
+                  subtitle: AppHelper.translate('facility_evidence_photos_hint'),
+                  accentColor: _amberAccent,
+                ),
               ],
             ),
           ),
@@ -3459,6 +4221,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                 damageType: typeVN.value,
                 affectedQty: q,
                 notes: notesTX.text,
+                evidencePhotos: pickedPhotosVN.value,
               );
               if (ok && ctx.mounted) Navigator.pop(ctx);
             },
@@ -3531,6 +4294,83 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                 description: descTX.text,
               );
               if (ok && ctx.mounted) Navigator.pop(ctx);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showFundingSourceFormDialog(
+    BuildContext context, {
+    FacilityFundingSourceModel? existing,
+    ValueChanged<FacilityFundingSourceModel>? onSaved,
+  }) {
+    final nameTX = TextEditingController(text: existing?.name ?? '');
+    final codeTX = TextEditingController(text: existing?.code ?? '');
+    final descTX = TextEditingController(text: existing?.description ?? '');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.cardBg(ctx),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: Text(
+          existing == null ? AppHelper.translate('facility_add_funding_source') : AppHelper.translate('facility_edit_funding_source'),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+        content: SizedBox(
+          width: 360,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameTX,
+                style: TextStyle(fontSize: 12, color: AppTheme.textMain(ctx)),
+                decoration: _fieldDeco(ctx, '${AppHelper.translate("facility_funding_source_name")} *'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: codeTX,
+                style: TextStyle(fontSize: 12, color: AppTheme.textMain(ctx)),
+                decoration: _fieldDeco(ctx, AppHelper.translate('facility_funding_source_code')),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: descTX,
+                maxLines: 2,
+                style: TextStyle(fontSize: 12, color: AppTheme.textMain(ctx)),
+                decoration: _fieldDeco(ctx, AppHelper.translate('description')),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(AppHelper.translate('cancel'), style: const TextStyle(fontSize: 11.5)),
+          ),
+          _buildCompactBtn(
+            ctx,
+            icon: Remix.save_line,
+            label: AppHelper.translate('save'),
+            filledColor: _tealAccent,
+            onTap: () async {
+              if (nameTX.text.trim().isEmpty) {
+                AppSnackbar.error(ctx, AppHelper.translate('fill_required_field'));
+                return;
+              }
+              final saved = await controller.saveFundingSource(
+                context: ctx,
+                existing: existing,
+                name: nameTX.text,
+                code: codeTX.text,
+                description: descTX.text,
+              );
+              if (saved != null) {
+                onSaved?.call(saved);
+                if (ctx.mounted) Navigator.pop(ctx);
+              }
             },
           ),
         ],

@@ -21,6 +21,13 @@ import 'package:vector_math/vector_math_64.dart' as vm;
 import '../engine_api.dart';
 import '../games/edu_games_engine.dart';
 import '../games/game_kit.dart';
+import 'atlas/atlas_data.dart';
+import 'atlas/atlas_globe.dart';
+import 'atlas/atlas_texture.dart';
+import 'atlas/atlas_ui.dart';
+import 'atlas/deep_earth.dart';
+import 'atlas/deep_globe.dart';
+import 'atlas/deep_fx.dart';
 import 'lab_assets.dart';
 import 'lab_catalog.dart';
 import 'history_topics.dart';
@@ -128,23 +135,86 @@ class HistoryGlobePage extends StatefulWidget {
 ///  • waktu (slider/putar) → [_pN]; hanya kontrol & panel info yang mendengarkan
 ///  • rotasi/zoom globe → [_repaint]; hanya kanvas yang digambar ulang
 ///  • sakelar kecil (label, status peta) → [mutate]
-class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerProviderStateMixin, ReactiveState<HistoryGlobePage> {
+class _HistoryGlobePageState extends State<HistoryGlobePage> with TickerProviderStateMixin, ReactiveState<HistoryGlobePage> {
   late final ValueNotifier<double> _pN = ValueNotifier<double>(EarthTimeline.progressOf(widget.initialYear));
   double get _p => _pN.value;
   late final Object3DElement earth = Dynamic3DLoader.createEarthHistoryGlobeModel(initialTimeline: _p);
   final ValueNotifier<int> _repaint = ValueNotifier<int>(0);
   final ValueNotifier<int> _tab = ValueNotifier<int>(0);
   final ValueNotifier<bool> _playing = ValueNotifier<bool>(false);
-  final SmartStickyController _sticky = SmartStickyController();
+  // lembar info (HP) gaya peta: intip · setengah · penuh
+  static const double _kSheetMin = 0.30, _kSheetMid = 0.55, _kSheetMax = 0.92;
+  final DraggableScrollableController _sheet = DraggableScrollableController();
+  final ValueNotifier<double> _sheetSize = ValueNotifier<double>(_kSheetMid);
   bool _wide = false;
   double _yaw = -118 * math.pi / 180, _pitch = 2 * math.pi / 180, _zoom = 1;
   double _baseZoom = 1;
+  Offset _pan = Offset.zero; // geser globe (dua jari)
+  bool _full = false; // HP: globe di belakang lembar
   bool _labels = true, _loadingMap = true, _mapMissing = false;
   Timer? _play;
   late final AnimationController _fly = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
   double _fy0 = 0, _fp0 = 0, _fy1 = 0, _fp1 = 0;
   List<GeoFeature> _terr = const <GeoFeature>[];
   int _terrYear = -99999;
+
+  // ---- Atlas (wilayah kerajaan Cliopatria)
+  final AtlasTextures _atlasTex = AtlasTextures();
+  final AtlasGlobe _atlasGlobe = AtlasGlobe();
+  final AtlasView _view = AtlasView();
+  final ValueNotifier<int?> _pick = ValueNotifier<int?>(null); // indeks bentuk terpilih
+  late final ValueNotifier<bool> _deep = ValueNotifier<bool>(widget.initialYear < AtlasEra.human.first.from);
+  late final ValueNotifier<double> _yearN = ValueNotifier<double>(widget.initialYear.toDouble());
+  Timer? _regionTimer;
+  // inersia putaran
+  late final AnimationController _spin = AnimationController.unbounded(vsync: this);
+  double _vYaw = 0, _vPitch = 0;
+  Duration _spinLast = Duration.zero;
+  AtlasData? get _atlas => AtlasData.current.value;
+  /// Atlas dipakai bila datanya ada & tahun masuk rentang sejarah manusia.
+  bool get _atlasOn {
+    final AtlasData? d = _atlas;
+    return d != null && _atlasTex.year != null && year >= d.minYear - 1 && year <= d.maxYear + 1;
+  }
+  double get _maxZoom => _atlas != null && !_deep.value ? 8.0 : 4.0;
+
+  // ---- Bumi purba (zaman geologi)
+  final DeepGlobe _deepTex = DeepGlobe();
+  late final AnimationController _fx = AnimationController.unbounded(vsync: this); // detak animasi awan/lava/pin
+  late final AnimationController _theia = AnimationController(vsync: this, duration: const Duration(milliseconds: 10000));
+  late final AnimationController _impact = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200));
+  DeepEvent? _impactEv;
+  final ValueNotifier<DeepEvent?> _ev = ValueNotifier<DeepEvent?>(null);
+  final ValueNotifier<bool> _clouds = ValueNotifier<bool>(false); // awan tipis di atlas
+  List<DeepPinHit> _pins = const <DeepPinHit>[];
+  int _fxLast = 0;
+  bool _deepReady = false;
+  static const double _humanStart = -3400;
+
+  /// Tampilan bumi purba dipakai sebelum 3400 SM (atau bila atlas tidak ada).
+  bool get _deepOn => !_atlasOn && _deepTex.ready && year < _humanStart;
+
+  /// Globe lama (cadangan) dipakai bila atlas & bumi purba tidak tersedia.
+  bool get _useLegacy => !_atlasOn && !(year < _humanStart && _deepTex.ready);
+
+  // isi lembar/panel diperbarui paling sering ±7× per detik saat slider digeser
+  final ValueNotifier<int> _tabTick = ValueNotifier<int>(0);
+  Timer? _tabTimer;
+  int _tabLast = 0;
+  void _scheduleTabs() {
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    _tabTimer?.cancel();
+    if (now - _tabLast > 140) {
+      _tabLast = now;
+      _tabTick.value++;
+    } else {
+      _tabTimer = Timer(const Duration(milliseconds: 150), () {
+        if (!mounted) return;
+        _tabLast = DateTime.now().millisecondsSinceEpoch;
+        _tabTick.value++;
+      });
+    }
+  }
 
   HTopic? get topic => widget.topicId == null ? null : HistoryTopics.of(widget.topicId!);
   double get year => EarthTimeline.yearOf(_p);
@@ -162,6 +232,9 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
       _yaw = _fy0 + (_fy1 - _fy0) * t;
       _pitch = _fp0 + (_fp1 - _fp0) * t;
       _bump();
+    });
+    _fly.addStatusListener((st) {
+      if (st == AnimationStatus.completed) _scheduleRegion();
     });
     final Map<String, dynamic>? ev = widget.event;
     if (ev != null && ev['location'] is Map) {
@@ -182,14 +255,259 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
         _pitch = (-first.lat! * math.pi / 180).clamp(-1.3, 1.3);
       }
     }
+    // lembar bergerak → pusat globe ikut menyesuaikan area yang terlihat
+    _sheetSize.addListener(_bump);
+    _atlasTex.version.addListener(_onAtlasTex);
+    _spin.addListener(_onSpin);
+    _deepTex.version.addListener(_onDeepTex);
+    _fx.addListener(_onFx);
+    _theia.addListener(_bump);
+    _impact.addListener(_bump);
+    _theia.addStatusListener((_) => _syncFx());
+    _impact.addStatusListener((_) => _syncFx());
     _loadMap();
     _syncTerritory();
+    _loadAtlas();
+    _syncDeep();
+  }
+
+  void _onDeepTex() {
+    _bump();
+    if (!_deepReady && _deepTex.ready) {
+      _deepReady = true;
+      mutate();
+    }
+    if (_useLegacy) Dynamic3DLoader.applyEarthHistoryTimeline(earth, _p);
+  }
+
+  /// Detak animasi: 60 fps saat animasi tabrakan, ±15 fps untuk efek santai
+  /// (awan, denyut lava, pin) agar CPU tetap lega untuk slider.
+  void _onFx() {
+    final int now = _deepTex.clockMs;
+    final int gap = _theia.isAnimating || _impact.isAnimating ? 15 : 66;
+    if (now - _fxLast < gap) return;
+    _fxLast = now;
+    _bump();
+  }
+
+  void _syncFx() {
+    if (!mounted) return;
+    final bool need = year < _humanStart || (_clouds.value && _atlasOn) || _theia.isAnimating || _impact.isAnimating;
+    if (need && !_fx.isAnimating) {
+      _fx.repeat(min: 0, max: 1, period: const Duration(seconds: 1));
+    } else if (!need && _fx.isAnimating) {
+      _fx.stop();
+    }
+  }
+
+  /// Siapkan tekstur zaman purba hanya bila memang dibutuhkan.
+  void _syncDeep() {
+    if (year < _humanStart) {
+      unawaited(_deepTex.ensureFx());
+      _deepTex.update(year);
+    }
+    final DeepEvent? e = _ev.value;
+    if (e != null && !e.activeAt(year)) _ev.value = null;
+    _syncFx();
+  }
+
+  /// Posisi peristiwa pada tahun sekarang (ikut bergeser bersama lempengnya).
+  (double, double) _evPos(DeepEvent e) {
+    final double ma = year < 0 ? -year / 1e6 : 0;
+    return ma > 0.5 ? DeepPlates.move(DeepPlates.matricesAt(ma), e.plate, e.lat, e.lon) : (e.lat, e.lon);
+  }
+
+  void _openEvent(DeepEvent e, {bool jump = false}) {
+    if (jump) _setYear(e.year);
+    _ev.value = e;
+    final (double, double) p = _evPos(e);
+    if (!_wide) _sheetTo(_kSheetMin);
+    flyTo(p.$1, p.$2);
+  }
+
+  void _playEvent(DeepEvent e) {
+    final (double, double) p = _evPos(e);
+    flyTo(p.$1, p.$2);
+    _impactEv = e;
+    Future<void>.delayed(const Duration(milliseconds: 650), () {
+      if (!mounted) return;
+      _impact.forward(from: 0);
+      _syncFx();
+    });
+  }
+
+  void _playTheia() {
+    _ev.value = null;
+    _theia.forward(from: 0);
+    _syncFx();
+  }
+
+  int _atlasTries = 0;
+  Timer? _atlasRetryT;
+  Future<void> _loadAtlas({bool retry = false}) async {
+    _atlasTries++;
+    final AtlasData? d = retry ? await AtlasData.retry() : await AtlasData.ensure();
+    if (!mounted) return;
+    if (d == null) {
+      // koneksi sering putus sesaat → coba sekali lagi otomatis
+      if (_atlasTries == 1 && AtlasData.failure.value != LabAssetError.missing) {
+        _atlasRetryT = Timer(const Duration(seconds: 5), () {
+          if (mounted) _loadAtlas(retry: true);
+        });
+      }
+      return;
+    }
+    _atlasTex.requestYear(d, year);
+    mutate();
+  }
+
+  // --- peta dunia: bisa dicoba ulang (+1× otomatis)
+  static const String _worldRel = 'sejarah/world_countries.geojson';
+  int _mapTries = 0;
+  Timer? _mapRetryT;
+
+  bool _atlasReady = false;
+  void _onAtlasTex() {
+    _bump();
+    if (!_atlasReady && _atlasTex.year != null) {
+      _atlasReady = true;
+      mutate(); // pil zaman, tab Wilayah & kontrol beralih ke mode atlas
+    }
+  }
+
+  /// Inersia: kecepatan putar meluruh perlahan setelah jari dilepas.
+  void _onSpin() {
+    final Duration now = _spin.lastElapsedDuration ?? Duration.zero;
+    final double dt = ((now - _spinLast).inMicroseconds / 1e6).clamp(0.0, 0.05);
+    _spinLast = now;
+    final double k = math.pow(0.04, dt).toDouble(); // ~96% hilang per detik
+    _vYaw *= k;
+    _vPitch *= k;
+    _yaw += _vYaw * dt;
+    _pitch = (_pitch + _vPitch * dt).clamp(-1.35, 1.35);
+    if (_vYaw.abs() < 0.02 && _vPitch.abs() < 0.02) {
+      _spin.stop();
+      _scheduleRegion();
+    }
+    _bump();
+  }
+
+  void _startSpin(Velocity v) {
+    _vYaw = v.pixelsPerSecond.dx * 0.006 / _zoom;
+    _vPitch = -v.pixelsPerSecond.dy * 0.006 / _zoom;
+    if (_vYaw.abs() + _vPitch.abs() < 0.15) {
+      _scheduleRegion();
+      return;
+    }
+    _vYaw = _vYaw.clamp(-6.0, 6.0);
+    _vPitch = _vPitch.clamp(-6.0, 6.0);
+    _spinLast = Duration.zero;
+    _spin.repeat(min: 0, max: 1, period: const Duration(seconds: 1));
+  }
+
+  /// Detail tajam untuk area yang di-zoom — dibuat setelah layar diam sebentar.
+  void _scheduleRegion() {
+    _regionTimer?.cancel();
+    final AtlasData? d = _atlas;
+    if (d == null) return;
+    if (_zoom < 2.2 || !_atlasOn) {
+      _atlasTex.clearRegion();
+      return;
+    }
+    _regionTimer = Timer(const Duration(milliseconds: 260), () {
+      if (!mounted) return;
+      final List<double>? b = _view.visibleBox();
+      if (b == null) {
+        _atlasTex.clearRegion();
+        return;
+      }
+      _atlasTex.requestRegion(d, year, b[0], b[1], b[2], b[3]);
+    });
+  }
+
+  /// Ketuk globe → kerajaan di titik itu.
+  void _tapAt(Offset p) {
+    if (_deepOn) {
+      DeepEvent? best;
+      double bd = 26;
+      for (final DeepPinHit h in _pins) {
+        final double dd = (h.at - p).distance;
+        if (dd < bd) {
+          bd = dd;
+          best = h.event;
+        }
+      }
+      _ev.value = best == null || best == _ev.value ? null : best;
+      if (best != null) HapticFeedback.selectionClick();
+      _bump();
+      return;
+    }
+    final AtlasData? d = _atlas;
+    if (d == null || !_atlasOn) return;
+    final (double, double)? ll = _view.lonLatAt(p);
+    if (ll == null) {
+      _pick.value = null;
+      _bump();
+      return;
+    }
+    final int? i = d.pick(year, ll.$1, ll.$2);
+    _pick.value = i == _pick.value ? null : i;
+    if (i != null) HapticFeedback.selectionClick();
+    _bump();
+  }
+
+  /// Saat tahun berganti, pertahankan kerajaan yang sama bila masih ada.
+  void _keepPick() {
+    final int? i = _pick.value;
+    final AtlasData? d = _atlas;
+    if (i == null || d == null) return;
+    final AtlasShape s = d.shapes[i];
+    if (s.activeAt(year)) return;
+    int? next;
+    for (final int k in d.activeAt(year)) {
+      if (d.shapes[k].polity == s.polity) {
+        next = k;
+        break;
+      }
+    }
+    _pick.value = next;
+  }
+
+  String? _descOf(AtlasPolity p) {
+    final String a = p.name.toLowerCase(), b = p.nameEn.toLowerCase();
+    for (final HistEntity e in EarthTimeline.entities) {
+      final String n = e.name.toLowerCase();
+      if (n == a || n == b || a.contains(n) || n.contains(a)) return e.desc;
+    }
+    return null;
+  }
+
+  void _focusShape(AtlasShape s) {
+    if (!_wide) _sheetTo(_kSheetMin);
+    flyTo(s.labelLat, s.labelLon);
   }
 
   @override
   void dispose() {
     _play?.cancel();
+    _regionTimer?.cancel();
+    _mapRetryT?.cancel();
+    _atlasRetryT?.cancel();
     _fly.dispose();
+    _spin.dispose();
+    _fx.dispose();
+    _theia.dispose();
+    _impact.dispose();
+    _deepTex.dispose();
+    _tabTimer?.cancel();
+    _tabTick.dispose();
+    _ev.dispose();
+    _clouds.dispose();
+    _atlasTex.dispose();
+    _atlasGlobe.dispose();
+    _pick.dispose();
+    _deep.dispose();
+    _yearN.dispose();
     EarthTextureService.instance.removeListener(_onTexture);
     if (ProGlobeOverlay.onNeedsRepaint == _bump) ProGlobeOverlay.onNeedsRepaint = null;
     if (Dynamic3DLoader.onEarthSurfaceChanged == _bump) Dynamic3DLoader.onEarthSurfaceChanged = null;
@@ -197,7 +515,8 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
     _pN.dispose();
     _tab.dispose();
     _playing.dispose();
-    _sticky.dispose();
+    _sheet.dispose();
+    _sheetSize.dispose();
     super.dispose();
   }
 
@@ -211,13 +530,32 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
     _bump();
   }
 
-  Future<void> _loadMap() async {
+  Future<void> _loadMap({bool retry = false}) async {
+    _mapRetryT?.cancel();
+    _mapTries++;
+    if (retry) {
+      mutate(() {
+        _loadingMap = true;
+        _mapMissing = false;
+      });
+      GeoRepository.instance.forget(GeoAssets.worldCountries);
+      await LabAssets.retry(_worldRel);
+      if (!mounted) return;
+    }
     final GeoDataset? ds = await GeoRepository.instance.load(GeoAssets.worldCountries);
     if (!mounted) return;
+    _atlasTex.setLand(ds);
+    unawaited(_deepTex.setLand(ds));
     mutate(() {
       _loadingMap = false;
       _mapMissing = ds == null;
     });
+    if (ds == null && _mapTries == 1 && LabAssets.errorOf(_worldRel) != LabAssetError.missing) {
+      _mapRetryT = Timer(const Duration(seconds: 4), () {
+        if (mounted) _loadMap(retry: true);
+      });
+    }
+    if (ds != null && _atlasReady) _bump();
     unawaited(EarthTextureService.instance.ensureLoaded());
     _bump();
   }
@@ -257,8 +595,18 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
 
   void _setProgress(double p) {
     _pN.value = p.clamp(0.0, 1.0);
-    Dynamic3DLoader.applyEarthHistoryTimeline(earth, _p);
+    _yearN.value = year;
+    // globe lama hanya dihitung bila memang dipakai (perhitungannya berat)
+    if (_useLegacy) Dynamic3DLoader.applyEarthHistoryTimeline(earth, _p);
+    _scheduleTabs();
     if (widget.territory != null) _syncTerritory();
+    final AtlasData? d = _atlas;
+    if (d != null) {
+      _atlasTex.requestYear(d, year);
+      _keepPick();
+    }
+    _syncDeep();
+    if (_zoom > _maxZoom) _zoom = _maxZoom;
     _bump();
   }
 
@@ -271,7 +619,11 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
       _playing.value = false;
       return;
     }
-    if (_p >= 0.999) _setProgress(0);
+    if (!_deep.value && _atlas != null) {
+      if (AtlasEra.xOf(year) >= 0.995) _setYear(AtlasEra.human.first.from.toDouble());
+    } else if (AtlasEra.xOf(year, AtlasEra.deep) >= 0.995) {
+      _setYear(AtlasEra.deep.first.from);
+    }
     _playing.value = true;
     _play = Timer.periodic(const Duration(milliseconds: 60), (_) {
       if (_p >= 1) {
@@ -280,7 +632,27 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
         _playing.value = false;
         return;
       }
-      _setProgress(_p + 0.0016);
+      if (!_deep.value && _atlas != null) {
+        final double x = AtlasEra.xOf(year) + 0.0022;
+        if (x >= 1) {
+          _setYear(AtlasEra.human.last.to.toDouble());
+          _play?.cancel();
+          _play = null;
+          _playing.value = false;
+          return;
+        }
+        _setYear(AtlasEra.yearAt(x));
+        return;
+      }
+      final double x = AtlasEra.xOf(year, AtlasEra.deep) + 0.0012;
+      if (x >= 1) {
+        _setYear(AtlasEra.deep.last.to);
+        _play?.cancel();
+        _play = null;
+        _playing.value = false;
+        return;
+      }
+      _setYear(AtlasEra.yearAt(x, AtlasEra.deep));
     });
   }
 
@@ -299,15 +671,35 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
     _fly.forward(from: 0);
   }
 
+  void _sheetTo(double v) {
+    if (_sheet.isAttached) _sheet.animateTo(v, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
+  }
+
+  void _recenter() {
+    _pan = Offset.zero;
+    _zoom = 1;
+    _atlasTex.clearRegion();
+    _bump();
+  }
+
+  /// Area globe yang terlihat (di bawah chip zaman, di atas lembar) — dipakai painter.
+  Rect visibleRect(Size size) {
+    if (!_full) return Offset.zero & size;
+    const double top = 44; // baris chip zaman
+    final double bottom = size.height * (1 - _sheetSize.value);
+    return Rect.fromLTRB(0, top, size.width, math.max(top + 120, bottom));
+  }
+
   void _zoomBy(double k) {
-    _zoom = (_zoom * k).clamp(0.6, 4.0);
+    _zoom = (_zoom * k).clamp(0.6, _maxZoom);
+    _scheduleRegion();
     _bump();
   }
 
   void _goEvent(HEv e) {
     _setYear(e.year);
     if (e.hasPlace) {
-      if (!_wide) _sticky.show(); // tampilkan globe sebentar untuk melihat lokasinya
+      if (!_wide) _sheetTo(_kSheetMin); // turunkan lembar agar lokasi di globe terlihat
       flyTo(e.lat!, e.lon!);
     }
   }
@@ -334,6 +726,7 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
     final Size sz = MediaQuery.of(context).size;
     final bool wide = sz.width >= 900;
     _wide = wide;
+    _full = !wide;
     final Widget globe = _globeCard();
     final Widget controls = _controls();
     return Scaffold(
@@ -343,11 +736,25 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
         actions: [
           if (!wide)
             ValueListenableBuilder<double>(
-              valueListenable: _sticky.collapse,
+              valueListenable: _sheetSize,
               builder: (_, v, __) => IconButton(
-                tooltip: v > 0.5 ? 'Lihat globe' : 'Fokus baca',
-                icon: Icon(v > 0.5 ? Icons.public_rounded : Icons.chrome_reader_mode_outlined, size: 20),
-                onPressed: _sticky.toggle,
+                tooltip: v > 0.7 ? 'Lihat globe' : 'Fokus baca',
+                icon: Icon(v > 0.7 ? Icons.public_rounded : Icons.chrome_reader_mode_outlined, size: 20),
+                onPressed: () => _sheetTo(v > 0.7 ? _kSheetMin : _kSheetMax),
+              ),
+            ),
+          if (_atlas != null)
+            ValueListenableBuilder<bool>(
+              valueListenable: _clouds,
+              builder: (_, on, __) => IconButton(
+                tooltip: on ? 'Sembunyikan awan' : 'Tampilkan awan',
+                icon: Icon(on ? Icons.cloud_rounded : Icons.cloud_outlined, size: 20),
+                onPressed: () {
+                  _clouds.value = !on;
+                  if (!on) unawaited(_deepTex.ensureFx());
+                  _syncFx();
+                  _bump();
+                },
               ),
             ),
           IconButton(
@@ -369,15 +776,8 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
                   Expanded(child: Column(children: [Expanded(child: globe), controls])),
                   SizedBox(width: 390, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_tabsBar(), Expanded(child: _tabBody())])),
                 ])
-              // HP: globe sembunyi saat membaca; slider & tab selalu menempel
-              : SmartStickyLayout(
-                  controller: _sticky,
-                  visual: globe,
-                  visualMax: math.min(380.0, sz.height * 0.40),
-                  visualMin: 0,
-                  sticky: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [controls, _tabsBar()]),
-                  body: _tabBody(),
-                ),
+              // HP: gaya peta — globe penuh, info di lembar yang bisa ditarik
+              : _mapLayout(),
         ),
       ]),
     );
@@ -386,28 +786,38 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
   Widget _mapBanner() => ValueListenableBuilder<Map<String, double>>(
         valueListenable: LabAssets.progress,
         builder: (_, pr, __) {
-          final double? v = pr['sejarah/world_countries.geojson'];
-          final Color c = _mapMissing ? const Color(0xFFF59E0B) : const Color(0xFF3B82F6);
+          final double? v = pr[_worldRel];
+          final LabAssetError? err = LabAssets.errorOf(_worldRel);
+          final bool failed = !_loadingMap && _mapMissing;
+          final Color c = failed ? const Color(0xFFF59E0B) : const Color(0xFF3B82F6);
+          final String msg = _loadingMap
+              ? 'Menyiapkan peta dunia${v != null && v >= 0 ? ' ${(v * 100).round()}%' : '…'}'
+              : err == LabAssetError.missing
+                  ? 'Peta dunia belum tersedia di server. Zaman geologi tetap bisa dijelajahi.'
+                  : LabAssets.messageOf(err ?? LabAssetError.other);
           return Container(
             margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: EdgeInsets.fromLTRB(12, failed ? 4 : 8, failed ? 4 : 12, failed ? 4 : 8),
             decoration: BoxDecoration(color: c.withOpacity(0.10), borderRadius: BorderRadius.circular(10)),
             child: Row(children: [
-              if (_loadingMap) SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: c)) else Icon(Icons.map_outlined, color: c, size: 16),
+              if (_loadingMap) SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: c)) else Icon(err == LabAssetError.offline ? Icons.wifi_off_rounded : Icons.map_outlined, color: c, size: 16),
               const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  _loadingMap ? 'Menyiapkan peta dunia${v != null && v >= 0 ? ' ${(v * 100).round()}%' : '…'}' : 'Peta wilayah belum tersedia — zaman geologi tetap bisa dijelajahi.',
-                  style: TextStyle(fontSize: 11.5, color: LabSoft.ink(c)),
+              Expanded(child: Text(msg, style: TextStyle(fontSize: 11.5, color: LabSoft.ink(c)))),
+              if (failed)
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: LabSoft.ink(c), padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 34), textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  onPressed: () => _loadMap(retry: true),
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: const Text('Coba lagi'),
                 ),
-              ),
             ]),
           );
         },
       );
 
   // ---------------------------------------------------------------- globe (latar antariksa)
-  Widget _globeCard() {
+  Widget _globeCard({bool full = false}) {
+    if (full) _full = true;
     Widget zb(IconData ic, String tip, VoidCallback onTap) => Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Tooltip(
@@ -420,45 +830,205 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
           ),
         );
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      margin: full ? EdgeInsets.zero : const EdgeInsets.fromLTRB(12, 8, 12, 0),
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: const Color(0xFF050816), borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: const Color(0xFF050816), borderRadius: BorderRadius.circular(full ? 0 : 16)),
       child: Stack(fit: StackFit.expand, children: [
         LayoutBuilder(builder: (context, c) {
           return GestureDetector(
             onScaleStart: (_) {
               _fly.stop();
+              _spin.stop();
+              _regionTimer?.cancel();
               _baseZoom = _zoom;
             },
+            onScaleEnd: (d) {
+              if (d.pointerCount == 0 && _baseZoom == _zoom) {
+                _startSpin(d.velocity);
+              } else {
+                _scheduleRegion();
+              }
+            },
+            onTapUp: (d) => _tapAt(d.localPosition),
             onScaleUpdate: (d) {
-              _yaw += d.focalPointDelta.dx * 0.006 / _zoom;
-              _pitch = (_pitch - d.focalPointDelta.dy * 0.006 / _zoom).clamp(-1.35, 1.35);
-              if (d.pointerCount > 1) _zoom = (_baseZoom * d.scale).clamp(0.6, 4.0);
+              if (d.pointerCount > 1) {
+                // dua jari: geser posisi globe + cubit untuk zoom
+                _pan = Offset((_pan.dx + d.focalPointDelta.dx).clamp(-c.maxWidth * 0.6, c.maxWidth * 0.6), (_pan.dy + d.focalPointDelta.dy).clamp(-c.maxHeight * 0.6, c.maxHeight * 0.6));
+                _zoom = (_baseZoom * d.scale).clamp(0.6, _maxZoom);
+              } else {
+                // satu jari: putar globe
+                _yaw += d.focalPointDelta.dx * 0.006 / _zoom;
+                _pitch = (_pitch - d.focalPointDelta.dy * 0.006 / _zoom).clamp(-1.35, 1.35);
+              }
               _bump();
             },
+            onDoubleTap: _recenter,
             child: RepaintBoundary(child: CustomPaint(size: Size(c.maxWidth, c.maxHeight), painter: _GlobePainter(this, _repaint))),
           );
         }),
         Positioned(
-          right: 8,
-          bottom: 8,
+          right: full ? 10 : 8,
+          top: full ? 50 : null,
+          bottom: full ? null : 8,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             zb(Icons.add_rounded, 'Perbesar', () => _zoomBy(1.25)),
             zb(Icons.remove_rounded, 'Perkecil', () => _zoomBy(1 / 1.25)),
+            zb(Icons.center_focus_strong_rounded, 'Pusatkan globe (atau ketuk dua kali)', _recenter),
           ]),
         ),
-        // tahun mengambang di pojok globe
+        // HP: chip zaman di atas globe; tahun ada di kepala lembar
+        if (full) Positioned(top: 8, left: 0, right: 0, height: 32, child: _presetRow(padLeft: 10)),
+        // pil zaman mengambang (kaca)
         Positioned(
-          left: 10,
-          top: 10,
-          child: ValueListenableBuilder<double>(
-            valueListenable: _pN,
-            builder: (_, __, ___) => Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: Colors.black.withOpacity(0.45), borderRadius: BorderRadius.circular(20)),
-              child: Text(EarthTimeline.formatYear(year), style: const TextStyle(color: Color(0xFFFCD34D), fontSize: 12, fontWeight: FontWeight.w600)),
+          top: full ? 46 : 10,
+          left: full ? 0 : 10,
+          right: full ? 0 : null,
+          child: IgnorePointer(
+            child: Center(
+              child: ValueListenableBuilder<double>(
+                valueListenable: _yearN,
+                builder: (_, y, __) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: full ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
+                  if (_atlasOn)
+                    AtlasEraPill(year: y)
+                  else if (y < _humanStart)
+                    AtlasEraPill(year: y, segs: AtlasEra.deep, yearText: EarthTimeline.formatYear(y))
+                  else
+                    AtlasEraPill(year: y, deepTitle: EarthTimeline.eraOf(y).title.split(' — ').first),
+                  if (_atlasOn) const Padding(padding: EdgeInsets.only(top: 4), child: AtlasCredit()),
+                  if (!_atlasOn && y < -1e6 && y > -1.3e9)
+                    Padding(padding: const EdgeInsets.only(top: 4), child: Text('Posisi benua: rekonstruksi perkiraan', style: TextStyle(fontSize: 8.5, color: Colors.white.withOpacity(0.45)))),
+                  if (_atlas == null)
+                    ValueListenableBuilder<Map<String, double>>(
+                      valueListenable: LabAssets.progress,
+                      builder: (_, pr, __) {
+                        final double? v = pr[AtlasData.assetPath];
+                        if (v == null || v >= 1) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 5),
+                          child: Text('Menyiapkan peta kerajaan${v >= 0 ? ' ${(v * 100).round()}%' : '…'}', style: TextStyle(fontSize: 9.5, color: Colors.white.withOpacity(0.6))),
+                        );
+                      },
+                    ),
+                ]),
+              ),
             ),
           ),
+        ),
+        // tombol animasi tabrakan Theia (zaman Hadean)
+        ValueListenableBuilder<double>(
+          valueListenable: _yearN,
+          builder: (_, y, __) {
+            if (y > -4.35e9 || _atlasOn) return const SizedBox.shrink();
+            final Widget chip = Material(
+              color: const Color(0xFFEA580C),
+              shape: const StadiumBorder(),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: _playTheia,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.play_circle_fill_rounded, size: 16, color: Colors.white),
+                    SizedBox(width: 6),
+                    Text('Lihat tabrakan Theia', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ),
+            );
+            // sembunyikan selama animasi berjalan
+            return AnimatedBuilder(
+              animation: _theia,
+              builder: (_, __) => _theia.isAnimating
+                  ? const SizedBox.shrink()
+                  : full
+                      ? Positioned(top: 84, left: 0, right: 0, child: Center(child: chip))
+                      : Positioned(top: 46, left: 10, child: chip),
+            );
+          },
+        ),
+        // kartu peristiwa zaman purba
+        ValueListenableBuilder<DeepEvent?>(
+          valueListenable: _ev,
+          builder: (_, e, __) {
+            if (e == null) return const SizedBox.shrink();
+            final Widget card = DeepEventCard(
+              title: e.title,
+              when: e.when,
+              desc: e.desc,
+              color: e.color,
+              icon: e.icon,
+              dark: LabSoft.dark,
+              action: switch (e.fx) {
+                DeepFx.impact => 'Lihat hantaman',
+                DeepFx.eruption => 'Lihat letusan',
+                _ => null,
+              },
+              onAction: () => _playEvent(e),
+              onClose: () {
+                _ev.value = null;
+                _bump();
+              },
+            );
+            return full
+                ? Positioned(top: 84, left: 10, right: 54, child: Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: card)))
+                : Positioned(left: 10, bottom: 10, width: 330, child: card);
+          },
+        ),
+        // atlas kerajaan gagal dimuat → chip "Coba lagi" (hanya di zaman sejarah manusia)
+        ValueListenableBuilder<LabAssetError?>(
+          valueListenable: AtlasData.failure,
+          builder: (_, err, __) => ValueListenableBuilder<bool>(
+            valueListenable: AtlasData.loading,
+            builder: (_, busy, __) => ValueListenableBuilder<double>(
+              valueListenable: _yearN,
+              builder: (_, y, __) {
+                if (_atlas != null || y < _humanStart || (err == null && !busy) || err == LabAssetError.missing) return const SizedBox.shrink();
+                final Widget chip = Material(
+                  color: Colors.black.withOpacity(0.45),
+                  shape: const StadiumBorder(),
+                  child: InkWell(
+                    customBorder: const StadiumBorder(),
+                    onTap: busy ? null : () => _loadAtlas(retry: true),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (busy)
+                          const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.8, color: Colors.white))
+                        else
+                          Icon(err == LabAssetError.offline ? Icons.wifi_off_rounded : Icons.refresh_rounded, size: 14, color: Colors.white),
+                        const SizedBox(width: 6),
+                        Text(busy ? 'Memuat peta kerajaan…' : 'Peta kerajaan gagal dimuat · Coba lagi', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                      ]),
+                    ),
+                  ),
+                );
+                return full ? Positioned(top: 82, left: 0, right: 0, child: Center(child: chip)) : Positioned(top: 44, left: 10, child: chip);
+              },
+            ),
+          ),
+        ),
+        // kartu kerajaan yang diketuk
+        ValueListenableBuilder<int?>(
+          valueListenable: _pick,
+          builder: (_, i, __) {
+            final AtlasData? d = _atlas;
+            if (i == null || d == null || i >= d.shapes.length) return const SizedBox.shrink();
+            final AtlasShape sh = d.shapes[i];
+            final AtlasPolity pl = d.polities[sh.polity];
+            final Widget card = AtlasInfoCard(
+              polity: pl,
+              desc: _descOf(pl),
+              dark: LabSoft.dark,
+              onClose: () {
+                _pick.value = null;
+                _bump();
+              },
+              onFocus: () => _focusShape(sh),
+            );
+            return full
+                ? Positioned(top: 84, left: 10, right: 54, child: Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: card)))
+                : Positioned(left: 10, bottom: 10, width: 330, child: card);
+          },
         ),
       ]),
     );
@@ -492,49 +1062,14 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(EarthTimeline.formatYear(year), style: TextStyle(color: LabSoft.ink(c), fontWeight: FontWeight.w600, fontSize: 14)),
-                  Text(era.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: LabSoft.sub, fontSize: 11)),
+                  Text(_eraLabel(era), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: LabSoft.sub, fontSize: 11)),
                 ]),
               ),
+              _deepToggle(),
             ]),
-            Row(children: [
-              Expanded(child: Slider(value: p, onChanged: _setProgress)),
-              if (!_wide)
-                ValueListenableBuilder<double>(
-                  valueListenable: _sticky.collapse,
-                  builder: (_, v, __) => AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    child: v > 0.5
-                        ? Tooltip(
-                            key: const ValueKey('g'),
-                            message: 'Lihat globe',
-                            child: Material(
-                              color: const Color(0xFF050816),
-                              shape: const CircleBorder(),
-                              child: InkWell(customBorder: const CircleBorder(), onTap: _sticky.show, child: const Padding(padding: EdgeInsets.all(7), child: Icon(Icons.public_rounded, size: 18, color: Color(0xFF7DD3FC)))),
-                            ),
-                          )
-                        : const SizedBox.shrink(key: ValueKey('n')),
-                  ),
-                ),
-            ]),
-            // chip zaman hanya saat globe terlihat (HP), agar area baca lebih lega
-            ValueListenableBuilder<double>(
-              valueListenable: _sticky.collapse,
-              child: SizedBox(
-              height: 32,
-              child: ListView(scrollDirection: Axis.horizontal, children: [
-                for (final List<Object> pr in EarthTimeline.presets)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: _presetChip(pr[0] as String, Color(pr[2] as int), () => _setYear((pr[1] as num).toDouble())),
-                  ),
-              ]),
-            ),
-              builder: (_, v, child) => AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                child: !_wide && v > 0.5 ? const SizedBox(width: double.infinity) : child,
-              ),
-            ),
+            const SizedBox(height: 4),
+            _timeSlider(p),
+            _presetRow(),
           ]);
         },
       ),
@@ -602,21 +1137,178 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
     );
   }
 
-  Widget _tabBody() {
-    final List<(String, IconData)> tabs = _tabs;
+  /// Isi tab aktif sebagai daftar item (dipakai ListView & sliver).
+  List<Widget> _tabItems(String id) {
     final HTopic? t = topic;
-    return ValueListenableBuilder<int>(
-      valueListenable: _tab,
-      builder: (_, i, __) {
-        final String id = tabs[i.clamp(0, tabs.length - 1)].$1;
-        return switch (id) {
-          'Tokoh' => _figuresTab(t!),
-          'Wilayah' => ValueListenableBuilder<double>(valueListenable: _pN, builder: (_, __, ___) => _regionsTab()),
-          'Kuis' => _quizTab(t),
-          _ => ValueListenableBuilder<double>(valueListenable: _pN, builder: (_, __, ___) => _storyTab(t)),
-        };
-      },
+    return switch (id) {
+      'Tokoh' => _figuresTab(t!),
+      'Wilayah' => _regionsTab(),
+      'Kuis' => _quizTab(t),
+      _ => _storyTab(t),
+    };
+  }
+
+  String _tabId(int i) {
+    final List<(String, IconData)> tabs = _tabs;
+    return tabs[i.clamp(0, tabs.length - 1)].$1;
+  }
+
+  /// Layar lebar: panel kanan berupa ListView biasa.
+  Widget _tabBody() => ValueListenableBuilder<int>(
+        valueListenable: _tab,
+        builder: (_, i, __) => ValueListenableBuilder<int>(
+          valueListenable: _tabTick,
+          builder: (_, __, ___) => ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 24), children: _tabItems(_tabId(i))),
+        ),
+      );
+
+  /// HP: isi tab sebagai sliver di dalam lembar.
+  Widget _tabSliver() => ValueListenableBuilder<int>(
+        valueListenable: _tab,
+        builder: (_, i, __) => ValueListenableBuilder<int>(
+          valueListenable: _tabTick,
+          builder: (_, __, ___) => SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 28),
+            sliver: SliverList(delegate: SliverChildListDelegate(_tabItems(_tabId(i)))),
+          ),
+        ),
+      );
+
+  Widget _presetRow({double padLeft = 0}) => SizedBox(
+        height: 32,
+        child: ListView(scrollDirection: Axis.horizontal, padding: EdgeInsets.symmetric(horizontal: padLeft), children: [
+          for (final List<Object> pr in EarthTimeline.presets)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: _presetChip(pr[0] as String, Color(pr[2] as int), () => _setYear((pr[1] as num).toDouble())),
+            ),
+        ]),
+      );
+
+  String _eraLabel(EraInfo era) => !_deep.value && _atlas != null && year >= AtlasEra.human.first.from ? AtlasEra.of(year).name : AtlasEra.of(year, AtlasEra.deep).name;
+
+  /// Linimasa zaman (atlas) atau penggeser waktu dalam (zaman geologi).
+  Widget _timeSlider(double p) => ValueListenableBuilder<bool>(
+        valueListenable: _deep,
+        builder: (_, deep, __) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: AtlasTimeline(year: _yearN, onYear: _setYear, dark: LabSoft.dark, segs: deep || _atlas == null ? AtlasEra.deep : AtlasEra.human),
+        ),
+      );
+
+  Widget _deepToggle() => ValueListenableBuilder<bool>(
+        valueListenable: _deep,
+        builder: (_, deep, __) => _atlas == null
+            ? const SizedBox.shrink()
+            : IconButton(
+                tooltip: deep ? 'Kembali ke sejarah manusia' : 'Waktu dalam (zaman geologi)',
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                onPressed: _toggleDeep,
+                icon: Icon(deep ? Icons.account_balance_rounded : Icons.landscape_rounded, color: deep ? accent : LabSoft.sub),
+              ),
+      );
+
+  void _toggleDeep() {
+    final bool v = !_deep.value;
+    _deep.value = v;
+    _pick.value = null;
+    if (v) {
+      _atlasTex.clearRegion();
+      if (_zoom > 4) _zoom = 4;
+    } else if (year < AtlasEra.human.first.from) {
+      _setYear(-3000);
+    }
+    mutate();
+    _bump();
+  }
+
+  /// Kontrol waktu satu baris (kepala lembar di HP).
+  Widget _controlsCompact() {
+    final Color c = accent;
+    return ValueListenableBuilder<double>(
+      valueListenable: _pN,
+      builder: (context, p, _) => Row(children: [
+        ValueListenableBuilder<bool>(
+          valueListenable: _playing,
+          builder: (_, on, __) => Tooltip(
+            message: on ? 'Jeda' : 'Putar perjalanan waktu',
+            child: Material(
+              color: c,
+              shape: const CircleBorder(),
+              child: InkWell(customBorder: const CircleBorder(), onTap: _togglePlay, child: Padding(padding: const EdgeInsets.all(7), child: Icon(on ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 20))),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 92,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(EarthTimeline.formatYear(year), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: LabSoft.ink(c), fontWeight: FontWeight.w600, fontSize: 13)),
+            Text(_eraLabel(EarthTimeline.eraOf(year)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: LabSoft.sub, fontSize: 10.5)),
+          ]),
+        ),
+        Expanded(child: _timeSlider(p)),
+        _deepToggle(),
+      ]),
     );
+  }
+
+  /// HP: globe memenuhi layar, info di lembar yang bisa ditarik (gaya peta).
+  Widget _mapLayout() {
+    const double headH = 18 + 52 + 50; // pegangan + kontrol + tab
+    return Stack(children: [
+      Positioned.fill(child: _globeCard(full: true)),
+      NotificationListener<DraggableScrollableNotification>(
+        onNotification: (n) {
+          _sheetSize.value = n.extent;
+          return false;
+        },
+        child: DraggableScrollableSheet(
+          controller: _sheet,
+          initialChildSize: _kSheetMid,
+          minChildSize: _kSheetMin,
+          maxChildSize: _kSheetMax,
+          snap: true,
+          snapSizes: const [_kSheetMid],
+          builder: (context, sc) => DecoratedBox(
+            decoration: BoxDecoration(
+              color: LabSoft.dark ? LabSoft.base : Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(LabSoft.dark ? 0.5 : 0.18), blurRadius: 20, offset: const Offset(0, -4))],
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+              child: CustomScrollView(
+                controller: sc,
+                slivers: [
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _SheetHeaderDelegate(
+                      headH,
+                      ColoredBox(
+                        color: LabSoft.dark ? LabSoft.base : Colors.white,
+                        child: Column(children: [
+                          // pegangan — ketuk untuk berpindah penuh/intip
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _sheetTo(_sheetSize.value > 0.7 ? _kSheetMin : _kSheetMax),
+                            child: SizedBox(height: 18, width: double.infinity, child: Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: LabSoft.sub.withOpacity(0.35), borderRadius: BorderRadius.circular(2))))),
+                          ),
+                          SizedBox(height: 52, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _controlsCompact())),
+                          SizedBox(height: 50, child: _tabsBar()),
+                        ]),
+                      ),
+                    ),
+                  ),
+                  _tabSliver(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ]);
   }
 
   Widget _card({required List<Widget> children, Color? tint}) => Container(
@@ -631,7 +1323,7 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
         child: Row(children: [Icon(ic, size: 14, color: c), const SizedBox(width: 6), Text(t, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: LabSoft.ink(c)))]),
       );
 
-  Widget _storyTab(HTopic? t) {
+  List<Widget> _storyTab(HTopic? t) {
     final EraInfo era = EarthTimeline.eraOf(year);
     final Map<String, dynamic>? ev = widget.event;
     // peristiwa "saat ini" = peristiwa terakhir yang tahunnya ≤ tahun slider
@@ -641,7 +1333,32 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
         if (t.events[i].year <= year + 0.5) cur = i;
       }
     }
-    return ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 24), children: [
+    final AtlasEra seg = AtlasEra.of(year, AtlasEra.deep);
+    final List<DeepEvent> deepEv = year < _humanStart ? DeepEvent.within(seg.from, seg.to) : const <DeepEvent>[];
+    return [
+      if (deepEv.isNotEmpty)
+        _card(children: [
+          _label('Peristiwa besar · ${seg.name}', Icons.auto_awesome_rounded, Color(seg.color)),
+          for (final DeepEvent d in deepEv)
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => _openEvent(d, jump: true),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(children: [
+                  Container(width: 26, height: 26, decoration: BoxDecoration(color: Color(d.color).withOpacity(0.14), borderRadius: BorderRadius.circular(7)), child: Icon(d.icon, size: 14, color: Color(d.color))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(d.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500)),
+                      Text(d.when, style: TextStyle(fontSize: 10.5, color: LabSoft.sub)),
+                    ]),
+                  ),
+                  Icon(Icons.chevron_right_rounded, size: 18, color: LabSoft.sub),
+                ]),
+              ),
+            ),
+        ]),
       if (ev != null)
         _card(children: [
           Text(gStr(ev['title']), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
@@ -682,7 +1399,7 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
         Text(era.summary, style: TextStyle(fontSize: 12, height: 1.55, color: LabSoft.sub)),
         if (era.extra.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('• ${era.extra}', style: TextStyle(fontSize: 12, color: LabSoft.ink(const Color(0xFF6366F1))))),
       ]),
-    ]);
+    ];
   }
 
   Widget _eventRow(HEv e, bool current, bool last) {
@@ -726,7 +1443,7 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
     );
   }
 
-  Widget _figuresTab(HTopic t) => ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 24), children: [
+  List<Widget> _figuresTab(HTopic t) => [
         for (final String f in t.figures)
           Builder(builder: (_) {
             final List<String> p = f.split(' — ');
@@ -748,11 +1465,54 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
               ]),
             );
           }),
-      ]);
+      ];
 
-  Widget _regionsTab() {
+  /// Daftar kerajaan dari atlas (terbesar dulu).
+  List<Widget> _atlasRegions(AtlasData d) {
+    final List<int> act = d.activeAt(year)..sort((a, b) => d.shapes[b].area.compareTo(d.shapes[a].area));
+    final Set<int> seen = <int>{};
+    final List<int> rows = <int>[];
+    for (final int i in act) {
+      if (seen.add(d.shapes[i].polity)) rows.add(i);
+    }
+    final int shown = math.min(rows.length, 60);
+    return [
+      _card(children: [
+        _label('${rows.length} kerajaan & negara pada ${EarthTimeline.formatYear(year)}', Icons.flag_rounded, accent),
+        Text('Ketuk wilayah di globe atau nama di bawah untuk melihat detailnya.', style: TextStyle(fontSize: 11, color: LabSoft.sub)),
+        const SizedBox(height: 6),
+        for (final int i in rows.take(shown))
+          Builder(builder: (context) {
+            final AtlasShape sh = d.shapes[i];
+            final AtlasPolity pl = d.polities[sh.polity];
+            return InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () {
+                _pick.value = i;
+                _focusShape(sh);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(children: [
+                  Container(width: 9, height: 9, decoration: BoxDecoration(color: Color(pl.color), borderRadius: BorderRadius.circular(3))),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(pl.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500))),
+                  Text('${atlasYear(pl.from)} – ${atlasYear(pl.to)}', style: TextStyle(fontSize: 10.5, color: LabSoft.sub)),
+                ]),
+              ),
+            );
+          }),
+        if (rows.length > shown) Padding(padding: const EdgeInsets.only(top: 4), child: Text('+${rows.length - shown} wilayah kecil lainnya di peta', style: TextStyle(fontSize: 10.5, color: LabSoft.sub))),
+      ]),
+      Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 8), child: Text(AtlasData.credit, style: TextStyle(fontSize: 9.5, color: LabSoft.sub))),
+    ];
+  }
+
+  List<Widget> _regionsTab() {
+    final AtlasData? ad = _atlas;
+    if (ad != null && _atlasOn) return _atlasRegions(ad);
     final List<Map<String, dynamic>> active = year >= -3200 ? EarthTimeline.activeAt(year) : const <Map<String, dynamic>>[];
-    return ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 24), children: [
+    return [
       if (active.isEmpty)
         _card(children: [
           _label('Belum ada kerajaan', Icons.info_outline_rounded, LabSoft.sub),
@@ -765,7 +1525,7 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
             InkWell(
               borderRadius: BorderRadius.circular(8),
               onTap: () {
-                if (!_wide) _sticky.show();
+                if (!_wide) _sheetTo(_kSheetMin);
                 flyTo((e['centerLat'] as num).toDouble(), (e['centerLon'] as num).toDouble());
                 AddonDialog.show<void>(context, title: gStr(e['name']), message: '${gStr(e['period'])}\n\n${gStr(e['desc'])}', icon: Icons.flag_rounded, color: e['color'] as Color);
               },
@@ -791,13 +1551,13 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
               }),
           ]),
         ]),
-    ]);
+    ];
   }
 
-  Widget _quizTab(HTopic? t) {
+  List<Widget> _quizTab(HTopic? t) {
     final bool teacher = widget.onQuiz != null && GameQuestion.list(widget.event?['quiz']).isNotEmpty;
     final int n = teacher ? GameQuestion.list(widget.event?['quiz']).length : (t?.quiz.length ?? 0);
-    return ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 24), children: [
+    return [
       _card(children: [
         _label('Uji pemahamanmu', Icons.quiz_rounded, accent),
         Text('$n soal pilihan ganda tentang "${widget.title}". Skor tersimpan di progres belajarmu.', style: TextStyle(fontSize: 12, height: 1.5, color: LabSoft.sub)),
@@ -811,8 +1571,22 @@ class _HistoryGlobePageState extends State<HistoryGlobePage> with SingleTickerPr
           ),
         ),
       ]),
-    ]);
+    ];
   }
+}
+
+class _SheetHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final double h;
+  final Widget child;
+  _SheetHeaderDelegate(this.h, this.child);
+  @override
+  double get maxExtent => h;
+  @override
+  double get minExtent => h;
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => SizedBox.expand(child: child);
+  @override
+  bool shouldRebuild(covariant _SheetHeaderDelegate o) => o.h != h || o.child != child;
 }
 
 // ============================================================================
@@ -835,30 +1609,60 @@ class _GlobePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final Offset c = Offset(size.width / 2, size.height / 2 + 14);
-    final double R = math.min(size.width, size.height - 40) * 0.40 * s._zoom;
+    final Rect vis = s.visibleRect(size);
+    final Offset c = vis.center + Offset(0, s._full ? 0 : 14) + s._pan;
+    final double R = math.min(vis.width, vis.height - (s._full ? 24 : 40)) * (s._full ? 0.44 : 0.40) * s._zoom;
     // bintang
     _stars ??= Float32List.fromList([for (int i = 0; i < 260; i++) math.Random(i * 31 + 7).nextDouble()]);
     final Paint star = Paint()..color = Colors.white.withOpacity(0.55);
     for (int i = 0; i + 1 < _stars!.length; i += 2) {
       canvas.drawCircle(Offset(_stars![i] * size.width, _stars![i + 1] * size.height), 0.6 + (i % 5) * 0.18, star);
     }
-    // atmosfer
-    canvas.drawCircle(c, R * 1.09, Paint()..shader = RadialGradient(colors: const [Color(0x663B82F6), Color(0x003B82F6)], stops: const [0.88, 1]).createShader(Rect.fromCircle(center: c, radius: R * 1.09)));
+    // atmosfer (zaman purba punya pendar sendiri)
+    if (!s._deepOn) canvas.drawCircle(c, R * 1.09, Paint()..shader = RadialGradient(colors: const [Color(0x663B82F6), Color(0x003B82F6)], stops: const [0.88, 1]).createShader(Rect.fromCircle(center: c, radius: R * 1.09)));
 
     final vm.Matrix4 m = vm.Matrix4.identity()
       ..scale(R / surfaceR)
       ..rotateX(s._pitch)
       ..rotateY(s._yaw);
     final Float64List st = m.storage;
-    final SubComponent3D? surf = s.earth.getComponentById('earth_surface');
-    if (surf == null || surf.vertexCoords.isEmpty) {
-      canvas.drawCircle(c, R, Paint()..color = const Color(0xFF0369A1));
+    final AtlasData? ad = s._atlas;
+    final ui.Image? atlasImg = s._atlasTex.year;
+    if (s._atlasOn && ad != null && atlasImg != null) {
+      // ---- Atlas: tekstur wilayah kerajaan + label + sorotan
+      final vm.Matrix4 am = vm.Matrix4.identity()
+        ..scale(R)
+        ..rotateX(s._pitch)
+        ..rotateY(s._yaw);
+      final Float64List ast = am.storage;
+      s._view
+        ..c = c
+        ..R = R
+        ..st = ast
+        ..visible = vis
+        ..valid = true;
+      s._atlasGlobe.drawSurface(canvas, c, R, ast, atlasImg);
+      final AtlasRegion? rg = s._atlasTex.region;
+      if (rg != null && rg.yearKey == s._atlasTex.yearKey && s._zoom >= 2.0) s._atlasGlobe.drawRegion(canvas, c, R, ast, rg);
+      final ui.Image? cl = s._deepTex.clouds;
+      if (s._clouds.value && cl != null) _paintClouds(canvas, c, R, cl, 0.3);
+      AtlasGlobe.drawRim(canvas, c, R);
+      final int? pick = s._pick.value;
+      if (pick != null && pick < ad.shapes.length) s._atlasGlobe.drawOutline(canvas, c, ast, ad.shapes[pick], Color(ad.polities[ad.shapes[pick].polity].color), R);
+      if (s._labels) s._atlasGlobe.drawLabels(canvas, c, R, ast, ad, s._atlasTex.active, vis.deflate(6), selected: pick);
+    } else if (s._deepOn) {
+      _paintDeep(canvas, c, R, vis);
     } else {
-      _drawSurface(canvas, c, R, st, surf);
+      s._view.valid = false;
+      final SubComponent3D? surf = s.earth.getComponentById('earth_surface');
+      if (surf == null || surf.vertexCoords.isEmpty) {
+        canvas.drawCircle(c, R, Paint()..color = const Color(0xFF0369A1));
+      } else {
+        _drawSurface(canvas, c, R, st, surf);
+      }
     }
     // batas, nama wilayah, zaman es, label geologi (kode papan tulis)
-    ProGlobeOverlay.paint(
+    if (!s._atlasOn && !s._deepOn) ProGlobeOverlay.paint(
       canvas,
       m: st,
       origin: c,
@@ -888,6 +1692,84 @@ class _GlobePainter extends CustomPainter {
         tp.paint(canvas, o + const Offset(12, -8));
       }
     }
+  }
+
+  /// Awan berputar pelan di atas permukaan (BlendMode.screen: hitam = tembus).
+  void _paintClouds(Canvas canvas, Offset c, double R, ui.Image img, double gain, {double yawExtra = 0}) {
+    final double t = s._deepTex.clockMs / 1000.0;
+    final double r = R * 1.012;
+    final vm.Matrix4 m = vm.Matrix4.identity()
+      ..scale(r)
+      ..rotateX(s._pitch)
+      ..rotateY(s._yaw + yawExtra + t * 0.012);
+    s._atlasGlobe.drawSurface(canvas, c, r, m.storage, img, gain: gain, night: 0.06, blend: BlendMode.screen);
+  }
+
+  /// Zaman purba: benua digambar langsung per lempeng (tanpa tekstur baru saat slider
+  /// digeser), awan, pin peristiwa, dan animasi tabrakan dengan kamera bergerak.
+  void _paintDeep(Canvas canvas, Offset c0, double R0, Rect vis) {
+    final DeepGlobe dg = s._deepTex;
+    final DeepLook lk = dg.look;
+    final double t = dg.clockMs / 1000.0;
+    final double pulse = lk.lava > 0.3 ? 0.5 + 0.5 * math.sin(t * 2.2) : 0.0;
+    final double th = s._theia.value;
+    final bool theia = th > 0 && th < 1;
+    // kamera & reaksi Bumi saat tabrakan Theia
+    double R = R0, squash = 0, spin = 0;
+    Offset c = c0, earth = c0;
+    if (theia) {
+      final cam = DeepFxPainter.theiaCam(th);
+      R = R0 * cam.zoom;
+      c = c0 + cam.offset * R0;
+      earth = c + cam.recoil * R;
+      squash = cam.squash;
+      spin = cam.spin;
+    }
+    final Offset shake = theia ? DeepFxPainter.theiaShake(th) : Offset.zero;
+    canvas.save();
+    canvas.translate(shake.dx, shake.dy);
+    DeepFxPainter.paintAtmosphere(canvas, earth, R, dg.atmosphere, lavaPulse: pulse);
+    if (theia) DeepFxPainter.paintTheiaBack(canvas, earth, R, th);
+    final vm.Matrix4 am = vm.Matrix4.identity()
+      ..scale(R)
+      ..rotateX(s._pitch)
+      ..rotateY(s._yaw + spin);
+    final Float64List ast = am.storage;
+    s._view
+      ..c = earth
+      ..R = R
+      ..st = ast
+      ..visible = vis
+      ..valid = !theia;
+    final Float64List mats = DeepPlates.matricesAt(s.year < 0 ? -s.year / 1e6 : 0);
+    // Bumi (bisa gepeng sesaat ketika ditabrak)
+    canvas.save();
+    if (squash.abs() > 0.002) {
+      const double a = -2.30;
+      canvas.translate(earth.dx, earth.dy);
+      canvas.rotate(a);
+      canvas.scale(1 - squash, 1 + squash * 0.5);
+      canvas.rotate(-a);
+      canvas.translate(-earth.dx, -earth.dy);
+    }
+    dg.paint(canvas, earth, R, ast, mats, pulse: pulse);
+    final ui.Image? cl = dg.clouds;
+    if (cl != null && lk.lava < 0.6) _paintClouds(canvas, earth, R, cl, 0.5 * (1 - lk.lava) * (1 - 0.6 * lk.snowball), yawExtra: spin);
+    AtlasGlobe.drawRim(canvas, earth, R);
+    canvas.restore();
+    if (!theia) {
+      s._pins = DeepFxPainter.paintPins(canvas, earth, ast, s.year, mats, labels: s._labels, clockMs: dg.clockMs, selected: s._ev.value?.id);
+    } else {
+      s._pins = const <DeepPinHit>[];
+    }
+    final double it = s._impact.value;
+    final DeepEvent? ie = s._impactEv;
+    if (ie != null && it > 0 && it < 1) {
+      final (double, double) ll = s.year < -0.5e6 ? DeepPlates.move(mats, ie.plate, ie.lat, ie.lon) : (ie.lat, ie.lon);
+      DeepFxPainter.paintImpact(canvas, earth, ast, R, ll, it, eruption: ie.fx == DeepFx.eruption);
+    }
+    if (theia) DeepFxPainter.paintTheia(canvas, earth, R, th, caption: vis);
+    canvas.restore();
   }
 
   void _drawSurface(Canvas canvas, Offset c, double R, Float64List st, SubComponent3D surf) {

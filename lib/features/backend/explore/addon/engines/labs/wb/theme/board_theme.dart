@@ -987,166 +987,183 @@ class ProButton extends StatelessWidget {
   }
 }
 
-/// Pengendali [SmartStickyLayout]: tampilkan/sembunyikan bagian visual dari kode
-/// (mis. saat peristiwa diketuk, globe muncul lagi).
-class SmartStickyController {
-  _SmartStickyLayoutState? _s;
-
-  /// 0 = visual penuh, 1 = visual mengecil maksimal.
-  final ValueNotifier<double> collapse = ValueNotifier<double>(0);
-
-  bool get collapsed => collapse.value > 0.5;
-  void show() => _s?._animate(0);
-  void hide() => _s?._animate(1);
-  void toggle() => collapsed ? show() : hide();
-  void dispose() => collapse.dispose();
-}
-
-/// Tata letak "smart sticky" untuk HP:
-///  • [visual] (globe/grafik/simulasi) mengecil mengikuti gulir isi — sampai
-///    [visualMin] (0 = tersembunyi penuh) — dan muncul lagi saat digulir ke atas
-///  • [header] ikut menyembunyikan diri bersama visual (opsional)
-///  • [sticky] (kontrol utama, tab) SELALU menempel
-///  • [body] isi yang digulir; bisa ListView apa pun (termasuk di dalam tab)
-/// Visual berada di luar area gulir → memutar/menyeret visual tidak bentrok
-/// dengan gulir. Tanpa setState: tinggi dihitung dari AnimationController.
-class SmartStickyLayout extends StatefulWidget {
-  final Widget? header;
+/// Tata letak lab untuk HP berbasis **CustomScrollView** (mulus, native):
+///  • daftar gulir memesan ruang kosong yang menyusut (sliver pinned)
+///    dari [visualMax] ke [visualMin];
+///  • [visual] (grafik/simulasi) digambar DI ATAS ruang itu, tingginya dibaca
+///    langsung dari posisi gulir → tinggi viewport tidak pernah berubah,
+///    jadi tidak ada umpan balik/pantulan;
+///  • sentuhan yang dimulai di visual sepenuhnya milik visual (putar, seret,
+///    perbesar) — daftar di belakangnya tidak menerimanya;
+///  • [sticky] (kontrol utama) menempel tepat di bawah visual;
+///  • saat jari dilepas di tengah, gulir melanjut halus ke posisi terdekat.
+/// Tanpa setState: tinggi visual = ValueNotifier dari ScrollController.
+class LabScrollLayout extends StatefulWidget {
   final Widget visual;
   final double visualMax;
   final double visualMin;
   final Widget? sticky;
-  final Widget body;
-  final SmartStickyController? controller;
+  final double stickyHeight;
+  final Color? stickyColor;
+  final List<Widget> children;
+  final EdgeInsets padding;
   final EdgeInsets visualPadding;
-  const SmartStickyLayout({
+  const LabScrollLayout({
     super.key,
-    this.header,
     required this.visual,
     required this.visualMax,
-    this.visualMin = 0,
+    required this.visualMin,
     this.sticky,
-    required this.body,
-    this.controller,
+    this.stickyHeight = 0,
+    this.stickyColor,
+    required this.children,
+    this.padding = const EdgeInsets.fromLTRB(12, 12, 12, 28),
     this.visualPadding = EdgeInsets.zero,
   });
 
   @override
-  State<SmartStickyLayout> createState() => _SmartStickyLayoutState();
+  State<LabScrollLayout> createState() => _LabScrollLayoutState();
 }
 
-class _SmartStickyLayoutState extends State<SmartStickyLayout> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 260), value: 0);
-  SmartStickyController? _own;
-  SmartStickyController get _ctl => widget.controller ?? (_own ??= SmartStickyController());
+class _LabScrollLayoutState extends State<LabScrollLayout> {
+  final ScrollController _sc = ScrollController();
+  late final ValueNotifier<double> _h = ValueNotifier<double>(widget.visualMax);
+  bool _snapping = false;
+
+  double get _range => math.max(0.0, widget.visualMax - widget.visualMin);
 
   @override
   void initState() {
     super.initState();
-    _ctl._s = this;
-    _c.addListener(() => _ctl.collapse.value = _c.value);
+    _sc.addListener(_sync);
   }
 
   @override
-  void didUpdateWidget(covariant SmartStickyLayout old) {
+  void didUpdateWidget(covariant LabScrollLayout old) {
     super.didUpdateWidget(old);
-    if (old.controller != widget.controller) {
-      old.controller?._s = null;
-      _ctl._s = this;
-    }
+    if (old.visualMax != widget.visualMax || old.visualMin != widget.visualMin) _sync();
+  }
+
+  void _sync() {
+    final double o = _sc.hasClients ? _sc.offset : 0;
+    _h.value = (widget.visualMax - o).clamp(widget.visualMin, widget.visualMax).toDouble();
   }
 
   @override
   void dispose() {
-    if (_ctl._s == this) _ctl._s = null;
-    _own?.dispose();
-    _c.dispose();
+    _sc.dispose();
+    _h.dispose();
     super.dispose();
   }
 
-  void _animate(double to) => _c.animateTo(to, curve: Curves.easeOutCubic);
-
-  double get _range => math.max(1.0, widget.visualMax - widget.visualMin);
-
-  bool _onScroll(ScrollNotification n) {
-    if (n.metrics.axis != Axis.vertical) return false;
-    if (n is ScrollUpdateNotification) {
-      final double d = n.scrollDelta ?? 0;
-      if (d == 0) return false;
-      // di puncak daftar & menarik ke bawah → tampilkan penuh
-      if (n.metrics.pixels <= n.metrics.minScrollExtent && d < 0) {
-        if (_c.value > 0 && !_c.isAnimating) _animate(0);
-        return false;
-      }
-      if (n.metrics.outOfRange) return false;
-      _c.value = (_c.value + d / _range).clamp(0.0, 1.0);
-    } else if (n is OverscrollNotification) {
-      if (n.overscroll < 0 && _c.value > 0) _animate(0);
-    } else if (n is ScrollEndNotification) {
-      if (_c.value > 0 && _c.value < 1 && !_c.isAnimating) _animate(_c.value > 0.45 ? 1 : 0);
+  bool _onEnd(ScrollEndNotification n) {
+    if (n.metrics.axis != Axis.vertical || _snapping || !_sc.hasClients) return false;
+    final double o = _sc.offset;
+    if (o > 0.5 && o < _range - 0.5) {
+      _snapping = true;
+      final double to = o > _range * 0.45 ? _range : 0;
+      Future<void>.microtask(() => _sc.animateTo(to, duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic).whenComplete(() => _snapping = false));
     }
     return false;
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (widget.header != null)
-        AnimatedBuilder(
-          animation: _c,
-          child: widget.header,
-          builder: (_, child) => ClipRect(child: Align(alignment: Alignment.bottomCenter, heightFactor: (1 - _c.value * 1.6).clamp(0.0, 1.0), child: child)),
+    final BoardTheme t = ProTokens.t;
+    final Color bg = widget.stickyColor ?? Theme.of(context).scaffoldBackgroundColor;
+    return Stack(children: [
+      NotificationListener<ScrollEndNotification>(
+        onNotification: _onEnd,
+        child: CustomScrollView(
+          controller: _sc,
+          physics: const ClampingScrollPhysics(),
+          slivers: [
+            SliverPersistentHeader(pinned: true, delegate: _SpaceDelegate(widget.visualMax, widget.visualMin)),
+            if (widget.sticky != null)
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _FixedDelegate(
+                  widget.stickyHeight,
+                  DecoratedBox(
+                    decoration: BoxDecoration(color: bg, border: Border(bottom: BorderSide(color: t.surfaceBorder))),
+                    child: widget.sticky,
+                  ),
+                ),
+              ),
+            SliverPadding(padding: widget.padding, sliver: SliverList(delegate: SliverChildListDelegate(widget.children))),
+          ],
         ),
-      AnimatedBuilder(
-        animation: _c,
-        child: widget.visual,
-        builder: (_, child) {
-          final double t = Curves.easeOut.transform(_c.value);
-          final double h = widget.visualMax + (widget.visualMin - widget.visualMax) * t;
-          if (h <= 0.5) return const SizedBox.shrink();
-          return Padding(
-            padding: widget.visualPadding,
-            child: SizedBox(height: h, child: Opacity(opacity: widget.visualMin > 0 ? 1 : (1 - t * 0.6).clamp(0.0, 1.0), child: child)),
-          );
-        },
       ),
-      if (widget.sticky != null) widget.sticky!,
-      Expanded(child: NotificationListener<ScrollNotification>(onNotification: _onScroll, child: widget.body)),
+      // visual di atas ruang yang dipesan — tingginya mengikuti posisi gulir
+      ValueListenableBuilder<double>(
+        valueListenable: _h,
+        child: Padding(padding: widget.visualPadding, child: widget.visual),
+        builder: (_, h, child) => Positioned(left: 0, right: 0, top: 0, height: h, child: ColoredBox(color: bg, child: child)),
+      ),
     ]);
   }
 }
 
-/// Tata letak lab simulasi di HP (Fisika/Biologi/Kimia):
-///  • [header] sembunyi saat isi digulir, muncul lagi saat ke atas
-///  • [bar] (pilihan percobaan) ikut header; [controls] (jalan/jeda, kecepatan) SELALU menempel
-///  • [stage] (simulasi) mengecil halus sampai ukuran mini [stageMin]
-///  • [children] parameter/konsep/hasil memakai hampir seluruh layar saat dibaca
+class _SpaceDelegate extends SliverPersistentHeaderDelegate {
+  final double max, min;
+  _SpaceDelegate(this.max, this.min);
+  @override
+  double get maxExtent => max;
+  @override
+  double get minExtent => math.min(min, max);
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => const SizedBox.expand();
+  @override
+  bool shouldRebuild(covariant _SpaceDelegate o) => o.max != max || o.min != min;
+}
+
+class _FixedDelegate extends SliverPersistentHeaderDelegate {
+  final double h;
+  final Widget child;
+  _FixedDelegate(this.h, this.child);
+  @override
+  double get maxExtent => h;
+  @override
+  double get minExtent => h;
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => SizedBox.expand(child: child);
+  @override
+  bool shouldRebuild(covariant _FixedDelegate o) => o.h != h || o.child != child;
+}
+
+/// Tata letak lab simulasi di HP (Fisika/Biologi/Kimia) memakai [LabScrollLayout]:
+///  • [header] tetap di atas (ringkas)
+///  • [stage] menyusut halus sampai ukuran mini [stageMin], lalu menempel
+///  • [controls] (jalan/jeda, kecepatan, Reaksikan) SELALU menempel di bawahnya
+///  • [bar] (pilihan percobaan) + [children] digulir dan memakai hampir seluruh layar
 class ProSmartLabLayout extends StatelessWidget {
   final Widget header;
   final Widget? bar;
   final Widget stage;
   final Widget? controls;
+  final double controlsHeight;
   final List<Widget> children;
   final double stageMax;
   final double stageMin;
-  final SmartStickyController? controller;
-  const ProSmartLabLayout({super.key, required this.header, this.bar, required this.stage, this.controls, required this.children, required this.stageMax, required this.stageMin, this.controller});
+  const ProSmartLabLayout({super.key, required this.header, this.bar, required this.stage, this.controls, this.controlsHeight = 56, required this.children, required this.stageMax, required this.stageMin});
 
   @override
   Widget build(BuildContext context) {
     final BoardTheme t = ProTokens.t;
-    return SmartStickyLayout(
-      header: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [header, if (bar != null) bar!]),
-      controller: controller,
-      visual: stage,
-      visualMax: stageMax,
-      visualMin: stageMin,
-      visualPadding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
-      sticky: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (controls != null) Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 6), child: controls!),
-        Container(height: 1, color: t.surfaceBorder),
-      ]),
-      body: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 28), children: children),
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      header,
+      Expanded(
+        child: LabScrollLayout(
+          visual: stage,
+          visualMax: stageMax,
+          visualMin: stageMin,
+          visualPadding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+          stickyColor: t.background,
+          sticky: controls == null ? null : Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 8), child: controls!),
+          stickyHeight: controls == null ? 0 : controlsHeight,
+          children: [if (bar != null) ...[bar!, const SizedBox(height: 8)], ...children],
+        ),
+      ),
+    ]);
   }
 }

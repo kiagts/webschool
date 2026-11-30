@@ -134,8 +134,11 @@ class AddonDetailController extends GetxController {
       if (quiet || !context.mounted) return false;
       if (e.access != null && e.access != AddonAccess.granted) {
         _explainLocked(context, e.access!);
+      } else if (e.message.startsWith('Gagal mengunduh')) {
+        _simpleDialog(context, 'Belum bisa dibuka', '${e.message}\nPeriksa koneksi internet, lalu coba lagi.', icon: Icons.wifi_off_rounded);
       } else {
-        _simpleDialog(context, 'Belum bisa dibuka', 'Periksa koneksi internet, lalu coba lagi.', icon: Icons.wifi_off_rounded);
+        // pesan asli (materi tidak valid, checksum, dsb.) — jangan disamarkan sebagai masalah koneksi
+        _simpleDialog(context, 'Belum bisa dibuka', e.message);
       }
       return false;
     } catch (_) {

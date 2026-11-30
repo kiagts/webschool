@@ -277,7 +277,7 @@ class _GraphStudioPageState extends State<GraphStudioPage> with ReactiveState<Gr
           ),
           SizedBox(width: 46, child: Text(_f(_vals[s.name] ?? s.value), textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w600))),
         ]),
-      if (mode == GraphMode.tangent) SwitchListTile(contentPadding: EdgeInsets.zero, value: _showDeriv, onChanged: (v) => mutate(() => _showDeriv = v), title: const Text("Tampilkan grafik f′(x)")),
+      if (mode == GraphMode.tangent) SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, visualDensity: VisualDensity.compact, value: _showDeriv, onChanged: (v) => mutate(() => _showDeriv = v), title: const Text("Tampilkan grafik f′(x)", style: TextStyle(fontSize: 13))),
     ];
     final List<Widget> rest = [
       if (_facts().isNotEmpty)
@@ -303,19 +303,17 @@ class _GraphStudioPageState extends State<GraphStudioPage> with ReactiveState<Gr
       body: LayoutBuilder(builder: (context, c) {
         if (c.maxWidth >= 860) return Row(children: [Expanded(child: Padding(padding: const EdgeInsets.all(10), child: graph)), SizedBox(width: 360, child: side)]);
         // HP: grafik mengecil saat penjelasan digulir; slider selalu menempel di bawahnya
-        return SmartStickyLayout(
+        // HP: grafik menyusut halus saat penjelasan digulir; slider selalu menempel di bawahnya
+        const double rowH = 44;
+        return LabScrollLayout(
           visual: graph,
-          visualMax: c.maxHeight * 0.48,
-          visualMin: c.maxHeight * 0.26,
-          visualPadding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-          sticky: sliders.isEmpty
-              ? null
-              : Container(
-                  padding: const EdgeInsets.fromLTRB(14, 2, 14, 2),
-                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: LabSoft.line))),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: sliders),
-                ),
-          body: ListView(padding: const EdgeInsets.all(14), children: [...exprs, const SizedBox(height: 6), ...rest]),
+          visualMax: c.maxHeight * 0.50,
+          visualMin: c.maxHeight * 0.28,
+          visualPadding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+          sticky: sliders.isEmpty ? null : Padding(padding: const EdgeInsets.fromLTRB(14, 4, 14, 4), child: Column(children: [for (final Widget w in sliders) SizedBox(height: rowH, child: w)])),
+          stickyHeight: sliders.isEmpty ? 0 : sliders.length * rowH + 8,
+          padding: const EdgeInsets.all(14),
+          children: [...exprs, const SizedBox(height: 6), ...rest],
         );
       }),
     );

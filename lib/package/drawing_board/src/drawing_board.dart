@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart'; // Added for TextInputFormatter
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';

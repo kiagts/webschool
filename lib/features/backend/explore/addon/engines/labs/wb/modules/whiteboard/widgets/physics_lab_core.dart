@@ -13,7 +13,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // ----------------------------------------------------------------------------
 // FORMAT ANGKA (gaya Indonesia: koma desimal)
@@ -223,7 +223,10 @@ class PD {
 
   static void text(Canvas c, String s, Offset at, {double size = 12, Color color = ink, bool bold = false, TextAlign align = TextAlign.left, double? maxWidth, bool center = false}) {
     final TextPainter tp = TextPainter(
-      text: TextSpan(text: s, style: TextStyle(fontSize: size, color: color, fontWeight: bold ? FontWeight.w600 : FontWeight.w500, height: 1.2)),
+      text: TextSpan(
+        text: s,
+        style: TextStyle(fontSize: size, color: color, fontWeight: bold ? FontWeight.w600 : FontWeight.w500, height: 1.2),
+      ),
       textDirection: TextDirection.ltr,
       textAlign: align,
     );
@@ -237,16 +240,23 @@ class PD {
 
   /// Label berlatar (pill).
   static void pill(Canvas c, String s, Offset center, {Color color = ink, Color? border, double size = 11.5, double alpha = 1}) {
-    final TextPainter tp = TextPainter(text: TextSpan(text: s, style: TextStyle(fontSize: size, color: color.withOpacity(color.opacity * alpha), fontWeight: FontWeight.w700)), textDirection: TextDirection.ltr)..layout();
+    final TextPainter tp = TextPainter(
+      text: TextSpan(
+        text: s,
+        style: TextStyle(fontSize: size, color: color.withOpacity(color.opacity * alpha), fontWeight: FontWeight.w700),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
     final Rect r = Rect.fromCenter(center: center, width: tp.width + 14, height: tp.height + 6);
     c.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(20)), Paint()..color = const Color(0xFF0B1120).withOpacity(0.8 * alpha));
     if (border != null) {
       c.drawRRect(
-          RRect.fromRectAndRadius(r, const Radius.circular(20)),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.2
-            ..color = border.withOpacity(alpha));
+        RRect.fromRectAndRadius(r, const Radius.circular(20)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = border.withOpacity(alpha),
+      );
     }
     tp.paint(c, Offset(r.left + 7, r.top + 3));
   }
@@ -304,11 +314,12 @@ class PD {
     c.drawRRect(rr.shift(const Offset(3, 4)), Paint()..color = Colors.black.withOpacity(0.3));
     c.drawRRect(rr, Paint()..shader = ui.Gradient.linear(r.topLeft, r.bottomRight, [Color.lerp(col, Colors.white, 0.3)!, col, Color.lerp(col, Colors.black, 0.35)!], const [0, 0.5, 1]));
     c.drawRRect(
-        rr,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2
-          ..color = Colors.white.withOpacity(0.25));
+      rr,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = Colors.white.withOpacity(0.25),
+    );
     if (label != null) text(c, label, r.center, size: math.min(14.0, r.height * 0.4), bold: true, color: Colors.white, center: true);
   }
 
@@ -333,12 +344,13 @@ class PD {
       ..lineTo(b.dx - u.dx * lead, b.dy - u.dy * lead)
       ..lineTo(b.dx, b.dy);
     c.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = stroke
-          ..strokeJoin = StrokeJoin.round
-          ..color = color);
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeJoin = StrokeJoin.round
+        ..color = color,
+    );
   }
 
   /// Penggaris horizontal (skala meter).
@@ -375,29 +387,35 @@ class PD {
   static void dial(Canvas c, Offset o, double r, double value, double minV, double maxV, {String label = '', String unit = '', Color color = const Color(0xFF22D3EE), bool centerZero = false}) {
     c.drawCircle(o, r, Paint()..color = const Color(0xFF0F172A));
     c.drawCircle(
-        o,
-        r,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = const Color(0xFF64748B));
+      o,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = const Color(0xFF64748B),
+    );
     const double a0 = math.pi * 0.8, sweep = math.pi * 1.4;
     for (int i = 0; i <= 10; i++) {
       final double a = a0 + sweep * i / 10;
       final Offset u = Offset(math.cos(a), math.sin(a));
-      c.drawLine(o + u * r * 0.78, o + u * r * (i % 5 == 0 ? 0.62 : 0.7), Paint()
-        ..color = Colors.white54
-        ..strokeWidth = 1.2);
+      c.drawLine(
+        o + u * r * 0.78,
+        o + u * r * (i % 5 == 0 ? 0.62 : 0.7),
+        Paint()
+          ..color = Colors.white54
+          ..strokeWidth = 1.2,
+      );
     }
     final double f = ((value - minV) / (maxV - minV)).clamp(0.0, 1.0);
     final double a = a0 + sweep * f;
     c.drawLine(
-        o,
-        o + Offset(math.cos(a), math.sin(a)) * r * 0.8,
-        Paint()
-          ..color = color
-          ..strokeWidth = 2.5
-          ..strokeCap = StrokeCap.round);
+      o,
+      o + Offset(math.cos(a), math.sin(a)) * r * 0.8,
+      Paint()
+        ..color = color
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round,
+    );
     c.drawCircle(o, 4, Paint()..color = color);
     if (label.isNotEmpty) text(c, label, o + Offset(0, r * 0.38), size: math.max(8.0, r * 0.2), color: dim, center: true, bold: true);
     text(c, '${fmtA(value)} $unit', o + Offset(0, r + 10), size: math.max(9.0, r * 0.22), color: color, center: true, bold: true);
@@ -523,11 +541,12 @@ class PhysGraphPainter extends CustomPainter {
         for (final Offset p in s.pts) {
           c.drawCircle(map(p), 4.5, Paint()..color = s.color);
           c.drawCircle(
-              map(p),
-              4.5,
-              Paint()
-                ..style = PaintingStyle.stroke
-                ..color = Colors.white70);
+            map(p),
+            4.5,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..color = Colors.white70,
+          );
         }
         continue;
       }
@@ -541,12 +560,13 @@ class PhysGraphPainter extends CustomPainter {
         }
       }
       c.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..strokeJoin = StrokeJoin.round
-            ..color = s.color);
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeJoin = StrokeJoin.round
+          ..color = s.color,
+      );
       c.drawCircle(map(s.pts.last), 3.5, Paint()..color = s.color);
     }
     c.restore();
@@ -555,7 +575,13 @@ class PhysGraphPainter extends CustomPainter {
     for (final PhysSeries s in series) {
       if (s.name.isEmpty) continue;
       c.drawRect(Rect.fromLTWH(lx, plot.top + 4, 10, 3), Paint()..color = s.color);
-      final TextPainter tp = TextPainter(text: TextSpan(text: s.name, style: TextStyle(fontSize: 9.5, color: lab, fontWeight: FontWeight.w700)), textDirection: TextDirection.ltr)..layout();
+      final TextPainter tp = TextPainter(
+        text: TextSpan(
+          text: s.name,
+          style: TextStyle(fontSize: 9.5, color: lab, fontWeight: FontWeight.w700),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
       tp.paint(c, Offset(lx + 13, plot.top - 1));
       lx += tp.width + 24;
     }

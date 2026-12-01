@@ -4,7 +4,7 @@
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'game_kit.dart';
@@ -131,72 +131,107 @@ class _CatchAnswerGameState extends State<CatchAnswerGame> with SingleTickerProv
   Widget build(BuildContext context) {
     final Color col = widget.args.color;
     final Map<String, dynamic> r = rounds[_r];
-    return Column(children: [
-      ValueListenableBuilder<int>(
-        valueListenable: _frame,
-        builder: (_, __, ___) => GameHud([
-          HeartsChip(_lives, gInt(widget.args.data['lives'], 3)),
-          HudChip(icon: Icons.ads_click_rounded, text: '$_roundCaught/$target', color: GameColors.good),
-          HudChip(icon: Icons.timer_outlined, text: '${_roundLeft.ceil().clamp(0, 999)} dtk', color: GameColors.blue),
-          HudChip(icon: Icons.layers_outlined, text: 'Ronde ${_r + 1}/${rounds.length}', color: col),
-        ]),
-      ),
-      Container(
-        width: double.infinity,
-        margin: const EdgeInsets.symmetric(horizontal: 12),
-        padding: const EdgeInsets.all(10),
-        decoration: gameBox(col),
-        child: Text(gStr(r['prompt'], 'Tangkap jawaban yang benar!'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-      ),
-      Expanded(
-        child: LayoutBuilder(builder: (context, c) {
-          _h = c.maxHeight;
-          return ClipRect(
-            child: Stack(children: [
-              Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [col.withOpacity(0.04), col.withOpacity(0.14)])))),
-              ValueListenableBuilder<int>(
-                valueListenable: _frame,
-                builder: (_, __, ___) => Stack(children: [
-                  for (final _Drop d in _drops)
-                    Positioned(
-                      left: d.x * c.maxWidth - 60,
-                      top: d.y,
-                      width: 120,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapDown: (_) => _hit(d),
-                        child: Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                            decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(30), border: Border.all(color: col.withOpacity(0.6), width: 2), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 3))]),
-                            child: GameMedia.isPicture(d.text) ? GameMedia(d.text, widget.args.pack, width: 54, height: 54) : Text(d.text, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                          ),
+    return Column(
+      children: [
+        ValueListenableBuilder<int>(
+          valueListenable: _frame,
+          builder: (_, __, ___) => GameHud([
+            HeartsChip(_lives, gInt(widget.args.data['lives'], 3)),
+            HudChip(icon: Icons.ads_click_rounded, text: '$_roundCaught/$target', color: GameColors.good),
+            HudChip(icon: Icons.timer_outlined, text: '${_roundLeft.ceil().clamp(0, 999)} dtk', color: GameColors.blue),
+            HudChip(icon: Icons.layers_outlined, text: 'Ronde ${_r + 1}/${rounds.length}', color: col),
+          ]),
+        ),
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.all(10),
+          decoration: gameBox(col),
+          child: Text(
+            gStr(r['prompt'], 'Tangkap jawaban yang benar!'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          ),
+        ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, c) {
+              _h = c.maxHeight;
+              return ClipRect(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [col.withOpacity(0.04), col.withOpacity(0.14)]),
                         ),
                       ),
                     ),
-                  if (_flash != null)
-                    Positioned(
-                      right: 16,
-                      top: 10,
-                      child: Text(_flash!, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: _flash == '+1' ? GameColors.good : GameColors.bad)),
+                    ValueListenableBuilder<int>(
+                      valueListenable: _frame,
+                      builder: (_, __, ___) => Stack(
+                        children: [
+                          for (final _Drop d in _drops)
+                            Positioned(
+                              left: d.x * c.maxWidth - 60,
+                              top: d.y,
+                              width: 120,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTapDown: (_) => _hit(d),
+                                child: Center(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context).cardColor,
+                                      borderRadius: BorderRadius.circular(30),
+                                      border: Border.all(color: col.withOpacity(0.6), width: 2),
+                                      boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 3))],
+                                    ),
+                                    child: GameMedia.isPicture(d.text)
+                                        ? GameMedia(d.text, widget.args.pack, width: 54, height: 54)
+                                        : Text(
+                                            d.text,
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                                          ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (_flash != null)
+                            Positioned(
+                              right: 16,
+                              top: 10,
+                              child: Text(
+                                _flash!,
+                                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: _flash == '+1' ? GameColors.good : GameColors.bad),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                ]),
-              ),
-              if (_between)
-                Positioned.fill(
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(18)),
-                      child: Text('Ronde ${_r + 2} — bersiap!', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: col)),
-                    ),
-                  ),
+                    if (_between)
+                      Positioned.fill(
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(18)),
+                            child: Text(
+                              'Ronde ${_r + 2} — bersiap!',
+                              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: col),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-            ]),
-          );
-        }),
-      ),
-    ]);
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -314,56 +349,113 @@ class _MathRaceGameState extends State<MathRaceGame> {
     final Color col = widget.args.color;
     final Color st = _ok == null ? col : (_ok! ? GameColors.good : GameColors.bad);
     Widget key(String k, {Color? c, VoidCallback? onTap, int flex = 1}) => Expanded(
-          flex: flex,
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Material(
-              color: (c ?? Theme.of(context).cardColor),
-              borderRadius: BorderRadius.circular(14),
-              elevation: 1,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: onTap ?? () => _key(k),
-                child: SizedBox(height: 56, child: Center(child: Text(k, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: c != null ? Colors.white : null)))),
+      flex: flex,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Material(
+          color: (c ?? Theme.of(context).cardColor),
+          borderRadius: BorderRadius.circular(14),
+          elevation: 1,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap ?? () => _key(k),
+            child: SizedBox(
+              height: 56,
+              child: Center(
+                child: Text(
+                  k,
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: c != null ? Colors.white : null),
+                ),
               ),
             ),
           ),
-        );
-    return Column(children: [
-      GameHud([
-        ClockChip(_clock),
-        HudChip(icon: Icons.calculate_outlined, text: '${_i + 1}/${qs.length}', color: col),
-        HudChip(icon: Icons.check_rounded, text: '$_score benar', color: GameColors.good),
-      ]),
-      Expanded(
-        child: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            FittedBox(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('${qs[_i].$1} = ?', style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w700)))),
-            const SizedBox(height: 14),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              width: 220,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: gameBox(st, alpha: 0.12),
-              child: Text(_input.isEmpty ? ' ' : _input, textAlign: TextAlign.center, style: TextStyle(fontSize: 29, fontWeight: FontWeight.w700, color: st)),
+        ),
+      ),
+    );
+    return Column(
+      children: [
+        GameHud([
+          ClockChip(_clock),
+          HudChip(icon: Icons.calculate_outlined, text: '${_i + 1}/${qs.length}', color: col),
+          HudChip(icon: Icons.check_rounded, text: '$_score benar', color: GameColors.good),
+        ]),
+        Expanded(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text('${qs[_i].$1} = ?', style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: 220,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: gameBox(st, alpha: 0.12),
+                  child: Text(
+                    _input.isEmpty ? ' ' : _input,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 29, fontWeight: FontWeight.w700, color: st),
+                  ),
+                ),
+                if (_ok == false)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Jawaban: ${qs[_i].$2}',
+                      style: const TextStyle(color: GameColors.bad, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+              ],
             ),
-            if (_ok == false) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Jawaban: ${qs[_i].$2}', style: const TextStyle(color: GameColors.bad, fontWeight: FontWeight.w600))),
-          ]),
+          ),
         ),
-      ),
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
-          child: Column(children: [
-            Row(children: [key('7'), key('8'), key('9'), key('⌫', c: Colors.blueGrey)]),
-            Row(children: [key('4'), key('5'), key('6'), key('-', c: Colors.blueGrey)]),
-            Row(children: [key('1'), key('2'), key('3'), key('.', c: Colors.blueGrey)]),
-            Row(children: [key('0', flex: 2), key('OK', c: col, onTap: _submit, flex: 2)]),
-          ]),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    key('7'),
+                    key('8'),
+                    key('9'),
+                    key('⌫', c: Colors.blueGrey),
+                  ],
+                ),
+                Row(
+                  children: [
+                    key('4'),
+                    key('5'),
+                    key('6'),
+                    key('-', c: Colors.blueGrey),
+                  ],
+                ),
+                Row(
+                  children: [
+                    key('1'),
+                    key('2'),
+                    key('3'),
+                    key('.', c: Colors.blueGrey),
+                  ],
+                ),
+                Row(
+                  children: [
+                    key('0', flex: 2),
+                    key('OK', c: col, onTap: _submit, flex: 2),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -450,71 +542,136 @@ class _PictureRevealGameState extends State<PictureRevealGame> {
       aspectRatio: 1,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
-        child: Stack(children: [
-          Positioned.fill(child: GameMedia(gStr(widget.args.data['image']), widget.args.pack, fit: BoxFit.cover, emojiSize: 160)),
-          Positioned.fill(
-            child: GridView.count(
-              crossAxisCount: side,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              children: [
-                for (int i = 0; i < side * side; i++)
-                  AnimatedOpacity(
-                    opacity: _open.contains(i) ? 0 : 1,
-                    duration: const Duration(milliseconds: 450),
-                    child: Container(
-                      decoration: BoxDecoration(color: GameColors.palette[i % GameColors.palette.length], border: Border.all(color: Colors.white, width: 2)),
-                      alignment: Alignment.center,
-                      child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700)),
+        child: Stack(
+          children: [
+            Positioned.fill(child: GameMedia(gStr(widget.args.data['image']), widget.args.pack, fit: BoxFit.cover, emojiSize: 160)),
+            Positioned.fill(
+              child: GridView.count(
+                crossAxisCount: side,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                children: [
+                  for (int i = 0; i < side * side; i++)
+                    AnimatedOpacity(
+                      opacity: _open.contains(i) ? 0 : 1,
+                      duration: const Duration(milliseconds: 450),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: GameColors.palette[i % GameColors.palette.length],
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '${i + 1}',
+                          style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700),
+                        ),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
-    final Widget guessBox = Column(mainAxisSize: MainAxisSize.min, children: [
-      Text(gStr(widget.args.data['prompt'], 'Gambar apakah ini?'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-      const SizedBox(height: 10),
-      if (options.isNotEmpty)
-        Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [for (final String o in options) ActionChip(label: Text(o, style: const TextStyle(fontWeight: FontWeight.w700)), onPressed: _over ? null : () => _guess(o))])
-      else
-        Row(children: [
-          Expanded(child: TextField(controller: _txt, enabled: !_over, decoration: const InputDecoration(hintText: 'Ketik jawaban', isDense: true, border: OutlineInputBorder()), onSubmitted: _guess)),
-          const SizedBox(width: 8),
-          GameButton('Tebak', color: col, onTap: _over ? null : () => _guess(_txt.text)),
-        ]),
-      if (_msg != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_msg!, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w600, color: _over && _guesses > 0 ? GameColors.good : GameColors.bad))),
-      if (_guessing && !_over && _q < qs.length && _open.length < side * side) TextButton.icon(onPressed: () => setState(() => _guessing = false), icon: const Icon(Icons.undo_rounded), label: const Text('Kembali menjawab soal')),
-    ]);
+    final Widget guessBox = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(gStr(widget.args.data['prompt'], 'Gambar apakah ini?'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+        const SizedBox(height: 10),
+        if (options.isNotEmpty)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final String o in options)
+                ActionChip(
+                  label: Text(o, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  onPressed: _over ? null : () => _guess(o),
+                ),
+            ],
+          )
+        else
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _txt,
+                  enabled: !_over,
+                  decoration: const InputDecoration(hintText: 'Ketik jawaban', isDense: true, border: OutlineInputBorder()),
+                  onSubmitted: _guess,
+                ),
+              ),
+              const SizedBox(width: 8),
+              GameButton('Tebak', color: col, onTap: _over ? null : () => _guess(_txt.text)),
+            ],
+          ),
+        if (_msg != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              _msg!,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.w600, color: _over && _guesses > 0 ? GameColors.good : GameColors.bad),
+            ),
+          ),
+        if (_guessing && !_over && _q < qs.length && _open.length < side * side) TextButton.icon(onPressed: () => setState(() => _guessing = false), icon: const Icon(Icons.undo_rounded), label: const Text('Kembali menjawab soal')),
+      ],
+    );
     final Widget side2 = _guessing || _over
         ? Padding(padding: const EdgeInsets.all(14), child: guessBox)
-        : Column(children: [
-            Expanded(child: McqCard(key: ValueKey<int>(_q), q: qs[_q], pack: widget.args.pack, color: col, compact: true, header: 'Jawab benar untuk membuka kotak', onAnswered: _answered)),
-            Padding(padding: const EdgeInsets.only(bottom: 10), child: TextButton.icon(onPressed: () => setState(() => _guessing = true), icon: const Icon(Icons.psychology_alt_outlined), label: const Text('Saya sudah tahu — tebak sekarang'))),
-          ]);
-    return Column(children: [
-      GameHud([
-        HudChip(icon: Icons.grid_view_rounded, text: '${_open.length}/${side * side} terbuka', color: col),
-        HudChip(icon: Icons.quiz_outlined, text: '${math.min(_q + 1, qs.length)}/${qs.length} soal', color: GameColors.blue),
-        HudChip(icon: Icons.favorite_rounded, text: '$_guesses tebakan', color: GameColors.bad),
-      ]),
-      Expanded(
-        child: LayoutBuilder(builder: (context, c) {
-          if (c.maxWidth > c.maxHeight * 1.2) {
-            return Row(children: [
-              Expanded(child: Padding(padding: const EdgeInsets.all(12), child: Center(child: pic))),
-              Expanded(child: side2),
-            ]);
-          }
-          return Column(children: [
-            SizedBox(height: math.min(c.maxWidth, c.maxHeight * 0.42), child: Padding(padding: const EdgeInsets.all(10), child: Center(child: pic))),
-            Expanded(child: side2),
-          ]);
-        }),
-      ),
-    ]);
+        : Column(
+            children: [
+              Expanded(
+                child: McqCard(key: ValueKey<int>(_q), q: qs[_q], pack: widget.args.pack, color: col, compact: true, header: 'Jawab benar untuk membuka kotak', onAnswered: _answered),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: TextButton.icon(onPressed: () => setState(() => _guessing = true), icon: const Icon(Icons.psychology_alt_outlined), label: const Text('Saya sudah tahu — tebak sekarang')),
+              ),
+            ],
+          );
+    return Column(
+      children: [
+        GameHud([
+          HudChip(icon: Icons.grid_view_rounded, text: '${_open.length}/${side * side} terbuka', color: col),
+          HudChip(icon: Icons.quiz_outlined, text: '${math.min(_q + 1, qs.length)}/${qs.length} soal', color: GameColors.blue),
+          HudChip(icon: Icons.favorite_rounded, text: '$_guesses tebakan', color: GameColors.bad),
+        ]),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, c) {
+              if (c.maxWidth > c.maxHeight * 1.2) {
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Center(child: pic),
+                      ),
+                    ),
+                    Expanded(child: side2),
+                  ],
+                );
+              }
+              return Column(
+                children: [
+                  SizedBox(
+                    height: math.min(c.maxWidth, c.maxHeight * 0.42),
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Center(child: pic),
+                    ),
+                  ),
+                  Expanded(child: side2),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -583,48 +740,92 @@ class _SpinWheelGameState extends State<SpinWheelGame> with SingleTickerProvider
     final Color col = widget.args.color;
     final Widget wheel = AspectRatio(
       aspectRatio: 1,
-      child: Stack(alignment: Alignment.center, children: [
-        AnimatedBuilder(
-          animation: _ac,
-          builder: (_, __) => Transform.rotate(angle: _from + (_to - _from) * Curves.easeOutCubic.transform(_ac.value), child: CustomPaint(size: Size.infinite, painter: _WheelPainter(seg))),
-        ),
-        const Align(alignment: Alignment.topCenter, child: Icon(Icons.arrow_drop_down_rounded, size: 64, color: GameColors.bad)),
-        GestureDetector(
-          onTap: _spin,
-          child: Container(
-            width: 74,
-            height: 74,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: col, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 4), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)]),
-            child: const Text('PUTAR', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          AnimatedBuilder(
+            animation: _ac,
+            builder: (_, __) => Transform.rotate(
+              angle: _from + (_to - _from) * Curves.easeOutCubic.transform(_ac.value),
+              child: CustomPaint(size: Size.infinite, painter: _WheelPainter(seg)),
+            ),
           ),
-        ),
-      ]),
+          const Align(
+            alignment: Alignment.topCenter,
+            child: Icon(Icons.arrow_drop_down_rounded, size: 64, color: GameColors.bad),
+          ),
+          GestureDetector(
+            onTap: _spin,
+            child: Container(
+              width: 74,
+              height: 74,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: col,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 4),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)],
+              ),
+              child: const Text(
+                'PUTAR',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
     final Widget panel = _asking && _landed != null
         ? McqCard(key: ValueKey<int>(_done), q: qs[_done], pack: widget.args.pack, color: col, compact: true, header: 'Nilai soal ini: ${seg[_landed!]} poin', onAnswered: _answered)
-        : Center(child: Padding(padding: const EdgeInsets.all(16), child: Text(_ac.isAnimating ? 'Berputar…' : 'Ketuk PUTAR untuk mendapatkan soal', style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w700))));
-    return Column(children: [
-      GameHud([
-        HudChip(icon: Icons.casino_outlined, text: 'Putaran ${math.min(_done + 1, spins)}/$spins', color: col),
-        HudChip(icon: Icons.star_rounded, text: '$_points poin', color: GameColors.gold),
-        HudChip(icon: Icons.check_rounded, text: '$_correct benar', color: GameColors.good),
-      ]),
-      Expanded(
-        child: LayoutBuilder(builder: (context, c) {
-          if (c.maxWidth > c.maxHeight * 1.2) {
-            return Row(children: [
-              Expanded(child: Padding(padding: const EdgeInsets.all(16), child: Center(child: wheel))),
-              Expanded(child: panel),
-            ]);
-          }
-          return Column(children: [
-            SizedBox(height: math.min(c.maxWidth, c.maxHeight * (_asking ? 0.34 : 0.62)), child: Padding(padding: const EdgeInsets.all(10), child: Center(child: wheel))),
-            Expanded(child: panel),
-          ]);
-        }),
-      ),
-    ]);
+        : Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                _ac.isAnimating ? 'Berputar…' : 'Ketuk PUTAR untuk mendapatkan soal',
+                style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w700),
+              ),
+            ),
+          );
+    return Column(
+      children: [
+        GameHud([
+          HudChip(icon: Icons.casino_outlined, text: 'Putaran ${math.min(_done + 1, spins)}/$spins', color: col),
+          HudChip(icon: Icons.star_rounded, text: '$_points poin', color: GameColors.gold),
+          HudChip(icon: Icons.check_rounded, text: '$_correct benar', color: GameColors.good),
+        ]),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, c) {
+              if (c.maxWidth > c.maxHeight * 1.2) {
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Center(child: wheel),
+                      ),
+                    ),
+                    Expanded(child: panel),
+                  ],
+                );
+              }
+              return Column(
+                children: [
+                  SizedBox(
+                    height: math.min(c.maxWidth, c.maxHeight * (_asking ? 0.34 : 0.62)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Center(child: wheel),
+                    ),
+                  ),
+                  Expanded(child: panel),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -639,7 +840,13 @@ class _WheelPainter extends CustomPainter {
     for (int i = 0; i < seg.length; i++) {
       final double a0 = -math.pi / 2 + i * per;
       canvas.drawArc(Rect.fromCircle(center: c, radius: r), a0, per, true, Paint()..color = GameColors.palette[i % GameColors.palette.length]);
-      final TextPainter tp = TextPainter(text: TextSpan(text: '${seg[i]}', style: TextStyle(color: Colors.white, fontSize: r * 0.13, fontWeight: FontWeight.w700)), textDirection: TextDirection.ltr)..layout();
+      final TextPainter tp = TextPainter(
+        text: TextSpan(
+          text: '${seg[i]}',
+          style: TextStyle(color: Colors.white, fontSize: r * 0.13, fontWeight: FontWeight.w700),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
       canvas.save();
       canvas.translate(c.dx, c.dy);
       canvas.rotate(a0 + per / 2);
@@ -648,10 +855,14 @@ class _WheelPainter extends CustomPainter {
       tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
       canvas.restore();
     }
-    canvas.drawCircle(c, r, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
-      ..color = Colors.white);
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6
+        ..color = Colors.white,
+    );
   }
 
   @override

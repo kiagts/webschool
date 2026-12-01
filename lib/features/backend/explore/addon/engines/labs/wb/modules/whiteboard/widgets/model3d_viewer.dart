@@ -14,7 +14,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 
@@ -218,29 +218,48 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     final BoardTheme t = ProTokens.t;
-    return LayoutBuilder(builder: (ctx, cons) {
-      final bool wide = cons.maxWidth >= 720;
-      // area pendek (mis. simulasi di HP): daftar bagian disembunyikan, model tetap penuh
-      final bool short = !wide && cons.maxHeight < 440;
-      final Widget stage = Stack(fit: StackFit.expand, children: [
-        _stage(t),
-        Positioned(top: 8, right: 8, child: _tools(t)),
-      ]);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _toolbar(t),
-          const SizedBox(height: 6),
-          Expanded(
-            child: wide
-                ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: stage), const SizedBox(width: 8), SizedBox(width: 230, child: _parts(t))])
-                : short
-                    ? stage
-                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(flex: 3, child: stage), const SizedBox(height: 6), Expanded(flex: 2, child: _parts(t))]),
-          ),
-        ],
-      );
-    });
+    return LayoutBuilder(
+      builder: (ctx, cons) {
+        final bool wide = cons.maxWidth >= 720;
+        // area pendek (mis. simulasi di HP): daftar bagian disembunyikan, model tetap penuh
+        final bool short = !wide && cons.maxHeight < 440;
+        final Widget stage = Stack(
+          fit: StackFit.expand,
+          children: [
+            _stage(t),
+            Positioned(top: 8, right: 8, child: _tools(t)),
+          ],
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _toolbar(t),
+            const SizedBox(height: 6),
+            Expanded(
+              child: wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: stage),
+                        const SizedBox(width: 8),
+                        SizedBox(width: 230, child: _parts(t)),
+                      ],
+                    )
+                  : short
+                  ? stage
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(flex: 3, child: stage),
+                        const SizedBox(height: 6),
+                        Expanded(flex: 2, child: _parts(t)),
+                      ],
+                    ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   /// Daftar model: satu baris yang bisa digeser (tidak pernah meluap).
@@ -253,7 +272,9 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
           for (final Remote3DModelEntry e in widget.entries)
             Padding(
               padding: const EdgeInsets.only(right: 6),
-              child: Center(child: ProChip(label: _short(e.title), icon: Icons.view_in_ar_rounded, selected: e.id == _currentId, color: widget.accent, onTap: () => _loadEntry(e.id))),
+              child: Center(
+                child: ProChip(label: _short(e.title), icon: Icons.view_in_ar_rounded, selected: e.id == _currentId, color: widget.accent, onTap: () => _loadEntry(e.id)),
+              ),
             ),
         ],
       ),
@@ -263,42 +284,48 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
   /// Alat kecil melayang di pojok model (ikon + tooltip).
   Widget _tools(BoardTheme t) {
     Widget b(IconData ic, String tip, VoidCallback onTap, {bool on = false}) => Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Tooltip(
-            message: tip,
-            child: Material(
-              color: on ? widget.accent : t.surface.withOpacity(0.92),
-              shape: const CircleBorder(),
-              elevation: 0,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onTap,
-                child: Padding(padding: const EdgeInsets.all(8), child: Icon(ic, size: 17, color: on ? Colors.white : t.textPrimary)),
-              ),
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Tooltip(
+        message: tip,
+        child: Material(
+          color: on ? widget.accent : t.surface.withOpacity(0.92),
+          shape: const CircleBorder(),
+          elevation: 0,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Icon(ic, size: 17, color: on ? Colors.white : t.textPrimary),
             ),
           ),
-        );
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      ValueListenableBuilder<bool>(
-        valueListenable: _autoN,
-        builder: (ctx, auto, _) => b(Icons.threesixty_rounded, auto ? 'Putar otomatis: aktif' : 'Putar otomatis: mati', () {
-          _autoN.value = !auto;
-          _moved();
-        }, on: auto),
+        ),
       ),
-      b(Icons.center_focus_strong_rounded, 'Atur ulang tampilan', () {
-        setState(() {
-          _yaw = 0.6;
-          _pitch = -0.25;
-          _zoom = 1;
-          _selected = -1;
-        });
-        _explodeN.value = 0;
-        _moved();
-      }),
-      b(Icons.folder_open_rounded, 'Buka file .glb', _pickFile),
-      if (_model != null && widget.controller.canInsertToBoard) b(Icons.add_to_photos_rounded, 'Taruh di papan', _insert),
-    ]);
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ValueListenableBuilder<bool>(
+          valueListenable: _autoN,
+          builder: (ctx, auto, _) => b(Icons.threesixty_rounded, auto ? 'Putar otomatis: aktif' : 'Putar otomatis: mati', () {
+            _autoN.value = !auto;
+            _moved();
+          }, on: auto),
+        ),
+        b(Icons.center_focus_strong_rounded, 'Atur ulang tampilan', () {
+          setState(() {
+            _yaw = 0.6;
+            _pitch = -0.25;
+            _zoom = 1;
+            _selected = -1;
+          });
+          _explodeN.value = 0;
+          _moved();
+        }),
+        b(Icons.folder_open_rounded, 'Buka file .glb', _pickFile),
+        if (_model != null && widget.controller.canInsertToBoard) b(Icons.add_to_photos_rounded, 'Taruh di papan', _insert),
+      ],
+    );
   }
 
   static String _short(String s) {
@@ -351,24 +378,38 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
               Center(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.cloud_off_rounded, size: 26, color: Color(0xFFFCA5A5)),
-                    const SizedBox(height: 8),
-                    Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 12.5)),
-                    if (_currentId != null) ...[
-                      const SizedBox(height: 10),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: Colors.white.withOpacity(0.14), foregroundColor: Colors.white, minimumSize: const Size(0, 36), textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                        onPressed: () => _loadEntry(_currentId!),
-                        icon: const Icon(Icons.refresh_rounded, size: 16),
-                        label: const Text('Coba lagi'),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.cloud_off_rounded, size: 26, color: Color(0xFFFCA5A5)),
+                      const SizedBox(height: 8),
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 12.5),
                       ),
+                      if (_currentId != null) ...[
+                        const SizedBox(height: 10),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white.withOpacity(0.14),
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(0, 36),
+                            textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                          ),
+                          onPressed: () => _loadEntry(_currentId!),
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: const Text('Coba lagi'),
+                        ),
+                      ],
                     ],
-                  ]),
+                  ),
                 ),
               ),
             if (_model == null && !_loading && _error == null)
-              const Center(child: Text('Pilih model di atas atau buka file .glb', style: TextStyle(color: Colors.white70))),
+              const Center(
+                child: Text('Pilih model di atas atau buka file .glb', style: TextStyle(color: Colors.white70)),
+              ),
             if (_model != null)
               Positioned(
                 left: 10,
@@ -392,7 +433,12 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
                       ),
                     ),
                     Flexible(
-                      child: Text(_model!.subtitle.value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white38, fontSize: 9.5)),
+                      child: Text(
+                        _model!.subtitle.value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white38, fontSize: 9.5),
+                      ),
                     ),
                   ],
                 ),
@@ -412,18 +458,28 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
       child: ListView(
         padding: const EdgeInsets.all(8),
         children: [
-          Text(_short(m.name.value), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: t.textPrimary)),
+          Text(
+            _short(m.name.value),
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: t.textPrimary),
+          ),
           Text('${comps.length} bagian · ketuk untuk menyorot', style: TextStyle(fontSize: 10.5, color: t.textSecondary)),
           const SizedBox(height: 6),
           if (_selected >= 0 && _selected < comps.length)
             Container(
               padding: const EdgeInsets.all(8),
               margin: const EdgeInsets.only(bottom: 6),
-              decoration: BoxDecoration(color: widget.accent.withOpacity(0.14), borderRadius: BorderRadius.circular(10), border: Border.all(color: widget.accent.withOpacity(0.5))),
+              decoration: BoxDecoration(
+                color: widget.accent.withOpacity(0.14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: widget.accent.withOpacity(0.5)),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(comps[_selected].name.value, style: TextStyle(fontWeight: FontWeight.w700, color: t.textPrimary)),
+                  Text(
+                    comps[_selected].name.value,
+                    style: TextStyle(fontWeight: FontWeight.w700, color: t.textPrimary),
+                  ),
                   if (comps[_selected].roleDescription.value.isNotEmpty) Text(comps[_selected].roleDescription.value, style: TextStyle(fontSize: 11.5, height: 1.35, color: t.textSecondary)),
                 ],
               ),
@@ -439,9 +495,20 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
                 padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
                 child: Row(
                   children: [
-                    Container(width: 12, height: 12, decoration: BoxDecoration(color: comps[i].color.value, borderRadius: BorderRadius.circular(3))),
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(color: comps[i].color.value, borderRadius: BorderRadius.circular(3)),
+                    ),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(comps[i].name.value, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: i == _selected ? FontWeight.w700 : FontWeight.w500, color: t.textPrimary))),
+                    Expanded(
+                      child: Text(
+                        comps[i].name.value,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11.5, fontWeight: i == _selected ? FontWeight.w700 : FontWeight.w500, color: t.textPrimary),
+                      ),
+                    ),
                     InkWell(
                       onTap: () {
                         setState(() => comps[i].isVisible.value = !comps[i].isVisible.value);

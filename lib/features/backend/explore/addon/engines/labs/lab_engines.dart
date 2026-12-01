@@ -5,7 +5,7 @@
 // beranda lab sesuai materi bawaan yang diaktifkan superadmin.
 // ============================================================================
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 export 'history_lab.dart' show HistoryLabEngine;
 export 'math_lab.dart' show MathLabEngine;
@@ -49,11 +49,11 @@ class PhysicsLabEngine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LabHome(
-        ctx: ctx,
-        spec: spec,
-        open: (c, wb, i) => SciLabPanel.open(c, wb, SciLabConfig.physics, experimentId: i.id),
-        openPreset: (c, wb, exp, m) => SciLabPanel.open(c, wb, SciLabConfig.physics, experimentId: exp),
-      );
+    ctx: ctx,
+    spec: spec,
+    open: (c, wb, i) => SciLabPanel.open(c, wb, SciLabConfig.physics, experimentId: i.id),
+    openPreset: (c, wb, exp, m) => SciLabPanel.open(c, wb, SciLabConfig.physics, experimentId: exp),
+  );
 }
 
 // ---------------------------------------------------------------- BIOLOGI
@@ -92,11 +92,11 @@ class BiologyLabEngine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LabHome(
-        ctx: ctx,
-        spec: spec,
-        open: (c, wb, i) => _open(c, wb, i.id),
-        openPreset: (c, wb, exp, m) => _open(c, wb, exp),
-      );
+    ctx: ctx,
+    spec: spec,
+    open: (c, wb, i) => _open(c, wb, i.id),
+    openPreset: (c, wb, exp, m) => _open(c, wb, exp),
+  );
 }
 
 // ---------------------------------------------------------------- KIMIA
@@ -152,11 +152,23 @@ class ChemLabEngine extends StatelessWidget {
   static Future<void> open(BuildContext c, WhiteboardController wb, String id, {Map<String, dynamic>? module}) {
     switch (id) {
       case 'tabel_periodik':
-        return Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => LabSoftTheme(color: spec.color, child: const PeriodicTablePage())));
+        return Navigator.of(c).push(
+          MaterialPageRoute<void>(
+            builder: (_) => LabSoftTheme(color: spec.color, child: const PeriodicTablePage()),
+          ),
+        );
       case 'molekul_3d':
-        return Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => LabSoftTheme(color: spec.color, child: const Molecule3DPage())));
+        return Navigator.of(c).push(
+          MaterialPageRoute<void>(
+            builder: (_) => LabSoftTheme(color: spec.color, child: const Molecule3DPage()),
+          ),
+        );
       case 'penyetaraan':
-        return Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => LabSoftTheme(color: spec.color, child: const BalancerPage())));
+        return Navigator.of(c).push(
+          MaterialPageRoute<void>(
+            builder: (_) => LabSoftTheme(color: spec.color, child: const BalancerPage()),
+          ),
+        );
     }
     // preset guru boleh menulis zat sendiri: { "a": "Zn", "b": "HCl", "conditions": "t=60" }
     final List<String> p = presets[id] ?? const ['', '', ''];
@@ -166,11 +178,11 @@ class ChemLabEngine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LabHome(
-        ctx: ctx,
-        spec: spec,
-        open: (c, wb, i) => open(c, wb, i.id),
-        openPreset: (c, wb, exp, m) => open(c, wb, exp, module: m),
-      );
+    ctx: ctx,
+    spec: spec,
+    open: (c, wb, i) => open(c, wb, i.id),
+    openPreset: (c, wb, exp, m) => open(c, wb, exp, module: m),
+  );
 }
 
 // ---------------------------------------------------------------- BAHASA INGGRIS

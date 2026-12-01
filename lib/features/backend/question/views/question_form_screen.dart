@@ -1,12 +1,12 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
-import 'package:material_tag_editor/tag_editor.dart';
+import 'package:skulhub/shared_components/backend/widget/custom_tag_editor.dart';
 
 // --- TAMBAHAN IMPORT UNTUK MARKDOWN LATEX ---
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
 import 'package:markdown/markdown.dart' as md;
 // ---------------------------------------------
@@ -255,6 +255,21 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         ),
       ),
     );
+  }
+
+  void _addCrosswordTag(String rawValue) {
+    final value = rawValue.trim();
+    if (value.isEmpty) return;
+    final maxGrid = formController.crossWordGrid.value.toInt();
+    if (value.length > maxGrid) {
+      AppSnackbar.error(context, "Word '$value' is too long for grid size $maxGrid");
+      return;
+    }
+    if (formController.crossWordAnswer.contains(value.toLowerCase())) {
+      AppSnackbar.error(context, "Word already added");
+      return;
+    }
+    formController.crossWordAnswer.add(value.toLowerCase());
   }
 
   Widget questionField() {
@@ -650,51 +665,33 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         const SizedBox(height: 20),
         Text(AppHelper.translate('list_of_crossword_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 10),
-        TagEditor(
+        CustomTagEditor(
+          initialTags: formController.crossWordAnswer.toList(),
           controller: formController.crossWordAnswerController,
-          length: formController.crossWordAnswer.length,
           delimiters: const [',', ' '],
-          hasAddButton: false,
-          minTextFieldWidth: 120,
-          tagSpacing: 10,
+          maxTags: 100,
           textStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
-          inputDecoration: InputDecoration(
+          inputDecoration: AppDecoration.customInputDecoration(
+            context,
             hintText: AppHelper.translate('crossword_answer').toSentenceCase(),
           ),
-          resetTextOnSubmitted: true,
-          onSubmitted: (newValue) {
-            if (newValue.trim() == '') return;
-            if (newValue.length > formController.crossWordGrid.value.toInt()) {
-              AppSnackbar.error(context, "Word '${newValue}' is too long for grid size ${formController.crossWordGrid.value.toInt()}");
-              return;
+          onBeforeAdd: (newValue) {
+            final maxGrid = formController.crossWordGrid.value.toInt();
+            if (newValue.length > maxGrid) {
+              AppSnackbar.error(context, "Word '$newValue' is too long for grid size $maxGrid");
+              return false;
             }
-            if (formController.crossWordAnswer.contains(newValue.toLowerCase())) {
+            if (formController.crossWordAnswer.contains(newValue)) {
               AppSnackbar.error(context, "Word already added");
-              return;
+              return false;
             }
-            formController.crossWordAnswer.add(newValue.toLowerCase());
+            return true;
           },
-          onTagChanged: (newValue) {
-            if (newValue.trim() == '') return;
-            if (newValue.length > formController.crossWordGrid.value.toInt()) {
-              AppSnackbar.error(context, "Word '${newValue}' is too long for grid size ${formController.crossWordGrid.value.toInt()}");
-              return;
-            }
-            if (formController.crossWordAnswer.contains(newValue.toLowerCase())) {
-              AppSnackbar.error(context, "Word already added");
-              return;
-            }
-            formController.crossWordAnswer.add(newValue.toLowerCase());
-          },
-          tagBuilder: (context, index) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: TagChipWidget(
-              index: index,
-              label: formController.crossWordAnswer[index],
-              onDeleted: (index) {
-                formController.crossWordAnswer.removeAt(index);
-              },
-            ),
+          onChanged: (tags) => formController.crossWordAnswer.assignAll(tags),
+          tagBuilder: (context, index, tag, onDelete) => TagChipWidget(
+            index: index,
+            label: tag,
+            onDeleted: (_) => onDelete(),
           ),
         ),
 
@@ -864,13 +861,11 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
             children: [
               Text('${AppHelper.translate('possible_answer').toSentenceCase()}*', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13)),
               const SizedBox(height: 8),
-              TagEditor(
+              CustomTagEditor(
+                initialTags: formController.subjectiveAnswer.toList(),
                 controller: formController.subjectiveAnswerController,
-                length: formController.subjectiveAnswer.length,
                 delimiters: const [','],
-                hasAddButton: false,
-                minTextFieldWidth: 120,
-                tagSpacing: 10,
+                maxTags: 100,
                 textStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                 inputDecoration: InputDecoration(
                   fillColor: Colors.grey.shade100,
@@ -890,21 +885,11 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 0),
                   hintText: AppHelper.translate('tag').toSentenceCase(),
                 ),
-                resetTextOnSubmitted: true,
-                onSubmitted: (newValue) {
-                  if (formController.subjectiveAnswer.contains(newValue.toLowerCase()) || newValue == '') return;
-                  formController.subjectiveAnswer.add(newValue.toLowerCase());
-                },
-                onTagChanged: (newValue) {
-                  if (formController.subjectiveAnswer.contains(newValue.toLowerCase()) || newValue == '') return;
-                  formController.subjectiveAnswer.add(newValue.toLowerCase());
-                },
-                tagBuilder: (context, index) => TagChipWidget(
+                onChanged: (tags) => formController.subjectiveAnswer.assignAll(tags),
+                tagBuilder: (context, index, tag, onDelete) => TagChipWidget(
                   index: index,
-                  label: formController.subjectiveAnswer[index],
-                  onDeleted: (index) {
-                    formController.subjectiveAnswer.removeAt(index);
-                  },
+                  label: tag,
+                  onDeleted: (_) => onDelete(),
                 ),
               ),
             ],

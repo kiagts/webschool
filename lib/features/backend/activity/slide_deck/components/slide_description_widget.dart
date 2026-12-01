@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:markdown/markdown.dart' as md;
 import 'package:markdown_quill/markdown_quill.dart';
@@ -137,6 +137,11 @@ class SlideDescriptionWidgetState extends State<SlideDescriptionWidget> {
                     multiplier: 300,
                   );
 
+                  final baseStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontSize: fontSize,
+                    color: Colors.black87,
+                  );
+
                   return Container(
                     key: ValueKey(widget.isEditing ? 'editor' : 'markdown'),
                     padding: EdgeInsets.zero,
@@ -177,11 +182,11 @@ class SlideDescriptionWidgetState extends State<SlideDescriptionWidget> {
                             padding: EdgeInsets.zero,
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
-                            styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-                              p: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, color: Colors.black87),
-                              listBullet: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, color: Colors.black87),
-                              strong: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, fontWeight: FontWeight.w700, color: Colors.black87),
-                              em: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, fontStyle: FontStyle.italic, color: Colors.black87),
+                            styleSheet: MarkdownStyleSheet(
+                              p: baseStyle,
+                              listBullet: baseStyle,
+                              strong: baseStyle?.copyWith(fontWeight: FontWeight.w700),
+                              em: baseStyle?.copyWith(fontStyle: FontStyle.italic),
                             ),
                           ),
                   );

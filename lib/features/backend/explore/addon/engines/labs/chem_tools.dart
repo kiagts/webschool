@@ -6,7 +6,7 @@
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'lab_home.dart';
 import 'wb/utils/chem/molecule_geometry.dart';

@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/models/learning_center/learning_center_admission_model.dart';
 import 'package:skulhub/models/learning_center/learning_center_model.dart';

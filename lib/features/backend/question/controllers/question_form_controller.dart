@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -108,7 +108,6 @@ class QuestionFormController extends GetxController {
   // ------------------------------------------------------------
 
   // --- CONVERTER MARKDOWN ---
-  late MarkdownToDelta _mdToDelta;
   late DeltaToMarkdown _deltaToMd;
 
   @override
@@ -118,7 +117,6 @@ class QuestionFormController extends GetxController {
       encodeHtml: false,
       extensionSet: md.ExtensionSet.gitHubFlavored,
     );
-    _mdToDelta = MarkdownToDelta(markdownDocument: mdDocument);
     _deltaToMd = DeltaToMarkdown();
     ever<QuestionGroupModel?>(questionGroup, (group) {
       if (!_isLoadingData) {
@@ -329,16 +327,22 @@ class QuestionFormController extends GetxController {
         entryType.value = null;
       }
     } else if (entryType.value == 'audio') {
-      if (pickedFile.value == null) {
+      final PlatformFile? file = pickedFile.value;
+      if (file == null) {
         AppSnackbar.error(context, AppHelper.translate('audio_not_selected'));
         savingContent.value = false;
         return;
       }
       String audioUrl = await uploadAudio();
       if (audioUrl.isNotEmpty) {
-        String audioName = pickedFile.value?.name ?? '';
-        int audioSize = pickedFile.value?.size ?? 0;
-        questionContent.add({'type': 'audio', 'data': audioUrl, 'name': audioName, 'size': audioSize});
+        String audioName = file.name;
+        int audioSize = file.lengthSync() ?? await file.length() ?? 0;
+        questionContent.add({
+          'type': 'audio',
+          'data': audioUrl,
+          'name': audioName,
+          'size': audioSize,
+        });
         pickedFile.value = null;
         entryType.value = null;
       }

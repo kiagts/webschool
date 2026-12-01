@@ -1,10 +1,9 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_fullscreen/flutter_fullscreen.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/activity/activity.dart';
@@ -696,30 +695,21 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
             textScaleFactor: MediaQuery.textScaleFactorOf(context).clamp(0.4, 1.2),
             multiplier: 300,
           );
+          final baseStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+            fontSize: fontSize,
+            color: Colors.black87,
+          );
+
           return Markdown(
             data: slide.description ?? '',
             padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-              p: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: fontSize,
-                color: Colors.black87,
-              ),
-              listBullet: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: fontSize,
-                color: Colors.black87,
-              ),
-              strong: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: fontSize,
-                fontWeight: FontWeight.w700,
-                color: Colors.black87,
-              ),
-              em: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: fontSize,
-                fontStyle: FontStyle.italic,
-                color: Colors.black87,
-              ),
+            styleSheet: MarkdownStyleSheet(
+              p: baseStyle,
+              listBullet: baseStyle,
+              strong: baseStyle?.copyWith(fontWeight: FontWeight.w700),
+              em: baseStyle?.copyWith(fontStyle: FontStyle.italic),
             ),
           );
         },

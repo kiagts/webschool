@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
@@ -434,9 +434,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                           const SizedBox(width: 6),
                           _buildCompactIconAction(
                             icon: controller.showPromptCustomization.value ? Remix.arrow_up_s_line : Remix.equalizer_line,
-                            tooltip: controller.showPromptCustomization.value
-                                ? AppHelper.translate('close_options')
-                                : AppHelper.translate('customize_prompt'),
+                            tooltip: controller.showPromptCustomization.value ? AppHelper.translate('close_options') : AppHelper.translate('customize_prompt'),
                             iconColor: controller.showPromptCustomization.value ? _primarySoft : _textSecondary,
                             backgroundColor: controller.showPromptCustomization.value ? _primarySoft.withOpacity(0.10) : _cardBg,
                             borderColor: controller.showPromptCustomization.value ? _primarySoft.withOpacity(0.35) : _borderColor,
@@ -531,9 +529,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                   if (!ResponsiveBuilder.isDesktop(context))
                     _buildCompactIconAction(
                       icon: controller.showPromptPreview.value ? Remix.eye_off_line : Remix.eye_line,
-                      tooltip: controller.showPromptPreview.value
-                          ? AppHelper.translate('hide_prompt_content')
-                          : AppHelper.translate('view_prompt_content'),
+                      tooltip: controller.showPromptPreview.value ? AppHelper.translate('hide_prompt_content') : AppHelper.translate('view_prompt_content'),
                       iconColor: _primarySoft,
                       onTap: () => controller.showPromptPreview.value = !controller.showPromptPreview.value,
                     )
@@ -713,12 +709,12 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
         ),
         actions: [
           Obx(
-                () => controller.importedQuestions.isNotEmpty
+            () => controller.importedQuestions.isNotEmpty
                 ? IconButton(
-              icon: const Icon(Remix.delete_bin_4_line, color: _dangerSoft, size: 18),
-              tooltip: AppHelper.translate('clear_import'),
-              onPressed: () => controller.clearSelection(),
-            )
+                    icon: const Icon(Remix.delete_bin_4_line, color: _dangerSoft, size: 18),
+                    tooltip: AppHelper.translate('clear_import'),
+                    onPressed: () => controller.clearSelection(),
+                  )
                 : const SizedBox.shrink(),
           ),
         ],
@@ -745,16 +741,16 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                   decoration: isMobile
                       ? null
                       : BoxDecoration(
-                    color: _cardBg,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: _borderColor),
-                  ),
+                          color: _cardBg,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: _borderColor),
+                        ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (user?.role == 'admin') ...[
                         Obx(
-                              () => DropdownSearchFieldWidget<UserModel?>(
+                          () => DropdownSearchFieldWidget<UserModel?>(
                             labelText: AppHelper.translate('teacher').toTitleCase(),
                             hintText: AppHelper.translate('select_teacher').toSentenceCase(),
                             selectedValue: controller.selectedTeacher.value,
@@ -797,7 +793,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Obx(
-                                      () => Text(
+                                  () => Text(
                                     controller.selectedQuestionGroup.value?.title ?? AppHelper.translate('select_group'),
                                     style: TextStyle(
                                       fontSize: 12,
@@ -1024,14 +1020,14 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
                                 Obx(
-                                      () => controller.hasCsvText.value
+                                  () => controller.hasCsvText.value
                                       ? TextButton(
-                                    onPressed: () => controller.csvTextController.clear(),
-                                    child: Text(
-                                      AppHelper.translate('clear_text'),
-                                      style: TextStyle(color: _textSecondary, fontSize: 11.5),
-                                    ),
-                                  )
+                                          onPressed: () => controller.csvTextController.clear(),
+                                          child: Text(
+                                            AppHelper.translate('clear_text'),
+                                            style: TextStyle(color: _textSecondary, fontSize: 11.5),
+                                          ),
+                                        )
                                       : const SizedBox.shrink(),
                                 ),
                                 const SizedBox(width: 6),
@@ -1300,16 +1296,16 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                         builder: (isHovered) => controller.isSaving.value
                             ? const SizedBox(height: 18, width: 18, child: LoadingAnimationWidget())
                             : Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          child: Text(
-                            AppHelper.translate("confirm_and_save"),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                child: Text(
+                                  AppHelper.translate("confirm_and_save"),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
                   ),

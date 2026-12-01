@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
@@ -211,48 +211,52 @@ class ReadingMaterialFormController extends GetxController {
 
   Future<void> pickAndUploadFile() async {
     try {
-      upLoading.value = true;
-      uploadProgress.value = 0.0;
-      final file = await StorageService.pickFile(allowedType: ['pdf']);
+      final PlatformFile? file = await StorageService.pickFile(
+        allowedType: ['pdf'],
+      );
       if (file == null) return;
 
-      if (file.size > maxReadingMaterialSize) {
-        AppSnackbar.error(context, 'File size exceeds ${AppHelper.fancyNumber(maxReadingMaterialSize.toInt())} limit');
-        upLoading.value = false;
+      final int fileSize = file.lengthSync() ?? await file.length() ?? 0;
+      if (fileSize > maxReadingMaterialSize) {
+        if (context.mounted) {
+          AppSnackbar.error(
+            context,
+            'File size exceeds ${AppHelper.fancyNumber(maxReadingMaterialSize.toInt())} limit',
+          );
+        }
         return;
       }
 
+      upLoading.value = true;
+      uploadProgress.value = 0.0;
       selectedFile.value = file;
       lessonDocumentName.value = file.name;
-      lessonDocumentSize.value = file.size;
+      lessonDocumentSize.value = fileSize;
 
       final path = '${dbRefs.schoolId}/reading_materials/${dbRefs.auth.currentUser!.uid}/${DateTime.now().millisecondsSinceEpoch}_${file.name}';
-      final ref = FirebaseStorage.instance.ref(path);
-      final uploadTask = StorageService.uploadDocumentFile(path: path, file: file);
 
-      // Track upload progress
-      ref
-          .putData(file.bytes!, SettableMetadata(contentType: 'application/pdf'))
-          .snapshotEvents
-          .listen(
-            (TaskSnapshot snapshot) {
-              uploadProgress.value = (snapshot.bytesTransferred / snapshot.totalBytes * 100).clamp(0, 100);
-            },
-            onError: (e) {
-              AppSnackbar.error(context, 'Error during upload: $e');
-              upLoading.value = false;
-            },
-            onDone: () async {
-              lessonDocumentUrl.value = await ref.getDownloadURL();
-              AppSnackbar.success(context, 'PDF uploaded successfully');
-              upLoading.value = false;
-              uploadProgress.value = 0.0;
-            },
-          );
+      final TaskSnapshot? snapshot = await StorageService.uploadDocumentFile(
+        path: path,
+        file: file,
+        onProgress: (progress) => uploadProgress.value = progress,
+      );
 
-      await uploadTask;
+      if (snapshot == null) {
+        if (context.mounted) {
+          AppSnackbar.error(context, 'Error during upload');
+        }
+        return;
+      }
+
+      lessonDocumentUrl.value = await snapshot.ref.getDownloadURL();
+      if (context.mounted) {
+        AppSnackbar.success(context, 'PDF uploaded successfully');
+      }
     } catch (e) {
-      AppSnackbar.error(context, 'Error uploading file: $e');
+      if (context.mounted) {
+        AppSnackbar.error(context, 'Error uploading file: $e');
+      }
+    } finally {
       upLoading.value = false;
       uploadProgress.value = 0.0;
     }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';

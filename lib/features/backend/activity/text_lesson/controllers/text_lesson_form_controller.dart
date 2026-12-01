@@ -1,16 +1,13 @@
 // text_lesson_form_controller.dart
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:markdown_quill/markdown_quill.dart';
 import 'package:openai_dart/openai_dart.dart' hide Container;
-import 'package:file_picker/file_picker.dart';
-import 'package:syncfusion_flutter_pdf/pdf.dart';
+import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
@@ -113,51 +110,23 @@ class TextLessonFormController extends GetxController {
 
   Future<void> pickAndExtractPdfForAi() async {
     try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pdf'],
-        withData: true,
-      );
+      isExtractingPdf.value = true;
+      final result = await StorageService.pickAndExtractPdf();
+      if (result == null) return;
 
-      if (result != null && result.files.isNotEmpty) {
-        isExtractingPdf.value = true;
-
-        final pickedFile = result.files.single;
-        aiPdfFileName.value = pickedFile.name;
-
-        Uint8List? fileBytes;
-
-        if (kIsWeb) {
-          fileBytes = pickedFile.bytes;
-        } else {
-          if (pickedFile.bytes != null) {
-            fileBytes = pickedFile.bytes;
-          } else if (pickedFile.path != null) {
-            fileBytes = await File(pickedFile.path!).readAsBytes();
-          }
-        }
-
-        if (fileBytes == null) {
-          AppSnackbar.error(context, AppHelper.translate("data_file_empty_or_failed"));
-          isExtractingPdf.value = false;
-          return;
-        }
-
-        final PdfDocument document = PdfDocument(inputBytes: fileBytes);
-        final PdfTextExtractor extractor = PdfTextExtractor(document);
-        String extractedText = extractor.extractText();
-
-        document.dispose();
-
-        if (extractedText.length > 15000) {
-          extractedText = extractedText.substring(0, 15000);
-        }
-
-        aiPdfContextText.value = extractedText;
+      aiPdfFileName.value = result.fileName;
+      aiPdfContextText.value = result.text;
+    } on FormatException {
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate("data_file_empty_or_failed"));
       }
+      aiPdfFileName.value = null;
+      aiPdfContextText.value = '';
     } catch (e) {
       debugPrint('Error extracting PDF: $e');
-      AppSnackbar.error(context, AppHelper.translate("failed_to_read_pdf"));
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate("failed_to_read_pdf"));
+      }
       aiPdfFileName.value = null;
       aiPdfContextText.value = '';
     } finally {

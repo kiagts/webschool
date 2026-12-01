@@ -10,7 +10,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../lab_assets.dart';
 
@@ -81,10 +81,15 @@ class EnEmojiPack {
     final MemoryImage? mi = _imgs?[k];
     if (mi == null || _decoding.contains(k)) return null;
     _decoding.add(k);
-    ui.instantiateImageCodec(mi.bytes).then((c) => c.getNextFrame()).then((f) {
-      _decoded[k] = f.image;
-      version.value++;
-    }).catchError((Object _) {}).whenComplete(() => _decoding.remove(k));
+    ui
+        .instantiateImageCodec(mi.bytes)
+        .then((c) => c.getNextFrame())
+        .then((f) {
+          _decoded[k] = f.image;
+          version.value++;
+        })
+        .catchError((Object _) {})
+        .whenComplete(() => _decoding.remove(k));
     return null;
   }
 
@@ -103,7 +108,10 @@ class EnEmojiPack {
         ..color = Color.fromRGBO(255, 255, 255, opacity);
       c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromCenter(center: Offset.zero, width: size, height: size), p);
     } else {
-      final TextPainter tp = _text[glyph] ??= (TextPainter(text: TextSpan(text: glyph, style: const TextStyle(fontSize: 64)), textDirection: TextDirection.ltr)..layout());
+      final TextPainter tp = _text[glyph] ??= (TextPainter(
+        text: TextSpan(text: glyph, style: const TextStyle(fontSize: 64)),
+        textDirection: TextDirection.ltr,
+      )..layout());
       final double k = size / 76;
       c.scale(k);
       if (opacity < 1) c.saveLayer(Rect.fromCenter(center: Offset.zero, width: 140, height: 140), Paint()..color = Color.fromRGBO(0, 0, 0, opacity));
@@ -127,7 +135,13 @@ class EnEmoji extends StatelessWidget {
       builder: (_, __, ___) {
         final ImageProvider? img = EnEmojiPack.of(glyph);
         if (img == null) {
-          return SizedBox(width: size, height: size, child: Center(child: Text(glyph, style: TextStyle(fontSize: size * 0.8, height: 1))));
+          return SizedBox(
+            width: size,
+            height: size,
+            child: Center(
+              child: Text(glyph, style: TextStyle(fontSize: size * 0.8, height: 1)),
+            ),
+          );
         }
         return Image(image: img, width: size, height: size, filterQuality: FilterQuality.medium, gaplessPlayback: true);
       },
@@ -172,10 +186,15 @@ class EnPictures {
     final Uint8List? b = bytesOf?.call(path);
     if (b == null) return null;
     _decoding.add(path);
-    ui.instantiateImageCodec(b, targetWidth: 192).then((c) => c.getNextFrame()).then((f) {
-      _decoded[path] = f.image;
-      EnEmojiPack.version.value++;
-    }).catchError((Object _) {}).whenComplete(() => _decoding.remove(path));
+    ui
+        .instantiateImageCodec(b, targetWidth: 192)
+        .then((c) => c.getNextFrame())
+        .then((f) {
+          _decoded[path] = f.image;
+          EnEmojiPack.version.value++;
+        })
+        .catchError((Object _) {})
+        .whenComplete(() => _decoding.remove(path));
     return null;
   }
 
@@ -198,7 +217,15 @@ class EnPic extends StatelessWidget {
   Widget build(BuildContext context) {
     final ImageProvider? p = EnPictures.provider(image);
     if (p == null) return EnEmoji(emoji.isEmpty ? '🖼️' : emoji, size: size);
-    return Image(image: p, width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => EnEmoji(emoji.isEmpty ? '🖼️' : emoji, size: size));
+    return Image(
+      image: p,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      gaplessPlayback: true,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (_, __, ___) => EnEmoji(emoji.isEmpty ? '🖼️' : emoji, size: size),
+    );
   }
 
   /// Gambar di kanvas (game): gambar paket → emoji 3D → emoji teks.
@@ -213,9 +240,14 @@ class EnPic extends StatelessWidget {
     if (rotation != 0) c.rotate(rotation);
     final double k = size / math.max(img.width, img.height);
     final Rect dst = Rect.fromCenter(center: Offset.zero, width: img.width * k, height: img.height * k);
-    c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), dst, Paint()
-      ..filterQuality = FilterQuality.medium
-      ..color = Color.fromRGBO(255, 255, 255, opacity));
+    c.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      dst,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..color = Color.fromRGBO(255, 255, 255, opacity),
+    );
     c.restore();
   }
 }

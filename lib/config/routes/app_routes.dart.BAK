@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/features/backend/academy_management/academy_management_screen.dart';
 import 'package:skulhub/features/backend/activity/activity_detail_wrapper.dart';

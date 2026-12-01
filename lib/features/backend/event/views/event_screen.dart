@@ -1,5 +1,5 @@
 // event_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';

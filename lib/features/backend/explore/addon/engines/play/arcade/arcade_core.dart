@@ -15,7 +15,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../games/game_kit.dart';
@@ -104,7 +104,10 @@ class ArcadeData {
   static List<ArcadeRound> _fromQuestions(Map<String, dynamic> d, int maxOpt, math.Random rnd) {
     final List<ArcadeRound> out = <ArcadeRound>[];
     for (final GameQuestion q in GameQuestion.list(d['questions'])) {
-      final List<String> wrong = [for (int i = 0; i < q.options.length; i++) if (i != q.answer) q.options[i]]..shuffle(rnd);
+      final List<String> wrong = [
+        for (int i = 0; i < q.options.length; i++)
+          if (i != q.answer) q.options[i],
+      ]..shuffle(rnd);
       final List<ArcadeOption> opts = [
         ArcadeOption.parse(q.correctText, correct: true),
         for (final String w in wrong.take(maxOpt - 1)) ArcadeOption.parse(w),
@@ -133,9 +136,7 @@ class ArcadeData {
     if (w.length < 2) return const [];
     final String mode = rules.mode;
     final bool pictures = mode == 'picture';
-    ArcadeOption opt(Map<String, dynamic> x, bool ok) => pictures
-        ? ArcadeOption(gStr(x['word']), emoji: gStr(x['emoji']), image: gStr(x['image']).isEmpty ? null : gStr(x['image']), correct: ok)
-        : ArcadeOption(gStr(x['word']), correct: ok);
+    ArcadeOption opt(Map<String, dynamic> x, bool ok) => pictures ? ArcadeOption(gStr(x['word']), emoji: gStr(x['emoji']), image: gStr(x['image']).isEmpty ? null : gStr(x['image']), correct: ok) : ArcadeOption(gStr(x['word']), correct: ok);
     return [
       for (final Map<String, dynamic> x in w)
         () {
@@ -197,7 +198,10 @@ class ArcadeText {
     TextPainter tp;
     while (true) {
       tp = TextPainter(
-        text: TextSpan(text: text, style: TextStyle(fontSize: fs, fontWeight: weight, color: color, height: 1.15)),
+        text: TextSpan(
+          text: text,
+          style: TextStyle(fontSize: fs, fontWeight: weight, color: color, height: 1.15),
+        ),
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.center,
         maxLines: maxLines,
@@ -417,7 +421,14 @@ abstract class ArcadeGame with Game {
     final FittedSizes fs = applyBoxFit(fit, src, dst.size);
     final Rect s = Alignment.center.inscribe(fs.source, Offset.zero & src);
     final Rect d = Alignment.center.inscribe(fs.destination, dst);
-    c.drawImageRect(img, s, d, Paint()..color = Color.fromRGBO(255, 255, 255, opacity)..filterQuality = FilterQuality.low);
+    c.drawImageRect(
+      img,
+      s,
+      d,
+      Paint()
+        ..color = Color.fromRGBO(255, 255, 255, opacity)
+        ..filterQuality = FilterQuality.low,
+    );
   }
 
   /// Isi pilihan di dalam kotak [r]: gambar/emoji bila ada, selain itu teks.

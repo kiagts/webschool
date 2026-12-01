@@ -4,7 +4,7 @@
 // halaman dan lewat tombol "Penjelasan" di header. Tanpa setState.
 // ============================================================================
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'lab_home.dart';
 

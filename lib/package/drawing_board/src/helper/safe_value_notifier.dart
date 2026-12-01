@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// ValueNotifier安全扩展
 class SafeValueNotifier<T> extends ValueNotifier<T> {

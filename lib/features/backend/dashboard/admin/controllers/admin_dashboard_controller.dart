@@ -1,7 +1,7 @@
 // admin_dashboard_controller.dart
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
@@ -31,8 +31,7 @@ class AdminDashboardController extends GetxController {
 
   // --- Filter Waktu ---
   final selectedAttendanceDate = DateTime.now().obs; // Untuk Chart Harian
-  final selectedAttendanceMonth =
-      DateTime.now().obs; // Untuk Chart Bulanan & Overall
+  final selectedAttendanceMonth = DateTime.now().obs; // Untuk Chart Bulanan & Overall
 
   // --- Internal Cache ---
   List<InstitutionAttendanceRecapModel> _cachedRecapList = [];
@@ -79,9 +78,7 @@ class AdminDashboardController extends GetxController {
 
   // --- Executive Computed Getters (One-Stop Insights) ---
 
-  String get runningYear =>
-      institutionSettingController?.schoolSetting.value?.runningYear ??
-          '2024-2025';
+  String get runningYear => institutionSettingController?.schoolSetting.value?.runningYear ?? '2024-2025';
 
   String get studentTeacherRatioText {
     if (totalTeachers.value <= 0) {
@@ -175,9 +172,7 @@ class AdminDashboardController extends GetxController {
 
   Future<void> updateSelectedDate(DateTime newDate) async {
     final current = selectedAttendanceDate.value;
-    if (newDate.day != current.day ||
-        newDate.month != current.month ||
-        newDate.year != current.year) {
+    if (newDate.day != current.day || newDate.month != current.month || newDate.year != current.year) {
       selectedAttendanceDate.value = newDate;
       await _fetchDailyAttendance();
     }
@@ -213,23 +208,10 @@ class AdminDashboardController extends GetxController {
 
   Future<void> _fetchSummaryStats(String currentRunningYear) async {
     try {
-      final studentQuery = dbRefs.studentAdmissionRef
-          .where('running_year', isEqualTo: currentRunningYear)
-          .count()
-          .get();
-      final teacherQuery = dbRefs.userRef
-          .where('schoolId', isEqualTo: dbRefs.schoolId.value)
-          .where('role', isEqualTo: 'teacher')
-          .count()
-          .get();
-      final classroomQuery = dbRefs.classroomRef
-          .where('running_year', isEqualTo: currentRunningYear)
-          .count()
-          .get();
-      final subjectQuery = dbRefs.subjectRef
-          .where('running_year', isEqualTo: currentRunningYear)
-          .count()
-          .get();
+      final studentQuery = dbRefs.studentAdmissionRef.where('running_year', isEqualTo: currentRunningYear).count().get();
+      final teacherQuery = dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).where('role', isEqualTo: 'teacher').count().get();
+      final classroomQuery = dbRefs.classroomRef.where('running_year', isEqualTo: currentRunningYear).count().get();
+      final subjectQuery = dbRefs.subjectRef.where('running_year', isEqualTo: currentRunningYear).count().get();
 
       final results = await Future.wait([
         studentQuery,
@@ -249,26 +231,11 @@ class AdminDashboardController extends GetxController {
 
   Future<void> _fetchStudentDemographics() async {
     try {
-      final maleFuture = dbRefs.userRef
-          .where('schoolId', isEqualTo: dbRefs.schoolId.value)
-          .where('role', isEqualTo: 'student')
-          .where('gender', isEqualTo: 'male')
-          .count()
-          .get();
-      final femaleFuture = dbRefs.userRef
-          .where('schoolId', isEqualTo: dbRefs.schoolId.value)
-          .where('role', isEqualTo: 'student')
-          .where('gender', isEqualTo: 'female')
-          .count()
-          .get();
-      final totalFuture = dbRefs.userRef
-          .where('schoolId', isEqualTo: dbRefs.schoolId.value)
-          .where('role', isEqualTo: 'student')
-          .count()
-          .get();
+      final maleFuture = dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).where('role', isEqualTo: 'student').where('gender', isEqualTo: 'male').count().get();
+      final femaleFuture = dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).where('role', isEqualTo: 'student').where('gender', isEqualTo: 'female').count().get();
+      final totalFuture = dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).where('role', isEqualTo: 'student').count().get();
 
-      final results =
-      await Future.wait([maleFuture, femaleFuture, totalFuture]);
+      final results = await Future.wait([maleFuture, femaleFuture, totalFuture]);
 
       final maleCount = results[0].count ?? 0;
       final femaleCount = results[1].count ?? 0;
@@ -289,11 +256,7 @@ class AdminDashboardController extends GetxController {
     try {
       final statuses = ['active', 'inactive', 'graduated', 'terminated'];
       final futures = statuses.map(
-            (status) => dbRefs.studentAdmissionRef
-            .where('running_year', isEqualTo: currentRunningYear)
-            .where('admission_status', isEqualTo: status)
-            .count()
-            .get(),
+        (status) => dbRefs.studentAdmissionRef.where('running_year', isEqualTo: currentRunningYear).where('admission_status', isEqualTo: status).count().get(),
       );
 
       final results = await Future.wait(futures);
@@ -314,9 +277,7 @@ class AdminDashboardController extends GetxController {
 
   Future<void> _fetchClassrooms(String currentRunningYear) async {
     try {
-      final snapshot = await dbRefs.classroomRef
-          .where('running_year', isEqualTo: currentRunningYear)
-          .get();
+      final snapshot = await dbRefs.classroomRef.where('running_year', isEqualTo: currentRunningYear).get();
       _classrooms.clear();
       for (var doc in snapshot.docs) {
         final c = ClassroomModel.fromFirestore(doc);
@@ -331,10 +292,7 @@ class AdminDashboardController extends GetxController {
 
   Future<void> _buildStudentClassroomMapping(String currentRunningYear) async {
     try {
-      final snapshot = await dbRefs.studentAdmissionRef
-          .where('running_year', isEqualTo: currentRunningYear)
-          .where('admission_status', isEqualTo: 'active')
-          .get();
+      final snapshot = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: currentRunningYear).where('admission_status', isEqualTo: 'active').get();
 
       _studentToClassroom.clear();
       for (var doc in snapshot.docs) {
@@ -357,20 +315,16 @@ class AdminDashboardController extends GetxController {
 
       final startTs = Timestamp.fromDate(DateTime(year, month, 1, 0, 0, 0));
       final lastDay = DateTime(year, month + 1, 0).day;
-      final endTs =
-      Timestamp.fromDate(DateTime(year, month, lastDay, 23, 59, 59));
+      final endTs = Timestamp.fromDate(DateTime(year, month, lastDay, 23, 59, 59));
 
-      final snapshot = await dbRefs.institutionAttendanceRecapRef
-          .where('date', isGreaterThanOrEqualTo: startTs)
-          .where('date', isLessThanOrEqualTo: endTs)
-          .get();
+      final snapshot = await dbRefs.institutionAttendanceRecapRef.where('date', isGreaterThanOrEqualTo: startTs).where('date', isLessThanOrEqualTo: endTs).get();
 
       _cachedRecapList = snapshot.docs
           .map(
             (doc) => InstitutionAttendanceRecapModel.fromFirestore(
-          doc as DocumentSnapshot<Map<String, dynamic>>,
-        ),
-      )
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            ),
+          )
           .toList();
 
       _calculateAttendanceAnalytics();
@@ -388,7 +342,7 @@ class AdminDashboardController extends GetxController {
 
       dailyCounts.putIfAbsent(
         day,
-            () => {
+        () => {
           'present': 0.0,
           'late': 0.0,
           'absent': 0.0,
@@ -401,8 +355,7 @@ class AdminDashboardController extends GetxController {
         final status = detail.finalStatus.toLowerCase();
         if (status == 'present' || status == 'early') {
           present++;
-          dailyCounts[day]!['present'] =
-              (dailyCounts[day]!['present'] ?? 0) + 1;
+          dailyCounts[day]!['present'] = (dailyCounts[day]!['present'] ?? 0) + 1;
         } else if (status == 'late') {
           lateCount++;
           dailyCounts[day]!['late'] = (dailyCounts[day]!['late'] ?? 0) + 1;
@@ -414,8 +367,7 @@ class AdminDashboardController extends GetxController {
           dailyCounts[day]!['sick'] = (dailyCounts[day]!['sick'] ?? 0) + 1;
         } else if (status == 'permission') {
           permission++;
-          dailyCounts[day]!['permission'] =
-              (dailyCounts[day]!['permission'] ?? 0) + 1;
+          dailyCounts[day]!['permission'] = (dailyCounts[day]!['permission'] ?? 0) + 1;
         }
       });
     }
@@ -447,17 +399,14 @@ class AdminDashboardController extends GetxController {
         ),
       );
 
-      final snapshot = await dbRefs.institutionAttendanceRecapRef
-          .where('date', isGreaterThanOrEqualTo: startTs)
-          .where('date', isLessThanOrEqualTo: endTs)
-          .get();
+      final snapshot = await dbRefs.institutionAttendanceRecapRef.where('date', isGreaterThanOrEqualTo: startTs).where('date', isLessThanOrEqualTo: endTs).get();
 
       final targetRecaps = snapshot.docs
           .map(
             (doc) => InstitutionAttendanceRecapModel.fromFirestore(
-          doc as DocumentSnapshot<Map<String, dynamic>>,
-        ),
-      )
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            ),
+          )
           .toList();
 
       final Map<String, Map<String, double>> classroomAttendance = {};
@@ -465,12 +414,7 @@ class AdminDashboardController extends GetxController {
         classroomAttendance[id] = {'present_or_late': 0.0, 'total': 0.0};
       });
 
-      double overallPresent = 0,
-          overallLate = 0,
-          overallAbsent = 0,
-          overallSick = 0,
-          overallPermission = 0,
-          overallGrandTotal = 0;
+      double overallPresent = 0, overallLate = 0, overallAbsent = 0, overallSick = 0, overallPermission = 0, overallGrandTotal = 0;
 
       for (var recap in targetRecaps) {
         recap.attendanceData.forEach((studentId, detail) {
@@ -491,11 +435,9 @@ class AdminDashboardController extends GetxController {
           }
 
           if (classId != null && classroomAttendance.containsKey(classId)) {
-            classroomAttendance[classId]!['total'] =
-                (classroomAttendance[classId]!['total'] ?? 0) + 1;
+            classroomAttendance[classId]!['total'] = (classroomAttendance[classId]!['total'] ?? 0) + 1;
             if (status == 'present' || status == 'early' || status == 'late') {
-              classroomAttendance[classId]!['present_or_late'] =
-                  (classroomAttendance[classId]!['present_or_late'] ?? 0) + 1;
+              classroomAttendance[classId]!['present_or_late'] = (classroomAttendance[classId]!['present_or_late'] ?? 0) + 1;
             }
           }
         });
@@ -521,7 +463,7 @@ class AdminDashboardController extends GetxController {
       });
 
       classroomDataList.sort(
-            (a, b) => a['classCode'].toString().compareTo(b['classCode'].toString()),
+        (a, b) => a['classCode'].toString().compareTo(b['classCode'].toString()),
       );
       dailyAttendanceClassroomData.value = classroomDataList;
 

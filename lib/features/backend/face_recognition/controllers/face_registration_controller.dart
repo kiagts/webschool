@@ -1,7 +1,7 @@
 import 'package:camera/camera.dart';
 import 'package:get/get.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import 'package:skulhub/utils/services/face_recognition_services/camera_service.dart';

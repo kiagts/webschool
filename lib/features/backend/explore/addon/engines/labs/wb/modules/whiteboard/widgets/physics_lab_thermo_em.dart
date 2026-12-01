@@ -7,7 +7,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'physics_lab_core.dart';
 
@@ -104,15 +104,16 @@ class KalorExp extends PhysExperiment {
 
   @override
   List<String> formulas() => [
-        'Q₁ = m·c_es·ΔT = ${fmt(m)} × 2100 × ${fmt(-v('T0'), 0)} = ${fmt(q1 / 1000, 1)} kJ',
-        'Q₂ = m·L_lebur = ${fmt(m)} × 334 000 = ${fmt(q2 / 1000, 1)} kJ',
-        'Q₃ = m·c_air·ΔT = ${fmt(m)} × 4200 × 100 = ${fmt(q3 / 1000, 1)} kJ',
-        'Q₄ = m·L_uap = ${fmt(m)} × 2 260 000 = ${fmt(q4 / 1000, 1)} kJ',
-        't = Q/P → seluruh proses ±${fmt(qTotal / v('P') / 60, 1)} menit dengan pemanas ${fmt(v('P'), 0)} W',
-      ];
+    'Q₁ = m·c_es·ΔT = ${fmt(m)} × 2100 × ${fmt(-v('T0'), 0)} = ${fmt(q1 / 1000, 1)} kJ',
+    'Q₂ = m·L_lebur = ${fmt(m)} × 334 000 = ${fmt(q2 / 1000, 1)} kJ',
+    'Q₃ = m·c_air·ΔT = ${fmt(m)} × 4200 × 100 = ${fmt(q3 / 1000, 1)} kJ',
+    'Q₄ = m·L_uap = ${fmt(m)} × 2 260 000 = ${fmt(q4 / 1000, 1)} kJ',
+    't = Q/P → seluruh proses ±${fmt(qTotal / v('P') / 60, 1)} menit dengan pemanas ${fmt(v('P'), 0)} W',
+  ];
 
   @override
-  String get theory => 'Kalor yang diserap zat dapat menaikkan suhu (Q = m·c·ΔT) atau mengubah wujud tanpa menaikkan suhu (Q = m·L). '
+  String get theory =>
+      'Kalor yang diserap zat dapat menaikkan suhu (Q = m·c·ΔT) atau mengubah wujud tanpa menaikkan suhu (Q = m·L). '
       'Itulah sebabnya kurva pemanasan memiliki dua "dataran": saat es melebur (0 °C) dan saat air mendidih (100 °C), seluruh kalor dipakai untuk memutus ikatan antarpartikel. '
       'Penguapan membutuhkan kalor jauh lebih besar daripada peleburan, sehingga dataran 100 °C paling panjang. (Animasi dipercepat; waktu nyata tertulis di grafik.)';
 
@@ -144,10 +145,11 @@ class KalorExp extends PhysExperiment {
       final Rect r = Rect.fromCenter(center: Offset(cxx, cyy), width: sz * shrink, height: sz * shrink);
       c.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(5)), Paint()..color = const Color(0xDDE0F2FE));
       c.drawRRect(
-          RRect.fromRectAndRadius(r, const Radius.circular(5)),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..color = Colors.white);
+        RRect.fromRectAndRadius(r, const Radius.circular(5)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = Colors.white,
+      );
     }
     // gelembung mendidih
     if (st.stage == 4 || (st.stage == 3 && st.temp > 85)) {
@@ -157,9 +159,13 @@ class KalorExp extends PhysExperiment {
         final double ph = (t * (0.6 + (i % 5) * 0.15) + i * 0.37) % 1.0;
         final double x = beaker.left + 14 + ((i * 37) % 100) / 100 * (bw - 28);
         final double y = ui.lerpDouble(beaker.bottom - 6, surf + 4, ph)!;
-        c.drawCircle(Offset(x, y), 2 + (i % 3) * 1.5, Paint()
-          ..style = PaintingStyle.stroke
-          ..color = Colors.white70);
+        c.drawCircle(
+          Offset(x, y),
+          2 + (i % 3) * 1.5,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..color = Colors.white70,
+        );
       }
     }
     // uap
@@ -174,11 +180,12 @@ class KalorExp extends PhysExperiment {
     }
     // kaca
     c.drawRect(
-        beaker,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = Colors.white60);
+      beaker,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = Colors.white60,
+    );
     // termometer
     final double tx = beaker.right + 60;
     final Rect tube = Rect.fromLTWH(tx - 7, beaker.top - 30, 14, bh + 10);
@@ -335,13 +342,14 @@ class GasExp extends PhysExperiment {
 
   @override
   List<String> formulas() => [
-        'P = nRT/V = ${fmt(v('n'))} × 8,314 × ${fmt(v('T'), 0)} / ${fmt(v('V') / 1000, 4)} m³ = ${fmt(pressure, 1)} kPa',
-        'Isotermal: P₁V₁ = P₂V₂ (Boyle) · Isobarik: V₁/T₁ = V₂/T₂ (Charles) · Isokhorik: P₁/T₁ = P₂/T₂ (Gay-Lussac)',
-        'v_rms = √(3RT/M) = ${fmt(math.sqrt(3 * R * v('T') / 0.029), 0)} m/s;  Ek = 3/2·k·T',
-      ];
+    'P = nRT/V = ${fmt(v('n'))} × 8,314 × ${fmt(v('T'), 0)} / ${fmt(v('V') / 1000, 4)} m³ = ${fmt(pressure, 1)} kPa',
+    'Isotermal: P₁V₁ = P₂V₂ (Boyle) · Isobarik: V₁/T₁ = V₂/T₂ (Charles) · Isokhorik: P₁/T₁ = P₂/T₂ (Gay-Lussac)',
+    'v_rms = √(3RT/M) = ${fmt(math.sqrt(3 * R * v('T') / 0.029), 0)} m/s;  Ek = 3/2·k·T',
+  ];
 
   @override
-  String get theory => 'Tekanan gas berasal dari tumbukan partikel-partikel gas dengan dinding wadah. Bila suhu naik, partikel bergerak lebih cepat (v ∝ √T) sehingga tumbukan lebih sering dan lebih keras → tekanan naik. '
+  String get theory =>
+      'Tekanan gas berasal dari tumbukan partikel-partikel gas dengan dinding wadah. Bila suhu naik, partikel bergerak lebih cepat (v ∝ √T) sehingga tumbukan lebih sering dan lebih keras → tekanan naik. '
       'Bila volume diperkecil, partikel lebih sering menumbuk dinding → tekanan naik. Pilih "Proses" untuk mengunci salah satu besaran dan amati garis pada diagram P–V: isotermal berbentuk hiperbola, isobarik mendatar, isokhorik tegak.';
 
   @override
@@ -359,11 +367,12 @@ class GasExp extends PhysExperiment {
     final Rect cyl = Rect.fromLTWH(x0, top, fullW + 30, h);
     c.drawRRect(RRect.fromRectAndRadius(cyl, const Radius.circular(10)), Paint()..color = Colors.white.withOpacity(0.05));
     c.drawRRect(
-        RRect.fromRectAndRadius(cyl, const Radius.circular(10)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = Colors.white54);
+      RRect.fromRectAndRadius(cyl, const Radius.circular(10)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = Colors.white54,
+    );
     final Rect gas = Rect.fromLTWH(x0 + 3, top + 3, w - 3, h - 6);
     c.drawRect(gas, Paint()..color = Color.lerp(const Color(0x223B82F6), const Color(0x33F97316), hot)!);
     // partikel
@@ -499,7 +508,8 @@ class RangkaianExp extends PhysExperiment {
   }
 
   @override
-  String get theory => 'Hukum Ohm: V = I·R. Pada rangkaian SERI arus sama di setiap lampu dan tegangan terbagi; bila satu lampu putus semua padam. '
+  String get theory =>
+      'Hukum Ohm: V = I·R. Pada rangkaian SERI arus sama di setiap lampu dan tegangan terbagi; bila satu lampu putus semua padam. '
       'Pada rangkaian PARALEL tegangan setiap cabang sama dan arus terbagi (cabang berhambatan kecil mendapat arus besar); hambatan total lebih kecil dari hambatan terkecil. '
       'Kecerahan lampu sebanding dengan dayanya, P = I²R. Titik biru menggambarkan elektron yang bergerak dari kutub negatif ke kutub positif (berlawanan dengan arah arus konvensional).';
 
@@ -542,12 +552,13 @@ class RangkaianExp extends PhysExperiment {
     if (glow > 0.01) c.drawCircle(o, 60 * glow + 14, Paint()..shader = ui.Gradient.radial(o, 60 * glow + 14, [const Color(0xFFFDE68A).withOpacity(0.75 * glow), const Color(0x00FDE68A)]));
     c.drawCircle(o, 17, Paint()..color = Color.lerp(const Color(0xFF334155), const Color(0xFFFEF3C7), glow)!);
     c.drawCircle(
-        o,
-        17,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = Colors.white70);
+      o,
+      17,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = Colors.white70,
+    );
     final Path fil = Path()
       ..moveTo(o.dx - 8, o.dy + 4)
       ..lineTo(o.dx - 4, o.dy - 4)
@@ -555,11 +566,12 @@ class RangkaianExp extends PhysExperiment {
       ..lineTo(o.dx + 4, o.dy - 4)
       ..lineTo(o.dx + 8, o.dy + 4);
     c.drawPath(
-        fil,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = Color.lerp(const Color(0xFF78716C), const Color(0xFFF59E0B), glow)!);
+      fil,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = Color.lerp(const Color(0xFF78716C), const Color(0xFFF59E0B), glow)!,
+    );
     PD.text(c, label, o + const Offset(0, -30), size: 11, bold: true, center: true);
     PD.pill(c, meter, o + const Offset(0, 32), color: PD.cyan, size: 10);
   }
@@ -609,12 +621,20 @@ class RangkaianExp extends PhysExperiment {
     }
     // simbol baterai
     c.drawRect(Rect.fromCenter(center: Offset(l, my), width: 46, height: 44), Paint()..color = const Color(0xFF0F172A));
-    c.drawLine(Offset(l - 20, my - 6), Offset(l + 20, my - 6), Paint()
-      ..color = Colors.white
-      ..strokeWidth = 3);
-    c.drawLine(Offset(l - 11, my + 6), Offset(l + 11, my + 6), Paint()
-      ..color = Colors.white
-      ..strokeWidth = 6);
+    c.drawLine(
+      Offset(l - 20, my - 6),
+      Offset(l + 20, my - 6),
+      Paint()
+        ..color = Colors.white
+        ..strokeWidth = 3,
+    );
+    c.drawLine(
+      Offset(l - 11, my + 6),
+      Offset(l + 11, my + 6),
+      Paint()
+        ..color = Colors.white
+        ..strokeWidth = 6,
+    );
     PD.text(c, '+', Offset(l + 26, my - 14), size: 14, bold: true, color: PD.red);
     PD.text(c, '−', Offset(l + 26, my + 2), size: 14, bold: true, color: PD.blue);
     PD.pill(c, 'ε = ${fmt(v('E'), 1)} V · r = ${fmt(v('r'), 1)} Ω', Offset(l + 10, my + 52), color: Colors.white70, size: 10);
@@ -709,22 +729,23 @@ class InduksiExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Fluks Φ', fmtA(flux), 'Wb', PD.cyan),
-        PhysReadout('Laju fluks dΦ/dt', fmtA(dphi(x) * vx), 'Wb/s'),
-        PhysReadout('GGL induksi ε', fmt(emf, 3), 'V', PD.amber),
-        PhysReadout('Arus induksi I', fmt(emf / rCoil * 1000, 1), 'mA'),
-        PhysReadout('Magnet', vx.abs() < 0.02 ? 'diam → tidak ada GGL' : (x * vx < 0 ? 'mendekati/masuk kumparan' : 'menjauhi/keluar kumparan')),
-      ];
+    PhysReadout('Fluks Φ', fmtA(flux), 'Wb', PD.cyan),
+    PhysReadout('Laju fluks dΦ/dt', fmtA(dphi(x) * vx), 'Wb/s'),
+    PhysReadout('GGL induksi ε', fmt(emf, 3), 'V', PD.amber),
+    PhysReadout('Arus induksi I', fmt(emf / rCoil * 1000, 1), 'mA'),
+    PhysReadout('Magnet', vx.abs() < 0.02 ? 'diam → tidak ada GGL' : (x * vx < 0 ? 'mendekati/masuk kumparan' : 'menjauhi/keluar kumparan')),
+  ];
 
   @override
   List<String> formulas() => [
-        'ε = −N·dΦ/dt = −${fmt(v('N'), 0)} × ${fmtA(dphi(x) * vx)} = ${fmt(emf, 3)} V',
-        'Φ = B·A·cos θ (maksimum saat magnet tepat di tengah kumparan: ${fmtA(v('B') * area)} Wb)',
-        'I = ε/R = ${fmt(emf, 3)}/${fmt(rCoil, 0)} Ω = ${fmt(emf / rCoil * 1000, 1)} mA',
-      ];
+    'ε = −N·dΦ/dt = −${fmt(v('N'), 0)} × ${fmtA(dphi(x) * vx)} = ${fmt(emf, 3)} V',
+    'Φ = B·A·cos θ (maksimum saat magnet tepat di tengah kumparan: ${fmtA(v('B') * area)} Wb)',
+    'I = ε/R = ${fmt(emf, 3)}/${fmt(rCoil, 0)} Ω = ${fmt(emf / rCoil * 1000, 1)} mA',
+  ];
 
   @override
-  String get theory => 'Hukum Faraday: GGL induksi muncul bila fluks magnet yang menembus kumparan BERUBAH, besarnya sebanding dengan jumlah lilitan dan laju perubahan fluks. '
+  String get theory =>
+      'Hukum Faraday: GGL induksi muncul bila fluks magnet yang menembus kumparan BERUBAH, besarnya sebanding dengan jumlah lilitan dan laju perubahan fluks. '
       'Magnet yang diam di dalam kumparan tidak menghasilkan arus — yang penting adalah geraknya. '
       'Hukum Lenz: arah arus induksi selalu melawan perubahan penyebabnya — saat magnet didekatkan kumparan menolak, saat dijauhkan kumparan menarik (jarum galvanometer berbalik arah).';
 
@@ -796,31 +817,42 @@ class InduksiExp extends PhysExperiment {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
       ..color = const Color(0xFFB45309);
-    c.drawPath(Path()
-      ..moveTo(_cx - coilW / 2, cy + coilH / 2)
-      ..lineTo(_cx - coilW / 2, g.dy)
-      ..lineTo(g.dx - 40, g.dy), wire);
-    c.drawPath(Path()
-      ..moveTo(_cx + coilW / 2, cy + coilH / 2)
-      ..lineTo(_cx + coilW / 2, g.dy)
-      ..lineTo(g.dx + 40, g.dy), wire);
+    c.drawPath(
+      Path()
+        ..moveTo(_cx - coilW / 2, cy + coilH / 2)
+        ..lineTo(_cx - coilW / 2, g.dy)
+        ..lineTo(g.dx - 40, g.dy),
+      wire,
+    );
+    c.drawPath(
+      Path()
+        ..moveTo(_cx + coilW / 2, cy + coilH / 2)
+        ..lineTo(_cx + coilW / 2, g.dy)
+        ..lineTo(g.dx + 40, g.dy),
+      wire,
+    );
     // galvanometer (nol di tengah)
     c.drawCircle(g, 42, Paint()..color = const Color(0xFFF8FAFC));
     c.drawCircle(
-        g,
-        42,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = const Color(0xFF334155));
+      g,
+      42,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = const Color(0xFF334155),
+    );
     for (int i = -5; i <= 5; i++) {
       final double a = -math.pi / 2 + i * 0.13;
       c.drawLine(g + Offset(math.cos(a), math.sin(a)) * 30, g + Offset(math.cos(a), math.sin(a)) * 36, Paint()..color = Colors.black54);
     }
     final double na = -math.pi / 2 + rel * 0.65;
-    c.drawLine(g, g + Offset(math.cos(na), math.sin(na)) * 34, Paint()
-      ..color = PD.red
-      ..strokeWidth = 2.5);
+    c.drawLine(
+      g,
+      g + Offset(math.cos(na), math.sin(na)) * 34,
+      Paint()
+        ..color = PD.red
+        ..strokeWidth = 2.5,
+    );
     PD.text(c, 'G', g + const Offset(0, 16), size: 13, bold: true, color: const Color(0xFF334155), center: true);
     // lampu LED
     final Offset led = Offset(g.dx + 110, g.dy);
@@ -925,26 +957,27 @@ class FotolistrikExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Energi foton E = h·f', fmt(eph, 2), 'eV', PD.violet),
-        PhysReadout('Fungsi kerja W₀', fmt(w0, 2), 'eV'),
-        PhysReadout('Ek maks elektron', ekMax > 0 ? fmt(ekMax, 2) : '0 (tidak terlepas)', ekMax > 0 ? 'eV' : '', PD.cyan),
-        PhysReadout('Potensial henti V₀', ekMax > 0 ? fmt(ekMax, 2) : '—', 'V'),
-        PhysReadout('Frekuensi cahaya', fmt(freq / 1e14, 2), '×10¹⁴ Hz'),
-        PhysReadout('Frekuensi ambang', fmt(w0 / 4.136e-15 / 1e14, 2), '×10¹⁴ Hz'),
-        PhysReadout('λ ambang', fmt(1240 / w0, 0), 'nm'),
-        PhysReadout('Arus fotolistrik', fmt(current, 2), 'µA', PD.amber),
-      ];
+    PhysReadout('Energi foton E = h·f', fmt(eph, 2), 'eV', PD.violet),
+    PhysReadout('Fungsi kerja W₀', fmt(w0, 2), 'eV'),
+    PhysReadout('Ek maks elektron', ekMax > 0 ? fmt(ekMax, 2) : '0 (tidak terlepas)', ekMax > 0 ? 'eV' : '', PD.cyan),
+    PhysReadout('Potensial henti V₀', ekMax > 0 ? fmt(ekMax, 2) : '—', 'V'),
+    PhysReadout('Frekuensi cahaya', fmt(freq / 1e14, 2), '×10¹⁴ Hz'),
+    PhysReadout('Frekuensi ambang', fmt(w0 / 4.136e-15 / 1e14, 2), '×10¹⁴ Hz'),
+    PhysReadout('λ ambang', fmt(1240 / w0, 0), 'nm'),
+    PhysReadout('Arus fotolistrik', fmt(current, 2), 'µA', PD.amber),
+  ];
 
   @override
   List<String> formulas() => [
-        'E = h·f = h·c/λ = 1240/${fmt(v('lam'), 0)} nm = ${fmt(eph, 2)} eV',
-        'Ek maks = E − W₀ = ${fmt(eph, 2)} − ${fmt(w0, 2)} = ${fmt(ekMax, 2)} eV',
-        'e·V₀ = Ek maks → V₀ = ${ekMax > 0 ? fmt(ekMax, 2) : '—'} V',
-        'f₀ = W₀/h = ${fmt(w0 / 4.136e-15 / 1e14, 2)} ×10¹⁴ Hz',
-      ];
+    'E = h·f = h·c/λ = 1240/${fmt(v('lam'), 0)} nm = ${fmt(eph, 2)} eV',
+    'Ek maks = E − W₀ = ${fmt(eph, 2)} − ${fmt(w0, 2)} = ${fmt(ekMax, 2)} eV',
+    'e·V₀ = Ek maks → V₀ = ${ekMax > 0 ? fmt(ekMax, 2) : '—'} V',
+    'f₀ = W₀/h = ${fmt(w0 / 4.136e-15 / 1e14, 2)} ×10¹⁴ Hz',
+  ];
 
   @override
-  String get theory => 'Cahaya terdiri atas paket energi (foton) bernilai E = h·f. Satu foton hanya dapat melepaskan satu elektron, dan itu terjadi hanya bila E lebih besar dari fungsi kerja logam. '
+  String get theory =>
+      'Cahaya terdiri atas paket energi (foton) bernilai E = h·f. Satu foton hanya dapat melepaskan satu elektron, dan itu terjadi hanya bila E lebih besar dari fungsi kerja logam. '
       'Karena itu cahaya merah seterang apa pun tidak melepaskan elektron dari seng, sedangkan sinar UV yang redup bisa. '
       'Intensitas menentukan JUMLAH elektron (besar arus), sedangkan frekuensi menentukan ENERGI KINETIK elektron. Tegangan negatif yang cukup besar (potensial henti) menghentikan elektron tercepat sehingga arus menjadi nol.';
 
@@ -976,11 +1009,12 @@ class FotolistrikExp extends PhysExperiment {
     // tabung hampa
     c.drawRRect(RRect.fromRectAndRadius(tube, const Radius.circular(60)), Paint()..color = Colors.white.withOpacity(0.05));
     c.drawRRect(
-        RRect.fromRectAndRadius(tube, const Radius.circular(60)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = Colors.white54);
+      RRect.fromRectAndRadius(tube, const Radius.circular(60)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = Colors.white54,
+    );
     final Rect cath = Rect.fromLTRB(cathTop.dx - 6, cathTop.dy, cathTop.dx + 4, cathBot.dy);
     final Rect anode = Rect.fromLTRB(tube.right - 40, cathTop.dy, tube.right - 30, cathBot.dy);
     PD.block(c, cath, const Color(0xFFA8A29E), radius: 2);
@@ -1000,11 +1034,14 @@ class FotolistrikExp extends PhysExperiment {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
       ..color = const Color(0xFFB45309);
-    c.drawPath(Path()
-      ..moveTo(cath.center.dx, cath.bottom)
-      ..lineTo(cath.center.dx, wy)
-      ..lineTo(anode.center.dx, wy)
-      ..lineTo(anode.center.dx, anode.bottom), wp);
+    c.drawPath(
+      Path()
+        ..moveTo(cath.center.dx, cath.bottom)
+        ..lineTo(cath.center.dx, wy)
+        ..lineTo(anode.center.dx, wy)
+        ..lineTo(anode.center.dx, anode.bottom),
+      wp,
+    );
     PD.dial(c, Offset((cath.center.dx + anode.center.dx) / 2 - 70, wy), 30, current, 0, 10, label: 'µA', color: PD.amber);
     c.drawRect(Rect.fromCenter(center: Offset((cath.center.dx + anode.center.dx) / 2 + 60, wy), width: 70, height: 30), Paint()..color = const Color(0xFF1D4ED8));
     PD.text(c, '${v('V') >= 0 ? '+' : ''}${fmt(v('V'), 1)} V', Offset((cath.center.dx + anode.center.dx) / 2 + 60, wy), size: 12, bold: true, center: true);

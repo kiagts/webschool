@@ -9,7 +9,7 @@
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../engine_api.dart';
 import '../games/game_kit.dart';
@@ -41,14 +41,55 @@ class MathLabEngine extends StatelessWidget {
   );
 
   static GraphSetup? setupFor(String id) => switch (id) {
-        'fungsi_linear' => const GraphSetup(title: 'Fungsi Linear & Gradien', exprs: ['m*x + c'], sliders: [GSlider('m', -5, 5, 1, 0.5), GSlider('c', -6, 6, 2, 0.5)], theory: 'Bentuk umum **y = mx + c**.\n- **m** = gradien (kemiringan): perubahan y setiap x naik 1.\n- **c** = titik potong dengan sumbu-y (0, c).\n- Titik potong sumbu-x: x = −c/m.', mode: GraphMode.linear),
-        'fungsi_kuadrat' => const GraphSetup(title: 'Fungsi Kuadrat & Parabola', exprs: ['a*x^2 + b*x + c'], sliders: [GSlider('a', -3, 3, 1, 0.1), GSlider('b', -6, 6, -2, 0.5), GSlider('c', -6, 6, -3, 0.5)], theory: 'Bentuk umum **y = ax² + bx + c**.\n- a > 0 parabola terbuka ke atas, a < 0 ke bawah.\n- Diskriminan **D = b² − 4ac** menentukan banyak akar.\n- Puncak: x = −b/2a.', mode: GraphMode.quadratic),
-        'trigonometri' => const GraphSetup(title: 'Grafik Trigonometri', exprs: ['a*sin(b*x + c) + d', 'cos(x)'], sliders: [GSlider('a', -3, 3, 1, 0.1), GSlider('b', 0.2, 4, 1, 0.1), GSlider('c', -3.14, 3.14, 0, 0.05), GSlider('d', -3, 3, 0, 0.1)], view: [-7, 7, -4, 4], theory: 'Bentuk **y = a·sin(bx + c) + d**.\n- |a| = amplitudo\n- periode = 2π / b\n- c = pergeseran fase, d = pergeseran vertikal.', mode: GraphMode.trig),
-        'eksponen_log' => const GraphSetup(title: 'Eksponen & Logaritma', exprs: ['a^x', 'ln(x)/ln(a)', 'x'], sliders: [GSlider('a', 0.2, 5, 2, 0.1)], view: [-5, 8, -4, 8], theory: '**y = aˣ** (eksponen) dan **y = ᵃlog x** (logaritma) saling invers: grafiknya simetris terhadap garis **y = x**.\n- a > 1: naik, 0 < a < 1: turun.\n- aˣ selalu melewati (0, 1); ᵃlog x melewati (1, 0).'),
-        'turunan' => const GraphSetup(title: 'Turunan & Garis Singgung', exprs: ['x^3 - 3*x'], sliders: [GSlider('x0', -3, 3, 1.5, 0.05)], view: [-4, 4, -5, 5], theory: 'Turunan **f′(x₀)** = gradien garis singgung kurva di titik x₀.\n- f′ > 0 naik, f′ < 0 turun, f′ = 0 titik stasioner.\n- Garis singgung: y = f(x₀) + f′(x₀)(x − x₀).', mode: GraphMode.tangent, editable: true),
-        'integral' => const GraphSetup(title: 'Integral & Luas Daerah', exprs: ['x^2/2 + 1'], sliders: [GSlider('a', -4, 4, -1, 0.1), GSlider('b', -4, 6, 3, 0.1), GSlider('n', 1, 60, 6, 1)], view: [-5, 7, -2, 10], theory: 'Integral tentu **∫ₐᵇ f(x) dx** = luas bertanda di bawah kurva antara x = a dan x = b.\nPersegi panjang (jumlah Riemann) makin banyak → hasilnya makin mendekati integral.', mode: GraphMode.integral, editable: true),
-        _ => null,
-      };
+    'fungsi_linear' => const GraphSetup(
+      title: 'Fungsi Linear & Gradien',
+      exprs: ['m*x + c'],
+      sliders: [GSlider('m', -5, 5, 1, 0.5), GSlider('c', -6, 6, 2, 0.5)],
+      theory: 'Bentuk umum **y = mx + c**.\n- **m** = gradien (kemiringan): perubahan y setiap x naik 1.\n- **c** = titik potong dengan sumbu-y (0, c).\n- Titik potong sumbu-x: x = −c/m.',
+      mode: GraphMode.linear,
+    ),
+    'fungsi_kuadrat' => const GraphSetup(
+      title: 'Fungsi Kuadrat & Parabola',
+      exprs: ['a*x^2 + b*x + c'],
+      sliders: [GSlider('a', -3, 3, 1, 0.1), GSlider('b', -6, 6, -2, 0.5), GSlider('c', -6, 6, -3, 0.5)],
+      theory: 'Bentuk umum **y = ax² + bx + c**.\n- a > 0 parabola terbuka ke atas, a < 0 ke bawah.\n- Diskriminan **D = b² − 4ac** menentukan banyak akar.\n- Puncak: x = −b/2a.',
+      mode: GraphMode.quadratic,
+    ),
+    'trigonometri' => const GraphSetup(
+      title: 'Grafik Trigonometri',
+      exprs: ['a*sin(b*x + c) + d', 'cos(x)'],
+      sliders: [GSlider('a', -3, 3, 1, 0.1), GSlider('b', 0.2, 4, 1, 0.1), GSlider('c', -3.14, 3.14, 0, 0.05), GSlider('d', -3, 3, 0, 0.1)],
+      view: [-7, 7, -4, 4],
+      theory: 'Bentuk **y = a·sin(bx + c) + d**.\n- |a| = amplitudo\n- periode = 2π / b\n- c = pergeseran fase, d = pergeseran vertikal.',
+      mode: GraphMode.trig,
+    ),
+    'eksponen_log' => const GraphSetup(
+      title: 'Eksponen & Logaritma',
+      exprs: ['a^x', 'ln(x)/ln(a)', 'x'],
+      sliders: [GSlider('a', 0.2, 5, 2, 0.1)],
+      view: [-5, 8, -4, 8],
+      theory: '**y = aˣ** (eksponen) dan **y = ᵃlog x** (logaritma) saling invers: grafiknya simetris terhadap garis **y = x**.\n- a > 1: naik, 0 < a < 1: turun.\n- aˣ selalu melewati (0, 1); ᵃlog x melewati (1, 0).',
+    ),
+    'turunan' => const GraphSetup(
+      title: 'Turunan & Garis Singgung',
+      exprs: ['x^3 - 3*x'],
+      sliders: [GSlider('x0', -3, 3, 1.5, 0.05)],
+      view: [-4, 4, -5, 5],
+      theory: 'Turunan **f′(x₀)** = gradien garis singgung kurva di titik x₀.\n- f′ > 0 naik, f′ < 0 turun, f′ = 0 titik stasioner.\n- Garis singgung: y = f(x₀) + f′(x₀)(x − x₀).',
+      mode: GraphMode.tangent,
+      editable: true,
+    ),
+    'integral' => const GraphSetup(
+      title: 'Integral & Luas Daerah',
+      exprs: ['x^2/2 + 1'],
+      sliders: [GSlider('a', -4, 4, -1, 0.1), GSlider('b', -4, 6, 3, 0.1), GSlider('n', 1, 60, 6, 1)],
+      view: [-5, 7, -2, 10],
+      theory: 'Integral tentu **∫ₐᵇ f(x) dx** = luas bertanda di bawah kurva antara x = a dan x = b.\nPersegi panjang (jumlah Riemann) makin banyak → hasilnya makin mendekati integral.',
+      mode: GraphMode.integral,
+      editable: true,
+    ),
+    _ => null,
+  };
 
   static Future<void> open(BuildContext c, String id) {
     final GraphSetup? g = setupFor(id);
@@ -61,22 +102,42 @@ class MathLabEngine extends StatelessWidget {
             'vektor' => const VectorPage(),
             'statistik' => const StatsPage(),
             'peluang' => const ProbabilityPage(),
-            _ => const GraphStudioPage(setup: GraphSetup(title: 'Grafik Fungsi', exprs: ['x^2'], editable: true)),
+            _ => const GraphStudioPage(
+              setup: GraphSetup(title: 'Grafik Fungsi', exprs: ['x^2'], editable: true),
+            ),
           };
-    return Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => LabSoftTheme(color: _kMath, child: MathGuideScope(id: id, theory: g?.theory ?? '', child: page))));
+    return Navigator.of(c).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LabSoftTheme(
+          color: _kMath,
+          child: MathGuideScope(id: id, theory: g?.theory ?? '', child: page),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) => LabHome(
-        ctx: ctx,
-        spec: spec,
-        open: (c, wb, i) => open(c, i.id),
-        openCustom: (c, wb, m) async {
-          if (gStr(m['type']) != 'graph_preset') return false;
-          await Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => LabSoftTheme(color: _kMath, child: MathGuideScope(id: 'preset', theory: gStr(m['theory_md'] ?? m['theory']), child: GraphStudioPage(setup: GraphSetup.fromPreset(m))))));
-          return true;
-        },
+    ctx: ctx,
+    spec: spec,
+    open: (c, wb, i) => open(c, i.id),
+    openCustom: (c, wb, m) async {
+      if (gStr(m['type']) != 'graph_preset') return false;
+      await Navigator.of(c).push(
+        MaterialPageRoute<void>(
+          builder: (_) => LabSoftTheme(
+            color: _kMath,
+            child: MathGuideScope(
+              id: 'preset',
+              theory: gStr(m['theory_md'] ?? m['theory']),
+              child: GraphStudioPage(setup: GraphSetup.fromPreset(m)),
+            ),
+          ),
+        ),
       );
+      return true;
+    },
+  );
 }
 
 // ============================================================================
@@ -211,33 +272,37 @@ class _GraphStudioPageState extends State<GraphStudioPage> with ReactiveState<Gr
 
   Widget _build(BuildContext context) {
     final List<GraphLayer> layers = _layers();
-    final Widget graph = LayoutBuilder(builder: (context, c) {
-      _size = Size(c.maxWidth, c.maxHeight);
-      return GestureDetector(
-        onScaleStart: (d) {
-          _startView = _view.copy();
-          _startFocal = d.localFocalPoint;
-        },
-        onScaleUpdate: (d) {
-          final GraphView s = _startView!;
-          final double sx = (s.xMax - s.xMin) / _size.width, sy = (s.yMax - s.yMin) / _size.height;
-          final double k = 1 / d.scale.clamp(0.2, 5.0);
-          final double fx = s.xMin + _startFocal.dx * sx, fy = s.yMax - _startFocal.dy * sy;
-          final double dx = (d.localFocalPoint.dx - _startFocal.dx) * sx, dy = (d.localFocalPoint.dy - _startFocal.dy) * sy;
-          mutate(() => _view = GraphView(
+    final Widget graph = LayoutBuilder(
+      builder: (context, c) {
+        _size = Size(c.maxWidth, c.maxHeight);
+        return GestureDetector(
+          onScaleStart: (d) {
+            _startView = _view.copy();
+            _startFocal = d.localFocalPoint;
+          },
+          onScaleUpdate: (d) {
+            final GraphView s = _startView!;
+            final double sx = (s.xMax - s.xMin) / _size.width, sy = (s.yMax - s.yMin) / _size.height;
+            final double k = 1 / d.scale.clamp(0.2, 5.0);
+            final double fx = s.xMin + _startFocal.dx * sx, fy = s.yMax - _startFocal.dy * sy;
+            final double dx = (d.localFocalPoint.dx - _startFocal.dx) * sx, dy = (d.localFocalPoint.dy - _startFocal.dy) * sy;
+            mutate(
+              () => _view = GraphView(
                 xMin: fx - (fx - s.xMin) * k - dx,
                 xMax: fx + (s.xMax - fx) * k - dx,
                 yMin: fy - (fy - s.yMin) * k + dy,
                 yMax: fy + (s.yMax - fy) * k + dy,
-              ));
-        },
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: LabSoft.card(_kMath, radius: 16),
-          child: CustomPaint(size: _size, painter: _StudioPainter(layers, _view, env, this)),
-        ),
-      );
-    });
+              ),
+            );
+          },
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: LabSoft.card(_kMath, radius: 16),
+            child: CustomPaint(size: _size, painter: _StudioPainter(layers, _view, env, this)),
+          ),
+        );
+      },
+    );
     // dipecah: rumus · slider (menempel di HP) · fakta & penjelasan
     final List<Widget> exprs = [
       for (int i = 0; i < _ctrl.length; i++)
@@ -250,7 +315,10 @@ class _GraphStudioPageState extends State<GraphStudioPage> with ReactiveState<Gr
             style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5, fontWeight: FontWeight.w600),
             decoration: InputDecoration(
               isDense: true,
-              prefixIcon: Padding(padding: const EdgeInsets.all(12), child: CircleAvatar(radius: 6, backgroundColor: ProGraphRenderer.palette[i % ProGraphRenderer.palette.length])),
+              prefixIcon: Padding(
+                padding: const EdgeInsets.all(12),
+                child: CircleAvatar(radius: 6, backgroundColor: ProGraphRenderer.palette[i % ProGraphRenderer.palette.length]),
+              ),
               prefixText: 'y = ',
               errorText: GraphDefinition.classify(_ctrl[i].text, variables: _varNames).isValid || _ctrl[i].text.trim().isEmpty ? null : 'rumus belum valid',
             ),
@@ -259,34 +327,78 @@ class _GraphStudioPageState extends State<GraphStudioPage> with ReactiveState<Gr
       if (widget.setup.editable)
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton.icon(onPressed: () => mutate(() => _ctrl.add(TextEditingController(text: 'x'))), icon: const Icon(Icons.add_rounded), label: const Text('Tambah fungsi')),
+          child: TextButton.icon(
+            onPressed: () => mutate(() => _ctrl.add(TextEditingController(text: 'x'))),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Tambah fungsi'),
+          ),
         ),
     ];
     final List<Widget> sliders = [
       for (final GSlider s in widget.setup.sliders)
-        Row(children: [
-          SizedBox(width: 34, child: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, fontStyle: FontStyle.italic))),
-          Expanded(
-            child: Slider(
-              value: (_vals[s.name] ?? s.value).clamp(s.min, s.max).toDouble(),
-              min: s.min,
-              max: s.max,
-              divisions: s.step > 0 ? ((s.max - s.min) / s.step).round().clamp(1, 1000) : null,
-              onChanged: (v) => mutate(() => _vals[s.name] = v),
+        Row(
+          children: [
+            SizedBox(
+              width: 34,
+              child: Text(
+                s.name,
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, fontStyle: FontStyle.italic),
+              ),
             ),
-          ),
-          SizedBox(width: 46, child: Text(_f(_vals[s.name] ?? s.value), textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w600))),
-        ]),
-      if (mode == GraphMode.tangent) SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, visualDensity: VisualDensity.compact, value: _showDeriv, onChanged: (v) => mutate(() => _showDeriv = v), title: const Text("Tampilkan grafik f′(x)", style: TextStyle(fontSize: 13))),
+            Expanded(
+              child: Slider(
+                value: (_vals[s.name] ?? s.value).clamp(s.min, s.max).toDouble(),
+                min: s.min,
+                max: s.max,
+                divisions: s.step > 0 ? ((s.max - s.min) / s.step).round().clamp(1, 1000) : null,
+                onChanged: (v) => mutate(() => _vals[s.name] = v),
+              ),
+            ),
+            SizedBox(
+              width: 46,
+              child: Text(
+                _f(_vals[s.name] ?? s.value),
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      if (mode == GraphMode.tangent)
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          visualDensity: VisualDensity.compact,
+          value: _showDeriv,
+          onChanged: (v) => mutate(() => _showDeriv = v),
+          title: const Text("Tampilkan grafik f′(x)", style: TextStyle(fontSize: 13)),
+        ),
     ];
     final List<Widget> rest = [
       if (_facts().isNotEmpty)
         LabSoftCard(
           color: _kMath,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final String f in _facts())
-              Padding(padding: const EdgeInsets.only(bottom: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('▸ ', style: TextStyle(color: _kMath, fontWeight: FontWeight.w700)), Expanded(child: Text(f, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)))])),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final String f in _facts())
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '▸ ',
+                        style: TextStyle(color: _kMath, fontWeight: FontWeight.w700),
+                      ),
+                      Expanded(
+                        child: Text(f, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ),
       const SizedBox(height: 12),
       const MathGuideCard(),
@@ -299,23 +411,43 @@ class _GraphStudioPageState extends State<GraphStudioPage> with ReactiveState<Gr
     ];
     final Widget side = ListView(padding: const EdgeInsets.all(14), children: [...exprs, ...sliders, const SizedBox(height: 6), ...rest]);
     return Scaffold(
-      appBar: AppBar(title: Text(widget.setup.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), actions: const [MathGuideButton()]),
-      body: LayoutBuilder(builder: (context, c) {
-        if (c.maxWidth >= 860) return Row(children: [Expanded(child: Padding(padding: const EdgeInsets.all(10), child: graph)), SizedBox(width: 360, child: side)]);
-        // HP: grafik mengecil saat penjelasan digulir; slider selalu menempel di bawahnya
-        // HP: grafik menyusut halus saat penjelasan digulir; slider selalu menempel di bawahnya
-        const double rowH = 44;
-        return LabScrollLayout(
-          visual: graph,
-          visualMax: c.maxHeight * 0.50,
-          visualMin: c.maxHeight * 0.28,
-          visualPadding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-          sticky: sliders.isEmpty ? null : Padding(padding: const EdgeInsets.fromLTRB(14, 4, 14, 4), child: Column(children: [for (final Widget w in sliders) SizedBox(height: rowH, child: w)])),
-          stickyHeight: sliders.isEmpty ? 0 : sliders.length * rowH + 8,
-          padding: const EdgeInsets.all(14),
-          children: [...exprs, const SizedBox(height: 6), ...rest],
-        );
-      }),
+      appBar: AppBar(
+        title: Text(widget.setup.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        actions: const [MathGuideButton()],
+      ),
+      body: LayoutBuilder(
+        builder: (context, c) {
+          if (c.maxWidth >= 860)
+            return Row(
+              children: [
+                Expanded(
+                  child: Padding(padding: const EdgeInsets.all(10), child: graph),
+                ),
+                SizedBox(width: 360, child: side),
+              ],
+            );
+          // HP: grafik mengecil saat penjelasan digulir; slider selalu menempel di bawahnya
+          // HP: grafik menyusut halus saat penjelasan digulir; slider selalu menempel di bawahnya
+          const double rowH = 44;
+          return LabScrollLayout(
+            visual: graph,
+            visualMax: c.maxHeight * 0.50,
+            visualMin: c.maxHeight * 0.28,
+            visualPadding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+            sticky: sliders.isEmpty
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+                    child: Column(
+                      children: [for (final Widget w in sliders) SizedBox(height: rowH, child: w)],
+                    ),
+                  ),
+            stickyHeight: sliders.isEmpty ? 0 : sliders.length * rowH + 8,
+            padding: const EdgeInsets.all(14),
+            children: [...exprs, const SizedBox(height: 6), ...rest],
+          );
+        },
+      ),
     );
   }
 }
@@ -345,9 +477,12 @@ class _StudioPainter extends CustomPainter {
         if (!y.isFinite) continue;
         final Rect r = Rect.fromPoints(px(x0, 0), px(x0 + w, y));
         canvas.drawRect(r, Paint()..color = (y >= 0 ? const Color(0xFF22C55E) : const Color(0xFFEF4444)).withOpacity(0.22));
-        canvas.drawRect(r, Paint()
-          ..style = PaintingStyle.stroke
-          ..color = (y >= 0 ? const Color(0xFF22C55E) : const Color(0xFFEF4444)).withOpacity(0.7));
+        canvas.drawRect(
+          r,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..color = (y >= 0 ? const Color(0xFF22C55E) : const Color(0xFFEF4444)).withOpacity(0.7),
+        );
       }
       final Path area = Path()..moveTo(px(a, 0).dx, px(a, 0).dy);
       for (int i = 0; i <= 160; i++) {
@@ -358,22 +493,34 @@ class _StudioPainter extends CustomPainter {
       area.close();
       canvas.drawPath(area, Paint()..color = const Color(0xFF38BDF8).withOpacity(0.18));
       for (final double x in [a, b]) {
-        canvas.drawLine(px(x, view.yMin), px(x, view.yMax), Paint()
-          ..color = Colors.black26
-          ..strokeWidth = 1);
+        canvas.drawLine(
+          px(x, view.yMin),
+          px(x, view.yMax),
+          Paint()
+            ..color = Colors.black26
+            ..strokeWidth = 1,
+        );
       }
     }
     if (s.mode == GraphMode.tangent) {
       final double x0 = s._vals['x0'] ?? 0, y0 = s._fx(f, x0), g = s._fx(f.derivative(), x0);
       if (y0.isFinite && g.isFinite) {
-        canvas.drawLine(px(view.xMin, y0 + g * (view.xMin - x0)), px(view.xMax, y0 + g * (view.xMax - x0)), Paint()
-          ..color = const Color(0xFFFBBF24)
-          ..strokeWidth = 2.2);
+        canvas.drawLine(
+          px(view.xMin, y0 + g * (view.xMin - x0)),
+          px(view.xMax, y0 + g * (view.xMax - x0)),
+          Paint()
+            ..color = const Color(0xFFFBBF24)
+            ..strokeWidth = 2.2,
+        );
         canvas.drawCircle(px(x0, y0), 7, Paint()..color = const Color(0xFFFBBF24));
-        canvas.drawCircle(px(x0, y0), 7, Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = Colors.white);
+        canvas.drawCircle(
+          px(x0, y0),
+          7,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = Colors.white,
+        );
       }
     }
     canvas.restore();
@@ -394,14 +541,38 @@ class ShapesPage extends StatefulWidget {
 
 class _ShapesPageState extends State<ShapesPage> with ReactiveState<ShapesPage> {
   static const List<List<Object>> shapes = [
-    ['Persegi', ['s']],
-    ['Persegi panjang', ['p', 'l']],
-    ['Segitiga', ['a', 't']],
-    ['Jajargenjang', ['a', 't', 'miring']],
-    ['Trapesium', ['a', 'b', 't']],
-    ['Belah ketupat', ['d1', 'd2']],
-    ['Layang-layang', ['d1', 'd2']],
-    ['Lingkaran', ['r']],
+    [
+      'Persegi',
+      ['s'],
+    ],
+    [
+      'Persegi panjang',
+      ['p', 'l'],
+    ],
+    [
+      'Segitiga',
+      ['a', 't'],
+    ],
+    [
+      'Jajargenjang',
+      ['a', 't', 'miring'],
+    ],
+    [
+      'Trapesium',
+      ['a', 'b', 't'],
+    ],
+    [
+      'Belah ketupat',
+      ['d1', 'd2'],
+    ],
+    [
+      'Layang-layang',
+      ['d1', 'd2'],
+    ],
+    [
+      'Lingkaran',
+      ['r'],
+    ],
   ];
   int _i = 0;
   final Map<String, double> v = {'s': 5, 'p': 8, 'l': 4, 'a': 8, 't': 5, 'miring': 2, 'b': 4, 'd1': 8, 'd2': 5, 'r': 4};
@@ -436,28 +607,65 @@ class _ShapesPageState extends State<ShapesPage> with ReactiveState<ShapesPage> 
   Widget _build(BuildContext context) {
     final List<String> params = shapes[_i][1] as List<String>;
     return Scaffold(
-      appBar: AppBar(title: const Text('Bangun Datar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), actions: const [MathGuideButton()]),
-      body: Column(children: [
-        SizedBox(
-          height: 48,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), children: [
-            for (int k = 0; k < shapes.length; k++) Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(shapes[k][0] as String), selected: k == _i, onSelected: (_) => mutate(() => _i = k))),
-          ]),
-        ),
-        Expanded(child: Padding(padding: const EdgeInsets.all(10), child: CustomPaint(size: Size.infinite, painter: _ShapePainter(_i, v)))),
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-          child: Column(children: [
-            for (final String p in params)
-              Row(children: [
-                SizedBox(width: 60, child: Text(p, style: const TextStyle(fontWeight: FontWeight.w700, fontStyle: FontStyle.italic))),
-                Expanded(child: Slider(value: v[p]!, min: p == 'miring' ? -4 : 1, max: 12, divisions: p == 'miring' ? 16 : 22, onChanged: (x) => mutate(() => v[p] = x))),
-                SizedBox(width: 40, child: Text(_f(v[p]!), textAlign: TextAlign.right)),
-              ]),
-            for (final String f in formulas) Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(top: 4), child: Text(f, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)))),
-          ]),
-        ),
-      ]),
+      appBar: AppBar(
+        title: const Text('Bangun Datar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        actions: const [MathGuideButton()],
+      ),
+      body: Column(
+        children: [
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              children: [
+                for (int k = 0; k < shapes.length; k++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(label: Text(shapes[k][0] as String), selected: k == _i, onSelected: (_) => mutate(() => _i = k)),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: CustomPaint(size: Size.infinite, painter: _ShapePainter(_i, v)),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+            child: Column(
+              children: [
+                for (final String p in params)
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 60,
+                        child: Text(
+                          p,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),
+                        ),
+                      ),
+                      Expanded(
+                        child: Slider(value: v[p]!, min: p == 'miring' ? -4 : 1, max: 12, divisions: p == 'miring' ? 16 : 22, onChanged: (x) => mutate(() => v[p] = x)),
+                      ),
+                      SizedBox(width: 40, child: Text(_f(v[p]!), textAlign: TextAlign.right)),
+                    ],
+                  ),
+                for (final String f in formulas)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(f, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -508,43 +716,72 @@ class _ShapePainter extends CustomPainter {
       default:
         final double r = v['r']! * u;
         canvas.drawCircle(c, r, Paint()..color = _kMath.withOpacity(0.25));
-        canvas.drawCircle(c, r, Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = _kMath);
-        canvas.drawLine(c, c + Offset(r, 0), Paint()
-          ..strokeWidth = 2
-          ..color = Colors.redAccent);
+        canvas.drawCircle(
+          c,
+          r,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = _kMath,
+        );
+        canvas.drawLine(
+          c,
+          c + Offset(r, 0),
+          Paint()
+            ..strokeWidth = 2
+            ..color = Colors.redAccent,
+        );
         _label(canvas, 'r = ${_f(v['r']!)}', c + Offset(r / 2, -14));
         return;
     }
     final Path path = Path()..addPolygon(pts, true);
     canvas.drawPath(path, Paint()..color = _kMath.withOpacity(0.25));
-    canvas.drawPath(path, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..color = _kMath);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = _kMath,
+    );
     if (i == 5 || i == 6) {
-      canvas.drawLine(pts[0], pts[2], Paint()
-        ..strokeWidth = 1.5
-        ..color = Colors.redAccent);
-      canvas.drawLine(pts[1], pts[3], Paint()
-        ..strokeWidth = 1.5
-        ..color = Colors.blueAccent);
+      canvas.drawLine(
+        pts[0],
+        pts[2],
+        Paint()
+          ..strokeWidth = 1.5
+          ..color = Colors.redAccent,
+      );
+      canvas.drawLine(
+        pts[1],
+        pts[3],
+        Paint()
+          ..strokeWidth = 1.5
+          ..color = Colors.blueAccent,
+      );
       _label(canvas, 'd₁', (pts[0] + pts[2]) / 2 + const Offset(8, -18));
       _label(canvas, 'd₂', (pts[1] + pts[3]) / 2 + const Offset(8, 8));
     } else if (i >= 2 && i <= 4) {
       final Offset top = i == 2 ? pts[2] : (pts[2] + pts[3]) / 2;
       final Offset foot = Offset(top.dx, pts[0].dy);
-      canvas.drawLine(top, foot, Paint()
-        ..strokeWidth = 1.5
-        ..color = Colors.redAccent);
+      canvas.drawLine(
+        top,
+        foot,
+        Paint()
+          ..strokeWidth = 1.5
+          ..color = Colors.redAccent,
+      );
       _label(canvas, 't', (top + foot) / 2 + const Offset(6, 0));
     }
   }
 
   void _label(Canvas c, String t, Offset at) {
-    final TextPainter tp = TextPainter(text: TextSpan(text: t, style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w700, fontSize: 14)), textDirection: TextDirection.ltr)..layout();
+    final TextPainter tp = TextPainter(
+      text: TextSpan(
+        text: t,
+        style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w700, fontSize: 14),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
     tp.paint(c, at);
   }
 
@@ -585,7 +822,11 @@ class _SolidsPageState extends State<SolidsPage> with SingleTickerProviderStateM
       case 0:
       case 1:
         final double a = _i == 0 ? p : p, b = _i == 0 ? p : l, h = _i == 0 ? p : t;
-        final List<_V3> c = [for (final double z in [-b / 2, b / 2]) for (final double y in [-h / 2, h / 2]) for (final double x in [-a / 2, a / 2]) _V3(x, y, z)];
+        final List<_V3> c = [
+          for (final double z in [-b / 2, b / 2])
+            for (final double y in [-h / 2, h / 2])
+              for (final double x in [-a / 2, a / 2]) _V3(x, y, z),
+        ];
         return [
           [c[0], c[1], c[3], c[2]],
           [c[4], c[6], c[7], c[5]],
@@ -597,21 +838,35 @@ class _SolidsPageState extends State<SolidsPage> with SingleTickerProviderStateM
       case 2:
         final List<_V3> tri0 = [_V3(-p / 2, -t / 2, -l / 2), _V3(p / 2, -t / 2, -l / 2), _V3(0, t / 2, -l / 2)];
         final List<_V3> tri1 = [for (final _V3 q in tri0) _V3(q.x, q.y, l / 2)];
-        return [tri0, tri1.reversed.toList(), for (int k = 0; k < 3; k++) [tri0[k], tri0[(k + 1) % 3], tri1[(k + 1) % 3], tri1[k]]];
+        return [
+          tri0,
+          tri1.reversed.toList(),
+          for (int k = 0; k < 3; k++) [tri0[k], tri0[(k + 1) % 3], tri1[(k + 1) % 3], tri1[k]],
+        ];
       case 3:
         final List<_V3> b = [_V3(-p / 2, -t / 2, -l / 2), _V3(p / 2, -t / 2, -l / 2), _V3(p / 2, -t / 2, l / 2), _V3(-p / 2, -t / 2, l / 2)];
         final _V3 apex = _V3(0, t / 2, 0);
-        return [b.reversed.toList(), for (int k = 0; k < 4; k++) [b[k], b[(k + 1) % 4], apex]];
+        return [
+          b.reversed.toList(),
+          for (int k = 0; k < 4; k++) [b[k], b[(k + 1) % 4], apex],
+        ];
       case 4:
       case 5:
         const int n = 36;
         final List<_V3> bot = [for (int k = 0; k < n; k++) _V3(r * math.cos(k * 2 * math.pi / n), -t / 2, r * math.sin(k * 2 * math.pi / n))];
         if (_i == 5) {
           final _V3 apex = _V3(0, t / 2, 0);
-          return [bot.reversed.toList(), for (int k = 0; k < n; k++) [bot[k], bot[(k + 1) % n], apex]];
+          return [
+            bot.reversed.toList(),
+            for (int k = 0; k < n; k++) [bot[k], bot[(k + 1) % n], apex],
+          ];
         }
         final List<_V3> top = [for (final _V3 q in bot) _V3(q.x, t / 2, q.z)];
-        return [bot.reversed.toList(), top, for (int k = 0; k < n; k++) [bot[k], bot[(k + 1) % n], top[(k + 1) % n], top[k]]];
+        return [
+          bot.reversed.toList(),
+          top,
+          for (int k = 0; k < n; k++) [bot[k], bot[(k + 1) % n], top[(k + 1) % n], top[k]],
+        ];
       default:
         const int la = 16, lo = 28;
         _V3 sp(int i, int j) {
@@ -620,7 +875,7 @@ class _SolidsPageState extends State<SolidsPage> with SingleTickerProviderStateM
         }
         return [
           for (int i = 0; i < la; i++)
-            for (int j = 0; j < lo; j++) [sp(i, j), sp(i, j + 1), sp(i + 1, j + 1), sp(i + 1, j)]
+            for (int j = 0; j < lo; j++) [sp(i, j), sp(i, j + 1), sp(i + 1, j + 1), sp(i + 1, j)],
         ];
     }
   }
@@ -652,53 +907,96 @@ class _SolidsPageState extends State<SolidsPage> with SingleTickerProviderStateM
 
   Widget _build(BuildContext context) {
     final List<List<Object>> sliders = switch (_i) {
-      0 => [['s', p, (double x) => p = x]],
-      1 || 2 || 3 => [['p', p, (double x) => p = x], ['l', l, (double x) => l = x], ['t', t, (double x) => t = x]],
-      _ => [['r', r, (double x) => r = x], if (_i != 6) ['t', t, (double x) => t = x]],
+      0 => [
+        ['s', p, (double x) => p = x],
+      ],
+      1 || 2 || 3 => [
+        ['p', p, (double x) => p = x],
+        ['l', l, (double x) => l = x],
+        ['t', t, (double x) => t = x],
+      ],
+      _ => [
+        ['r', r, (double x) => r = x],
+        if (_i != 6) ['t', t, (double x) => t = x],
+      ],
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('Bangun Ruang 3D', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), actions: const [MathGuideButton()]),
-      body: Column(children: [
-        SizedBox(
-          height: 48,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), children: [
-            for (int k = 0; k < names.length; k++) Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(names[k]), selected: k == _i, onSelected: (_) => mutate(() => _i = k))),
-          ]),
-        ),
-        Expanded(
-          child: GestureDetector(
-            onPanStart: (_) => mutate(() => _auto = false),
-            onPanUpdate: (d) => mutate(() {
-              _yaw += d.delta.dx * 0.01;
-              _pitch = (_pitch + d.delta.dy * 0.01).clamp(-1.5, 1.5);
-            }),
-            child: AnimatedBuilder(
-              animation: _spin,
-              builder: (_, __) => CustomPaint(
-                size: Size.infinite,
-                painter: _net ? _NetPainter(_i, p, l, t, r) : _SolidPainter(faces(), _yaw + (_auto ? _spin.value * 2 * math.pi : 0), _pitch),
+      appBar: AppBar(
+        title: const Text('Bangun Ruang 3D', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        actions: const [MathGuideButton()],
+      ),
+      body: Column(
+        children: [
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              children: [
+                for (int k = 0; k < names.length; k++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(label: Text(names[k]), selected: k == _i, onSelected: (_) => mutate(() => _i = k)),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: GestureDetector(
+              onPanStart: (_) => mutate(() => _auto = false),
+              onPanUpdate: (d) => mutate(() {
+                _yaw += d.delta.dx * 0.01;
+                _pitch = (_pitch + d.delta.dy * 0.01).clamp(-1.5, 1.5);
+              }),
+              child: AnimatedBuilder(
+                animation: _spin,
+                builder: (_, __) => CustomPaint(
+                  size: Size.infinite,
+                  painter: _net ? _NetPainter(_i, p, l, t, r) : _SolidPainter(faces(), _yaw + (_auto ? _spin.value * 2 * math.pi : 0), _pitch),
+                ),
               ),
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-          child: Column(children: [
-            Row(children: [
-              FilterChip(label: const Text('Jaring-jaring'), selected: _net, onSelected: (v) => mutate(() => _net = v)),
-              const SizedBox(width: 8),
-              FilterChip(label: const Text('Putar otomatis'), selected: _auto, onSelected: (v) => mutate(() => _auto = v)),
-            ]),
-            for (final List<Object> s in sliders)
-              Row(children: [
-                SizedBox(width: 30, child: Text(s[0] as String, style: const TextStyle(fontWeight: FontWeight.w700, fontStyle: FontStyle.italic))),
-                Expanded(child: Slider(value: (s[1] as double).clamp(1.0, 8.0).toDouble(), min: 1, max: 8, divisions: 14, onChanged: (x) => mutate(() => (s[2] as void Function(double))(x)))),
-                SizedBox(width: 32, child: Text(_f(s[1] as double))),
-              ]),
-            for (final String f in facts) Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(top: 3), child: Text(f, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)))),
-          ]),
-        ),
-      ]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    FilterChip(label: const Text('Jaring-jaring'), selected: _net, onSelected: (v) => mutate(() => _net = v)),
+                    const SizedBox(width: 8),
+                    FilterChip(label: const Text('Putar otomatis'), selected: _auto, onSelected: (v) => mutate(() => _auto = v)),
+                  ],
+                ),
+                for (final List<Object> s in sliders)
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 30,
+                        child: Text(
+                          s[0] as String,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),
+                        ),
+                      ),
+                      Expanded(
+                        child: Slider(value: (s[1] as double).clamp(1.0, 8.0).toDouble(), min: 1, max: 8, divisions: 14, onChanged: (x) => mutate(() => (s[2] as void Function(double))(x))),
+                      ),
+                      SizedBox(width: 32, child: Text(_f(s[1] as double))),
+                    ],
+                  ),
+                for (final String f in facts)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(f, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -751,10 +1049,13 @@ class _SolidPainter extends CustomPainter {
     for (final (double, Path, double, List<Offset>) f in draw) {
       canvas.drawPath(f.$2, Paint()..color = Color.lerp(const Color(0xFF312E81), const Color(0xFFC7D2FE), f.$3)!.withOpacity(0.94));
       if (!many) {
-        canvas.drawPath(f.$2, Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
-          ..color = LabSoft.dark ? const Color(0xFFA5B4FC) : const Color(0xFF3730A3));
+        canvas.drawPath(
+          f.$2,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6
+            ..color = LabSoft.dark ? const Color(0xFFA5B4FC) : const Color(0xFF3730A3),
+        );
       }
     }
   }
@@ -814,14 +1115,23 @@ class _NetPainter extends CustomPainter {
       case 5:
         final double s = math.sqrt(r * r + t * t), ang = 2 * math.pi * r / s;
         final Offset o = Offset(s, 0);
-        parts.add(Path()
-          ..moveTo(o.dx, o.dy)
-          ..arcTo(Rect.fromCircle(center: o, radius: s), math.pi / 2 - ang / 2, ang, false)
-          ..close());
+        parts.add(
+          Path()
+            ..moveTo(o.dx, o.dy)
+            ..arcTo(Rect.fromCircle(center: o, radius: s), math.pi / 2 - ang / 2, ang, false)
+            ..close(),
+        );
         parts.add(Path()..addOval(Rect.fromCircle(center: Offset(s, s + r), radius: r)));
         break;
       default:
-        final TextPainter tp = TextPainter(text: const TextSpan(text: 'Bola tidak memiliki jaring-jaring\n(permukaannya melengkung ke segala arah).', style: TextStyle(color: Colors.grey, fontSize: 15)), textAlign: TextAlign.center, textDirection: TextDirection.ltr)..layout(maxWidth: size.width - 40);
+        final TextPainter tp = TextPainter(
+          text: const TextSpan(
+            text: 'Bola tidak memiliki jaring-jaring\n(permukaannya melengkung ke segala arah).',
+            style: TextStyle(color: Colors.grey, fontSize: 15),
+          ),
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: size.width - 40);
         tp.paint(canvas, size.center(Offset.zero) - Offset(tp.width / 2, tp.height / 2));
         return;
     }
@@ -866,7 +1176,13 @@ class _TransformPageState extends State<TransformPage> with ReactiveState<Transf
       case 0:
         return p + Offset(a, b);
       case 1:
-        return switch (_mirror) { 0 => Offset(p.dx, -p.dy), 1 => Offset(-p.dx, p.dy), 2 => Offset(p.dy, p.dx), 3 => Offset(-p.dy, -p.dx), _ => -p };
+        return switch (_mirror) {
+          0 => Offset(p.dx, -p.dy),
+          1 => Offset(-p.dx, p.dy),
+          2 => Offset(p.dy, p.dx),
+          3 => Offset(-p.dy, -p.dx),
+          _ => -p,
+        };
       case 2:
         final double t = ang * math.pi / 180;
         return Offset(p.dx * math.cos(t) - p.dy * math.sin(t), p.dx * math.sin(t) + p.dy * math.cos(t));
@@ -884,48 +1200,89 @@ class _TransformPageState extends State<TransformPage> with ReactiveState<Transf
   }
 
   String get rule => switch (_k) {
-        0 => 'T(${_f(a)}, ${_f(b)}): (x, y) → (x + ${_f(a)}, y + ${_f(b)})',
-        1 => switch (_mirror) { 0 => '(x, y) → (x, −y)   matriks [1 0; 0 −1]', 1 => '(x, y) → (−x, y)   matriks [−1 0; 0 1]', 2 => '(x, y) → (y, x)   matriks [0 1; 1 0]', 3 => '(x, y) → (−y, −x)   matriks [0 −1; −1 0]', _ => '(x, y) → (−x, −y)' },
-        2 => 'R(O, ${_f(ang, 0)}°): x′ = x cos θ − y sin θ, y′ = x sin θ + y cos θ',
-        _ => 'D(O, ${_f(kf)}): (x, y) → (${_f(kf)}x, ${_f(kf)}y)',
-      };
+    0 => 'T(${_f(a)}, ${_f(b)}): (x, y) → (x + ${_f(a)}, y + ${_f(b)})',
+    1 => switch (_mirror) {
+      0 => '(x, y) → (x, −y)   matriks [1 0; 0 −1]',
+      1 => '(x, y) → (−x, y)   matriks [−1 0; 0 1]',
+      2 => '(x, y) → (y, x)   matriks [0 1; 1 0]',
+      3 => '(x, y) → (−y, −x)   matriks [0 −1; −1 0]',
+      _ => '(x, y) → (−x, −y)',
+    },
+    2 => 'R(O, ${_f(ang, 0)}°): x′ = x cos θ − y sin θ, y′ = x sin θ + y cos θ',
+    _ => 'D(O, ${_f(kf)}): (x, y) → (${_f(kf)}x, ${_f(kf)}y)',
+  };
 
   @override
   Widget build(BuildContext context) => reactive(_build);
 
   Widget _build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Transformasi Geometri', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), actions: const [MathGuideButton()]),
-      body: Column(children: [
-        SizedBox(
-          height: 48,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), children: [
-            for (int k = 0; k < kinds.length; k++) Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(kinds[k]), selected: k == _k, onSelected: (_) => mutate(() => _k = k))),
-          ]),
-        ),
-        Expanded(child: Padding(padding: const EdgeInsets.all(10), child: CustomPaint(size: Size.infinite, painter: _GridPolyPainter(tri, [for (final Offset q in tri) _at(q)], mirror: _k == 1 ? _mirror : -1)))),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (_k == 0) ...[_sl('a', a, -6, 6, (v) => a = v), _sl('b', b, -6, 6, (v) => b = v)],
-            if (_k == 1) Wrap(spacing: 6, children: [for (int m = 0; m < mirrors.length; m++) ChoiceChip(label: Text(mirrors[m]), selected: m == _mirror, onSelected: (_) => mutate(() => _mirror = m))]),
-            if (_k == 2) _sl('θ', ang, -180, 180, (v) => ang = v),
-            if (_k == 3) _sl('k', kf, -3, 3, (v) => kf = v),
-            _sl('animasi', prog, 0, 1, (v) => prog = v),
-            Text(rule, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
-            const SizedBox(height: 4),
-            Text(['A', 'B', 'C'].asMap().entries.map((e) => "${e.value}(${_f(tri[e.key].dx)}, ${_f(tri[e.key].dy)}) → ${e.value}′(${_f(_map(tri[e.key]).dx)}, ${_f(_map(tri[e.key]).dy)})").join('   ')),
-          ]),
-        ),
-      ]),
+      appBar: AppBar(
+        title: const Text('Transformasi Geometri', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        actions: const [MathGuideButton()],
+      ),
+      body: Column(
+        children: [
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              children: [
+                for (int k = 0; k < kinds.length; k++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(label: Text(kinds[k]), selected: k == _k, onSelected: (_) => mutate(() => _k = k)),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _GridPolyPainter(tri, [for (final Offset q in tri) _at(q)], mirror: _k == 1 ? _mirror : -1),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_k == 0) ...[_sl('a', a, -6, 6, (v) => a = v), _sl('b', b, -6, 6, (v) => b = v)],
+                if (_k == 1)
+                  Wrap(
+                    spacing: 6,
+                    children: [for (int m = 0; m < mirrors.length; m++) ChoiceChip(label: Text(mirrors[m]), selected: m == _mirror, onSelected: (_) => mutate(() => _mirror = m))],
+                  ),
+                if (_k == 2) _sl('θ', ang, -180, 180, (v) => ang = v),
+                if (_k == 3) _sl('k', kf, -3, 3, (v) => kf = v),
+                _sl('animasi', prog, 0, 1, (v) => prog = v),
+                Text(rule, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                const SizedBox(height: 4),
+                Text(['A', 'B', 'C'].asMap().entries.map((e) => "${e.value}(${_f(tri[e.key].dx)}, ${_f(tri[e.key].dy)}) → ${e.value}′(${_f(_map(tri[e.key]).dx)}, ${_f(_map(tri[e.key]).dy)})").join('   ')),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _sl(String n, double v, double min, double max, void Function(double) on) => Row(children: [
-        SizedBox(width: 64, child: Text(n, style: const TextStyle(fontWeight: FontWeight.w700))),
-        Expanded(child: Slider(value: v.clamp(min, max).toDouble(), min: min, max: max, onChanged: (x) => mutate(() => on(x)))),
-        SizedBox(width: 44, child: Text(_f(v, 1), textAlign: TextAlign.right)),
-      ]);
+  Widget _sl(String n, double v, double min, double max, void Function(double) on) => Row(
+    children: [
+      SizedBox(
+        width: 64,
+        child: Text(n, style: const TextStyle(fontWeight: FontWeight.w700)),
+      ),
+      Expanded(
+        child: Slider(value: v.clamp(min, max).toDouble(), min: min, max: max, onChanged: (x) => mutate(() => on(x))),
+      ),
+      SizedBox(width: 44, child: Text(_f(v, 1), textAlign: TextAlign.right)),
+    ],
+  );
 }
 
 class _GridPolyPainter extends CustomPainter {
@@ -955,19 +1312,33 @@ class _GridPolyPainter extends CustomPainter {
       final Paint mp = Paint()
         ..color = Colors.purple
         ..strokeWidth = 2;
-      final List<Offset> l = switch (mirror) { 0 => [const Offset(-30, 0), const Offset(30, 0)], 1 => [const Offset(0, -30), const Offset(0, 30)], 2 => [const Offset(-30, -30), const Offset(30, 30)], _ => [const Offset(-30, 30), const Offset(30, -30)] };
+      final List<Offset> l = switch (mirror) {
+        0 => [const Offset(-30, 0), const Offset(30, 0)],
+        1 => [const Offset(0, -30), const Offset(0, 30)],
+        2 => [const Offset(-30, -30), const Offset(30, 30)],
+        _ => [const Offset(-30, 30), const Offset(30, -30)],
+      };
       canvas.drawLine(p(l[0]), p(l[1]), mp);
     }
     void poly(List<Offset> q, Color col, String suffix) {
       if (q.isEmpty) return;
       final Path path = Path()..addPolygon(q.map(p).toList(), true);
       canvas.drawPath(path, Paint()..color = col.withOpacity(0.25));
-      canvas.drawPath(path, Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4
-        ..color = col);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4
+          ..color = col,
+      );
       for (int k = 0; k < q.length; k++) {
-        final TextPainter tp = TextPainter(text: TextSpan(text: '${String.fromCharCode(65 + k)}$suffix', style: TextStyle(color: col, fontWeight: FontWeight.w700)), textDirection: TextDirection.ltr)..layout();
+        final TextPainter tp = TextPainter(
+          text: TextSpan(
+            text: '${String.fromCharCode(65 + k)}$suffix',
+            style: TextStyle(color: col, fontWeight: FontWeight.w700),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
         tp.paint(canvas, p(q[k]) + const Offset(4, -18));
       }
     }
@@ -977,9 +1348,13 @@ class _GridPolyPainter extends CustomPainter {
     for (final List<Offset> v in vectors) {
       final Offset s = p(v[0]), e = p(v[1]);
       final Color col = v.length > 2 ? Color(v[2].dx.toInt()) : _kMath;
-      canvas.drawLine(s, e, Paint()
-        ..color = col
-        ..strokeWidth = 3);
+      canvas.drawLine(
+        s,
+        e,
+        Paint()
+          ..color = col
+          ..strokeWidth = 3,
+      );
       final Offset d = e - s;
       if (d.distance > 1) {
         final Offset n = d / d.distance;
@@ -1028,47 +1403,73 @@ class _VectorPageState extends State<VectorPage> with ReactiveState<VectorPage> 
       [Offset.zero, r, Offset(cr.value.toDouble(), 0)],
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text('Vektor & Resultan', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), actions: const [MathGuideButton()]),
-      body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: Wrap(spacing: 6, children: [
-            ChoiceChip(label: const Text('u + v'), selected: _mode == 0, onSelected: (_) => mutate(() => _mode = 0)),
-            ChoiceChip(label: const Text('u − v'), selected: _mode == 1, onSelected: (_) => mutate(() => _mode = 1)),
-          ]),
-        ),
-        const Text('Seret ujung vektor u (biru) atau v (hijau)', style: TextStyle(color: Colors.grey)),
-        Expanded(
-          child: LayoutBuilder(builder: (context, c) {
-            _size = Size(c.maxWidth, c.maxHeight);
-            return GestureDetector(
-              onPanStart: (d) {
-                final Offset q = _toUnits(d.localPosition);
-                _drag = (q - u).distance <= (q - v).distance ? 0 : 1;
+      appBar: AppBar(
+        title: const Text('Vektor & Resultan', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        actions: const [MathGuideButton()],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Wrap(
+              spacing: 6,
+              children: [
+                ChoiceChip(label: const Text('u + v'), selected: _mode == 0, onSelected: (_) => mutate(() => _mode = 0)),
+                ChoiceChip(label: const Text('u − v'), selected: _mode == 1, onSelected: (_) => mutate(() => _mode = 1)),
+              ],
+            ),
+          ),
+          const Text('Seret ujung vektor u (biru) atau v (hijau)', style: TextStyle(color: Colors.grey)),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, c) {
+                _size = Size(c.maxWidth, c.maxHeight);
+                return GestureDetector(
+                  onPanStart: (d) {
+                    final Offset q = _toUnits(d.localPosition);
+                    _drag = (q - u).distance <= (q - v).distance ? 0 : 1;
+                  },
+                  onPanUpdate: (d) => mutate(() {
+                    final Offset q = _toUnits(d.localPosition);
+                    if (_drag == 0) {
+                      u = q;
+                    } else {
+                      v = q;
+                    }
+                  }),
+                  child: CustomPaint(
+                    size: _size,
+                    painter: _GridPolyPainter(const [], const [], vectors: vecs),
+                  ),
+                );
               },
-              onPanUpdate: (d) => mutate(() {
-                final Offset q = _toUnits(d.localPosition);
-                if (_drag == 0) {
-                  u = q;
-                } else {
-                  v = q;
-                }
-              }),
-              child: CustomPaint(size: _size, painter: _GridPolyPainter(const [], const [], vectors: vecs)),
-            );
-          }),
-        ),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          child: Wrap(spacing: 18, runSpacing: 6, children: [
-            Text('u = (${_f(u.dx)}, ${_f(u.dy)})  |u| = ${_f(u.distance)}', style: const TextStyle(color: cu, fontWeight: FontWeight.w600)),
-            Text('v = (${_f(v.dx)}, ${_f(v.dy)})  |v| = ${_f(v.distance)}', style: const TextStyle(color: cv, fontWeight: FontWeight.w600)),
-            Text('${_mode == 0 ? 'u + v' : 'u − v'} = (${_f(r.dx)}, ${_f(r.dy)})  |r| = ${_f(r.distance)}', style: const TextStyle(color: cr, fontWeight: FontWeight.w600)),
-            Text('u · v = ${_f(dot)}   sudut = ${_f(ang, 1)}°', style: const TextStyle(fontWeight: FontWeight.w600)),
-          ]),
-        ),
-      ]),
+            ),
+          ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            child: Wrap(
+              spacing: 18,
+              runSpacing: 6,
+              children: [
+                Text(
+                  'u = (${_f(u.dx)}, ${_f(u.dy)})  |u| = ${_f(u.distance)}',
+                  style: const TextStyle(color: cu, fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  'v = (${_f(v.dx)}, ${_f(v.dy)})  |v| = ${_f(v.distance)}',
+                  style: const TextStyle(color: cv, fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  '${_mode == 0 ? 'u + v' : 'u − v'} = (${_f(r.dx)}, ${_f(r.dy)})  |r| = ${_f(r.distance)}',
+                  style: const TextStyle(color: cr, fontWeight: FontWeight.w600),
+                ),
+                Text('u · v = ${_f(dot)}   sudut = ${_f(ang, 1)}°', style: const TextStyle(fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1111,7 +1512,10 @@ class _StatsPageState extends State<StatsPage> with ReactiveState<StatsPage> {
       freq[x] = (freq[x] ?? 0) + 1;
     }
     final int maxF = freq.values.fold<int>(0, math.max);
-    final List<double> modes = [for (final MapEntry<double, int> e in freq.entries) if (e.value == maxF && maxF > 1) e.key];
+    final List<double> modes = [
+      for (final MapEntry<double, int> e in freq.entries)
+        if (e.value == maxF && maxF > 1) e.key,
+    ];
     final double mean = d.isEmpty ? double.nan : d.reduce((a, b) => a + b) / d.length;
     final double variance = d.isEmpty ? double.nan : d.map((x) => (x - mean) * (x - mean)).reduce((a, b) => a + b) / d.length;
     final List<List<String>> facts = d.isEmpty
@@ -1128,32 +1532,60 @@ class _StatsPageState extends State<StatsPage> with ReactiveState<StatsPage> {
             ['Simpangan baku', _f(math.sqrt(variance))],
           ];
     return Scaffold(
-      appBar: AppBar(title: const Text('Statistik & Diagram Data', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), actions: const [MathGuideButton()]),
-      body: ListView(padding: const EdgeInsets.all(14), children: [
-        const MathGuideCard(),
-        const SizedBox(height: 12),
-        TextField(controller: _t, maxLines: 2, onChanged: (_) => mutate(() {}), decoration: const InputDecoration(labelText: 'Data (pisahkan dengan koma atau spasi)')),
-        const SizedBox(height: 8),
-        Wrap(spacing: 6, children: [
-          ActionChip(label: const Text('Nilai ulangan'), onPressed: () => mutate(() => _t.text = '75, 80, 65, 90, 85, 80, 70, 95, 80, 60, 75, 85')),
-          ActionChip(label: const Text('Tinggi badan (cm)'), onPressed: () => mutate(() => _t.text = '150 155 158 160 160 162 163 165 165 165 168 170 172 175')),
-          ActionChip(label: const Text('Data acak'), onPressed: () => mutate(() => _t.text = List<int>.generate(20, (_) => 50 + math.Random().nextInt(50)).join(', '))),
-        ]),
-        const SizedBox(height: 12),
-        SegmentedButton<int>(
-          segments: const [ButtonSegment(value: 0, label: Text('Batang')), ButtonSegment(value: 1, label: Text('Histogram')), ButtonSegment(value: 2, label: Text('Lingkaran'))],
-          selected: {_chart},
-          onSelectionChanged: (v) => mutate(() => _chart = v.first),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(height: 240, child: d.isEmpty ? const Center(child: Text('Masukkan data angka')) : CustomPaint(size: Size.infinite, painter: _ChartPainter(_chart, s, freq))),
-        const SizedBox(height: 12),
-        for (final List<String> f in facts)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(children: [Expanded(child: Text(f[0], style: const TextStyle(color: Colors.grey))), Text(f[1], style: const TextStyle(fontWeight: FontWeight.w700))]),
+      appBar: AppBar(
+        title: const Text('Statistik & Diagram Data', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        actions: const [MathGuideButton()],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          const MathGuideCard(),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _t,
+            maxLines: 2,
+            onChanged: (_) => mutate(() {}),
+            decoration: const InputDecoration(labelText: 'Data (pisahkan dengan koma atau spasi)'),
           ),
-      ]),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            children: [
+              ActionChip(label: const Text('Nilai ulangan'), onPressed: () => mutate(() => _t.text = '75, 80, 65, 90, 85, 80, 70, 95, 80, 60, 75, 85')),
+              ActionChip(label: const Text('Tinggi badan (cm)'), onPressed: () => mutate(() => _t.text = '150 155 158 160 160 162 163 165 165 165 168 170 172 175')),
+              ActionChip(label: const Text('Data acak'), onPressed: () => mutate(() => _t.text = List<int>.generate(20, (_) => 50 + math.Random().nextInt(50)).join(', '))),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Batang')),
+              ButtonSegment(value: 1, label: Text('Histogram')),
+              ButtonSegment(value: 2, label: Text('Lingkaran')),
+            ],
+            selected: {_chart},
+            onSelectionChanged: (v) => mutate(() => _chart = v.first),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 240,
+            child: d.isEmpty ? const Center(child: Text('Masukkan data angka')) : CustomPaint(size: Size.infinite, painter: _ChartPainter(_chart, s, freq)),
+          ),
+          const SizedBox(height: 12),
+          for (final List<String> f in facts)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(f[0], style: const TextStyle(color: Colors.grey)),
+                  ),
+                  Text(f[1], style: const TextStyle(fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -1208,7 +1640,13 @@ class _ChartPainter extends CustomPainter {
   }
 
   void _txt(Canvas c, String t, Offset at, Color col, {double size = 11.5}) {
-    final TextPainter tp = TextPainter(text: TextSpan(text: t, style: TextStyle(color: col, fontSize: size, fontWeight: FontWeight.w600)), textDirection: TextDirection.ltr)..layout();
+    final TextPainter tp = TextPainter(
+      text: TextSpan(
+        text: t,
+        style: TextStyle(color: col, fontSize: size, fontWeight: FontWeight.w600),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
     tp.paint(c, at - Offset(tp.width / 2, tp.height / 2));
   }
 
@@ -1234,11 +1672,11 @@ class _ProbabilityPageState extends State<ProbabilityPage> with ReactiveState<Pr
   int _red = 3, _blue = 2, _green = 1;
 
   List<String> get _outcomes => switch (_k) {
-        0 => ['Angka', 'Gambar'],
-        1 => ['1', '2', '3', '4', '5', '6'],
-        2 => [for (int s = 2; s <= 12; s++) '$s'],
-        _ => ['Merah', 'Biru', 'Hijau'],
-      };
+    0 => ['Angka', 'Gambar'],
+    1 => ['1', '2', '3', '4', '5', '6'],
+    2 => [for (int s = 2; s <= 12; s++) '$s'],
+    _ => ['Merah', 'Biru', 'Hijau'],
+  };
 
   List<double> get _theory {
     switch (_k) {
@@ -1280,9 +1718,9 @@ class _ProbabilityPageState extends State<ProbabilityPage> with ReactiveState<Pr
   }
 
   void _reset() => mutate(() {
-        _count = List<int>.filled(_outcomes.length, 0);
-        _last.clear();
-      });
+    _count = List<int>.filled(_outcomes.length, 0);
+    _last.clear();
+  });
 
   @override
   Widget build(BuildContext context) => reactive(_build);
@@ -1291,71 +1729,131 @@ class _ProbabilityPageState extends State<ProbabilityPage> with ReactiveState<Pr
     final int total = _count.fold<int>(0, (a, b) => a + b);
     final List<double> th = _theory;
     return Scaffold(
-      appBar: AppBar(title: const Text('Peluang & Simulasi Acak', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), actions: const [MathGuideButton()]),
-      body: ListView(padding: const EdgeInsets.all(14), children: [
-        const MathGuideCard(),
-        const SizedBox(height: 12),
-        Wrap(spacing: 6, children: [
-          for (int k = 0; k < kinds.length; k++)
-            ChoiceChip(
-              label: Text(kinds[k]),
-              selected: k == _k,
-              onSelected: (_) {
-                _k = k;
-                _reset();
-              },
-            ),
-        ]),
-        if (_k == 3)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Wrap(spacing: 10, children: [
-              for (final List<Object> b in [
-                ['Merah', _red, (int v) => _red = v],
-                ['Biru', _blue, (int v) => _blue = v],
-                ['Hijau', _green, (int v) => _green = v],
-              ])
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('${b[0]}: '),
-                  IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: (b[1] as int) > 0 ? () {
-                    (b[2] as void Function(int))((b[1] as int) - 1);
+      appBar: AppBar(
+        title: const Text('Peluang & Simulasi Acak', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        actions: const [MathGuideButton()],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          const MathGuideCard(),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (int k = 0; k < kinds.length; k++)
+                ChoiceChip(
+                  label: Text(kinds[k]),
+                  selected: k == _k,
+                  onSelected: (_) {
+                    _k = k;
                     _reset();
-                  } : null),
-                  Text('${b[1]}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  IconButton(icon: const Icon(Icons.add_circle_outline), onPressed: () {
-                    (b[2] as void Function(int))((b[1] as int) + 1);
-                    _reset();
-                  }),
-                ]),
-            ]),
+                  },
+                ),
+            ],
           ),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final int n in [1, 10, 100, 1000]) FilledButton(onPressed: () => _run(n), child: Text('${n}×')),
-          OutlinedButton.icon(onPressed: _reset, icon: const Icon(Icons.restart_alt_rounded), label: const Text('Ulang')),
-        ]),
-        if (_last.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Hasil terakhir: ${_last.take(10).join(', ')}', style: const TextStyle(color: Colors.grey))),
-        const SizedBox(height: 12),
-        Text('Percobaan: $total', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-        const SizedBox(height: 8),
-        for (int i = 0; i < _outcomes.length; i++)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(children: [
-              SizedBox(width: 64, child: Text(_outcomes[i], style: const TextStyle(fontWeight: FontWeight.w600))),
-              Expanded(
-                child: Stack(children: [
-                  Container(height: 22, decoration: BoxDecoration(color: Colors.grey.withOpacity(0.15), borderRadius: BorderRadius.circular(6))),
-                  FractionallySizedBox(widthFactor: total == 0 ? 0 : (_count[i] / total).clamp(0.0, 1.0), child: Container(height: 22, decoration: BoxDecoration(color: ProGraphRenderer.palette[i % 8], borderRadius: BorderRadius.circular(6)))),
-                  Positioned(left: 0, right: 0, top: 0, bottom: 0, child: FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: th[i].clamp(0.0, 1.0), child: Align(alignment: Alignment.centerRight, child: Container(width: 2, height: 22, color: LabSoft.ink(Colors.blueGrey))))),
-                ]),
+          if (_k == 3)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(
+                spacing: 10,
+                children: [
+                  for (final List<Object> b in [
+                    ['Merah', _red, (int v) => _red = v],
+                    ['Biru', _blue, (int v) => _blue = v],
+                    ['Hijau', _green, (int v) => _green = v],
+                  ])
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('${b[0]}: '),
+                        IconButton(
+                          icon: const Icon(Icons.remove_circle_outline),
+                          onPressed: (b[1] as int) > 0
+                              ? () {
+                                  (b[2] as void Function(int))((b[1] as int) - 1);
+                                  _reset();
+                                }
+                              : null,
+                        ),
+                        Text('${b[1]}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        IconButton(
+                          icon: const Icon(Icons.add_circle_outline),
+                          onPressed: () {
+                            (b[2] as void Function(int))((b[1] as int) + 1);
+                            _reset();
+                          },
+                        ),
+                      ],
+                    ),
+                ],
               ),
-              SizedBox(width: 120, child: Text('  ${total == 0 ? '—' : _f(_count[i] / total, 3)}  (teori ${_f(th[i], 3)})', style: const TextStyle(fontSize: 12))),
-            ]),
+            ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final int n in [1, 10, 100, 1000]) FilledButton(onPressed: () => _run(n), child: Text('${n}×')),
+              OutlinedButton.icon(onPressed: _reset, icon: const Icon(Icons.restart_alt_rounded), label: const Text('Ulang')),
+            ],
           ),
-        const SizedBox(height: 10),
-        const Text('Garis tegak = peluang teoretis. Semakin banyak percobaan, frekuensi relatif semakin mendekati peluang teoretis (hukum bilangan besar).', style: TextStyle(color: Colors.grey, height: 1.4)),
-      ]),
+          if (_last.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('Hasil terakhir: ${_last.take(10).join(', ')}', style: const TextStyle(color: Colors.grey)),
+            ),
+          const SizedBox(height: 12),
+          Text('Percobaan: $total', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(height: 8),
+          for (int i = 0; i < _outcomes.length; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 64,
+                    child: Text(_outcomes[i], style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        Container(
+                          height: 22,
+                          decoration: BoxDecoration(color: Colors.grey.withOpacity(0.15), borderRadius: BorderRadius.circular(6)),
+                        ),
+                        FractionallySizedBox(
+                          widthFactor: total == 0 ? 0 : (_count[i] / total).clamp(0.0, 1.0),
+                          child: Container(
+                            height: 22,
+                            decoration: BoxDecoration(color: ProGraphRenderer.palette[i % 8], borderRadius: BorderRadius.circular(6)),
+                          ),
+                        ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: 0,
+                          bottom: 0,
+                          child: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: th[i].clamp(0.0, 1.0),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Container(width: 2, height: 22, color: LabSoft.ink(Colors.blueGrey)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: 120, child: Text('  ${total == 0 ? '—' : _f(_count[i] / total, 3)}  (teori ${_f(th[i], 3)})', style: const TextStyle(fontSize: 12))),
+                ],
+              ),
+            ),
+          const SizedBox(height: 10),
+          const Text('Garis tegak = peluang teoretis. Semakin banyak percobaan, frekuensi relatif semakin mendekati peluang teoretis (hukum bilangan besar).', style: TextStyle(color: Colors.grey, height: 1.4)),
+        ],
+      ),
     );
   }
 }

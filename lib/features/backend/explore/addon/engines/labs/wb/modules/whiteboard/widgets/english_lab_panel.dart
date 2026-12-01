@@ -7,7 +7,7 @@
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:skulhub/features/backend/explore/addon/widgets/addon_notify.dart';
 
 import '../../../theme/board_theme.dart';
@@ -37,7 +37,10 @@ class EnglishLabPanel {
       barrierColor: Colors.black.withOpacity(0.55),
       transitionDuration: const Duration(milliseconds: 240),
       pageBuilder: (ctx, a1, a2) => EnglishLabScreen(controller: controller, boardSize: screen, initialSection: section),
-      transitionBuilder: (ctx, a, _, child) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween<double>(begin: 0.97, end: 1).animate(a), child: child)),
+      transitionBuilder: (ctx, a, _, child) => FadeTransition(
+        opacity: a,
+        child: ScaleTransition(scale: Tween<double>(begin: 0.97, end: 1).animate(a), child: child),
+      ),
     ).whenComplete(() {
       EnglishVoice.instance.stop();
       EnReadAudio.instance.stop();
@@ -113,7 +116,10 @@ class _EnglishLabScreenState extends State<EnglishLabScreen> {
   // [SKULHUB] tanpa papan: teks disalin ke clipboard
   void toBoard(String text) => widget.controller.proInsertText(text, widget.boardSize, color: const Color(0xFFFED7AA));
 
-  List<_EnTool> get _visible => [for (final _EnTool t in _tools) if (t.items.any(widget.controller.labItemVisible)) t];
+  List<_EnTool> get _visible => [
+    for (final _EnTool t in _tools)
+      if (t.items.any(widget.controller.labItemVisible)) t,
+  ];
 
   void _open(String id) {
     EnglishVoice.instance.stop();
@@ -151,74 +157,94 @@ class _EnglishLabScreenState extends State<EnglishLabScreen> {
   }
 
   Widget _toolView(String id) => switch (id) {
-        'words' => EnWordChangerPane(onBack: _closeTool, toBoard: toBoard),
-        'prep' => EnPrepPane(onBack: _closeTool, toBoard: toBoard),
-        'tense16' => EnTense16Pane(onBack: _closeTool, toBoard: toBoard),
-        'tense_sim' => EnTenseSimPane(onBack: _closeTool, toBoard: toBoard),
-        'builder' => EnBuilderPane(onBack: _closeTool),
-        'passive' => EnPassivePane(onBack: _closeTool),
-        'plural' => EnPluralPane(onBack: _closeTool, toBoard: toBoard),
-        'comparison' => EnComparisonPane(onBack: _closeTool, toBoard: toBoard),
-        'vocab' => EnVocabPane(onBack: _closeTool, toBoard: toBoard),
-        'games' => EnGamesPane(onBack: _closeTool),
-        'reading' => EnReadingPane(onBack: _closeTool, toBoard: toBoard),
-        _ => EnSpeakingPane(onBack: _closeTool, toBoard: toBoard),
-      };
+    'words' => EnWordChangerPane(onBack: _closeTool, toBoard: toBoard),
+    'prep' => EnPrepPane(onBack: _closeTool, toBoard: toBoard),
+    'tense16' => EnTense16Pane(onBack: _closeTool, toBoard: toBoard),
+    'tense_sim' => EnTenseSimPane(onBack: _closeTool, toBoard: toBoard),
+    'builder' => EnBuilderPane(onBack: _closeTool),
+    'passive' => EnPassivePane(onBack: _closeTool),
+    'plural' => EnPluralPane(onBack: _closeTool, toBoard: toBoard),
+    'comparison' => EnComparisonPane(onBack: _closeTool, toBoard: toBoard),
+    'vocab' => EnVocabPane(onBack: _closeTool, toBoard: toBoard),
+    'games' => EnGamesPane(onBack: _closeTool),
+    'reading' => EnReadingPane(onBack: _closeTool, toBoard: toBoard),
+    _ => EnSpeakingPane(onBack: _closeTool, toBoard: toBoard),
+  };
 
   // ------------------------------------------------------------------ beranda
   Widget _hub() {
     final List<_EnTool> tools = _visible;
     final _EnTool? last = _lastTool == null ? null : tools.where((t) => t.id == _lastTool).firstOrNull;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 10, 6),
-        child: Row(children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(color: EnFx.sky, borderRadius: BorderRadius.circular(12)),
-            child: const Icon(Icons.translate_rounded, color: EnFx.onGrad, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('Lab Bahasa Inggris', maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(16)),
-              Text('${tools.length} alat · ketuk untuk membuka', maxLines: 1, style: EnFx.t(11.5)),
-            ]),
-          ),
-          EnFxIconBtn(Icons.record_voice_over_rounded, tooltip: 'Suara pembaca', size: 40, onTap: () => EnFxSheet.show(context, title: 'Suara pembaca', builder: (_) => _voiceSheet())),
-          const SizedBox(width: 6),
-          EnFxIconBtn(Icons.close_rounded, tooltip: 'Tutup', size: 40, onTap: () => Navigator.of(context).pop()),
-        ]),
-      ),
-      Expanded(
-        child: LayoutBuilder(builder: (_, box) {
-          final int cols = box.maxWidth >= 1100 ? 3 : (box.maxWidth >= 640 ? 2 : 1);
-          return CustomScrollView(slivers: [
-            if (last != null || tools.isNotEmpty)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
-                sliver: SliverToBoxAdapter(child: _hero(last ?? tools.first, last != null)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 10, 6),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(color: EnFx.sky, borderRadius: BorderRadius.circular(12)),
+                child: const Icon(Icons.translate_rounded, color: EnFx.onGrad, size: 20),
               ),
-            for (final String g in _groups)
-              if (tools.any((t) => t.group == g)) ...[
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
-                  sliver: SliverToBoxAdapter(child: Text(g, style: EnFx.h(13, w: FontWeight.w500))),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Lab Bahasa Inggris', maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(16)),
+                    Text('${tools.length} alat · ketuk untuk membuka', maxLines: 1, style: EnFx.t(11.5)),
+                  ],
                 ),
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  sliver: SliverGrid(
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: 72),
-                    delegate: SliverChildListDelegate([for (final _EnTool t in tools.where((t) => t.group == g)) _toolCard(t)]),
-                  ),
-                ),
-              ],
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
-          ]);
-        }),
-      ),
-    ]);
+              ),
+              EnFxIconBtn(
+                Icons.record_voice_over_rounded,
+                tooltip: 'Suara pembaca',
+                size: 40,
+                onTap: () => EnFxSheet.show(context, title: 'Suara pembaca', builder: (_) => _voiceSheet()),
+              ),
+              const SizedBox(width: 6),
+              EnFxIconBtn(Icons.close_rounded, tooltip: 'Tutup', size: 40, onTap: () => Navigator.of(context).pop()),
+            ],
+          ),
+        ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (_, box) {
+              final int cols = box.maxWidth >= 1100 ? 3 : (box.maxWidth >= 640 ? 2 : 1);
+              return CustomScrollView(
+                slivers: [
+                  if (last != null || tools.isNotEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+                      sliver: SliverToBoxAdapter(child: _hero(last ?? tools.first, last != null)),
+                    ),
+                  for (final String g in _groups)
+                    if (tools.any((t) => t.group == g)) ...[
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+                        sliver: SliverToBoxAdapter(
+                          child: Text(g, style: EnFx.h(13, w: FontWeight.w500)),
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        sliver: SliverGrid(
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: 72),
+                          delegate: SliverChildListDelegate([for (final _EnTool t in tools.where((t) => t.group == g)) _toolCard(t)]),
+                        ),
+                      ),
+                    ],
+                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _hero(_EnTool t, bool resume) {
@@ -230,29 +256,37 @@ class _EnglishLabScreenState extends State<EnglishLabScreen> {
         onTap: () => _open(t.id),
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Row(children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(color: EnFx.selFill, borderRadius: BorderRadius.circular(16)),
-              child: Icon(t.icon, color: EnFx.cyanInk, size: 26),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(resume ? 'Lanjutkan belajar' : 'Mulai belajar', style: EnFx.t(11.5, color: EnFx.cyanInk, w: FontWeight.w600)),
-                const SizedBox(height: 2),
-                Text(t.title, style: EnFx.h(16)),
-                Text(t.desc, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.t(12)),
-              ]),
-            ),
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(color: EnFx.sky, borderRadius: BorderRadius.circular(14)),
-              child: const Icon(Icons.arrow_forward_rounded, color: EnFx.onGrad, size: 20),
-            ),
-          ]),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(color: EnFx.selFill, borderRadius: BorderRadius.circular(16)),
+                child: Icon(t.icon, color: EnFx.cyanInk, size: 26),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      resume ? 'Lanjutkan belajar' : 'Mulai belajar',
+                      style: EnFx.t(11.5, color: EnFx.cyanInk, w: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(t.title, style: EnFx.h(16)),
+                    Text(t.desc, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.t(12)),
+                  ],
+                ),
+              ),
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(color: EnFx.sky, borderRadius: BorderRadius.circular(14)),
+                child: const Icon(Icons.arrow_forward_rounded, color: EnFx.onGrad, size: 20),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -267,37 +301,55 @@ class _EnglishLabScreenState extends State<EnglishLabScreen> {
         onTap: () => _open(t.id),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(color: EnFx.surface2, borderRadius: BorderRadius.circular(13)),
-              child: Icon(t.icon, size: 20, color: EnFx.cyanInk),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                Row(children: [
-                  Flexible(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(13.5, w: FontWeight.w600))),
-                  if (t.isNew) ...[const SizedBox(width: 6), const EnFxTag('Baru')],
-                ]),
-                const SizedBox(height: 2),
-                Text(t.desc, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.t(11.5)),
-              ]),
-            ),
-            Icon(Icons.chevron_right_rounded, size: 18, color: EnFx.sub),
-          ]),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(color: EnFx.surface2, borderRadius: BorderRadius.circular(13)),
+                child: Icon(t.icon, size: 20, color: EnFx.cyanInk),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            t.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: EnFx.h(13.5, w: FontWeight.w600),
+                          ),
+                        ),
+                        if (t.isNew) ...[const SizedBox(width: 6), const EnFxTag('Baru')],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(t.desc, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.t(11.5)),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 18, color: EnFx.sub),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _voiceSheet() {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Logat dan kecepatan berlaku untuk semua alat. Untuk memilih suara tertentu di perangkat ini, ketuk tombol di bawah.', style: EnFx.t(12.5, color: EnFx.body)),
-      const SizedBox(height: 12),
-      EnFxButton('Pilih suara perangkat', icon: Icons.tune_rounded, expand: true, onTap: _voiceDialog),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Logat dan kecepatan berlaku untuk semua alat. Untuk memilih suara tertentu di perangkat ini, ketuk tombol di bawah.', style: EnFx.t(12.5, color: EnFx.body)),
+        const SizedBox(height: 12),
+        EnFxButton('Pilih suara perangkat', icon: Icons.tune_rounded, expand: true, onTap: _voiceDialog),
+      ],
+    );
   }
 
   // ------------------------------------------------------------------ suara
@@ -319,68 +371,76 @@ class _EnglishLabScreenState extends State<EnglishLabScreen> {
           final BoardTheme t = ProTokens.t;
           return SizedBox(
             height: 400,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Pilih suara yang paling alami di perangkat ini. Suara bertanda ⭐ (Neural/Natural/Enhanced/Google) biasanya terdengar paling alami. '
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Pilih suara yang paling alami di perangkat ini. Suara bertanda ⭐ (Neural/Natural/Enhanced/Google) biasanya terdengar paling alami. '
                   'Di Windows/Edge pilih "Microsoft … Online (Natural)"; di Android pasang "Speech Services by Google"; di iPhone unduh suara "Enhanced/Premium" di Pengaturan › Aksesibilitas › Konten Lisan.',
-                  style: TextStyle(fontSize: 12, color: t.textSecondary, height: 1.35)),
-              const SizedBox(height: 8),
-              Row(children: [
-                const Text('Nada'),
-                Expanded(
-                  child: Slider(
-                    value: v.pitch,
-                    min: 0.8,
-                    max: 1.25,
-                    onChanged: (x) {
-                      v.pitch = x;
-                      tick.value++;
-                    },
-                  ),
+                  style: TextStyle(fontSize: 12, color: t.textSecondary, height: 1.35),
                 ),
-                TextButton.icon(onPressed: () => v.speak('The quick brown fox jumps over the lazy dog.'), icon: const Icon(Icons.volume_up_rounded, size: 18), label: const Text('Tes')),
-              ]),
-              Expanded(
-                child: ListView(children: [
-                  RadioListTile<String?>(
-                    value: null,
-                    groupValue: v.preferredVoice,
-                    title: const Text('Otomatis (terbaik)'),
-                    onChanged: (x) {
-                      v.preferredVoice = null;
-                      tick.value++;
-                    },
-                  ),
-                  for (final EnVoiceInfo vi in v.voices)
-                    RadioListTile<String?>(
-                      value: vi.name,
-                      groupValue: v.preferredVoice,
-                      dense: true,
-                      title: Text('${vi.natural ? '⭐ ' : ''}${vi.name}'),
-                      subtitle: Text(vi.locale),
-                      secondary: IconButton(
-                        tooltip: 'Coba',
-                        icon: const Icon(Icons.play_arrow_rounded),
-                        onPressed: () async {
-                          final String? old = v.preferredVoice;
-                          v.preferredVoice = vi.name;
-                          await v.speak('Hello! I can read English for your class.');
-                          v.preferredVoice = old;
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Text('Nada'),
+                    Expanded(
+                      child: Slider(
+                        value: v.pitch,
+                        min: 0.8,
+                        max: 1.25,
+                        onChanged: (x) {
+                          v.pitch = x;
+                          tick.value++;
                         },
                       ),
-                      onChanged: (x) {
-                        v.preferredVoice = x;
-                        tick.value++;
-                      },
                     ),
-                  if (v.voices.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Daftar suara belum tersedia di perangkat/browser ini. Suara bawaan tetap dipakai.')),
-                ]),
-              ),
-            ]),
+                    TextButton.icon(onPressed: () => v.speak('The quick brown fox jumps over the lazy dog.'), icon: const Icon(Icons.volume_up_rounded, size: 18), label: const Text('Tes')),
+                  ],
+                ),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      RadioListTile<String?>(
+                        value: null,
+                        groupValue: v.preferredVoice,
+                        title: const Text('Otomatis (terbaik)'),
+                        onChanged: (x) {
+                          v.preferredVoice = null;
+                          tick.value++;
+                        },
+                      ),
+                      for (final EnVoiceInfo vi in v.voices)
+                        RadioListTile<String?>(
+                          value: vi.name,
+                          groupValue: v.preferredVoice,
+                          dense: true,
+                          title: Text('${vi.natural ? '⭐ ' : ''}${vi.name}'),
+                          subtitle: Text(vi.locale),
+                          secondary: IconButton(
+                            tooltip: 'Coba',
+                            icon: const Icon(Icons.play_arrow_rounded),
+                            onPressed: () async {
+                              final String? old = v.preferredVoice;
+                              v.preferredVoice = vi.name;
+                              await v.speak('Hello! I can read English for your class.');
+                              v.preferredVoice = old;
+                            },
+                          ),
+                          onChanged: (x) {
+                            v.preferredVoice = x;
+                            tick.value++;
+                          },
+                        ),
+                      if (v.voices.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Daftar suara belum tersedia di perangkat/browser ini. Suara bawaan tetap dipakai.')),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
     );
     tick.dispose();
-
   }
 }

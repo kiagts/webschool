@@ -1,6 +1,6 @@
 // finance_management_screen.dart
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/features/backend/finance/views/institution_invoice_management_screen.dart';
 import 'package:skulhub/features/backend/finance/views/payment_transaction_screen.dart';

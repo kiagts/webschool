@@ -15,7 +15,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:skulhub/features/backend/explore/addon/widgets/addon_notify.dart';
@@ -150,6 +150,5 @@ class WhiteboardController {
 /// Toast ringan di atas semua route (lab dibuka sebagai dialog layar penuh).
 class LabToast {
   /// Diteruskan ke notifikasi modern Skulhub (tanpa GetX / ScaffoldMessenger).
-  static void show(BuildContext? context, String message, {bool isError = false}) =>
-      isError ? AddonNotify.error(context, message) : AddonNotify.show(context, message, type: AddonNotifyType.success);
+  static void show(BuildContext? context, String message, {bool isError = false}) => isError ? AddonNotify.error(context, message) : AddonNotify.show(context, message, type: AddonNotifyType.success);
 }

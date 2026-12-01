@@ -8,7 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
@@ -26,6 +26,7 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
+import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -1666,16 +1667,13 @@ class StudentIdCardPrintController extends GetxController {
 
   Future<void> importTemplateFromMscardFile(BuildContext context) async {
     try {
-      final FilePickerResult? result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['mscard', 'json'],
-        withData: true,
+      final PlatformFile? file = await StorageService.pickFile(
+        allowedType: ['mscard', 'json'],
       );
-      if (result == null || result.files.isEmpty) return;
+      if (file == null) return;
 
-      final PlatformFile file = result.files.first;
-      final Uint8List? bytes = file.bytes;
-      if (bytes == null || bytes.isEmpty) return;
+      final Uint8List bytes = await file.readAsBytes();
+      if (bytes.isEmpty) return;
 
       final String rawJson = utf8.decode(bytes, allowMalformed: true);
       if (context.mounted) {

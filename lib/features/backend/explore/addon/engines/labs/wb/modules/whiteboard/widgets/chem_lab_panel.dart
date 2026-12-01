@@ -10,7 +10,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
@@ -32,7 +32,10 @@ class ChemLabPanel {
       pageBuilder: (ctx, a1, a2) => ChemLabScreen(controller: controller, boardSize: screen, initialA: a, initialB: b, initialConditions: conditions, autoRun: autoRun),
       transitionBuilder: (ctx, anim, a2, child) => FadeTransition(
         opacity: anim,
-        child: ScaleTransition(scale: Tween<double>(begin: 0.97, end: 1).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)), child: child),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.97, end: 1).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+          child: child,
+        ),
       ),
     );
   }
@@ -176,28 +179,36 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
     final BoardTheme t = ProTokens.t;
     final Size sz = MediaQuery.of(context).size;
     final bool wide = sz.width >= 1080;
-    final Widget header = Column(mainAxisSize: MainAxisSize.min, children: [_header(t), Divider(height: 1, color: t.surfaceBorder)]);
+    final Widget header = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _header(t),
+        Divider(height: 1, color: t.surfaceBorder),
+      ],
+    );
     return Theme(
       data: ProTokens.materialTheme(t),
       child: Material(
         type: MaterialType.transparency,
         child: ProFullScreen(
           child: wide
-              ? Column(children: [
-                  header,
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(width: 290, child: _shelf(t)),
-                        VerticalDivider(width: 1, color: t.surfaceBorder),
-                        Expanded(child: _center(t)),
-                        VerticalDivider(width: 1, color: t.surfaceBorder),
-                        SizedBox(width: 380, child: _resultPanel(t)),
-                      ],
+              ? Column(
+                  children: [
+                    header,
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(width: 290, child: _shelf(t)),
+                          VerticalDivider(width: 1, color: t.surfaceBorder),
+                          Expanded(child: _center(t)),
+                          VerticalDivider(width: 1, color: t.surfaceBorder),
+                          SizedBox(width: 380, child: _resultPanel(t)),
+                        ],
+                      ),
                     ),
-                  ),
-                ])
+                  ],
+                )
               // HP & tablet: labu + tombol Reaksikan menempel, header sembunyi otomatis
               : ProSmartLabLayout(
                   header: header,
@@ -235,7 +246,12 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Lab Kimia Virtual', maxLines: 1, overflow: TextOverflow.ellipsis, style: ProTokens.title(context)),
-                Text('Seret zat ke labu, atur suhu & kondisi, lihat apa yang terbentuk', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: t.textSecondary)),
+                Text(
+                  'Seret zat ke labu, atur suhu & kondisi, lihat apa yang terbentuk',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: t.textSecondary),
+                ),
               ],
             ),
           ),
@@ -289,39 +305,58 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
               itemBuilder: (_, i) {
                 final LabSpecies s = items[i];
                 final bool isA = _a?.id == s.id, isB = _b?.id == s.id;
-                return _draggable(s, compact, Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Material(
-                    color: isA || isB ? t.accent.withOpacity(0.12) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                    child: InkWell(
+                return _draggable(
+                  s,
+                  compact,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Material(
+                      color: isA || isB ? t.accent.withOpacity(0.12) : Colors.transparent,
                       borderRadius: BorderRadius.circular(10),
-                      onTap: () => _pick(s),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                        child: Row(
-                          children: [
-                            _SpeciesSwatch(species: s, size: 30),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(s.pretty, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: t.textPrimary)),
-                                  Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: t.textSecondary)),
-                                ],
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => _pick(s),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                          child: Row(
+                            children: [
+                              _SpeciesSwatch(species: s, size: 30),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.pretty,
+                                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: t.textPrimary),
+                                    ),
+                                    Text(
+                                      s.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 11, color: t.textSecondary),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            if (s.hazard != 'aman') Tooltip(message: s.hazard, child: const Icon(Icons.warning_amber_rounded, size: 15, color: Color(0xFFF59E0B))),
-                            if (isA) const _SlotTag('A'),
-                            if (isB) const _SlotTag('B'),
-                            Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.drag_indicator_rounded, size: 16, color: t.textSecondary.withOpacity(0.6))),
-                          ],
+                              if (s.hazard != 'aman')
+                                Tooltip(
+                                  message: s.hazard,
+                                  child: const Icon(Icons.warning_amber_rounded, size: 15, color: Color(0xFFF59E0B)),
+                                ),
+                              if (isA) const _SlotTag('A'),
+                              if (isB) const _SlotTag('B'),
+                              Padding(
+                                padding: const EdgeInsets.only(left: 4),
+                                child: Icon(Icons.drag_indicator_rounded, size: 16, color: t.textSecondary.withOpacity(0.6)),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ));
+                );
               },
             ),
           ),
@@ -347,7 +382,10 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
           children: [
             _SpeciesSwatch(species: s, size: 26),
             const SizedBox(width: 8),
-            Text(s.pretty, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
+            Text(
+              s.pretty,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
+            ),
           ],
         ),
       ),
@@ -438,9 +476,13 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
               RepaintBoundary(
                 child: _particles
                     ? (_scene != null
-                        ? CustomPaint(painter: MoleculeMorphPainter(scene: _scene!, t: _result == null ? 0 : rt, time: _time))
-                        : _stageMessage(t, Icons.bubble_chart_outlined, _a == null ? 'Pilih zat untuk melihat partikelnya' : 'Tampilan partikel tidak tersedia untuk zat campuran ini (mis. reagen uji makanan).'))
-                    : CustomPaint(painter: ChemBenchPainter(a: _a, b: _b, cond: _cond, result: _result, t: _result == null ? 0 : rt, time: _time, temperature: _temp, dropHover: _dropHover)),
+                          ? CustomPaint(
+                              painter: MoleculeMorphPainter(scene: _scene!, t: _result == null ? 0 : rt, time: _time),
+                            )
+                          : _stageMessage(t, Icons.bubble_chart_outlined, _a == null ? 'Pilih zat untuk melihat partikelnya' : 'Tampilan partikel tidak tersedia untuk zat campuran ini (mis. reagen uji makanan).'))
+                    : CustomPaint(
+                        painter: ChemBenchPainter(a: _a, b: _b, cond: _cond, result: _result, t: _result == null ? 0 : rt, time: _time, temperature: _temp, dropHover: _dropHover),
+                      ),
               ),
               Positioned(left: 12, top: 12, right: 12, child: _stageBanner(t, rt)),
               if (!_particles && _a != null)
@@ -462,7 +504,14 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
                   left: 0,
                   right: 0,
                   bottom: 10,
-                  child: Center(child: _GlassPill(child: Text('Atom tidak hilang — hanya ikatannya yang disusun ulang (Hukum Kekekalan Massa)', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)))),
+                  child: Center(
+                    child: _GlassPill(
+                      child: Text(
+                        'Atom tidak hilang — hanya ikatannya yang disusun ulang (Hukum Kekekalan Massa)',
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
                 ),
             ],
           );
@@ -481,7 +530,11 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
         children: [
           Icon(icon, color: Colors.white38, size: 40),
           const SizedBox(height: 10),
-          Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+          Text(
+            msg,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70, fontSize: 13),
+          ),
         ],
       ),
     );
@@ -518,7 +571,12 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
           children: [
             Icon(icon, size: 16, color: col),
             const SizedBox(width: 8),
-            Flexible(child: Text(text, style: TextStyle(color: col, fontWeight: FontWeight.w600, fontSize: 13))),
+            Flexible(
+              child: Text(
+                text,
+                style: TextStyle(color: col, fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+            ),
           ],
         ),
       ),
@@ -531,7 +589,20 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
       children: [
         Row(
           children: [
-            Expanded(child: _slotTarget(true, _SlotCard(label: 'Zat A', species: _a, onClear: () => setState(() { _a = _b; _b = null; _resetResult(); })))),
+            Expanded(
+              child: _slotTarget(
+                true,
+                _SlotCard(
+                  label: 'Zat A',
+                  species: _a,
+                  onClear: () => setState(() {
+                    _a = _b;
+                    _b = null;
+                    _resetResult();
+                  }),
+                ),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: IconButton(
@@ -540,14 +611,26 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
                 onPressed: _b == null
                     ? null
                     : () => setState(() {
-                          final LabSpecies? x = _a;
-                          _a = _b;
-                          _b = x;
-                          _resetResult();
-                        }),
+                        final LabSpecies? x = _a;
+                        _a = _b;
+                        _b = x;
+                        _resetResult();
+                      }),
               ),
             ),
-            Expanded(child: _slotTarget(false, _SlotCard(label: 'Zat B', species: _b, onClear: () => setState(() { _b = null; _resetResult(); })))),
+            Expanded(
+              child: _slotTarget(
+                false,
+                _SlotCard(
+                  label: 'Zat B',
+                  species: _b,
+                  onClear: () => setState(() {
+                    _b = null;
+                    _resetResult();
+                  }),
+                ),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -558,7 +641,10 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text('Kondisi:', style: TextStyle(color: t.textSecondary, fontSize: 12, fontWeight: FontWeight.w700)),
+            Text(
+              'Kondisi:',
+              style: TextStyle(color: t.textSecondary, fontSize: 12, fontWeight: FontWeight.w700),
+            ),
             for (final LabCondition c in LabCondition.values.where((x) => x != LabCondition.panas))
               ProChip(
                 label: c.label,
@@ -580,7 +666,11 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
   /// Tombol aksi lab. [bar] = bilah ringkas yang menempel di HP.
   Widget _actions(BoardTheme t, {bool bar = false}) {
     final Widget react = ProButton.filled(
-      style: FilledButton.styleFrom(padding: EdgeInsets.symmetric(vertical: bar ? 10 : 13, horizontal: 14), backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.white),
+      style: FilledButton.styleFrom(
+        padding: EdgeInsets.symmetric(vertical: bar ? 10 : 13, horizontal: 14),
+        backgroundColor: const Color(0xFF10B981),
+        foregroundColor: Colors.white,
+      ),
       onPressed: _a == null ? null : _react,
       icon: const Icon(Icons.play_arrow_rounded),
       label: Text(_result == null ? 'Reaksikan' : 'Ulangi', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
@@ -588,7 +678,9 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
     );
     return Row(
       children: [
-        Expanded(child: SizedBox(height: bar ? 40 : null, child: react)),
+        Expanded(
+          child: SizedBox(height: bar ? 40 : null, child: react),
+        ),
         const SizedBox(width: 8),
         ProButton.outlined(
           iconOnly: bar ? true : null,
@@ -621,7 +713,10 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
       onAcceptWithDetails: (d) => _dropOnSlot(slotA, d.data),
       builder: (ctx, cand, rej) => AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), boxShadow: cand.isNotEmpty ? const [BoxShadow(color: Color(0x8834D399), blurRadius: 12, spreadRadius: 1)] : const []),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: cand.isNotEmpty ? const [BoxShadow(color: Color(0x8834D399), blurRadius: 12, spreadRadius: 1)] : const [],
+        ),
         child: child,
       ),
     );
@@ -660,7 +755,11 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
     ];
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: t.surfaceBorder), color: tc.withOpacity(0.06)),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: t.surfaceBorder),
+        color: tc.withOpacity(0.06),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -668,11 +767,24 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
             children: [
               Icon(Icons.thermostat_rounded, color: tc, size: 20),
               const SizedBox(width: 6),
-              Text('Suhu', style: TextStyle(color: t.textSecondary, fontSize: 12, fontWeight: FontWeight.w700)),
+              Text(
+                'Suhu',
+                style: TextStyle(color: t.textSecondary, fontSize: 12, fontWeight: FontWeight.w700),
+              ),
               const SizedBox(width: 8),
-              Text('${_temp.round()} °C', style: TextStyle(color: tc, fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: const [ui.FontFeature.tabularFigures()])),
+              Text(
+                '${_temp.round()} °C',
+                style: TextStyle(color: tc, fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: const [ui.FontFeature.tabularFigures()]),
+              ),
               const SizedBox(width: 8),
-              Expanded(child: Text(_tempLabel(_temp), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.textSecondary, fontSize: 11.5))),
+              Expanded(
+                child: Text(
+                  _tempLabel(_temp),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: t.textSecondary, fontSize: 11.5),
+                ),
+              ),
               IconButton(visualDensity: VisualDensity.compact, tooltip: 'Turunkan 5 °C', onPressed: () => _setTemp((_temp - 5).clamp(-40.0, 1200.0)), icon: const Icon(Icons.remove_rounded, size: 18)),
               IconButton(visualDensity: VisualDensity.compact, tooltip: 'Naikkan 5 °C', onPressed: () => _setTemp((_temp + 5).clamp(-40.0, 1200.0)), icon: const Icon(Icons.add_rounded, size: 18)),
             ],
@@ -732,34 +844,44 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
   Widget _physicsCard(BoardTheme t, {LabResult? r}) {
     final List<Widget> rows = <Widget>[];
     void addRow(String formula, LabPhase ph) {
-      rows.add(Padding(
-        padding: const EdgeInsets.only(bottom: 7),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 22,
-              height: 22,
-              margin: const EdgeInsets.only(top: 1),
-              decoration: BoxDecoration(
-                color: Color(ph.color).withOpacity(Color(ph.color).opacity < 0.3 ? 0.35 : 1),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: t.surfaceBorder),
-                boxShadow: ph.glow > 0.05 ? [BoxShadow(color: Color(LabPhysics.glowColor(_temp)).withOpacity(0.8 * ph.glow), blurRadius: 10)] : null,
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 7),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 22,
+                height: 22,
+                margin: const EdgeInsets.only(top: 1),
+                decoration: BoxDecoration(
+                  color: Color(ph.color).withOpacity(Color(ph.color).opacity < 0.3 ? 0.35 : 1),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: t.surfaceBorder),
+                  boxShadow: ph.glow > 0.05 ? [BoxShadow(color: Color(LabPhysics.glowColor(_temp)).withOpacity(0.8 * ph.glow), blurRadius: 10)] : null,
+                ),
               ),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: '$formula · ${ph.label}\n', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: t.textPrimary)),
-                  TextSpan(text: ph.note, style: TextStyle(fontSize: 12, height: 1.35, color: t.textSecondary)),
-                ]),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '$formula · ${ph.label}\n',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: t.textPrimary),
+                      ),
+                      TextSpan(
+                        text: ph.note,
+                        style: TextStyle(fontSize: 12, height: 1.35, color: t.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ));
+      );
     }
 
     for (final LabSpecies? s in [_a, _b]) {
@@ -775,18 +897,31 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
     return Container(
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: tc.withOpacity(0.07), borderRadius: BorderRadius.circular(12), border: Border.all(color: tc.withOpacity(0.35))),
+      decoration: BoxDecoration(
+        color: tc.withOpacity(0.07),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tc.withOpacity(0.35)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            Icon(Icons.thermostat_rounded, size: 17, color: tc),
-            const SizedBox(width: 6),
-            Text('Pada ${_temp.round()} °C', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: tc)),
-          ]),
+          Row(
+            children: [
+              Icon(Icons.thermostat_rounded, size: 17, color: tc),
+              const SizedBox(width: 6),
+              Text(
+                'Pada ${_temp.round()} °C',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: tc),
+              ),
+            ],
+          ),
           const SizedBox(height: 8),
           ...rows,
-          if (r != null && r.reacts) Text(LabPhysics.rateNote(_temp), style: TextStyle(fontSize: 11.5, height: 1.35, fontStyle: FontStyle.italic, color: t.textSecondary)),
+          if (r != null && r.reacts)
+            Text(
+              LabPhysics.rateNote(_temp),
+              style: TextStyle(fontSize: 11.5, height: 1.35, fontStyle: FontStyle.italic, color: t.textSecondary),
+            ),
         ],
       ),
     );
@@ -802,13 +937,19 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
           const ProSectionHeader('Mengamati percobaan…'),
           AnimatedBuilder(
             animation: _run,
-            builder: (_, __) => ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: _run.value, minHeight: 6, color: const Color(0xFF10B981))),
+            builder: (_, __) => ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(value: _run.value, minHeight: 6, color: const Color(0xFF10B981)),
+            ),
           ),
           const SizedBox(height: 10),
           Text('Perhatikan labu: warna larutan, gelembung gas, endapan, nyala, dan suhu pada sensor.', style: TextStyle(color: t.textSecondary, fontSize: 12.5, height: 1.4)),
           _physicsCard(t),
           const SizedBox(height: 10),
-          Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => setState(() => _run.value = 1.0), icon: const Icon(Icons.fast_forward_rounded, size: 18), label: const Text('Lewati animasi'))),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(onPressed: () => setState(() => _run.value = 1.0), icon: const Icon(Icons.fast_forward_rounded, size: 18), label: const Text('Lewati animasi')),
+          ),
         ],
       );
     }
@@ -821,7 +962,10 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
           const ProSectionHeader('Hasil Pengamatan', subtitle: 'Muncul setelah zat direaksikan'),
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: t.surfaceBorder)),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: t.surfaceBorder),
+            ),
             child: Text('Lab ini memprediksi reaksi berdasarkan deret keaktifan logam, aturan kelarutan, pembentukan gas/air, serta energi aktivasi. Jika dua zat tidak bereaksi, alasannya dijelaskan.', style: TextStyle(color: t.textSecondary, fontSize: 12.5, height: 1.45)),
           ),
           const SizedBox(height: 14),
@@ -846,15 +990,31 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: badge.withOpacity(0.15), borderRadius: BorderRadius.circular(20), border: Border.all(color: badge.withOpacity(0.6))),
-                child: Text(ok ? 'BEREAKSI' : 'TIDAK BEREAKSI', style: TextStyle(color: badge, fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.8)),
+                decoration: BoxDecoration(
+                  color: badge.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: badge.withOpacity(0.6)),
+                ),
+                child: Text(
+                  ok ? 'BEREAKSI' : 'TIDAK BEREAKSI',
+                  style: TextStyle(color: badge, fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.8),
+                ),
               ),
               const SizedBox(width: 8),
-              Flexible(child: Text(r.type, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.textSecondary, fontSize: 12, fontWeight: FontWeight.w600))),
+              Flexible(
+                child: Text(
+                  r.type,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: t.textSecondary, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 10),
-          Text(r.title, style: TextStyle(color: t.textPrimary, fontSize: 18, fontWeight: FontWeight.w600, height: 1.25)),
+          Text(
+            r.title,
+            style: TextStyle(color: t.textPrimary, fontSize: 18, fontWeight: FontWeight.w600, height: 1.25),
+          ),
           const SizedBox(height: 12),
           _EquationBox(equation: r.equation, ok: ok),
           if (ok && r.products.isNotEmpty) ...[
@@ -883,9 +1043,14 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(padding: const EdgeInsets.only(top: 2), child: Icon(Icons.visibility_outlined, size: 15, color: t.accent)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(Icons.visibility_outlined, size: 15, color: t.accent),
+                  ),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(o, style: TextStyle(color: t.textPrimary, fontSize: 13, height: 1.35))),
+                  Expanded(
+                    child: Text(o, style: TextStyle(color: t.textPrimary, fontSize: 13, height: 1.35)),
+                  ),
                 ],
               ),
             ),
@@ -953,7 +1118,15 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
     ChemBenchPainter(a: _a, b: _b, cond: _cond, result: r, t: 1.0, time: 2.4, temperature: _temp).paint(c, const Size(w, h - head));
     c.restore();
     void txt(String s, double x, double y, double size, Color col, {FontWeight wt = FontWeight.w700, double maxW = w - 80}) {
-      final TextPainter tp = TextPainter(text: TextSpan(text: s, style: TextStyle(fontSize: size, color: col, fontWeight: wt)), textDirection: TextDirection.ltr, maxLines: 2, ellipsis: '…')..layout(maxWidth: maxW);
+      final TextPainter tp = TextPainter(
+        text: TextSpan(
+          text: s,
+          style: TextStyle(fontSize: size, color: col, fontWeight: wt),
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: 2,
+        ellipsis: '…',
+      )..layout(maxWidth: maxW);
       tp.paint(c, Offset(x, y));
     }
 
@@ -985,26 +1158,32 @@ class _Segmented extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (int i = 0; i < items.length; i++)
-            Tooltip(message: items[i], child: Material(
-              color: i == index ? t.accent.withOpacity(0.18) : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
-              child: InkWell(
+            Tooltip(
+              message: items[i],
+              child: Material(
+                color: i == index ? t.accent.withOpacity(0.18) : Colors.transparent,
                 borderRadius: BorderRadius.circular(9),
-                onTap: () => onChanged(i),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 12, vertical: 7),
-                  child: Row(
-                    children: [
-                      Icon(icons[i], size: 16, color: i == index ? t.accent : t.textSecondary),
-                      if (!compact) ...[
-                        const SizedBox(width: 6),
-                        Text(items[i], style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: i == index ? t.accent : t.textSecondary)),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(9),
+                  onTap: () => onChanged(i),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 12, vertical: 7),
+                    child: Row(
+                      children: [
+                        Icon(icons[i], size: 16, color: i == index ? t.accent : t.textSecondary),
+                        if (!compact) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            items[i],
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: i == index ? t.accent : t.textSecondary),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
-            )),
+            ),
         ],
       ),
     );
@@ -1019,7 +1198,11 @@ class _GlassPill extends StatelessWidget {
     // tanpa BackdropFilter: blur latar di dalam dialog bisa membuat panggung kosong/berkedip di web
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(color: const Color(0xFF0F172A).withOpacity(0.82), borderRadius: BorderRadius.circular(24), border: Border.all(color: Colors.white.withOpacity(0.12))),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F172A).withOpacity(0.82),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white.withOpacity(0.12)),
+      ),
       child: child,
     );
   }
@@ -1055,7 +1238,10 @@ class _SlotTag extends StatelessWidget {
       margin: const EdgeInsets.only(left: 6),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(color: ProTokens.t.accent, borderRadius: BorderRadius.circular(8)),
-      child: Text(s, style: TextStyle(color: ProTokens.t.isDark ? const Color(0xFF0B1220) : Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+      child: Text(
+        s,
+        style: TextStyle(color: ProTokens.t.isDark ? const Color(0xFF0B1220) : Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+      ),
     );
   }
 }
@@ -1086,12 +1272,26 @@ class _SlotCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label.toUpperCase(), style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w600, color: t.textSecondary)),
-                Text(s == null ? 'Kosong' : '${s.pretty} · ${s.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: s == null ? t.textSecondary : t.textPrimary)),
+                Text(
+                  label.toUpperCase(),
+                  style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w600, color: t.textSecondary),
+                ),
+                Text(
+                  s == null ? 'Kosong' : '${s.pretty} · ${s.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: s == null ? t.textSecondary : t.textPrimary),
+                ),
               ],
             ),
           ),
-          if (s != null) IconButton(visualDensity: VisualDensity.compact, tooltip: 'Kosongkan', onPressed: onClear, icon: Icon(Icons.close_rounded, size: 18, color: t.textSecondary)),
+          if (s != null)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Kosongkan',
+              onPressed: onClear,
+              icon: Icon(Icons.close_rounded, size: 18, color: t.textSecondary),
+            ),
         ],
       ),
     );
@@ -1112,7 +1312,10 @@ class _EquationBox extends StatelessWidget {
         color: t.isDark ? const Color(0xFF0B1120) : const Color(0xFFF1F5F9),
         border: Border.all(color: (ok ? const Color(0xFF10B981) : const Color(0xFFEF4444)).withOpacity(0.35)),
       ),
-      child: SelectableText(equation, style: TextStyle(fontSize: 17, height: 1.4, fontWeight: FontWeight.w700, color: t.textPrimary, fontFeatures: const [ui.FontFeature.tabularFigures()])),
+      child: SelectableText(
+        equation,
+        style: TextStyle(fontSize: 17, height: 1.4, fontWeight: FontWeight.w700, color: t.textPrimary, fontFeatures: const [ui.FontFeature.tabularFigures()]),
+      ),
     );
   }
 }
@@ -1138,9 +1341,14 @@ class _ProductRow extends StatelessWidget {
             child: Icon(_stateIcon[product.state] ?? Icons.circle, size: 17, color: shown),
           ),
           const SizedBox(width: 10),
-          Text(product.pretty, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: t.textPrimary)),
+          Text(
+            product.pretty,
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: t.textPrimary),
+          ),
           const SizedBox(width: 8),
-          Expanded(child: Text('${product.name} · ${_stateName[product.state] ?? product.state}', maxLines: 2, style: TextStyle(fontSize: 12, color: t.textSecondary))),
+          Expanded(
+            child: Text('${product.name} · ${_stateName[product.state] ?? product.state}', maxLines: 2, style: TextStyle(fontSize: 12, color: t.textSecondary)),
+          ),
         ],
       ),
     );
@@ -1158,7 +1366,11 @@ class _InfoBlock extends StatelessWidget {
     final BoardTheme t = ProTokens.t;
     return Container(
       padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(color: color.withOpacity(0.09), borderRadius: BorderRadius.circular(10), border: Border.all(color: color.withOpacity(0.3))),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.09),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withOpacity(0.3)),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1168,7 +1380,10 @@ class _InfoBlock extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: color)),
+                Text(
+                  title,
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: color),
+                ),
                 const SizedBox(height: 3),
                 Text(body, style: TextStyle(fontSize: 12.8, height: 1.42, color: t.textPrimary)),
               ],
@@ -1187,35 +1402,52 @@ class _PhBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final BoardTheme t = ProTokens.t;
-    return LayoutBuilder(builder: (ctx, cons) {
-      final double w = cons.maxWidth;
-      double xOf(double ph) => (ph.clamp(0, 14) / 14) * (w - 12) + 6;
-      return SizedBox(
-        height: 46,
-        child: Stack(
-          children: [
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 16,
-              height: 10,
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6),
-                  gradient: const LinearGradient(colors: [Color(0xFFDC2626), Color(0xFFF97316), Color(0xFFFACC15), Color(0xFF22C55E), Color(0xFF14B8A6), Color(0xFF2563EB), Color(0xFF7C3AED)]),
+    return LayoutBuilder(
+      builder: (ctx, cons) {
+        final double w = cons.maxWidth;
+        double xOf(double ph) => (ph.clamp(0, 14) / 14) * (w - 12) + 6;
+        return SizedBox(
+          height: 46,
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 16,
+                height: 10,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    gradient: const LinearGradient(colors: [Color(0xFFDC2626), Color(0xFFF97316), Color(0xFFFACC15), Color(0xFF22C55E), Color(0xFF14B8A6), Color(0xFF2563EB), Color(0xFF7C3AED)]),
+                  ),
                 ),
               ),
-            ),
-            Positioned(left: xOf(before) - 6, top: 10, child: _marker(Colors.white54)),
-            Positioned(left: xOf(after) - 6, top: 10, child: _marker(Colors.white)),
-            Positioned(left: 0, top: 30, child: Text('pH ${before.toStringAsFixed(1)} → ${after.toStringAsFixed(1)}  (${after < 7 ? 'asam' : (after > 7 ? 'basa' : 'netral')})', style: TextStyle(fontSize: 11.5, color: t.textSecondary, fontWeight: FontWeight.w600))),
-          ],
-        ),
-      );
-    });
+              Positioned(left: xOf(before) - 6, top: 10, child: _marker(Colors.white54)),
+              Positioned(left: xOf(after) - 6, top: 10, child: _marker(Colors.white)),
+              Positioned(
+                left: 0,
+                top: 30,
+                child: Text(
+                  'pH ${before.toStringAsFixed(1)} → ${after.toStringAsFixed(1)}  (${after < 7 ? 'asam' : (after > 7 ? 'basa' : 'netral')})',
+                  style: TextStyle(fontSize: 11.5, color: t.textSecondary, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
-  Widget _marker(Color c) => Container(width: 12, height: 22, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(4), border: Border.all(color: Colors.black54)));
+  Widget _marker(Color c) => Container(
+    width: 12,
+    height: 22,
+    decoration: BoxDecoration(
+      color: c,
+      borderRadius: BorderRadius.circular(4),
+      border: Border.all(color: Colors.black54),
+    ),
+  );
 }
 
 class _ExampleTile extends StatelessWidget {
@@ -1241,7 +1473,12 @@ class _ExampleTile extends StatelessWidget {
             children: [
               Icon(Icons.science_outlined, size: 16, color: t.accent),
               const SizedBox(width: 8),
-              Expanded(child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: t.textPrimary))),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: t.textPrimary),
+                ),
+              ),
               if (setup.isNotEmpty) Text(setup, style: TextStyle(fontSize: 11, color: t.textSecondary)),
               const SizedBox(width: 6),
               Icon(Icons.play_circle_outline_rounded, size: 18, color: t.textSecondary),

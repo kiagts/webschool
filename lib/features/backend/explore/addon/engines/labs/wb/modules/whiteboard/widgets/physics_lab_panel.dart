@@ -11,7 +11,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../../theme/board_theme.dart';
@@ -89,7 +89,10 @@ class SciLabPanel {
       pageBuilder: (ctx, a1, a2) => PhysicsLabScreen(controller: controller, boardSize: screen, initialId: experimentId, config: config),
       transitionBuilder: (ctx, anim, a2, child) => FadeTransition(
         opacity: anim,
-        child: ScaleTransition(scale: Tween<double>(begin: 0.97, end: 1).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)), child: child),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.97, end: 1).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+          child: child,
+        ),
       ),
     );
   }
@@ -139,7 +142,7 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
     return [
       for (final String id in ids)
         for (final Remote3DModelEntry e in widget.config.viewerEntries)
-          if (e.id == id) e
+          if (e.id == id) e,
     ];
   }
 
@@ -227,32 +230,46 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
     final BoardTheme t = ProTokens.t;
     final Size sz = MediaQuery.of(context).size;
     final bool wide = sz.width >= 1100;
-    final Widget header = Column(mainAxisSize: MainAxisSize.min, children: [_header(t, wide), Divider(height: 1, color: t.surfaceBorder)]);
+    final Widget header = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _header(t, wide),
+        Divider(height: 1, color: t.surfaceBorder),
+      ],
+    );
     return Theme(
       data: ProTokens.materialTheme(t),
       child: Material(
         type: MaterialType.transparency,
         child: ProFullScreen(
           child: wide
-              ? Column(children: [
-                  header,
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(width: 260, child: _list(t)),
-                        VerticalDivider(width: 1, color: t.surfaceBorder),
-                        Expanded(child: _center(t, wide)),
-                        VerticalDivider(width: 1, color: t.surfaceBorder),
-                        SizedBox(width: 380, child: ListView(padding: const EdgeInsets.all(14), children: _side(t))),
-                      ],
+              ? Column(
+                  children: [
+                    header,
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(width: 260, child: _list(t)),
+                          VerticalDivider(width: 1, color: t.surfaceBorder),
+                          Expanded(child: _center(t, wide)),
+                          VerticalDivider(width: 1, color: t.surfaceBorder),
+                          SizedBox(
+                            width: 380,
+                            child: ListView(padding: const EdgeInsets.all(14), children: _side(t)),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ])
+                  ],
+                )
               // HP & tablet: simulasi + kontrol menempel, header sembunyi otomatis
               : ProSmartLabLayout(
                   header: header,
-                  bar: SizedBox(height: 46, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: _chipList(t))),
+                  bar: SizedBox(
+                    height: 46,
+                    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: _chipList(t)),
+                  ),
                   stage: _stage(t),
                   stageMax: math.min(400.0, sz.height * 0.42),
                   stageMin: math.min(150.0, sz.height * 0.18),
@@ -261,15 +278,25 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
                     if (widget.config.viewerEntries.isNotEmpty || widget.config.models.isNotEmpty)
                       SizedBox(
                         height: 40,
-                        child: ListView(scrollDirection: Axis.horizontal, children: [
-                          if (widget.config.viewerEntries.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: Center(child: ProChip(label: 'Penampil 3D', icon: Icons.threed_rotation_rounded, selected: _viewer != null, onTap: () => setState(() => _viewer = _viewer == null ? widget.config.viewerEntries : null))),
-                            ),
-                          for (final SciLabModel m in widget.config.models)
-                            Padding(padding: const EdgeInsets.only(right: 6), child: Center(child: ProChip(label: '3D: ${m.title}', icon: m.icon, onTap: () => _insertModel(m)))),
-                        ]),
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            if (widget.config.viewerEntries.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: Center(
+                                  child: ProChip(label: 'Penampil 3D', icon: Icons.threed_rotation_rounded, selected: _viewer != null, onTap: () => setState(() => _viewer = _viewer == null ? widget.config.viewerEntries : null)),
+                                ),
+                              ),
+                            for (final SciLabModel m in widget.config.models)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: Center(
+                                  child: ProChip(label: '3D: ${m.title}', icon: m.icon, onTap: () => _insertModel(m)),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     const SizedBox(height: 6),
                     _params(t),
@@ -299,7 +326,12 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(widget.config.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ProTokens.title(context)),
-                Text('${_exp.category} · ${_exp.title}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: t.textSecondary)),
+                Text(
+                  '${_exp.category} · ${_exp.title}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: t.textSecondary),
+                ),
               ],
             ),
           ),
@@ -322,58 +354,77 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
       if (q.isNotEmpty && !e.title.toLowerCase().contains(q) && !e.subtitle.toLowerCase().contains(q) && !e.category.toLowerCase().contains(q)) continue;
       if (e.category != cat) {
         cat = e.category;
-        rows.add(Padding(
-          padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
-          child: Text(e.category.toUpperCase(), style: TextStyle(fontSize: 10.5, letterSpacing: 1, fontWeight: FontWeight.w700, color: _catColor[e.category] ?? t.textSecondary)),
-        ));
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
+            child: Text(
+              e.category.toUpperCase(),
+              style: TextStyle(fontSize: 10.5, letterSpacing: 1, fontWeight: FontWeight.w700, color: _catColor[e.category] ?? t.textSecondary),
+            ),
+          ),
+        );
       }
       final bool on = i == _sel;
       final Color cc = _catColor[e.category] ?? t.accent;
-      rows.add(Padding(
-        padding: const EdgeInsets.only(bottom: 3),
-        child: Material(
-          color: on ? cc.withOpacity(0.14) : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          child: InkWell(
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 3),
+          child: Material(
+            color: on ? cc.withOpacity(0.14) : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
-            onTap: () => _select(i),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-              child: Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(color: cc.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
-                    child: Icon(e.icon, size: 17, color: cc),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.8, color: t.textPrimary)),
-                        Text(e.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.8, color: t.textSecondary)),
-                      ],
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => _select(i),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(color: cc.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
+                      child: Icon(e.icon, size: 17, color: cc),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            e.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.8, color: t.textPrimary),
+                          ),
+                          Text(
+                            e.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 10.8, color: t.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-      ));
+      );
     }
     if (widget.config.viewerEntries.isNotEmpty && widget.controller.labItemVisible('anatomi_3d')) {
-      rows.add(Padding(
-        padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
-        child: Text('MODEL 3D', style: TextStyle(fontSize: 10.5, letterSpacing: 1, fontWeight: FontWeight.w700, color: widget.config.accent)),
-      ));
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
+          child: Text(
+            'MODEL 3D',
+            style: TextStyle(fontSize: 10.5, letterSpacing: 1, fontWeight: FontWeight.w700, color: widget.config.accent),
+          ),
+        ),
+      );
       if (widget.config.viewerEntries.isNotEmpty) {
-        rows.add(_modelTile(
-            t,
-            SciLabModel('Penampil 3D di lab', 'Model anatomi realistis & file .glb dari perangkat', Icons.threed_rotation_rounded, (c, s) {}),
-            onTap: () => setState(() => _viewer = widget.config.viewerEntries)));
+        rows.add(_modelTile(t, SciLabModel('Penampil 3D di lab', 'Model anatomi realistis & file .glb dari perangkat', Icons.threed_rotation_rounded, (c, s) {}), onTap: () => setState(() => _viewer = widget.config.viewerEntries)));
       }
       for (final SciLabModel m in widget.config.models) {
         if (q.isNotEmpty && !m.title.toLowerCase().contains(q) && !m.subtitle.toLowerCase().contains(q)) continue;
@@ -390,7 +441,9 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
             onChanged: (v) => setState(() => _query = v),
           ),
         ),
-        Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(10, 0, 10, 12), children: rows)),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(10, 0, 10, 12), children: rows),
+        ),
       ],
     );
   }
@@ -419,8 +472,18 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(m.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.8, color: t.textPrimary)),
-                      Text(m.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.8, color: t.textSecondary)),
+                      Text(
+                        m.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.8, color: t.textPrimary),
+                      ),
+                      Text(
+                        m.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 10.8, color: t.textSecondary),
+                      ),
                     ],
                   ),
                 ),
@@ -449,7 +512,9 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
       scrollDirection: Axis.horizontal,
       itemCount: _exps.length,
       separatorBuilder: (_, __) => const SizedBox(width: 6),
-      itemBuilder: (_, i) => Center(child: ProChip(label: _exps[i].title, icon: _exps[i].icon, selected: i == _sel, color: _catColor[_exps[i].category], onTap: () => _select(i))),
+      itemBuilder: (_, i) => Center(
+        child: ProChip(label: _exps[i].title, icon: _exps[i].icon, selected: i == _sel, color: _catColor[_exps[i].category], onTap: () => _select(i)),
+      ),
     );
   }
 
@@ -465,7 +530,10 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
           const SizedBox(height: 8),
           _transport(t),
           const SizedBox(height: 8),
-          ConstrainedBox(constraints: const BoxConstraints(maxHeight: 250), child: SingleChildScrollView(child: _params(t))),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 250),
+            child: SingleChildScrollView(child: _params(t)),
+          ),
         ],
       ),
     );
@@ -495,10 +563,13 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
         Positioned(
           left: 8,
           top: 6,
-          child: Wrap(spacing: 6, children: [
-            ProChip(label: 'Animasi', icon: Icons.play_circle_outline_rounded, selected: _viewer == null, onTap: () => setState(() => _viewer = null)),
-            if (em.isNotEmpty) ProChip(label: 'Model 3D realistis', icon: Icons.view_in_ar_rounded, selected: _viewer != null, color: widget.config.accent, onTap: () => setState(() => _viewer = em)),
-          ]),
+          child: Wrap(
+            spacing: 6,
+            children: [
+              ProChip(label: 'Animasi', icon: Icons.play_circle_outline_rounded, selected: _viewer == null, onTap: () => setState(() => _viewer = null)),
+              if (em.isNotEmpty) ProChip(label: 'Model 3D realistis', icon: Icons.view_in_ar_rounded, selected: _viewer != null, color: widget.config.accent, onTap: () => setState(() => _viewer = em)),
+            ],
+          ),
         ),
       ],
     );
@@ -507,55 +578,59 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
   Widget _animStage(BoardTheme t) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
-      child: LayoutBuilder(builder: (ctx, cons) {
-        final Size size = Size(cons.maxWidth, cons.maxHeight);
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onPanStart: (d) => _exp.hitTest(d.localPosition, size),
-              onPanUpdate: (d) {
-                _exp.drag(d.localPosition, size);
-                _info.value++;
-              },
-              onPanEnd: (_) {
-                _exp.endDrag();
-                setState(() {});
-              },
-              onTapDown: (d) {
-                if (_exp.hitTest(d.localPosition, size)) {
+      child: LayoutBuilder(
+        builder: (ctx, cons) {
+          final Size size = Size(cons.maxWidth, cons.maxHeight);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onPanStart: (d) => _exp.hitTest(d.localPosition, size),
+                onPanUpdate: (d) {
                   _exp.drag(d.localPosition, size);
+                  _info.value++;
+                },
+                onPanEnd: (_) {
                   _exp.endDrag();
                   setState(() {});
-                }
-              },
-              child: RepaintBoundary(child: CustomPaint(painter: _StagePainter(_exp, _frame), size: size)),
-            ),
-            if (_exp.hint != null)
-              Positioned(
-                left: 10,
-                bottom: 10,
-                child: _Pill(icon: Icons.pan_tool_alt_rounded, text: _exp.hint!),
+                },
+                onTapDown: (d) {
+                  if (_exp.hitTest(d.localPosition, size)) {
+                    _exp.drag(d.localPosition, size);
+                    _exp.endDrag();
+                    setState(() {});
+                  }
+                },
+                child: RepaintBoundary(
+                  child: CustomPaint(painter: _StagePainter(_exp, _frame), size: size),
+                ),
               ),
-            if (_error != null)
+              if (_exp.hint != null)
+                Positioned(
+                  left: 10,
+                  bottom: 10,
+                  child: _Pill(icon: Icons.pan_tool_alt_rounded, text: _exp.hint!),
+                ),
+              if (_error != null)
+                Positioned(
+                  left: 10,
+                  right: 10,
+                  top: 10,
+                  child: _Pill(icon: Icons.error_outline_rounded, text: 'Simulasi berhenti karena galat: $_error', color: const Color(0xFFF87171)),
+                ),
               Positioned(
-                left: 10,
                 right: 10,
                 top: 10,
-                child: _Pill(icon: Icons.error_outline_rounded, text: 'Simulasi berhenti karena galat: $_error', color: const Color(0xFFF87171)),
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _info,
+                  builder: (_, __, ___) => _Pill(icon: Icons.timer_outlined, text: '${_exp.clock}${_exp.finished ? ' · selesai' : ''}'),
+                ),
               ),
-            Positioned(
-              right: 10,
-              top: 10,
-              child: ValueListenableBuilder<int>(
-                valueListenable: _info,
-                builder: (_, __, ___) => _Pill(icon: Icons.timer_outlined, text: '${_exp.clock}${_exp.finished ? ' · selesai' : ''}'),
-              ),
-            ),
-          ],
-        );
-      }),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -599,14 +674,24 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
     if (bar) {
       return SizedBox(
         height: 40,
-        child: ListView(scrollDirection: Axis.horizontal, children: [
-          for (final Widget w in items) Padding(padding: const EdgeInsets.only(right: 6), child: w),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Tooltip(message: 'Kecepatan simulasi', child: Icon(Icons.speed_rounded, size: 18, color: t.textSecondary)),
-          ),
-          for (final Widget w in speed) Padding(padding: const EdgeInsets.only(left: 4), child: Center(child: w)),
-        ]),
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            for (final Widget w in items) Padding(padding: const EdgeInsets.only(right: 6), child: w),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Tooltip(
+                message: 'Kecepatan simulasi',
+                child: Icon(Icons.speed_rounded, size: 18, color: t.textSecondary),
+              ),
+            ),
+            for (final Widget w in speed)
+              Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: Center(child: w),
+              ),
+          ],
+        ),
       );
     }
     return Wrap(
@@ -626,57 +711,85 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
     final List<Widget> out = <Widget>[];
     for (final PhysParam prm in _exp.params) {
       if (prm.isChoice) {
-        out.add(Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(prm.label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: t.textSecondary)),
-              const SizedBox(height: 5),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                for (int i = 0; i < prm.choices!.length; i++)
-                  ProChip(
-                    label: prm.choices![i],
-                    selected: prm.index == i,
-                    onTap: () => setState(() {
-                      prm.value = i.toDouble();
+        out.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  prm.label,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: t.textSecondary),
+                ),
+                const SizedBox(height: 5),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (int i = 0; i < prm.choices!.length; i++)
+                      ProChip(
+                        label: prm.choices![i],
+                        selected: prm.index == i,
+                        onTap: () => setState(() {
+                          prm.value = i.toDouble();
+                          _exp.onParamChanged(prm);
+                          _playing = true;
+                        }),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      } else {
+        final int? divisions = prm.step > 0 ? ((prm.max - prm.min) / prm.step).round().clamp(1, 2000) : null;
+        out.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 170,
+                  child: Text(
+                    prm.label,
+                    maxLines: 2,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: t.textSecondary),
+                  ),
+                ),
+                Expanded(
+                  child: Slider(
+                    value: prm.value.clamp(prm.min, prm.max),
+                    min: prm.min,
+                    max: prm.max,
+                    divisions: divisions,
+                    onChanged: (v) => setState(() {
+                      prm.value = v;
                       _exp.onParamChanged(prm);
                       _playing = true;
                     }),
                   ),
-              ]),
-            ],
-          ),
-        ));
-      } else {
-        final int? divisions = prm.step > 0 ? ((prm.max - prm.min) / prm.step).round().clamp(1, 2000) : null;
-        out.add(Padding(
-          padding: const EdgeInsets.only(bottom: 2),
-          child: Row(
-            children: [
-              SizedBox(width: 170, child: Text(prm.label, maxLines: 2, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: t.textSecondary))),
-              Expanded(
-                child: Slider(
-                  value: prm.value.clamp(prm.min, prm.max),
-                  min: prm.min,
-                  max: prm.max,
-                  divisions: divisions,
-                  onChanged: (v) => setState(() {
-                    prm.value = v;
-                    _exp.onParamChanged(prm);
-                    _playing = true;
-                  }),
                 ),
-              ),
-              SizedBox(width: 92, child: Text(prm.display, textAlign: TextAlign.right, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: t.textPrimary, fontFeatures: const [ui.FontFeature.tabularFigures()]))),
-            ],
+                SizedBox(
+                  width: 92,
+                  child: Text(
+                    prm.display,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: t.textPrimary, fontFeatures: const [ui.FontFeature.tabularFigures()]),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ));
+        );
       }
     }
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: t.surfaceBorder)),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: t.surfaceBorder),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: out),
     );
   }
@@ -703,19 +816,26 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
         },
       ),
       if (_exp.series.isNotEmpty) ...[
-      const SizedBox(height: 14),
-      ProSectionHeader('Grafik', subtitle: '${_exp.graphY} terhadap ${_exp.graphX}'),
-      Container(
-        height: 220,
-        decoration: BoxDecoration(color: const Color(0xFF0B1120), borderRadius: BorderRadius.circular(12), border: Border.all(color: t.surfaceBorder)),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: ValueListenableBuilder<int>(
-            valueListenable: _info,
-            builder: (_, v, __) => CustomPaint(painter: PhysGraphPainter(series: _exp.series, xLabel: _exp.graphX, yLabel: _exp.graphY, version: v), size: Size.infinite),
+        const SizedBox(height: 14),
+        ProSectionHeader('Grafik', subtitle: '${_exp.graphY} terhadap ${_exp.graphX}'),
+        Container(
+          height: 220,
+          decoration: BoxDecoration(
+            color: const Color(0xFF0B1120),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: t.surfaceBorder),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: ValueListenableBuilder<int>(
+              valueListenable: _info,
+              builder: (_, v, __) => CustomPaint(
+                painter: PhysGraphPainter(series: _exp.series, xLabel: _exp.graphX, yLabel: _exp.graphY, version: v),
+                size: Size.infinite,
+              ),
+            ),
           ),
         ),
-      ),
       ],
       const SizedBox(height: 14),
       ProSectionHeader(widget.config.formulasTitle),
@@ -730,14 +850,21 @@ class _PhysicsLabScreenState extends State<PhysicsLabScreen> with SingleTickerPr
           }
           return Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: t.isDark ? const Color(0xFF0B1120) : const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(12), border: Border.all(color: t.surfaceBorder)),
+            decoration: BoxDecoration(
+              color: t.isDark ? const Color(0xFF0B1120) : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: t.surfaceBorder),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final String f in fs)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(f, style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w600, color: t.textPrimary, fontFeatures: const [ui.FontFeature.tabularFigures()])),
+                    child: Text(
+                      f,
+                      style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w600, color: t.textPrimary, fontFeatures: const [ui.FontFeature.tabularFigures()]),
+                    ),
                   ),
               ],
             ),
@@ -863,13 +990,22 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(color: const Color(0xFF0F172A).withOpacity(0.85), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.white.withOpacity(0.12))),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F172A).withOpacity(0.85),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withOpacity(0.12)),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 15, color: color),
           const SizedBox(width: 6),
-          Flexible(child: Text(text, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700))),
+          Flexible(
+            child: Text(
+              text,
+              style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
         ],
       ),
     );
@@ -887,17 +1023,35 @@ class _ReadoutTile extends StatelessWidget {
     return Container(
       width: long ? 352 : 172,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: (r.color ?? t.surfaceBorder).withOpacity(r.color == null ? 1 : 0.45)), color: (r.color ?? Colors.transparent).withOpacity(0.06)),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: (r.color ?? t.surfaceBorder).withOpacity(r.color == null ? 1 : 0.45)),
+        color: (r.color ?? Colors.transparent).withOpacity(0.06),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: t.textSecondary, fontWeight: FontWeight.w700)),
+          Text(
+            r.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 10.5, color: t.textSecondary, fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 2),
           Text.rich(
-            TextSpan(children: [
-              TextSpan(text: r.value, style: TextStyle(fontSize: long ? 13 : 16, fontWeight: FontWeight.w700, color: c, fontFeatures: const [ui.FontFeature.tabularFigures()])),
-              if (r.unit.isNotEmpty) TextSpan(text: ' ${r.unit}', style: TextStyle(fontSize: 11, color: t.textSecondary, fontWeight: FontWeight.w600)),
-            ]),
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: r.value,
+                  style: TextStyle(fontSize: long ? 13 : 16, fontWeight: FontWeight.w700, color: c, fontFeatures: const [ui.FontFeature.tabularFigures()]),
+                ),
+                if (r.unit.isNotEmpty)
+                  TextSpan(
+                    text: ' ${r.unit}',
+                    style: TextStyle(fontSize: 11, color: t.textSecondary, fontWeight: FontWeight.w600),
+                  ),
+              ],
+            ),
           ),
         ],
       ),

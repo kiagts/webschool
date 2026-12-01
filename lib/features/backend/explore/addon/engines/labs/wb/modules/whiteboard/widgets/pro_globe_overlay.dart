@@ -14,7 +14,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../utils/geo/earth_timeline.dart';
 import '../../../utils/geo/geo_data.dart';
@@ -144,11 +144,12 @@ class ProGlobeOverlay {
       }
       c.drawPath(shelves, Paint()..color = const Color(0xFF8D7B4F).withOpacity(0.75 * shelfA));
       c.drawPath(
-          shelves,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = math.max(0.5, 0.8 / cs)
-            ..color = const Color(0xFFFDE68A).withOpacity(0.5 * shelfA));
+        shelves,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(0.5, 0.8 / cs)
+          ..color = const Color(0xFFFDE68A).withOpacity(0.5 * shelfA),
+      );
     }
     final Path ice = Path();
     for (final Float32List r in _iceRings!) {
@@ -215,26 +216,28 @@ class ProGlobeOverlay {
     _histLoading.add(y);
     final GeoDataset? cached = repo.cached(path);
     final Future<GeoDataset?> fut = cached != null ? Future<GeoDataset?>.value(cached) : repo.load(path);
-    fut.then((GeoDataset? ds) {
-      _histLoading.remove(y);
-      if (ds == null) {
-        _histAvailable ??= false;
-        return;
-      }
-      _histAvailable = true;
-      // beri satu frame jeda agar UI tetap responsif sebelum membangun geometri
-      Future<void>.delayed(const Duration(milliseconds: 16), () {
-        _histGeo[y] = _GlobeGeo.build(ds);
-        _histOrder.remove(y);
-        _histOrder.add(y);
-        while (_histOrder.length > 10) {
-          _histGeo.remove(_histOrder.removeAt(0));
-        }
-        onNeedsRepaint?.call();
-      });
-    }).catchError((Object _) {
-      _histLoading.remove(y);
-    });
+    fut
+        .then((GeoDataset? ds) {
+          _histLoading.remove(y);
+          if (ds == null) {
+            _histAvailable ??= false;
+            return;
+          }
+          _histAvailable = true;
+          // beri satu frame jeda agar UI tetap responsif sebelum membangun geometri
+          Future<void>.delayed(const Duration(milliseconds: 16), () {
+            _histGeo[y] = _GlobeGeo.build(ds);
+            _histOrder.remove(y);
+            _histOrder.add(y);
+            while (_histOrder.length > 10) {
+              _histGeo.remove(_histOrder.removeAt(0));
+            }
+            onNeedsRepaint?.call();
+          });
+        })
+        .catchError((Object _) {
+          _histLoading.remove(y);
+        });
   }
 
   /// Snapshot terdekat yang sudah siap (dipakai saat slider digeser).
@@ -296,11 +299,12 @@ class ProGlobeOverlay {
       // koloni & wilayah bawahan memakai warna negara induknya (SUBJECTO)
       fills.forEach((String key, Path p) => c.drawPath(p, Paint()..color = _nameColor(key).withOpacity(0.34 * alpha)));
       c.drawPath(
-          edges,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = math.max(0.5, 0.9 / cs)
-            ..color = Colors.white.withOpacity(0.55 * alpha));
+        edges,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(0.5, 0.9 / cs)
+          ..color = Colors.white.withOpacity(0.55 * alpha),
+      );
       if (!labels) return;
       final List<Rect> placed = <Rect>[];
       for (final int fi in g.byArea) {
@@ -343,12 +347,13 @@ class ProGlobeOverlay {
     }
     c.drawPath(idn, Paint()..color = const Color(0xFF34D399).withOpacity(0.22));
     c.drawPath(
-        borders,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = math.max(0.5, 0.9 / cs)
-          ..color = Colors.white.withOpacity(0.62));
+      borders,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = math.max(0.5, 0.9 / cs)
+        ..color = Colors.white.withOpacity(0.62),
+    );
 
     // label negara: besar dulu, tanpa tumpang-tindih
     final List<Rect> placed = <Rect>[];
@@ -382,11 +387,12 @@ class ProGlobeOverlay {
       }
     }
     c.drawPath(
-        coast,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(0.4, 0.6 / cs)
-          ..color = Colors.white.withOpacity(0.12));
+      coast,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.4, 0.6 / cs)
+        ..color = Colors.white.withOpacity(0.12),
+    );
 
     final List<Rect> placed = <Rect>[];
     for (final Map<String, dynamic> emp in empires) {
@@ -477,11 +483,12 @@ class ProGlobeOverlay {
       placed.add(r);
       c.drawRRect(RRect.fromRectAndRadius(r, Radius.circular(6 / cs)), Paint()..color = const Color(0xFF0F172A).withOpacity(0.78 * alpha));
       c.drawRRect(
-          RRect.fromRectAndRadius(r, Radius.circular(6 / cs)),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1 / cs
-            ..color = col.withOpacity(0.9 * alpha));
+        RRect.fromRectAndRadius(r, Radius.circular(6 / cs)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1 / cs
+          ..color = col.withOpacity(0.9 * alpha),
+      );
       t1.paint(c, Offset(r.center.dx - t1.width / 2, r.top + 3 / cs));
       t2.paint(c, Offset(r.center.dx - t2.width / 2, r.top + 3 / cs + t1.height));
     }
@@ -503,11 +510,12 @@ class ProGlobeOverlay {
     final Rect r = Rect.fromCenter(center: pj.center + Offset(0, -pj.r - h / 2 - 16 / cs), width: w, height: h);
     c.drawRRect(RRect.fromRectAndRadius(r, Radius.circular(h / 2)), Paint()..color = const Color(0xFF0B1120).withOpacity(0.84));
     c.drawRRect(
-        RRect.fromRectAndRadius(r, Radius.circular(h / 2)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1 / cs
-          ..color = Colors.white.withOpacity(0.18));
+      RRect.fromRectAndRadius(r, Radius.circular(h / 2)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1 / cs
+        ..color = Colors.white.withOpacity(0.18),
+    );
     t1.paint(c, Offset(r.center.dx - t1.width / 2, r.top + 6 / cs));
     t2.paint(c, Offset(r.center.dx - t2.width / 2, r.top + 6 / cs + t1.height));
   }

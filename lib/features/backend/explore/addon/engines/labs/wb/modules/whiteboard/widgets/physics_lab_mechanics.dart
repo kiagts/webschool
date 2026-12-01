@@ -7,7 +7,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'physics_lab_core.dart';
 
@@ -96,13 +96,13 @@ class GerakLurusExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Waktu', fmt(t, 2), 's'),
-        PhysReadout('Jarak s', fmt(x, 2), 'm', PD.amber),
-        PhysReadout('Kecepatan v', fmt(vel, 2), 'm/s', PD.cyan),
-        PhysReadout('Kecepatan', fmt(vel * 3.6, 1), 'km/jam'),
-        PhysReadout('Percepatan', fmt(v('a'), 2), 'm/s²'),
-        PhysReadout('Jenis gerak', _kind),
-      ];
+    PhysReadout('Waktu', fmt(t, 2), 's'),
+    PhysReadout('Jarak s', fmt(x, 2), 'm', PD.amber),
+    PhysReadout('Kecepatan v', fmt(vel, 2), 'm/s', PD.cyan),
+    PhysReadout('Kecepatan', fmt(vel * 3.6, 1), 'km/jam'),
+    PhysReadout('Percepatan', fmt(v('a'), 2), 'm/s²'),
+    PhysReadout('Jenis gerak', _kind),
+  ];
 
   @override
   List<String> formulas() {
@@ -115,7 +115,8 @@ class GerakLurusExp extends PhysExperiment {
   }
 
   @override
-  String get theory => 'Gerak Lurus Beraturan (GLB): kecepatan tetap, grafik v–t mendatar, jarak bertambah sama setiap selang waktu (titik pita ketik berjarak sama). '
+  String get theory =>
+      'Gerak Lurus Beraturan (GLB): kecepatan tetap, grafik v–t mendatar, jarak bertambah sama setiap selang waktu (titik pita ketik berjarak sama). '
       'Gerak Lurus Berubah Beraturan (GLBB): percepatan tetap, grafik v–t berupa garis miring dan s–t berupa parabola; jarak antartitik pita ketik makin lebar (dipercepat) atau makin rapat (diperlambat). '
       'Luas di bawah grafik v–t sama dengan jarak tempuh.';
 
@@ -137,9 +138,13 @@ class GerakLurusExp extends PhysExperiment {
     // tiang penanda jarak
     for (int i = 0; i <= 10; i++) {
       final double px = x0 + L * i / 10 * ppm;
-      c.drawLine(Offset(px, gy - 18), Offset(px, gy + 2), Paint()
-        ..color = Colors.white54
-        ..strokeWidth = 2);
+      c.drawLine(
+        Offset(px, gy - 18),
+        Offset(px, gy + 2),
+        Paint()
+          ..color = Colors.white54
+          ..strokeWidth = 2,
+      );
       PD.text(c, '${fmt(L * i / 10, 0)} m', Offset(px, gy - 26), size: 9.5, color: PD.dim, center: true);
     }
     c.drawRect(Rect.fromLTWH(x1 - 3, gy - 40, 6, 42), Paint()..color = Colors.white);
@@ -167,9 +172,13 @@ class GerakLurusExp extends PhysExperiment {
       final double ang = x / 0.3;
       for (int k = 0; k < 3; k++) {
         final double a = ang + k * math.pi * 2 / 3;
-        c.drawLine(wo, wo + Offset(math.cos(a), math.sin(a)) * wheelR * 0.8, Paint()
-          ..color = Colors.white54
-          ..strokeWidth = 1.5);
+        c.drawLine(
+          wo,
+          wo + Offset(math.cos(a), math.sin(a)) * wheelR * 0.8,
+          Paint()
+            ..color = Colors.white54
+            ..strokeWidth = 1.5,
+        );
       }
     }
     // vektor
@@ -249,13 +258,13 @@ class ParabolaExp extends PhysExperiment {
 
   @override
   List<PhysAction> actions() => [
-        PhysAction('Tembak lagi', Icons.rocket_launch_rounded, reset),
-        PhysAction('Hapus jejak', Icons.layers_clear_rounded, () {
-          ghosts.clear();
-          trail.clear();
-          reset();
-        }),
-      ];
+    PhysAction('Tembak lagi', Icons.rocket_launch_rounded, reset),
+    PhysAction('Hapus jejak', Icons.layers_clear_rounded, () {
+      ghosts.clear();
+      trail.clear();
+      reset();
+    }),
+  ];
 
   @override
   void step(double dt) {
@@ -299,28 +308,29 @@ class ParabolaExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Waktu', fmt(t, 2), 's'),
-        PhysReadout('x', fmt(x, 2), 'm', PD.amber),
-        PhysReadout('y', fmt(y, 2), 'm', PD.amber),
-        PhysReadout('vₓ', fmt(vx, 2), 'm/s', PD.cyan),
-        PhysReadout('v_y', fmt(vy, 2), 'm/s', PD.green),
-        PhysReadout('|v|', fmt(math.sqrt(vx * vx + vy * vy), 2), 'm/s'),
-        PhysReadout('Jarak maks (teori)', fmt(_range, 2), 'm'),
-        PhysReadout('Tinggi maks (teori)', fmt(_hMax, 2), 'm'),
-        PhysReadout('Waktu terbang (teori)', fmt(_tFlight, 2), 's'),
-      ];
+    PhysReadout('Waktu', fmt(t, 2), 's'),
+    PhysReadout('x', fmt(x, 2), 'm', PD.amber),
+    PhysReadout('y', fmt(y, 2), 'm', PD.amber),
+    PhysReadout('vₓ', fmt(vx, 2), 'm/s', PD.cyan),
+    PhysReadout('v_y', fmt(vy, 2), 'm/s', PD.green),
+    PhysReadout('|v|', fmt(math.sqrt(vx * vx + vy * vy), 2), 'm/s'),
+    PhysReadout('Jarak maks (teori)', fmt(_range, 2), 'm'),
+    PhysReadout('Tinggi maks (teori)', fmt(_hMax, 2), 'm'),
+    PhysReadout('Waktu terbang (teori)', fmt(_tFlight, 2), 's'),
+  ];
 
   @override
   List<String> formulas() => [
-        'vₓ = v₀·cos θ = ${fmt(v('v0'))}·cos ${fmt(v('th'), 0)}° = ${fmt(_vx0)} m/s (tetap)',
-        'v_y = v₀·sin θ − g·t = ${fmt(_vy0)} − ${fmt(g)}·t',
-        'y_maks = h₀ + v₀²·sin²θ / 2g = ${fmt(_hMax)} m',
-        'x_maks = vₓ · t_total = ${fmt(_vx0)} × ${fmt(_tFlight)} = ${fmt(_range)} m',
-        if (v('h0') == 0) 'Untuk h₀ = 0: x_maks = v₀²·sin 2θ / g (terjauh pada θ = 45°)',
-      ];
+    'vₓ = v₀·cos θ = ${fmt(v('v0'))}·cos ${fmt(v('th'), 0)}° = ${fmt(_vx0)} m/s (tetap)',
+    'v_y = v₀·sin θ − g·t = ${fmt(_vy0)} − ${fmt(g)}·t',
+    'y_maks = h₀ + v₀²·sin²θ / 2g = ${fmt(_hMax)} m',
+    'x_maks = vₓ · t_total = ${fmt(_vx0)} × ${fmt(_tFlight)} = ${fmt(_range)} m',
+    if (v('h0') == 0) 'Untuk h₀ = 0: x_maks = v₀²·sin 2θ / g (terjauh pada θ = 45°)',
+  ];
 
   @override
-  String get theory => 'Gerak parabola adalah gabungan dua gerak: GLB pada arah mendatar (vₓ tetap, tidak ada gaya mendatar) dan GLBB pada arah vertikal (dipercepat gravitasi ke bawah). '
+  String get theory =>
+      'Gerak parabola adalah gabungan dua gerak: GLB pada arah mendatar (vₓ tetap, tidak ada gaya mendatar) dan GLBB pada arah vertikal (dipercepat gravitasi ke bawah). '
       'Di titik tertinggi v_y = 0 tetapi vₓ tidak nol. Tanpa hambatan udara, sudut 45° memberi jarak terjauh dan pasangan sudut komplementer (mis. 30° & 60°) memberi jarak yang sama. '
       'Hambatan udara memperpendek jarak dan membuat lintasan tidak simetris.';
 
@@ -370,9 +380,15 @@ class ParabolaExp extends PhysExperiment {
     c.drawCircle(base + const Offset(0, -6), 10, Paint()..color = const Color(0xFF78350F));
     c.drawCircle(base + const Offset(0, -6), 4, Paint()..color = const Color(0xFFD6D3D1));
     // busur sudut
-    c.drawArc(Rect.fromCircle(center: base + const Offset(0, -8), radius: 30), -th, th, false, Paint()
-      ..style = PaintingStyle.stroke
-      ..color = Colors.white60);
+    c.drawArc(
+      Rect.fromCircle(center: base + const Offset(0, -8), radius: 30),
+      -th,
+      th,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = Colors.white60,
+    );
     PD.text(c, 'θ = ${fmt(v('th'), 0)}°', base + Offset(36, -14 - 12 * math.sin(th / 2)), size: 11, color: Colors.white, bold: true);
     // bola & vektor
     final Offset b = w2s(x, y);
@@ -514,15 +530,15 @@ class BidangMiringExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Status', status),
-        PhysReadout('Percepatan a', fmt(acc, 2), 'm/s²', PD.amber),
-        PhysReadout('Kecepatan v', fmt(vel, 2), 'm/s', PD.cyan),
-        PhysReadout('Jarak s', fmt(s, 2), 'm'),
-        PhysReadout('Berat W', fmt(_w, 1), 'N', PD.red),
-        PhysReadout('Gaya normal N', fmt(normal, 1), 'N', PD.green),
-        PhysReadout(vel == 0 && acc == 0 ? 'Gesek statis fs' : 'Gesek kinetis fk', fmt(fr.abs(), 1), 'N', PD.violet),
-        PhysReadout('fs maks = μs·N', fmt(v('mus') * normal, 1), 'N'),
-      ];
+    PhysReadout('Status', status),
+    PhysReadout('Percepatan a', fmt(acc, 2), 'm/s²', PD.amber),
+    PhysReadout('Kecepatan v', fmt(vel, 2), 'm/s', PD.cyan),
+    PhysReadout('Jarak s', fmt(s, 2), 'm'),
+    PhysReadout('Berat W', fmt(_w, 1), 'N', PD.red),
+    PhysReadout('Gaya normal N', fmt(normal, 1), 'N', PD.green),
+    PhysReadout(vel == 0 && acc == 0 ? 'Gesek statis fs' : 'Gesek kinetis fk', fmt(fr.abs(), 1), 'N', PD.violet),
+    PhysReadout('fs maks = μs·N', fmt(v('mus') * normal, 1), 'N'),
+  ];
 
   @override
   List<String> formulas() {
@@ -537,7 +553,8 @@ class BidangMiringExp extends PhysExperiment {
   }
 
   @override
-  String get theory => 'Hukum I Newton: benda diam tetap diam bila resultan gaya nol — di sini gaya gesek statis menyesuaikan diri sampai batas fs,maks = μs·N. '
+  String get theory =>
+      'Hukum I Newton: benda diam tetap diam bila resultan gaya nol — di sini gaya gesek statis menyesuaikan diri sampai batas fs,maks = μs·N. '
       'Hukum II Newton: bila gaya penggerak melebihi fs,maks, balok bergerak dengan a = ΣF/m dan gesekan berubah menjadi gesek kinetis fk = μk·N (biasanya lebih kecil). '
       'Hukum III Newton: bidang mendorong balok dengan gaya normal N yang sama besar dengan komponen berat yang menekan bidang (W·cos θ).';
 
@@ -555,14 +572,24 @@ class BidangMiringExp extends PhysExperiment {
       ..lineTo(corner.dx, corner.dy)
       ..close();
     c.drawPath(ramp, Paint()..shader = ui.Gradient.linear(top, corner, const [Color(0xFFB45309), Color(0xFF78350F)]));
-    c.drawLine(top, bottom, Paint()
-      ..color = const Color(0xFFFCD34D)
-      ..strokeWidth = 2.5);
+    c.drawLine(
+      top,
+      bottom,
+      Paint()
+        ..color = const Color(0xFFFCD34D)
+        ..strokeWidth = 2.5,
+    );
     // busur sudut
-    c.drawArc(Rect.fromCircle(center: bottom, radius: 46), math.pi, th, false, Paint()
-      ..style = PaintingStyle.stroke
-      ..color = Colors.white70
-      ..strokeWidth = 1.5);
+    c.drawArc(
+      Rect.fromCircle(center: bottom, radius: 46),
+      math.pi,
+      th,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = Colors.white70
+        ..strokeWidth = 1.5,
+    );
     PD.text(c, 'θ = ${fmt(v('th'), 0)}°', bottom + Offset(-80, -10 - 20 * sinT), size: 12, bold: true);
     // balok
     final Offset u = Offset(cosT, sinT); // menuruni bidang
@@ -572,15 +599,24 @@ class BidangMiringExp extends PhysExperiment {
     final Offset center = pOnSurf + n * (bh / 2);
     // tali gaya tarik
     if (v('F') > 0) {
-      c.drawLine(center - u * (bw / 2), top + n * (bh / 2) - u * 6, Paint()
-        ..color = Colors.white70
-        ..strokeWidth = 2);
+      c.drawLine(
+        center - u * (bw / 2),
+        top + n * (bh / 2) - u * 6,
+        Paint()
+          ..color = Colors.white70
+          ..strokeWidth = 2,
+      );
       c.drawCircle(top + n * (bh / 2) - u * 6, 7, Paint()..color = const Color(0xFF64748B));
     }
     c.save();
     c.translate(center.dx, center.dy);
     c.rotate(th);
-    PD.block(c, Rect.fromCenter(center: Offset.zero, width: bw, height: bh), const Color(0xFF2563EB), label: '${fmt(v('m'), 1)} kg');
+    PD.block(
+      c,
+      Rect.fromCenter(center: Offset.zero, width: bw, height: bh),
+      const Color(0xFF2563EB),
+      label: '${fmt(v('m'), 1)} kg',
+    );
     c.restore();
     // diagram gaya bebas
     final double k = 70 / math.max(_w, 1);
@@ -643,17 +679,17 @@ class MelingkarExp extends PhysExperiment {
 
   @override
   List<PhysAction> actions() => [
-        PhysAction(broken ? 'Sambung tali' : 'Putus tali', broken ? Icons.link_rounded : Icons.content_cut_rounded, () {
-          if (broken) {
-            reset();
-          } else {
-            broken = true;
-            final double r = v('r');
-            bp = Offset(r * math.cos(phi), r * math.sin(phi));
-            bv = Offset(-math.sin(phi), math.cos(phi)) * speed;
-          }
-        }),
-      ];
+    PhysAction(broken ? 'Sambung tali' : 'Putus tali', broken ? Icons.link_rounded : Icons.content_cut_rounded, () {
+      if (broken) {
+        reset();
+      } else {
+        broken = true;
+        final double r = v('r');
+        bp = Offset(r * math.cos(phi), r * math.sin(phi));
+        bv = Offset(-math.sin(phi), math.cos(phi)) * speed;
+      }
+    }),
+  ];
 
   @override
   void step(double dt) {
@@ -696,7 +732,8 @@ class MelingkarExp extends PhysExperiment {
   }
 
   @override
-  String get theory => 'Pada gerak melingkar beraturan kelajuan tetap, tetapi arah kecepatan terus berubah (selalu menyinggung lingkaran). '
+  String get theory =>
+      'Pada gerak melingkar beraturan kelajuan tetap, tetapi arah kecepatan terus berubah (selalu menyinggung lingkaran). '
       'Perubahan arah ini membutuhkan percepatan sentripetal yang mengarah ke pusat, disediakan oleh tegangan tali. '
       'Saat tali putus, gaya sentripetal hilang dan bola bergerak LURUS menyinggung lingkaran (Hukum I Newton), bukan terlempar menjauhi pusat. '
       'Proyeksi posisi bola pada sumbu x berupa gerak harmonik (grafik sinus).';
@@ -721,9 +758,13 @@ class MelingkarExp extends PhysExperiment {
       final Offset bpos = w2s(Offset(r * math.cos(phi), r * math.sin(phi)));
       // sapuan sudut
       c.drawArc(Rect.fromCircle(center: o, radius: 26), 0, -(phi % (2 * math.pi)), true, Paint()..color = PD.amber.withOpacity(0.25));
-      c.drawLine(o, bpos, Paint()
-        ..color = Colors.white70
-        ..strokeWidth = 2);
+      c.drawLine(
+        o,
+        bpos,
+        Paint()
+          ..color = Colors.white70
+          ..strokeWidth = 2,
+      );
       PD.ball(c, bpos, 9 + 4 * math.pow(v('m'), 1 / 3).toDouble(), const Color(0xFFEF4444));
       final Offset tang = Offset(-math.sin(phi), -math.cos(phi));
       final Offset inward = (o - bpos) / (o - bpos).distance;
@@ -732,9 +773,14 @@ class MelingkarExp extends PhysExperiment {
     } else {
       final Offset bpos = w2s(bp);
       final Offset tang = Offset(bv.dx, -bv.dy) / bv.distance;
-      PD.dashLine(c, bpos - tang * 400, bpos, Paint()
-        ..color = PD.green.withOpacity(0.5)
-        ..strokeWidth = 1.5);
+      PD.dashLine(
+        c,
+        bpos - tang * 400,
+        bpos,
+        Paint()
+          ..color = PD.green.withOpacity(0.5)
+          ..strokeWidth = 1.5,
+      );
       PD.ball(c, bpos, 9 + 4 * math.pow(v('m'), 1 / 3).toDouble(), const Color(0xFFEF4444));
       PD.arrow(c, bpos, bpos + tang * 60, PD.green, label: 'v');
       PD.pill(c, 'Tali putus → bola bergerak lurus (inersia)', Offset(s.width * 0.5, 26), color: PD.green, border: Colors.white24);
@@ -818,25 +864,26 @@ class BandulExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Simpangan θ', fmt(deg(th), 1), '°', PD.amber),
-        PhysReadout('Kelajuan v', fmt((v('L') * om).abs(), 2), 'm/s', PD.cyan),
-        PhysReadout('Periode teori', fmt(tTheory, 3), 's'),
-        PhysReadout('Periode terukur', tMeas > 0 ? fmt(tMeas, 3) : '…', 's', PD.green),
-        PhysReadout('Energi potensial', fmt(ep, 3), 'J', PD.violet),
-        PhysReadout('Energi kinetik', fmt(ek, 3), 'J', PD.cyan),
-        PhysReadout('Energi mekanik', fmt(ep + ek, 3), 'J'),
-      ];
+    PhysReadout('Simpangan θ', fmt(deg(th), 1), '°', PD.amber),
+    PhysReadout('Kelajuan v', fmt((v('L') * om).abs(), 2), 'm/s', PD.cyan),
+    PhysReadout('Periode teori', fmt(tTheory, 3), 's'),
+    PhysReadout('Periode terukur', tMeas > 0 ? fmt(tMeas, 3) : '…', 's', PD.green),
+    PhysReadout('Energi potensial', fmt(ep, 3), 'J', PD.violet),
+    PhysReadout('Energi kinetik', fmt(ek, 3), 'J', PD.cyan),
+    PhysReadout('Energi mekanik', fmt(ep + ek, 3), 'J'),
+  ];
 
   @override
   List<String> formulas() => [
-        'T = 2π·√(L/g) = 2π·√(${fmt(v('L'))}/${fmt(g)}) = ${fmt(tTheory, 3)} s',
-        'f = 1/T = ${fmt(1 / tTheory, 3)} Hz',
-        'Ep = m·g·L(1 − cos θ) = ${fmt(ep, 3)} J;  Ek = ½·m·v² = ${fmt(ek, 3)} J',
-        'Massa beban tidak memengaruhi periode.',
-      ];
+    'T = 2π·√(L/g) = 2π·√(${fmt(v('L'))}/${fmt(g)}) = ${fmt(tTheory, 3)} s',
+    'f = 1/T = ${fmt(1 / tTheory, 3)} Hz',
+    'Ep = m·g·L(1 − cos θ) = ${fmt(ep, 3)} J;  Ek = ½·m·v² = ${fmt(ek, 3)} J',
+    'Massa beban tidak memengaruhi periode.',
+  ];
 
   @override
-  String get theory => 'Untuk simpangan kecil (< ±15°), bandul bergetar harmonik dengan periode T = 2π√(L/g) — hanya bergantung pada panjang tali dan gravitasi, tidak pada massa beban maupun simpangan. '
+  String get theory =>
+      'Untuk simpangan kecil (< ±15°), bandul bergetar harmonik dengan periode T = 2π√(L/g) — hanya bergantung pada panjang tali dan gravitasi, tidak pada massa beban maupun simpangan. '
       'Pada simpangan besar periode sedikit lebih lama (bandingkan periode teori dan terukur). '
       'Energi berubah bolak-balik antara potensial (titik tertinggi) dan kinetik (titik terendah); tanpa redaman energi mekanik tetap. '
       'Coba ganti gravitasi ke Bulan: bandul berayun jauh lebih lambat.';
@@ -857,17 +904,26 @@ class BandulExp extends PhysExperiment {
       final Offset u = Offset(math.sin(a), math.cos(a));
       c.drawLine(pivot + u * 44, pivot + u * (dgr % 30 == 0 ? 56 : 51), tick);
     }
-    PD.dashLine(c, pivot, pivot + Offset(0, L + 30), Paint()
-      ..color = Colors.white24
-      ..strokeWidth = 1);
+    PD.dashLine(
+      c,
+      pivot,
+      pivot + Offset(0, L + 30),
+      Paint()
+        ..color = Colors.white24
+        ..strokeWidth = 1,
+    );
     // jejak
     for (int i = 0; i < trail.length; i++) {
       c.drawCircle(pivot + trail[i] * L, 4, Paint()..color = PD.amber.withOpacity(0.05 + 0.25 * i / trail.length));
     }
     final Offset bob = pivot + Offset(math.sin(th), math.cos(th)) * L;
-    c.drawLine(pivot, bob, Paint()
-      ..color = Colors.white70
-      ..strokeWidth = 1.6);
+    c.drawLine(
+      pivot,
+      bob,
+      Paint()
+        ..color = Colors.white70
+        ..strokeWidth = 1.6,
+    );
     c.drawCircle(pivot, 5, Paint()..color = const Color(0xFFCBD5E1));
     final double br = 9 + 7 * math.pow(v('m'), 1 / 3).toDouble();
     PD.ball(c, bob, br, const Color(0xFFF59E0B));
@@ -958,7 +1014,8 @@ class PegasExp extends PhysExperiment {
   }
 
   @override
-  String get theory => 'Hukum Hooke: gaya pegas sebanding dengan pertambahan panjangnya, F = −k·Δx (tanda minus: gaya selalu berlawanan arah simpangan, menarik kembali ke titik setimbang). '
+  String get theory =>
+      'Hukum Hooke: gaya pegas sebanding dengan pertambahan panjangnya, F = −k·Δx (tanda minus: gaya selalu berlawanan arah simpangan, menarik kembali ke titik setimbang). '
       'Akibatnya beban bergetar harmonik dengan periode T = 2π√(m/k): beban lebih berat → lebih lambat, pegas lebih kaku → lebih cepat. Amplitudo tidak memengaruhi periode. '
       'Redaman membuat amplitudo mengecil secara eksponensial.';
 
@@ -978,20 +1035,34 @@ class PegasExp extends PhysExperiment {
     PD.block(c, blk, const Color(0xFF7C3AED), label: '${fmt(v('m'), 1)} kg');
     // garis acuan
     final double eqY = topY + (l0 + math.min(e, 0.6)) * ppm + bh / 2;
-    PD.dashLine(c, Offset(cx - 120, eqY), Offset(cx + 120, eqY), Paint()
-      ..color = PD.green.withOpacity(0.7)
-      ..strokeWidth = 1.2);
+    PD.dashLine(
+      c,
+      Offset(cx - 120, eqY),
+      Offset(cx + 120, eqY),
+      Paint()
+        ..color = PD.green.withOpacity(0.7)
+        ..strokeWidth = 1.2,
+    );
     PD.text(c, 'setimbang', Offset(cx + 124, eqY - 7), size: 10, color: PD.green);
     final double natY = topY + l0 * ppm + bh / 2;
-    PD.dashLine(c, Offset(cx - 120, natY), Offset(cx - 50, natY), Paint()
-      ..color = Colors.white30
-      ..strokeWidth = 1);
+    PD.dashLine(
+      c,
+      Offset(cx - 120, natY),
+      Offset(cx - 50, natY),
+      Paint()
+        ..color = Colors.white30
+        ..strokeWidth = 1,
+    );
     PD.text(c, 'panjang awal', Offset(cx - 200, natY - 7), size: 10, color: PD.dim);
     // penggaris vertikal (cm)
     final double rx = cx - 150;
-    c.drawLine(Offset(rx, topY), Offset(rx, by - 20), Paint()
-      ..color = Colors.white30
-      ..strokeWidth = 1);
+    c.drawLine(
+      Offset(rx, topY),
+      Offset(rx, by - 20),
+      Paint()
+        ..color = Colors.white30
+        ..strokeWidth = 1,
+    );
     for (int cm = 0; cm <= 110; cm += 10) {
       final double yy = topY + cm / 100 * ppm;
       if (yy > by - 20) break;
@@ -1110,25 +1181,26 @@ class TumbukanExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Jenis tumbukan', _kind),
-        PhysReadout('v₁ sekarang', fmt(u1, 2), 'm/s', PD.blue),
-        PhysReadout('v₂ sekarang', fmt(u2, 2), 'm/s', PD.amber),
-        PhysReadout('Momentum awal', fmt(p0, 2), 'kg·m/s'),
-        PhysReadout('Momentum sekarang', fmt(pNow, 2), 'kg·m/s', PD.green),
-        PhysReadout('Ek awal', fmt(k0, 2), 'J'),
-        PhysReadout('Ek sekarang', fmt(kNow, 2), 'J', PD.violet),
-        PhysReadout('Ek hilang', k0 > 0 ? fmt((1 - kNow / k0) * 100, 1) : '0', '%'),
-      ];
+    PhysReadout('Jenis tumbukan', _kind),
+    PhysReadout('v₁ sekarang', fmt(u1, 2), 'm/s', PD.blue),
+    PhysReadout('v₂ sekarang', fmt(u2, 2), 'm/s', PD.amber),
+    PhysReadout('Momentum awal', fmt(p0, 2), 'kg·m/s'),
+    PhysReadout('Momentum sekarang', fmt(pNow, 2), 'kg·m/s', PD.green),
+    PhysReadout('Ek awal', fmt(k0, 2), 'J'),
+    PhysReadout('Ek sekarang', fmt(kNow, 2), 'J', PD.violet),
+    PhysReadout('Ek hilang', k0 > 0 ? fmt((1 - kNow / k0) * 100, 1) : '0', '%'),
+  ];
 
   @override
   List<String> formulas() => [
-        'm₁v₁ + m₂v₂ = m₁v₁\' + m₂v₂\' → ${fmt(p0)} = ${fmt(pNow)} kg·m/s',
-        'e = −(v₂\' − v₁\') / (v₂ − v₁) = ${fmt(v('e'))}',
-        'Ek awal = ${fmt(k0)} J;  Ek akhir = ${fmt(kNow)} J',
-      ];
+    'm₁v₁ + m₂v₂ = m₁v₁\' + m₂v₂\' → ${fmt(p0)} = ${fmt(pNow)} kg·m/s',
+    'e = −(v₂\' − v₁\') / (v₂ − v₁) = ${fmt(v('e'))}',
+    'Ek awal = ${fmt(k0)} J;  Ek akhir = ${fmt(kNow)} J',
+  ];
 
   @override
-  String get theory => 'Pada setiap tumbukan tanpa gaya luar, MOMENTUM TOTAL SELALU KEKAL. Yang membedakan jenis tumbukan adalah energi kinetiknya: '
+  String get theory =>
+      'Pada setiap tumbukan tanpa gaya luar, MOMENTUM TOTAL SELALU KEKAL. Yang membedakan jenis tumbukan adalah energi kinetiknya: '
       'lenting sempurna (e = 1) energi kinetik kekal; lenting sebagian (0 < e < 1) sebagian energi berubah menjadi panas/bunyi/deformasi; '
       'tidak lenting sama sekali (e = 0) kedua benda menempel dan bergerak bersama, kehilangan energi terbesar. '
       'Coba m₁ = m₂ dengan e = 1: kedua troli bertukar kecepatan.';
@@ -1278,25 +1350,26 @@ class ArchimedesExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Keadaan akhir', status),
-        PhysReadout('Berat benda W', fmt(weight, 2), 'N', PD.red),
-        PhysReadout('Gaya apung Fa', fmt(fa, 2), 'N', PD.blue),
-        PhysReadout('Volume tercelup', fmt(hSub / a * 100, 0), '%'),
-        if (hanging) PhysReadout('Neraca (berat semu)', fmt(math.max(0.0, weight - fa), 2), 'N', PD.amber),
-        PhysReadout('ρ benda / ρ zat cair', fmt(v('rb') / rf, 2)),
-        PhysReadout('Kenaikan permukaan', fmt(a * a * hSub / tankArea * 1000, 1), 'mm'),
-      ];
+    PhysReadout('Keadaan akhir', status),
+    PhysReadout('Berat benda W', fmt(weight, 2), 'N', PD.red),
+    PhysReadout('Gaya apung Fa', fmt(fa, 2), 'N', PD.blue),
+    PhysReadout('Volume tercelup', fmt(hSub / a * 100, 0), '%'),
+    if (hanging) PhysReadout('Neraca (berat semu)', fmt(math.max(0.0, weight - fa), 2), 'N', PD.amber),
+    PhysReadout('ρ benda / ρ zat cair', fmt(v('rb') / rf, 2)),
+    PhysReadout('Kenaikan permukaan', fmt(a * a * hSub / tankArea * 1000, 1), 'mm'),
+  ];
 
   @override
   List<String> formulas() => [
-        'W = ρ_b·V·g = ${fmt(v('rb'), 0)} × ${fmtA(vol)} × 9,8 = ${fmt(weight)} N',
-        'Fa = ρ_f·g·V_celup = ${fmt(rf, 0)} × 9,8 × ${fmtA(a * a * hSub)} = ${fmt(fa)} N',
-        if (hanging) 'Berat semu = W − Fa = ${fmt(math.max(0.0, weight - fa))} N',
-        'Terapung bila ρ_b < ρ_f; bagian tercelup = ρ_b/ρ_f = ${fmt(math.min(1.0, v('rb') / rf) * 100, 0)}%',
-      ];
+    'W = ρ_b·V·g = ${fmt(v('rb'), 0)} × ${fmtA(vol)} × 9,8 = ${fmt(weight)} N',
+    'Fa = ρ_f·g·V_celup = ${fmt(rf, 0)} × 9,8 × ${fmtA(a * a * hSub)} = ${fmt(fa)} N',
+    if (hanging) 'Berat semu = W − Fa = ${fmt(math.max(0.0, weight - fa))} N',
+    'Terapung bila ρ_b < ρ_f; bagian tercelup = ρ_b/ρ_f = ${fmt(math.min(1.0, v('rb') / rf) * 100, 0)}%',
+  ];
 
   @override
-  String get theory => 'Hukum Archimedes: benda yang dicelupkan ke zat cair mendapat gaya ke atas (gaya apung) sebesar berat zat cair yang dipindahkannya, Fa = ρ_f·g·V_celup. '
+  String get theory =>
+      'Hukum Archimedes: benda yang dicelupkan ke zat cair mendapat gaya ke atas (gaya apung) sebesar berat zat cair yang dipindahkannya, Fa = ρ_f·g·V_celup. '
       'Benda terapung bila massa jenisnya lebih kecil dari zat cair, melayang bila sama, dan tenggelam bila lebih besar. '
       'Pada neraca pegas, angka yang terbaca berkurang tepat sebesar gaya apung (berat semu). Coba besi (≈7900) di dalam raksa: besi justru terapung!';
 
@@ -1312,9 +1385,13 @@ class ArchimedesExp extends PhysExperiment {
     final double surfY = tank.top + tankH * 0.18 - rise;
     final Color fc = Color(fluidColor[choice('fl')]);
     c.drawRect(Rect.fromLTRB(tank.left, surfY, tank.right, tank.bottom), Paint()..shader = ui.Gradient.linear(Offset(0, surfY), tank.bottomCenter, [Color.lerp(fc, Colors.white, 0.15)!, fc]));
-    c.drawLine(Offset(tank.left, surfY), Offset(tank.right, surfY), Paint()
-      ..color = Colors.white54
-      ..strokeWidth = 1.2);
+    c.drawLine(
+      Offset(tank.left, surfY),
+      Offset(tank.right, surfY),
+      Paint()
+        ..color = Colors.white54
+        ..strokeWidth = 1.2,
+    );
     // benda
     final double side = a * ppm;
     final double topY = surfY + d * ppm - side;
@@ -1324,20 +1401,32 @@ class ArchimedesExp extends PhysExperiment {
     if (hanging) {
       // statif + neraca pegas
       final double sy = 30;
-      c.drawLine(Offset(tank.right + 40, by), Offset(tank.right + 40, sy - 10), Paint()
-        ..color = const Color(0xFF64748B)
-        ..strokeWidth = 6);
-      c.drawLine(Offset(tank.right + 40, sy - 10), Offset(cx, sy - 10), Paint()
-        ..color = const Color(0xFF64748B)
-        ..strokeWidth = 6);
+      c.drawLine(
+        Offset(tank.right + 40, by),
+        Offset(tank.right + 40, sy - 10),
+        Paint()
+          ..color = const Color(0xFF64748B)
+          ..strokeWidth = 6,
+      );
+      c.drawLine(
+        Offset(tank.right + 40, sy - 10),
+        Offset(cx, sy - 10),
+        Paint()
+          ..color = const Color(0xFF64748B)
+          ..strokeWidth = 6,
+      );
       final Rect scale = Rect.fromCenter(center: Offset(cx, sy + 28), width: 30, height: 64);
       c.drawRRect(RRect.fromRectAndRadius(scale, const Radius.circular(6)), Paint()..color = const Color(0xFFE5E7EB));
       final double reading = math.max(0.0, weight - fa);
       final double frac = (reading / math.max(weight, 0.01)).clamp(0.0, 1.0);
       c.drawRect(Rect.fromLTWH(scale.left + 6, scale.top + 6, scale.width - 12, (scale.height - 12) * frac), Paint()..color = PD.amber);
-      c.drawLine(Offset(cx, scale.bottom), Offset(cx, topY), Paint()
-        ..color = Colors.white70
-        ..strokeWidth = 1.5);
+      c.drawLine(
+        Offset(cx, scale.bottom),
+        Offset(cx, topY),
+        Paint()
+          ..color = Colors.white70
+          ..strokeWidth = 1.5,
+      );
       PD.pill(c, 'Neraca: ${fmt(reading, 2)} N', Offset(cx + 90, sy + 28), color: PD.amber, border: PD.amber);
     }
     PD.block(c, cube, bc, label: '${fmt(v('rb'), 0)}', radius: 3);
@@ -1347,11 +1436,12 @@ class ArchimedesExp extends PhysExperiment {
     if (fa > 0.001) PD.arrow(c, cube.center + const Offset(14, 0), cube.center + Offset(14, -fa * k), PD.blue, label: 'Fa');
     // kaca tangki
     c.drawRect(
-        tank,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = Colors.white.withOpacity(0.6));
+      tank,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = Colors.white.withOpacity(0.6),
+    );
     PD.text(c, fluidNames[choice('fl')], Offset(tank.left + 8, tank.bottom - 22), size: 11, bold: true, color: Colors.white);
     if (!hanging && t > 3) PD.pill(c, status, Offset(cx, 24), color: PD.cyan, border: Colors.white24);
   }

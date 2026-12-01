@@ -11,7 +11,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 
 // ----------------------------------------------------------------------------
@@ -385,8 +385,7 @@ class BoardBackgroundPainter extends CustomPainter {
       final double r = math.sqrt(size.width * size.width + size.height * size.height) * 0.62;
       canvas.drawRect(
         full,
-        Paint()
-          ..shader = ui.Gradient.radial(full.center, r, [theme.background.withOpacity(0.0), theme.backgroundEdge.withOpacity(theme.isDark ? 0.85 : 0.6)], const [0.55, 1.0]),
+        Paint()..shader = ui.Gradient.radial(full.center, r, [theme.background.withOpacity(0.0), theme.backgroundEdge.withOpacity(theme.isDark ? 0.85 : 0.6)], const [0.55, 1.0]),
       );
     }
   }
@@ -593,7 +592,15 @@ class BoardBackgroundPainter extends CustomPainter {
     for (int deg = 0; deg < 360; deg += 15) {
       final double a = deg * math.pi / 180;
       final Offset end = o + Offset(math.cos(a), -math.sin(a)) * (maxR * canvasScale);
-      canvas.drawLine(o, end, deg % 90 == 0 ? (Paint()..color = theme.axis..strokeWidth = 1.4) : (deg % 30 == 0 ? ringMajor : ring));
+      canvas.drawLine(
+        o,
+        end,
+        deg % 90 == 0
+            ? (Paint()
+                ..color = theme.axis
+                ..strokeWidth = 1.4)
+            : (deg % 30 == 0 ? ringMajor : ring),
+      );
       if (deg % 30 == 0) {
         final Offset lp = o + Offset(math.cos(a), -math.sin(a)) * (ringStep * 5.6 * canvasScale);
         _label(canvas, '$deg°', lp, theme.textSecondary, 10);
@@ -686,8 +693,7 @@ class BoardBackgroundPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant BoardBackgroundPainter o) =>
-      o.theme.id != theme.id || o.pattern != pattern || o.canvasOffset != canvasOffset || o.canvasScale != canvasScale || o.spacing != spacing || o.vignette != vignette || o.unitPx != unitPx;
+  bool shouldRepaint(covariant BoardBackgroundPainter o) => o.theme.id != theme.id || o.pattern != pattern || o.canvasOffset != canvasOffset || o.canvasScale != canvasScale || o.spacing != spacing || o.vignette != vignette || o.unitPx != unitPx;
 }
 
 /// Widget latar siap pakai: taruh paling bawah di Stack (di luar Transform kanvas).
@@ -754,7 +760,10 @@ class ProTokens {
         fillColor: bt.isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.04),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(radiusM), borderSide: BorderSide.none),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(radiusM), borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(radiusM), borderSide: BorderSide(color: bt.accent.withOpacity(0.5), width: 1.2)),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusM),
+          borderSide: BorderSide(color: bt.accent.withOpacity(0.5), width: 1.2),
+        ),
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         hintStyle: TextStyle(fontSize: 12.5, color: bt.textSecondary.withOpacity(0.8)),
@@ -779,8 +788,19 @@ class ProTokens {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusM)),
         ),
       ),
-      textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: bt.accent, textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))),
-      chipTheme: ChipThemeData(backgroundColor: bt.surface, selectedColor: bt.accent.withOpacity(0.2), labelStyle: TextStyle(color: bt.textPrimary, fontSize: 12), side: BorderSide.none, shape: const StadiumBorder()),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: bt.accent,
+          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: bt.surface,
+        selectedColor: bt.accent.withOpacity(0.2),
+        labelStyle: TextStyle(color: bt.textPrimary, fontSize: 12),
+        side: BorderSide.none,
+        shape: const StadiumBorder(),
+      ),
       dividerTheme: DividerThemeData(color: bt.surfaceBorder, thickness: 1, space: 1),
     );
   }
@@ -872,7 +892,10 @@ class ProChip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[Icon(icon, size: 14, color: selected ? c : t.textSecondary), const SizedBox(width: 6)],
-              Text(label, style: TextStyle(color: selected ? c : t.textPrimary, fontSize: 12, fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
+              Text(
+                label,
+                style: TextStyle(color: selected ? c : t.textPrimary, fontSize: 12, fontWeight: selected ? FontWeight.w600 : FontWeight.w400),
+              ),
             ],
           ),
         ),
@@ -898,8 +921,15 @@ class ProSectionHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(color: t.textPrimary, fontSize: 12.5, fontWeight: FontWeight.w600)),
-                if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(subtitle!, style: TextStyle(color: t.textSecondary.withOpacity(0.8), fontSize: 11))),
+                Text(
+                  title,
+                  style: TextStyle(color: t.textPrimary, fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+                if (subtitle != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(subtitle!, style: TextStyle(color: t.textSecondary.withOpacity(0.8), fontSize: 11)),
+                  ),
               ],
             ),
           ),
@@ -909,7 +939,6 @@ class ProSectionHeader extends StatelessWidget {
     );
   }
 }
-
 
 // ============================================================================
 // LAYAR PENUH, TOMBOL RINGKAS, TATA LETAK "SMART STICKY"
@@ -922,7 +951,10 @@ class ProFullScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final BoardTheme t = ProTokens.t;
-    return ColoredBox(color: t.background, child: SafeArea(bottom: false, child: child));
+    return ColoredBox(
+      color: t.background,
+      child: SafeArea(bottom: false, child: child),
+    );
   }
 }
 
@@ -980,7 +1012,16 @@ class ProButton extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(ProTokens.radiusM),
           onTap: onPressed,
-          child: SizedBox(width: 42, height: 40, child: Center(child: IconTheme.merge(data: IconThemeData(color: fg, size: 19), child: icon))),
+          child: SizedBox(
+            width: 42,
+            height: 40,
+            child: Center(
+              child: IconTheme.merge(
+                data: IconThemeData(color: fg, size: 19),
+                child: icon,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -1071,36 +1112,50 @@ class _LabScrollLayoutState extends State<LabScrollLayout> {
   Widget build(BuildContext context) {
     final BoardTheme t = ProTokens.t;
     final Color bg = widget.stickyColor ?? Theme.of(context).scaffoldBackgroundColor;
-    return Stack(children: [
-      NotificationListener<ScrollEndNotification>(
-        onNotification: _onEnd,
-        child: CustomScrollView(
-          controller: _sc,
-          physics: const ClampingScrollPhysics(),
-          slivers: [
-            SliverPersistentHeader(pinned: true, delegate: _SpaceDelegate(widget.visualMax, widget.visualMin)),
-            if (widget.sticky != null)
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _FixedDelegate(
-                  widget.stickyHeight,
-                  DecoratedBox(
-                    decoration: BoxDecoration(color: bg, border: Border(bottom: BorderSide(color: t.surfaceBorder))),
-                    child: widget.sticky,
+    return Stack(
+      children: [
+        NotificationListener<ScrollEndNotification>(
+          onNotification: _onEnd,
+          child: CustomScrollView(
+            controller: _sc,
+            physics: const ClampingScrollPhysics(),
+            slivers: [
+              SliverPersistentHeader(pinned: true, delegate: _SpaceDelegate(widget.visualMax, widget.visualMin)),
+              if (widget.sticky != null)
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _FixedDelegate(
+                    widget.stickyHeight,
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: bg,
+                        border: Border(bottom: BorderSide(color: t.surfaceBorder)),
+                      ),
+                      child: widget.sticky,
+                    ),
                   ),
                 ),
+              SliverPadding(
+                padding: widget.padding,
+                sliver: SliverList(delegate: SliverChildListDelegate(widget.children)),
               ),
-            SliverPadding(padding: widget.padding, sliver: SliverList(delegate: SliverChildListDelegate(widget.children))),
-          ],
+            ],
+          ),
         ),
-      ),
-      // visual di atas ruang yang dipesan — tingginya mengikuti posisi gulir
-      ValueListenableBuilder<double>(
-        valueListenable: _h,
-        child: Padding(padding: widget.visualPadding, child: widget.visual),
-        builder: (_, h, child) => Positioned(left: 0, right: 0, top: 0, height: h, child: ColoredBox(color: bg, child: child)),
-      ),
-    ]);
+        // visual di atas ruang yang dipesan — tingginya mengikuti posisi gulir
+        ValueListenableBuilder<double>(
+          valueListenable: _h,
+          child: Padding(padding: widget.visualPadding, child: widget.visual),
+          builder: (_, h, child) => Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: h,
+            child: ColoredBox(color: bg, child: child),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -1150,20 +1205,26 @@ class ProSmartLabLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final BoardTheme t = ProTokens.t;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      header,
-      Expanded(
-        child: LabScrollLayout(
-          visual: stage,
-          visualMax: stageMax,
-          visualMin: stageMin,
-          visualPadding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
-          stickyColor: t.background,
-          sticky: controls == null ? null : Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 8), child: controls!),
-          stickyHeight: controls == null ? 0 : controlsHeight,
-          children: [if (bar != null) ...[bar!, const SizedBox(height: 8)], ...children],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        Expanded(
+          child: LabScrollLayout(
+            visual: stage,
+            visualMax: stageMax,
+            visualMin: stageMin,
+            visualPadding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+            stickyColor: t.background,
+            sticky: controls == null ? null : Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 8), child: controls!),
+            stickyHeight: controls == null ? 0 : controlsHeight,
+            children: [
+              if (bar != null) ...[bar!, const SizedBox(height: 8)],
+              ...children,
+            ],
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 }

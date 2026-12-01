@@ -7,7 +7,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'physics_lab_core.dart';
 
@@ -172,27 +172,28 @@ class PertumbuhanTanamanExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Hari ke-', fmt(day, 0)),
-        PhysReadout('Tinggi tanaman', fmt(h, 1), 'cm', PD.green),
-        PhysReadout('Jumlah daun', '$leafCount'),
-        PhysReadout('Status', status, '', dead ? PD.red : PD.amber),
-        PhysReadout('Kelas', sp.dicot ? 'Dikotil (biji berkeping dua)' : 'Monokotil (biji berkeping satu)'),
-        PhysReadout('Akar', sp.dicot ? 'Tunggang' : 'Serabut'),
-        PhysReadout('Faktor air · suhu · N', '${fmt(fWater * 100, 0)} · ${fmt(fTemp * 100, 0)} · ${fmt(fN * 100, 0)} %'),
-      ];
+    PhysReadout('Hari ke-', fmt(day, 0)),
+    PhysReadout('Tinggi tanaman', fmt(h, 1), 'cm', PD.green),
+    PhysReadout('Jumlah daun', '$leafCount'),
+    PhysReadout('Status', status, '', dead ? PD.red : PD.amber),
+    PhysReadout('Kelas', sp.dicot ? 'Dikotil (biji berkeping dua)' : 'Monokotil (biji berkeping satu)'),
+    PhysReadout('Akar', sp.dicot ? 'Tunggang' : 'Serabut'),
+    PhysReadout('Faktor air · suhu · N', '${fmt(fWater * 100, 0)} · ${fmt(fTemp * 100, 0)} · ${fmt(fN * 100, 0)} %'),
+  ];
 
   @override
   List<String> formulas() => [
-        '${sp.name} (${sp.latin}) — ${sp.dicot ? 'dikotil' : 'monokotil'}',
-        sp.dicot ? 'Dikotil: akar tunggang, daun menyirip/menjari, berkas pembuluh melingkar & berkambium, bagian bunga kelipatan 4/5.' : 'Monokotil: akar serabut, daun sejajar/melengkung, berkas pembuluh tersebar tanpa kambium, bagian bunga kelipatan 3.',
-        'Kurva pertumbuhan berbentuk sigmoid: lambat → cepat (eksponensial) → melambat → berhenti.',
-        if (dark) 'Etiolasi: tanpa cahaya auksin tidak terurai, batang memanjang cepat tetapi pucat (tanpa klorofil).',
-        if (side) 'Fototropisme: auksin berpindah ke sisi gelap sehingga sisi itu tumbuh lebih cepat → batang membengkok ke arah cahaya.',
-        'Faktor luar: air, cahaya, suhu (optimum ±28 °C), unsur hara (N untuk klorofil & daun). Faktor dalam: gen & hormon (auksin, giberelin, sitokinin).',
-      ];
+    '${sp.name} (${sp.latin}) — ${sp.dicot ? 'dikotil' : 'monokotil'}',
+    sp.dicot ? 'Dikotil: akar tunggang, daun menyirip/menjari, berkas pembuluh melingkar & berkambium, bagian bunga kelipatan 4/5.' : 'Monokotil: akar serabut, daun sejajar/melengkung, berkas pembuluh tersebar tanpa kambium, bagian bunga kelipatan 3.',
+    'Kurva pertumbuhan berbentuk sigmoid: lambat → cepat (eksponensial) → melambat → berhenti.',
+    if (dark) 'Etiolasi: tanpa cahaya auksin tidak terurai, batang memanjang cepat tetapi pucat (tanpa klorofil).',
+    if (side) 'Fototropisme: auksin berpindah ke sisi gelap sehingga sisi itu tumbuh lebih cepat → batang membengkok ke arah cahaya.',
+    'Faktor luar: air, cahaya, suhu (optimum ±28 °C), unsur hara (N untuk klorofil & daun). Faktor dalam: gen & hormon (auksin, giberelin, sitokinin).',
+  ];
 
   @override
-  String get theory => 'Pertumbuhan adalah pertambahan ukuran yang tidak dapat kembali (irreversibel), sedangkan perkembangan adalah menuju kedewasaan (berbunga, berbuah). '
+  String get theory =>
+      'Pertumbuhan adalah pertambahan ukuran yang tidak dapat kembali (irreversibel), sedangkan perkembangan adalah menuju kedewasaan (berbunga, berbuah). '
       'Bandingkan tanaman monokotil (jagung, padi) dan dikotil (kacang hijau, bunga matahari, cabai). '
       'Ubah faktor lingkungan dan amati grafiknya terhadap garis putus "kondisi ideal": di tempat gelap tanaman mengalami etiolasi, '
       'dari samping batang membengkok (fototropisme), kurang air tanaman layu, kurang nitrogen daun menguning (klorosis).';
@@ -214,11 +215,12 @@ class PertumbuhanTanamanExp extends PhysExperiment {
       ..close();
     c.drawPath(pot, Paint()..shader = ui.Gradient.linear(Offset(0, soilY), Offset(0, by), const [Color(0xFF4A3220), Color(0xFF2B1D13)]));
     c.drawPath(
-        pot,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4
-          ..color = const Color(0xFFC2410C));
+      pot,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..color = const Color(0xFFC2410C),
+    );
     // kelembapan tanah
     final double wet = v('water') / 100;
     c.drawPath(pot, Paint()..color = const Color(0xFF1E3A8A).withOpacity(0.25 * wet));
@@ -234,9 +236,13 @@ class PertumbuhanTanamanExp extends PhysExperiment {
       c.drawCircle(sun, 46, Paint()..shader = ui.Gradient.radial(sun, 46, [const Color(0x88FDE047), const Color(0x00FDE047)]));
       for (int i = 0; i < 6; i++) {
         final double a = side ? math.pi + (i - 2.5) * 0.12 : math.pi / 2 + (i - 2.5) * 0.18;
-        c.drawLine(sun + Offset(math.cos(a), math.sin(a)) * 30, sun + Offset(math.cos(a), math.sin(a)) * 90, Paint()
-          ..color = const Color(0x66FDE047)
-          ..strokeWidth = 2);
+        c.drawLine(
+          sun + Offset(math.cos(a), math.sin(a)) * 30,
+          sun + Offset(math.cos(a), math.sin(a)) * 90,
+          Paint()
+            ..color = const Color(0x66FDE047)
+            ..strokeWidth = 2,
+        );
       }
     }
     // penggaris
@@ -310,12 +316,13 @@ class PertumbuhanTanamanExp extends PhysExperiment {
       path.lineTo(q.dx, q.dy);
     }
     c.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = thick
-          ..strokeCap = StrokeCap.round
-          ..color = stemC);
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = thick
+        ..strokeCap = StrokeCap.round
+        ..color = stemC,
+    );
     if (!main && p0.name != 'Padi') return;
     // daun
     final int n = main ? leafCount : math.max(1, leafCount - 2);
@@ -344,9 +351,13 @@ class PertumbuhanTanamanExp extends PhysExperiment {
     final double ang = -0.6 * sgn + sgn * droop * 1.1; // condong ke atas, terkulai bila layu
     final Offset dir = Offset(math.sin(math.pi / 2 * sgn + ang * 0.5), -math.cos(math.pi / 2 * sgn + ang * 0.5) * 0.4 + droop * 0.5);
     final Offset petEnd = at + Offset(sgn * 14 * k, (-8 + droop * 14) * k);
-    c.drawLine(at, petEnd, Paint()
-      ..color = Color.lerp(col, Colors.black, 0.2)!
-      ..strokeWidth = 1.5);
+    c.drawLine(
+      at,
+      petEnd,
+      Paint()
+        ..color = Color.lerp(col, Colors.black, 0.2)!
+        ..strokeWidth = 1.5,
+    );
     void blade(Offset o, double length, double width, double rot) {
       c.save();
       c.translate(o.dx, o.dy);
@@ -400,11 +411,12 @@ class PertumbuhanTanamanExp extends PhysExperiment {
         ..moveTo(at.dx, at.dy)
         ..quadraticBezierTo(ctrl.dx, ctrl.dy + i * w * 0.45, tip.dx, tip.dy);
       c.drawPath(
-          vein,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 0.7
-            ..color = Colors.white.withOpacity(0.3));
+        vein,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.7
+          ..color = Colors.white.withOpacity(0.3),
+      );
     }
   }
 
@@ -427,17 +439,25 @@ class PertumbuhanTanamanExp extends PhysExperiment {
       case 'Jagung':
         // malai jantan di pucuk + tongkol di tengah batang
         for (int i = -3; i <= 3; i++) {
-          c.drawLine(top, top + Offset(i * 6.0, -18 - (3 - i.abs()) * 4.0), Paint()
-            ..color = p0.flower
-            ..strokeWidth = 2);
+          c.drawLine(
+            top,
+            top + Offset(i * 6.0, -18 - (3 - i.abs()) * 4.0),
+            Paint()
+              ..color = p0.flower
+              ..strokeWidth = 2,
+          );
         }
         if (fruiting || bloom > 0.5) {
           final Rect cob = Rect.fromCenter(center: mid + const Offset(10, 0), width: 14, height: 38);
           c.drawRRect(RRect.fromRectAndRadius(cob, const Radius.circular(7)), Paint()..color = const Color(0xFF65A30D));
           if (fruiting) c.drawRRect(RRect.fromRectAndRadius(cob.deflate(3), const Radius.circular(5)), Paint()..color = const Color(0xFFFACC15));
-          c.drawLine(cob.topCenter, cob.topCenter + const Offset(6, -12), Paint()
-            ..color = const Color(0xFFD97706)
-            ..strokeWidth = 1.5);
+          c.drawLine(
+            cob.topCenter,
+            cob.topCenter + const Offset(6, -12),
+            Paint()
+              ..color = const Color(0xFFD97706)
+              ..strokeWidth = 1.5,
+          );
         }
         break;
       case 'Cabai':
@@ -479,11 +499,12 @@ class PertumbuhanTanamanExp extends PhysExperiment {
       ..moveTo(top.dx, top.dy)
       ..quadraticBezierTo(top.dx + 18, top.dy - 10, top.dx + 30, top.dy + 6 + 14 * ripe);
     c.drawPath(
-        stalk,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = grain);
+      stalk,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = grain,
+    );
     for (int i = 0; i < 10; i++) {
       final double f = i / 10;
       final Offset o = Offset(top.dx + 30 * f, top.dy - 10 * math.sin(math.pi * f) + (6 + 14 * ripe) * f * f);
@@ -584,24 +605,25 @@ class FotosintesisExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Laju fotosintesis', fmt(rate, 1), 'gelembung/menit', PD.green),
-        PhysReadout('O₂ terkumpul', fmt(volume, 2), 'mL', PD.cyan),
-        PhysReadout('Faktor pembatas', limiting, '', PD.amber),
-        PhysReadout('Cahaya · CO₂ · suhu', '${fmt(fLight * 100, 0)} · ${fmt(fCO2 * 100, 0)} · ${fmt(fTemp * 100, 0)} %'),
-        PhysReadout('Waktu', fmt(t, 1), 'menit'),
-      ];
+    PhysReadout('Laju fotosintesis', fmt(rate, 1), 'gelembung/menit', PD.green),
+    PhysReadout('O₂ terkumpul', fmt(volume, 2), 'mL', PD.cyan),
+    PhysReadout('Faktor pembatas', limiting, '', PD.amber),
+    PhysReadout('Cahaya · CO₂ · suhu', '${fmt(fLight * 100, 0)} · ${fmt(fCO2 * 100, 0)} · ${fmt(fTemp * 100, 0)} %'),
+    PhysReadout('Waktu', fmt(t, 1), 'menit'),
+  ];
 
   @override
   List<String> formulas() => [
-        '6CO₂ + 6H₂O —(cahaya, klorofil)→ C₆H₁₂O₆ + 6O₂',
-        'Reaksi terang (tilakoid): fotolisis air → O₂ (gelembung yang teramati), ATP, NADPH',
-        'Reaksi gelap / siklus Calvin (stroma): CO₂ diikat RuBisCO → glukosa',
-        'Hukum faktor pembatas (Blackman): laju ditentukan faktor yang paling kurang → sekarang: $limiting',
-        'Klorofil menyerap cahaya merah & biru, memantulkan hijau → cahaya hijau paling tidak efektif',
-      ];
+    '6CO₂ + 6H₂O —(cahaya, klorofil)→ C₆H₁₂O₆ + 6O₂',
+    'Reaksi terang (tilakoid): fotolisis air → O₂ (gelembung yang teramati), ATP, NADPH',
+    'Reaksi gelap / siklus Calvin (stroma): CO₂ diikat RuBisCO → glukosa',
+    'Hukum faktor pembatas (Blackman): laju ditentukan faktor yang paling kurang → sekarang: $limiting',
+    'Klorofil menyerap cahaya merah & biru, memantulkan hijau → cahaya hijau paling tidak efektif',
+  ];
 
   @override
-  String get theory => 'Percobaan Ingenhousz membuktikan fotosintesis menghasilkan oksigen: tanaman air Hydrilla di bawah corong mengeluarkan gelembung yang terkumpul di tabung reaksi (bara lidi menyala bila didekatkan). '
+  String get theory =>
+      'Percobaan Ingenhousz membuktikan fotosintesis menghasilkan oksigen: tanaman air Hydrilla di bawah corong mengeluarkan gelembung yang terkumpul di tabung reaksi (bara lidi menyala bila didekatkan). '
       'NaHCO₃ menambah CO₂ terlarut. Naikkan intensitas cahaya: laju naik lalu mendatar karena faktor lain menjadi pembatas. '
       'Suhu terlalu tinggi merusak enzim sehingga laju turun drastis.';
 
@@ -628,9 +650,13 @@ class FotosintesisExp extends PhysExperiment {
     }
     c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: lamp, width: 54, height: 60), const Radius.circular(10)), Paint()..color = const Color(0xFF334155));
     c.drawCircle(lamp + const Offset(18, 0), 16, Paint()..color = Color.lerp(const Color(0xFF475569), lc, li)!);
-    c.drawLine(lamp + const Offset(0, 30), Offset(lamp.dx, by), Paint()
-      ..color = const Color(0xFF64748B)
-      ..strokeWidth = 5);
+    c.drawLine(
+      lamp + const Offset(0, 30),
+      Offset(lamp.dx, by),
+      Paint()
+        ..color = const Color(0xFF64748B)
+        ..strokeWidth = 5,
+    );
     // corong & tabung reaksi
     final double fy = beaker.bottom - bh * 0.45;
     final Path funnel = Path()
@@ -641,20 +667,22 @@ class FotosintesisExp extends PhysExperiment {
       ..lineTo(cx + 12, fy)
       ..lineTo(cx + bw * 0.35, beaker.bottom - 14);
     c.drawPath(
-        funnel,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = Colors.white60);
+      funnel,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = Colors.white60,
+    );
     final Rect tube = Rect.fromLTWH(cx - 14, beaker.top - bh * 0.25, 28, fy - (beaker.top - bh * 0.25) + 20);
     final double gasFrac = (volume / 8).clamp(0.0, 1.0);
     c.drawRect(Rect.fromLTRB(tube.left + 2, tube.top + 2, tube.right - 2, tube.top + 2 + (tube.height - 4) * gasFrac), Paint()..color = Colors.white.withOpacity(0.35));
     c.drawRRect(
-        RRect.fromRectAndRadius(tube, const Radius.circular(12)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = Colors.white70);
+      RRect.fromRectAndRadius(tube, const Radius.circular(12)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = Colors.white70,
+    );
     PD.pill(c, 'O₂: ${fmt(volume, 2)} mL', Offset(tube.right + 60, tube.top + 30), color: PD.cyan, border: PD.cyan);
     // Hydrilla
     final double vigor = (rate / 60).clamp(0.2, 1.0);
@@ -662,16 +690,24 @@ class FotosintesisExp extends PhysExperiment {
     for (int st = -1; st <= 1; st++) {
       final Offset b0 = Offset(cx + st * 18.0, beaker.bottom - 8);
       final Offset b1 = Offset(cx + st * 4.0, fy + 20);
-      c.drawLine(b0, b1, Paint()
-        ..color = hc
-        ..strokeWidth = 2.5);
+      c.drawLine(
+        b0,
+        b1,
+        Paint()
+          ..color = hc
+          ..strokeWidth = 2.5,
+      );
       for (int k = 1; k < 9; k++) {
         final Offset o = Offset.lerp(b0, b1, k / 9)!;
         for (int w = 0; w < 4; w++) {
           final double a = w * math.pi / 2 + k * 0.4 + math.sin(t * 2 + k) * 0.05;
-          c.drawLine(o, o + Offset(math.cos(a) * 10, math.sin(a) * 4), Paint()
-            ..color = hc
-            ..strokeWidth = 2);
+          c.drawLine(
+            o,
+            o + Offset(math.cos(a) * 10, math.sin(a) * 4),
+            Paint()
+              ..color = hc
+              ..strokeWidth = 2,
+          );
         }
       }
     }
@@ -679,16 +715,21 @@ class FotosintesisExp extends PhysExperiment {
     for (final List<double> b in bubbles) {
       final double x = cx + (b[0] - 0.5) * 14;
       final double y = ui.lerpDouble(fy + 30, tube.top + 6 + (tube.height - 4) * gasFrac, b[1])!;
-      c.drawCircle(Offset(x, y), b[2], Paint()
-        ..style = PaintingStyle.stroke
-        ..color = Colors.white);
-    }
-    c.drawRect(
-        beaker,
+      c.drawCircle(
+        Offset(x, y),
+        b[2],
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = Colors.white60);
+          ..color = Colors.white,
+      );
+    }
+    c.drawRect(
+      beaker,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = Colors.white60,
+    );
     PD.text(c, 'Hydrilla', Offset(cx - bw * 0.3, beaker.bottom - 26), size: 11, color: Colors.white70, bold: true);
     PD.dial(c, Offset(beaker.right + 70, by - 70), 34, rate, 0, 60, label: 'gel./mnt', color: PD.green);
     PD.pill(c, 'Faktor pembatas: $limiting', Offset(s.width / 2, 22), color: PD.amber, border: Colors.white24);
@@ -764,24 +805,25 @@ class JaringanTumbuhanExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Jaringan dipilih', selected, '', PD.amber),
-        PhysReadout('Fungsi', info[selected] ?? ''),
-        PhysReadout('Bukaan stomata', fmt(stomata * 100, 0), '%', PD.green),
-        PhysReadout('Laju transpirasi', fmt(transpiration, 2), '(relatif)', PD.cyan),
-        PhysReadout('Berkas pembuluh', organ == 0 ? 'radial (xilem & floem berselang)' : (dicot ? 'kolateral terbuka, melingkar' : 'kolateral tertutup, tersebar')),
-      ];
+    PhysReadout('Jaringan dipilih', selected, '', PD.amber),
+    PhysReadout('Fungsi', info[selected] ?? ''),
+    PhysReadout('Bukaan stomata', fmt(stomata * 100, 0), '%', PD.green),
+    PhysReadout('Laju transpirasi', fmt(transpiration, 2), '(relatif)', PD.cyan),
+    PhysReadout('Berkas pembuluh', organ == 0 ? 'radial (xilem & floem berselang)' : (dicot ? 'kolateral terbuka, melingkar' : 'kolateral tertutup, tersebar')),
+  ];
 
   @override
   List<String> formulas() => [
-        if (organ == 0) dicot ? 'Akar dikotil: xilem berbentuk bintang di pusat, tanpa empulur; ada kambium.' : 'Akar monokotil: xilem & floem melingkar berselang-seling mengelilingi empulur.',
-        if (organ == 1) dicot ? 'Batang dikotil: berkas pembuluh tersusun melingkar, ada kambium → dapat membesar (lingkaran tahun).' : 'Batang monokotil: berkas pembuluh tersebar, tanpa kambium → tidak membesar.',
-        if (organ == 2) 'Daun: epidermis atas (kutikula) → palisade → bunga karang → epidermis bawah (stomata).',
-        'Transpirasi naik bila cahaya terang, udara kering, suhu tinggi, berangin; turun bila lembap.',
-        'Aliran air: tanah → rambut akar → korteks → endodermis → xilem → daun → stomata (daya tarik transpirasi, kohesi-adhesi, tekanan akar).',
-      ];
+    if (organ == 0) dicot ? 'Akar dikotil: xilem berbentuk bintang di pusat, tanpa empulur; ada kambium.' : 'Akar monokotil: xilem & floem melingkar berselang-seling mengelilingi empulur.',
+    if (organ == 1) dicot ? 'Batang dikotil: berkas pembuluh tersusun melingkar, ada kambium → dapat membesar (lingkaran tahun).' : 'Batang monokotil: berkas pembuluh tersebar, tanpa kambium → tidak membesar.',
+    if (organ == 2) 'Daun: epidermis atas (kutikula) → palisade → bunga karang → epidermis bawah (stomata).',
+    'Transpirasi naik bila cahaya terang, udara kering, suhu tinggi, berangin; turun bila lembap.',
+    'Aliran air: tanah → rambut akar → korteks → endodermis → xilem → daun → stomata (daya tarik transpirasi, kohesi-adhesi, tekanan akar).',
+  ];
 
   @override
-  String get theory => 'Tumbuhan tersusun atas jaringan meristem (membelah) dan jaringan dewasa: pelindung (epidermis), dasar (parenkim), penguat (kolenkim, sklerenkim), dan pengangkut (xilem, floem). '
+  String get theory =>
+      'Tumbuhan tersusun atas jaringan meristem (membelah) dan jaringan dewasa: pelindung (epidermis), dasar (parenkim), penguat (kolenkim, sklerenkim), dan pengangkut (xilem, floem). '
       'Amati perbedaan susunan berkas pembuluh dikotil dan monokotil pada akar dan batang. Pada daun, ubah cahaya, kelembapan, dan angin untuk melihat stomata membuka/menutup dan uap air keluar.';
 
   @override
@@ -820,12 +862,13 @@ class JaringanTumbuhanExp extends PhysExperiment {
     }
     c.restore();
     c.drawCircle(
-        o,
-        rr0,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 6
-          ..color = const Color(0xFF111827));
+      o,
+      rr0,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6
+        ..color = const Color(0xFF111827),
+    );
     PD.text(c, 'Penampang melintang ${['akar', 'batang', 'daun'][organ]} ${dicot ? 'dikotil' : 'monokotil'} (perbesaran 100×)', const Offset(14, 12), size: 12, bold: true);
     PD.pill(c, selected, Offset(s.width * 0.86, 30), color: PD.amber, border: PD.amber);
     // legenda
@@ -889,9 +932,13 @@ class JaringanTumbuhanExp extends PhysExperiment {
     if (root) {
       for (int i = 0; i < 26; i++) {
         final double a = i / 26 * 2 * math.pi;
-        c.drawLine(o + Offset(math.cos(a), math.sin(a)) * rr0 * 0.98, o + Offset(math.cos(a), math.sin(a)) * rr0 * 1.2, Paint()
-          ..color = const Color(0xFFD6D3D1)
-          ..strokeWidth = 2);
+        c.drawLine(
+          o + Offset(math.cos(a), math.sin(a)) * rr0 * 0.98,
+          o + Offset(math.cos(a), math.sin(a)) * rr0 * 1.2,
+          Paint()
+            ..color = const Color(0xFFD6D3D1)
+            ..strokeWidth = 2,
+        );
       }
     }
     final double stele = root ? rr0 * 0.42 : rr0 * 0.82;
@@ -940,11 +987,12 @@ class JaringanTumbuhanExp extends PhysExperiment {
         _reg(pith, 'Empulur');
         c.drawPath(pith, _hl('Empulur', const Color(0xFFFEF9C3)));
         c.drawCircle(
-            o,
-            rr0 * 0.68,
-            _hl('Kambium', const Color(0xFFEF4444))
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2);
+          o,
+          rr0 * 0.68,
+          _hl('Kambium', const Color(0xFFEF4444))
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2,
+        );
         for (int i = 0; i < 12; i++) {
           final double a = i / 12 * 2 * math.pi;
           _bundle(c, o + Offset(math.cos(a), math.sin(a)) * rr0 * 0.68, rr0 * 0.11, a, true);

@@ -1,6 +1,6 @@
 // setting_management_screen.dart
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/features/backend/payment_setting/views/payment_gateway_setting_screen.dart';
 import 'package:skulhub/features/backend/setting/views/general_setting_screen.dart';

@@ -13,7 +13,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../utils/chem/chem_lab_engine.dart';
 import '../../../utils/chem/molecule_geometry.dart';
@@ -49,9 +49,7 @@ class ChemBenchPainter extends CustomPainter {
   final double temperature; // °C, diatur pengguna
   final bool dropHover; // sedang menyeret zat di atas labu
 
-  ChemBenchPainter({required LabSpecies? a, required LabSpecies? b, required this.cond, required this.result, required this.t, required this.time, this.temperature = 25, this.dropHover = false})
-      : specA = a,
-        specB = b;
+  ChemBenchPainter({required LabSpecies? a, required LabSpecies? b, required this.cond, required this.result, required this.t, required this.time, this.temperature = 25, this.dropHover = false}) : specA = a, specB = b;
 
   // a = isi labu, b = zat yang ditambahkan (dinormalisasi di paint: gas & padatan dimasukkan ke cairan)
   LabSpecies? a;
@@ -84,7 +82,13 @@ class ChemBenchPainter extends CustomPainter {
     } catch (e, st) {
       debugPrint('ChemBenchPainter: $e\n$st');
       canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF0F172A));
-      final TextPainter tp = TextPainter(text: TextSpan(text: 'Gagal menggambar labu: $e', style: const TextStyle(color: Colors.white70, fontSize: 13)), textDirection: TextDirection.ltr)..layout(maxWidth: size.width - 40);
+      final TextPainter tp = TextPainter(
+        text: TextSpan(
+          text: 'Gagal menggambar labu: $e',
+          style: const TextStyle(color: Colors.white70, fontSize: 13),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: size.width - 40);
       tp.paint(canvas, Offset(20, size.height / 2 - tp.height / 2));
     }
   }
@@ -191,30 +195,33 @@ class ChemBenchPainter extends CustomPainter {
 
   void _paintFlaskGlass(Canvas c) {
     c.drawPath(
-        _flask,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(1.6, _fw * 0.012)
-          ..color = const Color(0xFFE2E8F0).withOpacity(0.6));
+      _flask,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.6, _fw * 0.012)
+        ..color = const Color(0xFFE2E8F0).withOpacity(0.6),
+    );
     final Rect lip = Rect.fromCenter(center: Offset(_cx, _topY), width: _neckW * 1.22, height: _fh * 0.035);
     c.drawRRect(RRect.fromRectAndRadius(lip, Radius.circular(lip.height / 2)), Paint()..color = const Color(0xFFE2E8F0).withOpacity(0.32));
     c.drawRRect(
-        RRect.fromRectAndRadius(lip, Radius.circular(lip.height / 2)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2
-          ..color = Colors.white.withOpacity(0.6));
+      RRect.fromRectAndRadius(lip, Radius.circular(lip.height / 2)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = Colors.white.withOpacity(0.6),
+    );
     final Path hl = Path()
       ..moveTo(_cx - _neckW * 0.32, _topY + _fh * 0.05)
       ..lineTo(_cx - _neckW * 0.32, _topY + _neckH * 0.95)
       ..lineTo(_cx - _fw * 0.36, _baseY - _fh * 0.16);
     c.drawPath(
-        hl,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = math.max(2.0, _fw * 0.03)
-          ..color = Colors.white.withOpacity(0.22));
+      hl,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = math.max(2.0, _fw * 0.03)
+        ..color = Colors.white.withOpacity(0.22),
+    );
     final Paint tick = Paint()
       ..color = Colors.white.withOpacity(0.28)
       ..strokeWidth = 1;
@@ -271,11 +278,12 @@ class ChemBenchPainter extends CustomPainter {
         ..close();
       c.drawPath(liquid, Paint()..shader = ui.Gradient.linear(Offset(0, surfaceY - 1), Offset(0, _baseY + 1), [_lighten(lc, 0.18), lc, _darken(lc, 0.15)], const [0, 0.35, 1]));
       c.drawLine(
-          Offset(_cx - _halfWidthAt(surfaceY), surfaceY),
-          Offset(_cx + _halfWidthAt(surfaceY), surfaceY),
-          Paint()
-            ..color = Colors.white.withOpacity(_frozen ? 0.7 : 0.35)
-            ..strokeWidth = 1.4);
+        Offset(_cx - _halfWidthAt(surfaceY), surfaceY),
+        Offset(_cx + _halfWidthAt(surfaceY), surfaceY),
+        Paint()
+          ..color = Colors.white.withOpacity(_frozen ? 0.7 : 0.35)
+          ..strokeWidth = 1.4,
+      );
       if (_frozen) _paintIceCracks(c, surfaceY);
       if (result != null && result!.precipitate != null && !_isMetalDeposit) {
         final double turb = (_react * (1 - _smooth(0.55, 1.0, t)) * 0.55 + _react * 0.08).clamp(0.0, 1.0);
@@ -369,11 +377,12 @@ class ChemBenchPainter extends CustomPainter {
         if (s.kind == 'metal') {
           c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, y), width: size * 2.2, height: size * 1.1), Radius.circular(size * 0.35)), p);
           c.drawLine(
-              Offset(x - size * 0.8, y - size * 0.35),
-              Offset(x + size * 0.6, y - size * 0.35),
-              Paint()
-                ..color = Colors.white.withOpacity(0.35)
-                ..strokeWidth = 1);
+            Offset(x - size * 0.8, y - size * 0.35),
+            Offset(x + size * 0.6, y - size * 0.35),
+            Paint()
+              ..color = Colors.white.withOpacity(0.35)
+              ..strokeWidth = 1,
+          );
         } else {
           c.drawCircle(Offset(x, y), size, p);
         }
@@ -538,11 +547,12 @@ class ChemBenchPainter extends CustomPainter {
     final double pulse = 0.6 + 0.4 * math.sin(time * 6);
     c.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(18)), Paint()..color = const Color(0xFF10B981).withOpacity(0.10 * pulse));
     c.drawRRect(
-        RRect.fromRectAndRadius(r, const Radius.circular(18)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = const Color(0xFF34D399).withOpacity(0.5 + 0.4 * pulse));
+      RRect.fromRectAndRadius(r, const Radius.circular(18)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = const Color(0xFF34D399).withOpacity(0.5 + 0.4 * pulse),
+    );
   }
 
   // --------------------------------------------------------------------------
@@ -560,7 +570,10 @@ class ChemBenchPainter extends CustomPainter {
     c.drawRect(Rect.fromLTRB(bx - _fw * 0.2, gauzeY, bx + _fw * 0.2, gauzeY + 4), Paint()..color = Color.lerp(const Color(0xFFE5E7EB), const Color(0xFFF97316), hot)!.withOpacity(0.85));
     final double tubeTop = gauzeY + (_benchY - gauzeY) * 0.42;
     final double tw = _fw * 0.09;
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(bx - tw / 2, tubeTop, bx + tw / 2, _benchY - 6), const Radius.circular(2)), Paint()..shader = ui.Gradient.linear(Offset(bx - tw / 2, 0), Offset(bx + tw / 2, 0), const [Color(0xFF94A3B8), Color(0xFFE2E8F0), Color(0xFF64748B)], const [0.0, 0.5, 1.0]));
+    c.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTRB(bx - tw / 2, tubeTop, bx + tw / 2, _benchY - 6), const Radius.circular(2)),
+      Paint()..shader = ui.Gradient.linear(Offset(bx - tw / 2, 0), Offset(bx + tw / 2, 0), const [Color(0xFF94A3B8), Color(0xFFE2E8F0), Color(0xFF64748B)], const [0.0, 0.5, 1.0]),
+    );
     c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(bx, _benchY - 4), width: _fw * 0.34, height: 9), const Radius.circular(4)), Paint()..color = const Color(0xFF64748B));
     // nyala biru: makin besar sesuai suhu yang diatur
     final double fl = (gauzeY - tubeTop).abs() * (0.5 + 0.5 * hot) * (0.92 + 0.08 * math.sin(time * 21));
@@ -588,11 +601,12 @@ class ChemBenchPainter extends CustomPainter {
     }
     c.drawRRect(RRect.fromRectAndRadius(tray, const Radius.circular(10)), Paint()..color = const Color(0xFFBAE6FD).withOpacity(0.16));
     c.drawRRect(
-        RRect.fromRectAndRadius(tray, const Radius.circular(10)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = Colors.white.withOpacity(0.5));
+      RRect.fromRectAndRadius(tray, const Radius.circular(10)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = Colors.white.withOpacity(0.5),
+    );
     final Paint ice = Paint()..color = Colors.white.withOpacity(0.55);
     final Paint edge = Paint()
       ..style = PaintingStyle.stroke
@@ -619,11 +633,12 @@ class ChemBenchPainter extends CustomPainter {
       ..close();
     c.drawPath(beam, ray);
     c.drawLine(
-        Offset(head.dx, head.dy),
-        Offset(head.dx - _fw * 0.2, _benchY),
-        Paint()
-          ..color = const Color(0xFF475569)
-          ..strokeWidth = 4);
+      Offset(head.dx, head.dy),
+      Offset(head.dx - _fw * 0.2, _benchY),
+      Paint()
+        ..color = const Color(0xFF475569)
+        ..strokeWidth = 4,
+    );
     c.save();
     c.translate(head.dx, head.dy);
     c.rotate(0.6);
@@ -643,10 +658,11 @@ class ChemBenchPainter extends CustomPainter {
     final Rect box = Rect.fromLTWH(_w * 0.04, _benchY - bh - 4, bw, bh);
     c.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(8)), Paint()..color = const Color(0xFF1F2937));
     c.drawRRect(
-        RRect.fromRectAndRadius(box, const Radius.circular(8)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..color = Colors.white.withOpacity(0.15));
+      RRect.fromRectAndRadius(box, const Radius.circular(8)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = Colors.white.withOpacity(0.15),
+    );
     final Rect screen = box.deflate(bw * 0.07);
     c.drawRRect(RRect.fromRectAndRadius(screen, const Radius.circular(4)), Paint()..color = const Color(0xFF052E16));
     String ph = '—';
@@ -666,23 +682,25 @@ class ChemBenchPainter extends CustomPainter {
       ..moveTo(box.right - 6, box.top + 8)
       ..cubicTo(box.right + bw * 0.4, box.top - bh * 1.6, _cx - _neckW * 0.9, _topY - _fh * 0.32, _cx - _neckW * 0.22, _topY - _fh * 0.12);
     c.drawPath(
-        cable,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = const Color(0xFF0F172A));
+      cable,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = const Color(0xFF0F172A),
+    );
   }
 
   void _paintProbe(Canvas c) {
     final double x = _cx - _neckW * 0.22;
     final double y1 = _topY - _fh * 0.12, y2 = _baseY - _fh * 0.12;
     c.drawLine(
-        Offset(x, y1),
-        Offset(x, y2),
-        Paint()
-          ..color = const Color(0xFFCBD5E1).withOpacity(0.85)
-          ..strokeWidth = math.max(2.0, _fw * 0.018)
-          ..strokeCap = StrokeCap.round);
+      Offset(x, y1),
+      Offset(x, y2),
+      Paint()
+        ..color = const Color(0xFFCBD5E1).withOpacity(0.85)
+        ..strokeWidth = math.max(2.0, _fw * 0.018)
+        ..strokeCap = StrokeCap.round,
+    );
     c.drawCircle(Offset(x, y2), math.max(2.5, _fw * 0.016), Paint()..color = const Color(0xFF94A3B8));
   }
 
@@ -698,15 +716,17 @@ class ChemBenchPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     c.drawPath(
-        Path()
-          ..moveTo(box.left + bw * 0.15, box.top)
-          ..cubicTo(box.left, box.top - bh * 2.5, lx + 40, ty - 50, lx, ty),
-        wire..color = const Color(0xFF111827));
+      Path()
+        ..moveTo(box.left + bw * 0.15, box.top)
+        ..cubicTo(box.left, box.top - bh * 2.5, lx + 40, ty - 50, lx, ty),
+      wire..color = const Color(0xFF111827),
+    );
     c.drawPath(
-        Path()
-          ..moveTo(box.right - bw * 0.15, box.top)
-          ..cubicTo(box.right, box.top - bh * 2, rx + 30, ty - 30, rx, ty),
-        wire..color = const Color(0xFFDC2626));
+      Path()
+        ..moveTo(box.right - bw * 0.15, box.top)
+        ..cubicTo(box.right, box.top - bh * 2, rx + 30, ty - 30, rx, ty),
+      wire..color = const Color(0xFFDC2626),
+    );
   }
 
   void _paintElectrodes(Canvas c) {
@@ -738,11 +758,12 @@ class ChemBenchPainter extends CustomPainter {
     }
     z.lineTo(_cx + _neckW * 0.25, y);
     c.drawPath(
-        z,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = const Color(0xFFBFDBFE));
+      z,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = const Color(0xFFBFDBFE),
+    );
     c.drawCircle(Offset(_cx, y), 12, Paint()..shader = ui.Gradient.radial(Offset(_cx, y), 12, [const Color(0x99BFDBFE), const Color(0x00BFDBFE)]));
   }
 
@@ -757,18 +778,20 @@ class ChemBenchPainter extends CustomPainter {
       ..moveTo(body.center.dx, body.top - 12)
       ..cubicTo(body.center.dx, _topY - _fh * 0.35, _cx + _neckW * 0.18, _topY - _fh * 0.3, _cx + _neckW * 0.18, _topY);
     c.drawPath(
-        tube,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(3.0, _fw * 0.03)
-          ..color = const Color(0xFFF59E0B).withOpacity(0.85));
+      tube,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(3.0, _fw * 0.03)
+        ..color = const Color(0xFFF59E0B).withOpacity(0.85),
+    );
     final double tubeEnd = _levelFrac > 0 ? _baseY - _fh * 0.06 : _topY + _neckH;
     c.drawLine(
-        Offset(_cx + _neckW * 0.18, _topY),
-        Offset(_cx + _neckW * 0.18, tubeEnd),
-        Paint()
-          ..color = Colors.white.withOpacity(0.55)
-          ..strokeWidth = math.max(2.5, _fw * 0.022));
+      Offset(_cx + _neckW * 0.18, _topY),
+      Offset(_cx + _neckW * 0.18, tubeEnd),
+      Paint()
+        ..color = Colors.white.withOpacity(0.55)
+        ..strokeWidth = math.max(2.5, _fw * 0.022),
+    );
     _text(c, s.pretty, Offset(body.left + cw * 0.12, body.top + ch * 0.45), cw * 0.32, Colors.white);
   }
 
@@ -799,12 +822,13 @@ class ChemBenchPainter extends CustomPainter {
           ..moveTo(lip.dx, lip.dy)
           ..quadraticBezierTo(lip.dx - 6, (lip.dy + surf) / 2, _cx + math.sin(time * 9) * 1.5, surf);
         c.drawPath(
-            stream,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = thick
-              ..strokeCap = StrokeCap.round
-              ..color = lc);
+          stream,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = thick
+            ..strokeCap = StrokeCap.round
+            ..color = lc,
+        );
       }
       c.save();
       c.translate(pos.dx, pos.dy);
@@ -830,27 +854,30 @@ class ChemBenchPainter extends CustomPainter {
         c.restore();
       }
       c.drawPath(
-          glass,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.6
-            ..color = Colors.white.withOpacity(0.6));
+        glass,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..color = Colors.white.withOpacity(0.6),
+      );
       c.drawLine(
-          Offset(body.left + bw * 0.14, body.top + bh * 0.15),
-          Offset(body.left + bw * 0.14, body.bottom - bh * 0.15),
-          Paint()
-            ..color = Colors.white.withOpacity(0.18)
-            ..strokeWidth = 3);
+        Offset(body.left + bw * 0.14, body.top + bh * 0.15),
+        Offset(body.left + bw * 0.14, body.bottom - bh * 0.15),
+        Paint()
+          ..color = Colors.white.withOpacity(0.18)
+          ..strokeWidth = 3,
+      );
       c.restore();
     } else {
       final double left = 1 - _flow;
       final Rect dish = Rect.fromCenter(center: Offset(rest.dx, _benchY - 6), width: bw * 1.2, height: 12);
       c.drawOval(dish, Paint()..color = Colors.white.withOpacity(0.16));
       c.drawOval(
-          dish,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..color = Colors.white.withOpacity(0.45));
+        dish,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = Colors.white.withOpacity(0.45),
+      );
       if (left > 0.02) {
         final Paint g = Paint();
         for (int i = 0; i < 26; i++) {
@@ -864,18 +891,25 @@ class ChemBenchPainter extends CustomPainter {
         final double k = _bell(_pour, 0.6, 0.22);
         final Offset tip = Offset.lerp(Offset(rest.dx, _benchY - 20), Offset(_cx + _neckW * 0.1, _topY - 6), k)!;
         c.drawLine(
-            tip,
-            tip + Offset(bw * 0.9, -bh * 0.35),
-            Paint()
-              ..color = const Color(0xFFCBD5E1)
-              ..strokeWidth = 3
-              ..strokeCap = StrokeCap.round);
+          tip,
+          tip + Offset(bw * 0.9, -bh * 0.35),
+          Paint()
+            ..color = const Color(0xFFCBD5E1)
+            ..strokeWidth = 3
+            ..strokeCap = StrokeCap.round,
+        );
       }
     }
   }
 
   void _text(Canvas c, String s, Offset o, double size, Color color) {
-    final TextPainter tp = TextPainter(text: TextSpan(text: s, style: TextStyle(fontSize: size, color: color, fontWeight: FontWeight.w700, fontFamily: 'monospace')), textDirection: TextDirection.ltr)..layout();
+    final TextPainter tp = TextPainter(
+      text: TextSpan(
+        text: s,
+        style: TextStyle(fontSize: size, color: color, fontWeight: FontWeight.w700, fontFamily: 'monospace'),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
     tp.paint(c, o);
   }
 
@@ -1110,7 +1144,13 @@ class MoleculeMorphPainter extends CustomPainter {
     final TextPainter? hit = _tpCache[key];
     if (hit != null) return hit;
     if (_tpCache.length > 400) _tpCache.clear();
-    final TextPainter tp = TextPainter(text: TextSpan(text: s, style: TextStyle(fontSize: size, color: c, fontWeight: w)), textDirection: TextDirection.ltr)..layout();
+    final TextPainter tp = TextPainter(
+      text: TextSpan(
+        text: s,
+        style: TextStyle(fontSize: size, color: c, fontWeight: w),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
     _tpCache[key] = tp;
     return tp;
   }
@@ -1248,18 +1288,20 @@ class MoleculeMorphPainter extends CustomPainter {
     final Offset hl = o + Offset(-r * 0.38, -r * 0.42);
     c.drawCircle(o + Offset(r * 0.08, r * 0.12), r, Paint()..color = Colors.black.withOpacity(0.28 * alpha));
     c.drawCircle(
-        o,
-        r,
-        Paint()
-          ..shader = ui.Gradient.radial(hl, r * 1.45, [
+      o,
+      r,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          hl,
+          r * 1.45,
+          [
             _lighten(base, 0.7).withOpacity(alpha),
             base.withOpacity(alpha),
             _darken(base, 0.55).withOpacity(alpha),
-          ], const [
-            0,
-            0.45,
-            1
-          ]));
+          ],
+          const [0, 0.45, 1],
+        ),
+    );
     c.drawCircle(o + Offset(-r * 0.36, -r * 0.4), r * 0.22, Paint()..color = Colors.white.withOpacity(0.55 * alpha));
     if (r >= 9) {
       final bool darkText = base.computeLuminance() > 0.45;
@@ -1299,10 +1341,14 @@ class MoleculeMorphPainter extends CustomPainter {
       final Offset o = n * off;
       c.drawLine(p1 + o, mid + o, p..color = c1);
       c.drawLine(mid + o, p2 + o, p..color = c2);
-      c.drawLine(p1 + o - n * width * 0.22, p2 + o - n * width * 0.22, Paint()
-        ..strokeWidth = width * 0.28
-        ..strokeCap = StrokeCap.round
-        ..color = Colors.white.withOpacity(0.25 * alpha));
+      c.drawLine(
+        p1 + o - n * width * 0.22,
+        p2 + o - n * width * 0.22,
+        Paint()
+          ..strokeWidth = width * 0.28
+          ..strokeCap = StrokeCap.round
+          ..color = Colors.white.withOpacity(0.25 * alpha),
+      );
     }
   }
 

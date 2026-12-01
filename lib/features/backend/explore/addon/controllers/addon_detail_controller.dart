@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -60,25 +60,31 @@ class AddonDetailController extends GetxController {
   }
 
   void _listenAddon() {
-    _addonSub = dbRefs.addonRef.doc(addonId).snapshots().listen(
-      (doc) {
-        if (doc.exists) addon.value = AddonModel.fromFirestore(doc);
-        _recalc();
-        isLoading.value = false;
-      },
-      onError: (e) {
-        debugPrint('Addon detail: $e');
-        isLoading.value = false;
-      },
-    );
+    _addonSub = dbRefs.addonRef
+        .doc(addonId)
+        .snapshots()
+        .listen(
+          (doc) {
+            if (doc.exists) addon.value = AddonModel.fromFirestore(doc);
+            _recalc();
+            isLoading.value = false;
+          },
+          onError: (e) {
+            debugPrint('Addon detail: $e');
+            isLoading.value = false;
+          },
+        );
   }
 
   void _listenRelation() {
     if (userId == null) return;
-    _relSub = dbRefs.userAddonRef.doc(relationDocId).snapshots().listen(
-      (doc) => relation.value = doc.exists ? UserAddonModel.fromFirestore(doc) : null,
-      onError: (e) => debugPrint('Addon relation: $e'),
-    );
+    _relSub = dbRefs.userAddonRef
+        .doc(relationDocId)
+        .snapshots()
+        .listen(
+          (doc) => relation.value = doc.exists ? UserAddonModel.fromFirestore(doc) : null,
+          onError: (e) => debugPrint('Addon relation: $e'),
+        );
   }
 
   // --------------------------------------------------------------- aksi

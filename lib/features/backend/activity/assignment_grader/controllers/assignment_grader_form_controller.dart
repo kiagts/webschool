@@ -1,12 +1,11 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:openai_dart/openai_dart.dart' hide Container;
 import 'package:file_picker/file_picker.dart';
+import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -372,49 +371,40 @@ class AssignmentGraderFormController extends GetxController {
 
   Future<void> pickAndExtractPdfForAi() async {
     try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pdf'],
-        withData: true,
+      final PlatformFile? pickedFile = await StorageService.pickFile(
+        allowedType: ['pdf'],
       );
+      if (pickedFile == null) return;
 
-      if (result != null && result.files.isNotEmpty) {
-        isExtractingPdf.value = true;
-        final pickedFile = result.files.single;
-        aiPdfFileName.value = pickedFile.name;
-        Uint8List? fileBytes;
+      isExtractingPdf.value = true;
+      aiPdfFileName.value = pickedFile.name;
 
-        if (kIsWeb) {
-          fileBytes = pickedFile.bytes;
-        } else {
-          if (pickedFile.bytes != null) {
-            fileBytes = pickedFile.bytes;
-          } else if (pickedFile.path != null) {
-            fileBytes = await File(pickedFile.path!).readAsBytes();
-          }
-        }
-
-        if (fileBytes == null) {
+      final Uint8List fileBytes = await pickedFile.readAsBytes();
+      if (fileBytes.isEmpty) {
+        if (context.mounted) {
           AppSnackbar.error(context, AppHelper.translate("data_file_empty_or_failed"));
-          isExtractingPdf.value = false;
-          return;
         }
+        return;
+      }
 
-        final PdfDocument document = PdfDocument(inputBytes: fileBytes);
-        final PdfTextExtractor extractor = PdfTextExtractor(document);
-        String extractedText = extractor.extractText();
-        document.dispose();
+      final PdfDocument document = PdfDocument(inputBytes: fileBytes);
+      final PdfTextExtractor extractor = PdfTextExtractor(document);
+      String extractedText = extractor.extractText();
+      document.dispose();
 
-        if (extractedText.length > 15000) {
-          extractedText = extractedText.substring(0, 15000);
-        }
+      if (extractedText.length > 15000) {
+        extractedText = extractedText.substring(0, 15000);
+      }
 
-        aiPdfContextText.value = extractedText;
+      aiPdfContextText.value = extractedText;
+      if (context.mounted) {
         AppSnackbar.success(context, 'PDF berhasil diproses dan siap digunakan oleh AI.');
       }
     } catch (e) {
       debugPrint('Error extracting PDF: $e');
-      AppSnackbar.error(context, AppHelper.translate("failed_to_read_pdf"));
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate("failed_to_read_pdf"));
+      }
       aiPdfFileName.value = null;
       aiPdfContextText.value = '';
     } finally {

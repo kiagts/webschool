@@ -4,8 +4,8 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_saver/file_saver.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, Uint8List, ByteData;
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -693,19 +693,27 @@ class CoCurriculumDetailController extends GetxController {
 
   Future<String?> pickImageAsDataUrl(BuildContext context) async {
     try {
-      final res = await FilePicker.pickFiles(type: FileType.image, withData: true);
-      if (res == null || res.files.isEmpty) return null;
-      final bytes = res.files.first.bytes;
-      if (bytes == null || bytes.isEmpty) return null;
+      final PlatformFile? file = await FilePicker.pickFile(type: FileType.image);
+      if (file == null) return null;
+
+      final Uint8List bytes = await file.readAsBytes();
+      if (bytes.isEmpty) return null;
 
       // Resize ke max 320px PNG agar ringan di Firestore & tajam di PDF
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 320);
-      final frame = await codec.getNextFrame();
-      final pngBytes = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+      final ui.Codec codec = await ui.instantiateImageCodec(bytes, targetWidth: 320);
+      final ui.FrameInfo frame = await codec.getNextFrame();
+      final ByteData? pngBytes = await frame.image.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
+      frame.image.dispose();
+      codec.dispose();
+
       if (pngBytes == null) return null;
-      final outBytes = pngBytes.buffer.asUint8List();
+      final Uint8List outBytes = pngBytes.buffer.asUint8List();
       if (outBytes.length > 350 * 1024) {
-        if (context.mounted) AppSnackbar.error(context, AppHelper.translate('cc_image_too_large'));
+        if (context.mounted) {
+          AppSnackbar.error(context, AppHelper.translate('cc_image_too_large'));
+        }
         return null;
       }
       return 'data:image/png;base64,${base64Encode(outBytes)}';

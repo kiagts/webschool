@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -505,10 +505,15 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
                 ),
                 IconButton(
                   onPressed: () async {
-                    var pickFile = await StorageService.pickFile(allowedType: ['wav', 'mp3', 'aac', 'ogg', 'wma']);
+                    final pickFile = await StorageService.pickFile(
+                      allowedType: ['wav', 'mp3', 'aac', 'ogg', 'wma'],
+                    );
                     if (pickFile != null) {
-                      if (AppHelper.biteToKiloBite(pickFile.size) > 10240) {
-                        if (mounted) AppSnackbar.error(context, AppHelper.translate('file_size_exceeded').toSentenceCase());
+                      final int fileSize = pickFile.lengthSync() ?? await pickFile.length() ?? 0;
+                      if (AppHelper.biteToKiloBite(fileSize) > 10240) {
+                        if (mounted) {
+                          AppSnackbar.error(context, AppHelper.translate('file_size_exceeded').toSentenceCase());
+                        }
                         return;
                       }
                       widget.controller.pickedFile.value = pickFile;

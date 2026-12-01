@@ -7,7 +7,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'physics_lab_core.dart';
 
@@ -83,14 +83,14 @@ class GelombangExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Panjang gelombang λ', fmt(lambda, 2), 'm', PD.amber),
-        PhysReadout('Periode T', fmt(1 / v('f'), 2), 's'),
-        PhysReadout('Bilangan gelombang k', fmt(k, 2), 'rad/m'),
-        PhysReadout('Frekuensi sudut ω', fmt(omega, 2), 'rad/s'),
-        PhysReadout('Gelombang pada tali', fmt(L / lambda, 2), 'λ'),
-        if (choice('mode') > 0) PhysReadout('Jumlah simpul', '${_nodes.length}', '', PD.violet),
-        PhysReadout('Simpangan titik merah', fmt(y(markX) * 100, 1), 'cm', PD.red),
-      ];
+    PhysReadout('Panjang gelombang λ', fmt(lambda, 2), 'm', PD.amber),
+    PhysReadout('Periode T', fmt(1 / v('f'), 2), 's'),
+    PhysReadout('Bilangan gelombang k', fmt(k, 2), 'rad/m'),
+    PhysReadout('Frekuensi sudut ω', fmt(omega, 2), 'rad/s'),
+    PhysReadout('Gelombang pada tali', fmt(L / lambda, 2), 'λ'),
+    if (choice('mode') > 0) PhysReadout('Jumlah simpul', '${_nodes.length}', '', PD.violet),
+    PhysReadout('Simpangan titik merah', fmt(y(markX) * 100, 1), 'cm', PD.red),
+  ];
 
   @override
   List<String> formulas() {
@@ -106,7 +106,8 @@ class GelombangExp extends PhysExperiment {
   }
 
   @override
-  String get theory => 'Gelombang berjalan memindahkan energi (bentuk gelombang bergerak), sedangkan setiap titik tali hanya naik-turun di tempat — perhatikan titik merah. '
+  String get theory =>
+      'Gelombang berjalan memindahkan energi (bentuk gelombang bergerak), sedangkan setiap titik tali hanya naik-turun di tempat — perhatikan titik merah. '
       'Bila gelombang datang dipantulkan ujung tali, gelombang datang dan pantul berinterferensi membentuk gelombang stasioner dengan simpul (diam) dan perut (simpangan terbesar). '
       'Ujung terikat menjadi simpul dan memantulkan gelombang terbalik; ujung bebas menjadi perut.';
 
@@ -124,20 +125,33 @@ class GelombangExp extends PhysExperiment {
     PD.text(c, 'Penggetar\n${fmt(v('f'), 2)} Hz', Offset(x0 - 30, cy + 54), size: 9.5, color: PD.dim, center: true);
     // ujung kanan
     if (choice('mode') == 2) {
-      c.drawLine(Offset(x1 + 6, cy - 0.45 * ppy), Offset(x1 + 6, cy + 0.45 * ppy), Paint()
-        ..color = const Color(0xFF94A3B8)
-        ..strokeWidth = 3);
-      c.drawCircle(Offset(x1 + 6, cy - y(L) * ppy), 6, Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..color = PD.amber);
+      c.drawLine(
+        Offset(x1 + 6, cy - 0.45 * ppy),
+        Offset(x1 + 6, cy + 0.45 * ppy),
+        Paint()
+          ..color = const Color(0xFF94A3B8)
+          ..strokeWidth = 3,
+      );
+      c.drawCircle(
+        Offset(x1 + 6, cy - y(L) * ppy),
+        6,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..color = PD.amber,
+      );
     } else {
       c.drawRect(Rect.fromLTWH(x1, cy - 60, 12, 120), Paint()..color = const Color(0xFF64748B));
     }
     // garis setimbang
-    PD.dashLine(c, Offset(x0, cy), Offset(x1, cy), Paint()
-      ..color = Colors.white24
-      ..strokeWidth = 1);
+    PD.dashLine(
+      c,
+      Offset(x0, cy),
+      Offset(x1, cy),
+      Paint()
+        ..color = Colors.white24
+        ..strokeWidth = 1,
+    );
     // amplop stasioner
     if (choice('mode') > 0) {
       final Path env = Path(), env2 = Path();
@@ -178,21 +192,27 @@ class GelombangExp extends PhysExperiment {
       }
     }
     c.drawPath(
-        rope,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..strokeCap = StrokeCap.round
-          ..color = const Color(0xFFFDE68A));
+      rope,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFFFDE68A),
+    );
     for (int i = 0; i <= 40; i++) {
       final double x = L * i / 40;
       c.drawCircle(Offset(x0 + x * ppm, cy - y(x) * ppy), 2.4, Paint()..color = const Color(0xFFF59E0B));
     }
     final Offset mk = Offset(x0 + markX * ppm, cy - y(markX) * ppy);
     PD.ball(c, mk, 7, PD.red);
-    PD.dashLine(c, Offset(mk.dx, cy - 0.42 * ppy), Offset(mk.dx, cy + 0.42 * ppy), Paint()
-      ..color = PD.red.withOpacity(0.4)
-      ..strokeWidth = 1);
+    PD.dashLine(
+      c,
+      Offset(mk.dx, cy - 0.42 * ppy),
+      Offset(mk.dx, cy + 0.42 * ppy),
+      Paint()
+        ..color = PD.red.withOpacity(0.4)
+        ..strokeWidth = 1,
+    );
     // braket λ
     if (lambda < L) {
       final double by2 = cy + 0.46 * ppy;
@@ -313,7 +333,8 @@ class DopplerExp extends PhysExperiment {
   }
 
   @override
-  String get theory => 'Sumber bunyi yang bergerak "mengejar" gelombang yang dipancarkannya sendiri: muka gelombang di depannya merapat (panjang gelombang pendek → frekuensi lebih tinggi), di belakangnya merenggang (frekuensi lebih rendah). '
+  String get theory =>
+      'Sumber bunyi yang bergerak "mengejar" gelombang yang dipancarkannya sendiri: muka gelombang di depannya merapat (panjang gelombang pendek → frekuensi lebih tinggi), di belakangnya merenggang (frekuensi lebih rendah). '
       'Inilah sebabnya sirene ambulans terdengar tinggi saat mendekat lalu tiba-tiba rendah setelah lewat (lihat grafik). '
       'Bila kecepatan sumber ≥ cepat rambat bunyi, muka gelombang menumpuk membentuk kerucut gelombang kejut (sonic boom). '
       'Catatan: jarak antar-lingkaran digambar diperlambat agar terlihat; nilai frekuensi tetap dihitung dengan rumus.';
@@ -329,12 +350,13 @@ class DopplerExp extends PhysExperiment {
       final double r = (t - fr.dy) * v('c') * ppm;
       final double age = ((t - fr.dy) * v('c') / (world * 1.2)).clamp(0.0, 1.0);
       c.drawCircle(
-          w2s(fr.dx, 0),
-          r,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.6
-            ..color = PD.cyan.withOpacity(0.75 * (1 - age)));
+        w2s(fr.dx, 0),
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..color = PD.cyan.withOpacity(0.75 * (1 - age)),
+      );
     }
     // kerucut Mach
     if (mach >= 1 && fronts.isNotEmpty) {
@@ -364,9 +386,13 @@ class DopplerExp extends PhysExperiment {
     void listener(double x, String name, Color col) {
       final Offset o = w2s(x, 0) + const Offset(0, 14);
       c.drawCircle(o + const Offset(0, -16), 8, Paint()..color = const Color(0xFFFCD34D));
-      c.drawLine(o + const Offset(0, -8), o + const Offset(0, 16), Paint()
-        ..color = col
-        ..strokeWidth = 4);
+      c.drawLine(
+        o + const Offset(0, -8),
+        o + const Offset(0, 16),
+        Paint()
+          ..color = col
+          ..strokeWidth = 4,
+      );
       final double fh = heard(x);
       PD.pill(c, '$name: ${fh.isFinite ? '${fmt(fh, 0)} Hz' : 'BOOM!'}', o + const Offset(0, -40), color: col, border: col);
     }
@@ -484,7 +510,8 @@ class OptikExp extends PhysExperiment {
   }
 
   @override
-  String get theory => 'Tiga sinar istimewa cukup untuk melukis bayangan: (1) sinar sejajar sumbu utama dibiaskan/dipantulkan melalui titik fokus, (2) sinar melalui pusat optik (lensa) atau titik pusat kelengkungan (cermin) diteruskan/dipantulkan balik, '
+  String get theory =>
+      'Tiga sinar istimewa cukup untuk melukis bayangan: (1) sinar sejajar sumbu utama dibiaskan/dipantulkan melalui titik fokus, (2) sinar melalui pusat optik (lensa) atau titik pusat kelengkungan (cermin) diteruskan/dipantulkan balik, '
       '(3) sinar melalui titik fokus keluar sejajar sumbu utama. Bayangan nyata terbentuk dari perpotongan sinar sebenarnya (dapat ditangkap layar), bayangan maya dari perpanjangan sinar (garis putus-putus). '
       'Lensa cekung dan cermin cembung selalu menghasilkan bayangan maya, tegak, diperkecil.';
 
@@ -518,9 +545,13 @@ class OptikExp extends PhysExperiment {
     _ppc = (sz.width * (isMirror ? 0.6 : 0.5) - 30) / 95;
     final double f = fs, sObj = v('s'), h = v('h');
     // sumbu utama
-    c.drawLine(Offset(0, _ay), Offset(sz.width, _ay), Paint()
-      ..color = Colors.white38
-      ..strokeWidth = 1);
+    c.drawLine(
+      Offset(0, _ay),
+      Offset(sz.width, _ay),
+      Paint()
+        ..color = Colors.white38
+        ..strokeWidth = 1,
+    );
     // titik F & 2F
     void mark(double d, String lab) {
       final double x = _xOfD(d);
@@ -558,17 +589,19 @@ class OptikExp extends PhysExperiment {
           ..close();
         c.drawPath(cc, Paint()..color = PD.cyan.withOpacity(0.25));
         c.drawPath(
-            cc,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..color = PD.cyan);
+          cc,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..color = PD.cyan,
+        );
       } else {
         c.drawPath(lens, Paint()..color = PD.cyan.withOpacity(0.25));
         c.drawPath(
-            lens,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..color = PD.cyan);
+          lens,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..color = PD.cyan,
+        );
       }
     } else {
       final double sag = 14.0 * (f > 0 ? 1 : -1);
@@ -576,17 +609,22 @@ class OptikExp extends PhysExperiment {
         ..moveTo(_cx + sag, _ay - hp)
         ..quadraticBezierTo(_cx - sag, _ay, _cx + sag, _ay + hp);
       c.drawPath(
-          m,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 4
-            ..color = const Color(0xFFE2E8F0));
+        m,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..color = const Color(0xFFE2E8F0),
+      );
       for (double yy = -hp; yy <= hp; yy += 10) {
         final double frac = yy / hp;
         final double xm = _cx + sag * (2 * frac * frac - 1) + sag;
-        c.drawLine(Offset(xm + 2, _ay + yy), Offset(xm + 10, _ay + yy - 6), Paint()
-          ..color = Colors.white38
-          ..strokeWidth = 1);
+        c.drawLine(
+          Offset(xm + 2, _ay + yy),
+          Offset(xm + 10, _ay + yy - 6),
+          Paint()
+            ..color = Colors.white38
+            ..strokeWidth = 1,
+        );
       }
     }
     // benda
@@ -618,9 +656,14 @@ class OptikExp extends PhysExperiment {
       // perpanjangan maya
       if (sp.isFinite && sp < 0) {
         final Offset virt = Offset(_xOfD(sp), _ay - (yl + mOut * sp) * _ppc);
-        PD.dashLine(c, hit, virt, Paint()
-          ..color = rc[i].withOpacity(0.6)
-          ..strokeWidth = 1.4);
+        PD.dashLine(
+          c,
+          hit,
+          virt,
+          Paint()
+            ..color = rc[i].withOpacity(0.6)
+            ..strokeWidth = 1.4,
+        );
       }
       // pulsa cahaya
       final double ph = (t * 0.6 + i * 0.33) % 1.0;
@@ -722,24 +765,25 @@ class SnelliusExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('n₁ → n₂', '${fmt(n1)} → ${fmt(n2)}'),
-        PhysReadout('Sudut datang θ₁', fmt(v('th'), 1), '°', PD.amber),
-        PhysReadout('Sudut bias θ₂', tir ? 'pemantulan total' : fmt(th2, 1), tir ? '' : '°', PD.green),
-        PhysReadout('Sudut kritis', critical == null ? 'tidak ada (n₁ < n₂)' : fmt(critical!, 1), critical == null ? '' : '°', PD.red),
-        PhysReadout('Cahaya dipantulkan', fmt(reflectance * 100, 1), '%'),
-        PhysReadout('Cepat rambat di medium 2', fmtA(3e8 / n2), 'm/s'),
-      ];
+    PhysReadout('n₁ → n₂', '${fmt(n1)} → ${fmt(n2)}'),
+    PhysReadout('Sudut datang θ₁', fmt(v('th'), 1), '°', PD.amber),
+    PhysReadout('Sudut bias θ₂', tir ? 'pemantulan total' : fmt(th2, 1), tir ? '' : '°', PD.green),
+    PhysReadout('Sudut kritis', critical == null ? 'tidak ada (n₁ < n₂)' : fmt(critical!, 1), critical == null ? '' : '°', PD.red),
+    PhysReadout('Cahaya dipantulkan', fmt(reflectance * 100, 1), '%'),
+    PhysReadout('Cepat rambat di medium 2', fmtA(3e8 / n2), 'm/s'),
+  ];
 
   @override
   List<String> formulas() => [
-        'n₁·sin θ₁ = n₂·sin θ₂ → ${fmt(n1)}·sin ${fmt(v('th'), 1)}° = ${fmt(n2)}·sin θ₂',
-        tir ? 'sin θ₂ = ${fmt(sin2, 3)} > 1 → tidak ada sinar bias (pemantulan total)' : 'θ₂ = arcsin(${fmt(sin2, 3)}) = ${fmt(th2, 1)}°',
-        if (critical != null) 'sin θ_k = n₂/n₁ = ${fmt(n2 / n1, 3)} → θ_k = ${fmt(critical!, 1)}°',
-        'v = c/n;  λ₂ = λ₁·n₁/n₂ (frekuensi tetap)',
-      ];
+    'n₁·sin θ₁ = n₂·sin θ₂ → ${fmt(n1)}·sin ${fmt(v('th'), 1)}° = ${fmt(n2)}·sin θ₂',
+    tir ? 'sin θ₂ = ${fmt(sin2, 3)} > 1 → tidak ada sinar bias (pemantulan total)' : 'θ₂ = arcsin(${fmt(sin2, 3)}) = ${fmt(th2, 1)}°',
+    if (critical != null) 'sin θ_k = n₂/n₁ = ${fmt(n2 / n1, 3)} → θ_k = ${fmt(critical!, 1)}°',
+    'v = c/n;  λ₂ = λ₁·n₁/n₂ (frekuensi tetap)',
+  ];
 
   @override
-  String get theory => 'Cahaya membelok (dibiaskan) saat melewati batas dua medium karena cepat rambatnya berubah. Dari medium renggang ke rapat (n₁ < n₂) sinar mendekati garis normal; dari rapat ke renggang menjauhi normal. '
+  String get theory =>
+      'Cahaya membelok (dibiaskan) saat melewati batas dua medium karena cepat rambatnya berubah. Dari medium renggang ke rapat (n₁ < n₂) sinar mendekati garis normal; dari rapat ke renggang menjauhi normal. '
       'Bila cahaya dari medium rapat datang dengan sudut lebih besar dari sudut kritis, tidak ada sinar yang keluar — seluruhnya dipantulkan (pemantulan internal total), prinsip kerja serat optik dan kilau intan.';
 
   @override
@@ -770,14 +814,23 @@ class SnelliusExp extends PhysExperiment {
     c.drawRect(top, Paint()..color = Color(mediaColor[choice('m1')]));
     c.drawRect(bot, Paint()..color = const Color(0xFF0F172A));
     c.drawRect(bot, Paint()..color = Color(mediaColor[choice('m2')]));
-    c.drawLine(Offset(0, _o.dy), Offset(s.width, _o.dy), Paint()
-      ..color = Colors.white54
-      ..strokeWidth = 1.5);
+    c.drawLine(
+      Offset(0, _o.dy),
+      Offset(s.width, _o.dy),
+      Paint()
+        ..color = Colors.white54
+        ..strokeWidth = 1.5,
+    );
     PD.text(c, media[choice('m1')], const Offset(16, 14), size: 12, bold: true);
     PD.text(c, media[choice('m2')], Offset(16, _o.dy + 12), size: 12, bold: true);
-    PD.dashLine(c, Offset(_o.dx, 10), Offset(_o.dx, s.height - 10), Paint()
-      ..color = Colors.white38
-      ..strokeWidth = 1);
+    PD.dashLine(
+      c,
+      Offset(_o.dx, 10),
+      Offset(_o.dx, s.height - 10),
+      Paint()
+        ..color = Colors.white38
+        ..strokeWidth = 1,
+    );
     PD.text(c, 'garis normal', Offset(_o.dx + 6, 12), size: 10, color: PD.dim);
     final double R = math.min(s.width, s.height) * 0.45;
     final double a1 = rad(v('th'));
@@ -785,31 +838,55 @@ class SnelliusExp extends PhysExperiment {
     final Offset refl = _o + Offset(math.sin(a1), -math.cos(a1)) * R;
     const Color beam = Color(0xFFEF4444);
     final double rf = reflectance;
-    c.drawLine(src, _o, Paint()
-      ..color = beam
-      ..strokeWidth = 4);
-    c.drawLine(_o, refl, Paint()
-      ..color = beam.withOpacity(0.15 + 0.85 * rf)
-      ..strokeWidth = 1.5 + 2.5 * rf);
+    c.drawLine(
+      src,
+      _o,
+      Paint()
+        ..color = beam
+        ..strokeWidth = 4,
+    );
+    c.drawLine(
+      _o,
+      refl,
+      Paint()
+        ..color = beam.withOpacity(0.15 + 0.85 * rf)
+        ..strokeWidth = 1.5 + 2.5 * rf,
+    );
     Offset? out;
     if (!tir) {
       final double a2 = rad(th2);
       out = _o + Offset(math.sin(a2), math.cos(a2)) * R;
-      c.drawLine(_o, out, Paint()
-        ..color = beam.withOpacity(0.25 + 0.75 * (1 - rf))
-        ..strokeWidth = 1.5 + 2.5 * (1 - rf));
-      c.drawArc(Rect.fromCircle(center: _o, radius: 54), math.pi / 2 - a2, a2, false, Paint()
-        ..style = PaintingStyle.stroke
-        ..color = PD.green
-        ..strokeWidth = 2);
+      c.drawLine(
+        _o,
+        out,
+        Paint()
+          ..color = beam.withOpacity(0.25 + 0.75 * (1 - rf))
+          ..strokeWidth = 1.5 + 2.5 * (1 - rf),
+      );
+      c.drawArc(
+        Rect.fromCircle(center: _o, radius: 54),
+        math.pi / 2 - a2,
+        a2,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = PD.green
+          ..strokeWidth = 2,
+      );
       PD.pill(c, 'θ₂ = ${fmt(th2, 1)}°', _o + Offset(math.sin(a2 / 2), math.cos(a2 / 2)) * 80, color: PD.green);
     } else {
       PD.pill(c, 'PEMANTULAN INTERNAL TOTAL', Offset(s.width / 2, _o.dy + 40), color: PD.red, border: PD.red);
     }
-    c.drawArc(Rect.fromCircle(center: _o, radius: 60), -math.pi / 2 - a1, a1, false, Paint()
-      ..style = PaintingStyle.stroke
-      ..color = PD.amber
-      ..strokeWidth = 2);
+    c.drawArc(
+      Rect.fromCircle(center: _o, radius: 60),
+      -math.pi / 2 - a1,
+      a1,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = PD.amber
+        ..strokeWidth = 2,
+    );
     PD.pill(c, 'θ₁ = ${fmt(v('th'), 1)}°', _o + Offset(-math.sin(a1 / 2), -math.cos(a1 / 2)) * 88, color: PD.amber);
     if (critical != null) PD.pill(c, 'θ kritis = ${fmt(critical!, 1)}°', Offset(s.width - 90, 24), color: PD.red);
     // laser

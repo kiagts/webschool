@@ -1,7 +1,7 @@
 // ── utils/helpers/point_reduction.dart ─────────────────────
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PointReduction {
   static List<Offset> reducePoints(List<Offset> points, double tolerance) {

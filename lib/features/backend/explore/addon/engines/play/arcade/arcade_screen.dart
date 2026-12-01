@@ -10,7 +10,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:skulhub/models/marketplace/addon/addon_pack.dart';
 
@@ -35,8 +35,11 @@ class ArcadeScreen extends StatefulWidget {
   final void Function(int score, int total) onFinish;
   const ArcadeScreen({super.key, required this.template, required this.title, required this.data, required this.pack, required this.accent, required this.onFinish});
 
-  static Future<void> open(BuildContext context, {required String template, required String title, required Map<String, dynamic> data, required AddonPack pack, required Color accent, required void Function(int score, int total) onFinish}) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ArcadeScreen(template: template, title: title, data: data, pack: pack, accent: accent, onFinish: onFinish)));
+  static Future<void> open(BuildContext context, {required String template, required String title, required Map<String, dynamic> data, required AddonPack pack, required Color accent, required void Function(int score, int total) onFinish}) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ArcadeScreen(template: template, title: title, data: data, pack: pack, accent: accent, onFinish: onFinish),
+    ),
+  );
 
   @override
   State<ArcadeScreen> createState() => _ArcadeScreenState();
@@ -208,28 +211,31 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
         autofocus: true,
         onKeyEvent: _onKey,
         child: Scaffold(
-        backgroundColor: EnFx.bg,
-        body: SafeArea(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _header(),
-            if (_rounds.isNotEmpty && !_isPlat) _promptCard(),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: ColoredBox(
-                    color: EnFx.stage,
-                    child: _rounds.isEmpty ? _empty() : Stack(fit: StackFit.expand, children: [_arena(), _questionLayer(), _overlay()]),
+          backgroundColor: EnFx.bg,
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _header(),
+                if (_rounds.isNotEmpty && !_isPlat) _promptCard(),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: ColoredBox(
+                        color: EnFx.stage,
+                        child: _rounds.isEmpty ? _empty() : Stack(fit: StackFit.expand, children: [_arena(), _questionLayer(), _overlay()]),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                if (ArcadeTemplates.usesPad.contains(widget.template) && _rounds.isNotEmpty) _pad(),
+                if (_isPlat && _rounds.isNotEmpty) _platPad(),
+              ],
             ),
-            if (ArcadeTemplates.usesPad.contains(widget.template) && _rounds.isNotEmpty) _pad(),
-            if (_isPlat && _rounds.isNotEmpty) _platPad(),
-          ]),
+          ),
         ),
-      ),
       ),
     );
   }
@@ -237,35 +243,51 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
   Widget _header() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-      child: Row(children: [
-        EnFxIconBtn(Icons.arrow_back_rounded, tooltip: 'Kembali', size: 40, onTap: _leave),
-        const SizedBox(width: 10),
-        Expanded(child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(15))),
-        if (_isPlat) ...[
-          ValueListenableBuilder<int>(valueListenable: _st.coins, builder: (_, s, __) => EnFxPill('$s', icon: Icons.monetization_on_rounded, color: const Color(0xFFEAB308))),
-          const SizedBox(width: 6),
-        ],
-        ValueListenableBuilder<int>(valueListenable: _st.score, builder: (_, s, __) => EnFxPill('$s', icon: Icons.star_rounded, color: const Color(0xFFF59E0B))),
-        if (_rules.lives > 0) ...[
-          const SizedBox(width: 6),
+      child: Row(
+        children: [
+          EnFxIconBtn(Icons.arrow_back_rounded, tooltip: 'Kembali', size: 40, onTap: _leave),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(15)),
+          ),
+          if (_isPlat) ...[
+            ValueListenableBuilder<int>(
+              valueListenable: _st.coins,
+              builder: (_, s, __) => EnFxPill('$s', icon: Icons.monetization_on_rounded, color: const Color(0xFFEAB308)),
+            ),
+            const SizedBox(width: 6),
+          ],
           ValueListenableBuilder<int>(
-            valueListenable: _st.lives,
-            builder: (_, l, __) => Row(mainAxisSize: MainAxisSize.min, children: [
-              for (int i = 0; i < _rules.lives; i++) Icon(i < l ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 17, color: i < l ? EnFx.bad : EnFx.sub),
-            ]),
+            valueListenable: _st.score,
+            builder: (_, s, __) => EnFxPill('$s', icon: Icons.star_rounded, color: const Color(0xFFF59E0B)),
+          ),
+          if (_rules.lives > 0) ...[
+            const SizedBox(width: 6),
+            ValueListenableBuilder<int>(
+              valueListenable: _st.lives,
+              builder: (_, l, __) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (int i = 0; i < _rules.lives; i++) Icon(i < l ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 17, color: i < l ? EnFx.bad : EnFx.sub),
+                ],
+              ),
+            ),
+          ],
+          if (_rules.timeLimit > 0) ...[
+            const SizedBox(width: 6),
+            ValueListenableBuilder<int>(
+              valueListenable: _st.time,
+              builder: (_, s, __) => EnFxPill('${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}', icon: Icons.timer_outlined, color: s <= 10 ? EnFx.bad : null),
+            ),
+          ],
+          const SizedBox(width: 4),
+          const PlayMuteButton(size: 38),
+          ValueListenableBuilder<ArcadeStatus>(
+            valueListenable: _st.status,
+            builder: (_, s, __) => s == ArcadeStatus.playing ? EnFxIconBtn(Icons.pause_rounded, tooltip: 'Jeda', size: 38, onTap: () => _game?.pause()) : const SizedBox.shrink(),
           ),
         ],
-        if (_rules.timeLimit > 0) ...[
-          const SizedBox(width: 6),
-          ValueListenableBuilder<int>(valueListenable: _st.time, builder: (_, s, __) => EnFxPill('${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}', icon: Icons.timer_outlined, color: s <= 10 ? EnFx.bad : null)),
-        ],
-        const SizedBox(width: 4),
-        const PlayMuteButton(size: 38),
-        ValueListenableBuilder<ArcadeStatus>(
-          valueListenable: _st.status,
-          builder: (_, s, __) => s == ArcadeStatus.playing ? EnFxIconBtn(Icons.pause_rounded, tooltip: 'Jeda', size: 38, onTap: () => _game?.pause()) : const SizedBox.shrink(),
-        ),
-      ]),
+      ),
     );
   }
 
@@ -279,23 +301,39 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
           child: EnFxPanel(
             active: true,
             padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                if (r.image != null) ...[ClipRRect(borderRadius: BorderRadius.circular(10), child: GameMedia(r.image, widget.pack, width: 54, height: 54, fit: BoxFit.cover)), const SizedBox(width: 10)],
-                Expanded(child: Text(r.prompt, maxLines: 3, overflow: TextOverflow.ellipsis, style: EnFx.h(15.5))),
-                ValueListenableBuilder<int>(valueListenable: _st.roundNo, builder: (_, n, __) => Text(widget.template == 'catcher' ? '' : '$n/${_rounds.length}', style: EnFx.t(11))),
-                if (r.speak != null) EnFxIconBtn(Icons.volume_up_rounded, tooltip: 'Dengar lagi', size: 36, onTap: () => EnglishVoice.instance.speak(r.speak!)),
-              ]),
-              ValueListenableBuilder<List<String>>(
-                valueListenable: _st.legend,
-                builder: (_, l, __) => l.isEmpty
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Wrap(spacing: 6, runSpacing: 6, children: [for (final String s in l) EnFxTag(s)]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    if (r.image != null) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: GameMedia(r.image, widget.pack, width: 54, height: 54, fit: BoxFit.cover),
                       ),
-              ),
-            ]),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      child: Text(r.prompt, maxLines: 3, overflow: TextOverflow.ellipsis, style: EnFx.h(15.5)),
+                    ),
+                    ValueListenableBuilder<int>(
+                      valueListenable: _st.roundNo,
+                      builder: (_, n, __) => Text(widget.template == 'catcher' ? '' : '$n/${_rounds.length}', style: EnFx.t(11)),
+                    ),
+                    if (r.speak != null) EnFxIconBtn(Icons.volume_up_rounded, tooltip: 'Dengar lagi', size: 36, onTap: () => EnglishVoice.instance.speak(r.speak!)),
+                  ],
+                ),
+                ValueListenableBuilder<List<String>>(
+                  valueListenable: _st.legend,
+                  builder: (_, l, __) => l.isEmpty
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Wrap(spacing: 6, runSpacing: 6, children: [for (final String s in l) EnFxTag(s)]),
+                        ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -306,10 +344,23 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
     return ValueListenableBuilder<String?>(
       valueListenable: _loadError,
       builder: (_, err, __) => err != null
-          ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(err, textAlign: TextAlign.center, style: EnFx.t(13, color: EnFx.body))))
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  err,
+                  textAlign: TextAlign.center,
+                  style: EnFx.t(13, color: EnFx.body),
+                ),
+              ),
+            )
           : ValueListenableBuilder<Widget?>(
               valueListenable: _view,
-              builder: (_, v, __) => v ?? Center(child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3, color: widget.accent))),
+              builder: (_, v, __) =>
+                  v ??
+                  Center(
+                    child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3, color: widget.accent)),
+                  ),
             ),
     );
   }
@@ -320,26 +371,30 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
       builder: (_, s, __) => switch (s) {
         ArcadeStatus.playing => const SizedBox.shrink(),
         ArcadeStatus.ready => _card(
-            icon: Icons.sports_esports_rounded,
-            title: 'Siap?',
-            body: ArcadeTemplates.howTo[widget.template] ?? '',
-            info: [
-              if (_rules.lives > 0) '${_rules.lives} nyawa',
-              if (_rules.timeLimit > 0) '${_rules.timeLimit.round()} detik',
-              if (widget.template != 'catcher') '${_rounds.length} soal',
-            ],
-            actions: [EnFxButton('Mulai', icon: Icons.play_arrow_rounded, primary: true, expand: true, onTap: _start)],
-          ),
+          icon: Icons.sports_esports_rounded,
+          title: 'Siap?',
+          body: ArcadeTemplates.howTo[widget.template] ?? '',
+          info: [
+            if (_rules.lives > 0) '${_rules.lives} nyawa',
+            if (_rules.timeLimit > 0) '${_rules.timeLimit.round()} detik',
+            if (widget.template != 'catcher') '${_rounds.length} soal',
+          ],
+          actions: [EnFxButton('Mulai', icon: Icons.play_arrow_rounded, primary: true, expand: true, onTap: _start)],
+        ),
         ArcadeStatus.paused => _card(
-            icon: Icons.pause_circle_rounded,
-            title: 'Dijeda',
-            body: 'Istirahat dulu — tekan Lanjut bila siap.',
-            actions: [
-              Expanded(child: EnFxButton('Ulang', icon: Icons.replay_rounded, expand: true, onTap: _start)),
-              const SizedBox(width: 8),
-              Expanded(child: EnFxButton('Lanjut', icon: Icons.play_arrow_rounded, primary: true, expand: true, onTap: () => _game?.resume())),
-            ],
-          ),
+          icon: Icons.pause_circle_rounded,
+          title: 'Dijeda',
+          body: 'Istirahat dulu — tekan Lanjut bila siap.',
+          actions: [
+            Expanded(
+              child: EnFxButton('Ulang', icon: Icons.replay_rounded, expand: true, onTap: _start),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: EnFxButton('Lanjut', icon: Icons.play_arrow_rounded, primary: true, expand: true, onTap: () => _game?.resume()),
+            ),
+          ],
+        ),
         ArcadeStatus.over => _result(),
       },
     );
@@ -356,9 +411,13 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
       body: 'Benar $s dari $t',
       starsRow: stars,
       actions: [
-        Expanded(child: EnFxButton('Selesai', icon: Icons.check_rounded, expand: true, onTap: _leave)),
+        Expanded(
+          child: EnFxButton('Selesai', icon: Icons.check_rounded, expand: true, onTap: _leave),
+        ),
         const SizedBox(width: 8),
-        Expanded(child: EnFxButton('Main lagi', icon: Icons.replay_rounded, primary: true, expand: true, onTap: _start)),
+        Expanded(
+          child: EnFxButton('Main lagi', icon: Icons.replay_rounded, primary: true, expand: true, onTap: _start),
+        ),
       ],
     );
   }
@@ -372,48 +431,69 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
           margin: const EdgeInsets.all(16),
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
           decoration: BoxDecoration(color: EnFx.sheet, borderRadius: BorderRadius.circular(22)),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 34, color: widget.accent),
-            const SizedBox(height: 8),
-            Text(title, textAlign: TextAlign.center, style: EnFx.h(17)),
-            if (starsRow != null) ...[
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 34, color: widget.accent),
+              const SizedBox(height: 8),
+              Text(title, textAlign: TextAlign.center, style: EnFx.h(17)),
+              if (starsRow != null) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [for (int i = 0; i < 3; i++) Icon(Icons.star_rounded, size: 30, color: i < starsRow ? const Color(0xFFF59E0B) : EnFx.line)],
+                ),
+              ],
               const SizedBox(height: 6),
-              Row(mainAxisSize: MainAxisSize.min, children: [for (int i = 0; i < 3; i++) Icon(Icons.star_rounded, size: 30, color: i < starsRow ? const Color(0xFFF59E0B) : EnFx.line)]),
+              Text(
+                body,
+                textAlign: TextAlign.center,
+                style: EnFx.t(13, color: EnFx.body),
+              ),
+              if (info.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [for (final String i in info) EnFxTag(i)]),
+              ],
+              const SizedBox(height: 16),
+              Row(children: actions.length == 1 ? [Expanded(child: actions.first)] : actions),
             ],
-            const SizedBox(height: 6),
-            Text(body, textAlign: TextAlign.center, style: EnFx.t(13, color: EnFx.body)),
-            if (info.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [for (final String i in info) EnFxTag(i)]),
-            ],
-            const SizedBox(height: 16),
-            Row(children: actions.length == 1 ? [Expanded(child: actions.first)] : actions),
-          ]),
+          ),
         ),
       ),
     );
   }
 
   Widget _pad() {
-    Widget b(IconData i, AxisDirection d, String tip) => EnFxIconBtn(i, tooltip: tip, size: 52, onTap: () {
-          HapticFeedback.selectionClick();
-          _ifRunning((g) => g.onDirection(d));
-        });
+    Widget b(IconData i, AxisDirection d, String tip) => EnFxIconBtn(
+      i,
+      tooltip: tip,
+      size: 52,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        _ifRunning((g) => g.onDirection(d));
+      },
+    );
     return SafeArea(
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          b(Icons.keyboard_arrow_left_rounded, AxisDirection.left, 'Kiri'),
-          const SizedBox(width: 10),
-          Column(mainAxisSize: MainAxisSize.min, children: [
-            b(Icons.keyboard_arrow_up_rounded, AxisDirection.up, 'Atas'),
-            const SizedBox(height: 6),
-            b(Icons.keyboard_arrow_down_rounded, AxisDirection.down, 'Bawah'),
-          ]),
-          const SizedBox(width: 10),
-          b(Icons.keyboard_arrow_right_rounded, AxisDirection.right, 'Kanan'),
-        ]),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            b(Icons.keyboard_arrow_left_rounded, AxisDirection.left, 'Kiri'),
+            const SizedBox(width: 10),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                b(Icons.keyboard_arrow_up_rounded, AxisDirection.up, 'Atas'),
+                const SizedBox(height: 6),
+                b(Icons.keyboard_arrow_down_rounded, AxisDirection.down, 'Bawah'),
+              ],
+            ),
+            const SizedBox(width: 10),
+            b(Icons.keyboard_arrow_right_rounded, AxisDirection.right, 'Kanan'),
+          ],
+        ),
       ),
     );
   }
@@ -486,13 +566,15 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        child: Row(children: [
-          hold(Icons.arrow_back_rounded, 'Kiri', down: () => move(-1), up: () => move(0)),
-          const SizedBox(width: 12),
-          hold(Icons.arrow_forward_rounded, 'Kanan', down: () => move(1), up: () => move(0)),
-          const Spacer(),
-          hold(Icons.arrow_upward_rounded, 'Lompat', size: 76, primary: true, down: () => _plat?.jumpDown(), up: () => _plat?.jumpUp()),
-        ]),
+        child: Row(
+          children: [
+            hold(Icons.arrow_back_rounded, 'Kiri', down: () => move(-1), up: () => move(0)),
+            const SizedBox(width: 12),
+            hold(Icons.arrow_forward_rounded, 'Kanan', down: () => move(1), up: () => move(0)),
+            const Spacer(),
+            hold(Icons.arrow_upward_rounded, 'Lompat', size: 76, primary: true, down: () => _plat?.jumpDown(), up: () => _plat?.jumpUp()),
+          ],
+        ),
       ),
     );
   }
@@ -514,11 +596,11 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
   }
 
   Widget _empty() => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text('Data permainan ini belum cukup (butuh soal / kata / ronde tangkap). Hubungi admin materi.', textAlign: TextAlign.center, style: EnFx.t(13)),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Text('Data permainan ini belum cukup (butuh soal / kata / ronde tangkap). Hubungi admin materi.', textAlign: TextAlign.center, style: EnFx.t(13)),
+    ),
+  );
 }
 
 class _BlockQuestion extends StatefulWidget {
@@ -565,42 +647,56 @@ class _BlockQuestionState extends State<_BlockQuestion> {
               decoration: BoxDecoration(color: EnFx.sheet, borderRadius: BorderRadius.circular(22)),
               child: ValueListenableBuilder<int?>(
                 valueListenable: _picked,
-                builder: (_, p, __) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: const Color(0xFFEAB308), borderRadius: BorderRadius.circular(8)),
-                      child: Text('?', style: TextStyle(fontWeight: FontWeight.w800, color: EnFx.onGrad)),
+                builder: (_, p, __) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: const Color(0xFFEAB308), borderRadius: BorderRadius.circular(8)),
+                          child: Text(
+                            '?',
+                            style: TextStyle(fontWeight: FontWeight.w800, color: EnFx.onGrad),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text('Blok soal', style: EnFx.t(12, w: FontWeight.w600)),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text('Blok soal', style: EnFx.t(12, w: FontWeight.w600))),
-                  ]),
-                  const SizedBox(height: 10),
-                  if (r.image != null) ...[
-                    ClipRRect(borderRadius: BorderRadius.circular(12), child: GameMedia(r.image, widget.pack, height: 120, fit: BoxFit.contain)),
                     const SizedBox(height: 10),
-                  ],
-                  Text(r.prompt, style: EnFx.h(16)),
-                  const SizedBox(height: 12),
-                  for (int i = 0; i < r.options.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: EnFxOption(
-                        r.options[i].label.isNotEmpty ? r.options[i].label : r.options[i].emoji,
-                        state: p == i ? r.options[i].correct : null,
-                        reveal: p != null && r.options[i].correct,
-                        onTap: p != null ? null : () => _pick(i),
+                    if (r.image != null) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: GameMedia(r.image, widget.pack, height: 120, fit: BoxFit.contain),
                       ),
-                    ),
-                  if (p != null)
-                    Text(
-                      r.options[p].correct ? 'Benar! +3 koin' : 'Belum tepat — blok jadi abu-abu, ayo lanjut!',
-                      textAlign: TextAlign.center,
-                      style: EnFx.t(12.5, color: r.options[p].correct ? EnFx.good : EnFx.body, w: FontWeight.w600),
-                    ),
-                ]),
+                      const SizedBox(height: 10),
+                    ],
+                    Text(r.prompt, style: EnFx.h(16)),
+                    const SizedBox(height: 12),
+                    for (int i = 0; i < r.options.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: EnFxOption(
+                          r.options[i].label.isNotEmpty ? r.options[i].label : r.options[i].emoji,
+                          state: p == i ? r.options[i].correct : null,
+                          reveal: p != null && r.options[i].correct,
+                          onTap: p != null ? null : () => _pick(i),
+                        ),
+                      ),
+                    if (p != null)
+                      Text(
+                        r.options[p].correct ? 'Benar! +3 koin' : 'Belum tepat — blok jadi abu-abu, ayo lanjut!',
+                        textAlign: TextAlign.center,
+                        style: EnFx.t(12.5, color: r.options[p].correct ? EnFx.good : EnFx.body, w: FontWeight.w600),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

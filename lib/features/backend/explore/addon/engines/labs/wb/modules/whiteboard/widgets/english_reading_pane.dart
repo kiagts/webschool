@@ -5,7 +5,7 @@
 // ============================================================================
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../utils/english/english_lab_data.dart';
 import '../../../utils/english/english_voice.dart';
@@ -84,18 +84,20 @@ class _EnReadingPaneState extends State<EnReadingPane> {
       final int gs = offset + m.start, ge = offset + m.end;
       final bool hot = range != null && range[0] < ge && range[1] > gs && RegExp(r'[A-Za-z]').hasMatch(s);
       final String? g = glossAt(m.start);
-      out.add(TextSpan(
-        text: s,
-        recognizer: g == null ? null : _rec(g),
-        style: TextStyle(
-          backgroundColor: hot ? hl : null,
-          decoration: g != null ? TextDecoration.underline : null,
-          decorationStyle: TextDecorationStyle.dotted,
-          decorationColor: EnFx.cyanInk,
-          color: g != null ? EnFx.indigoInk : EnFx.ink,
-          fontWeight: g != null ? FontWeight.w600 : FontWeight.w400,
+      out.add(
+        TextSpan(
+          text: s,
+          recognizer: g == null ? null : _rec(g),
+          style: TextStyle(
+            backgroundColor: hot ? hl : null,
+            decoration: g != null ? TextDecoration.underline : null,
+            decorationStyle: TextDecorationStyle.dotted,
+            decorationColor: EnFx.cyanInk,
+            color: g != null ? EnFx.indigoInk : EnFx.ink,
+            fontWeight: g != null ? FontWeight.w600 : FontWeight.w400,
+          ),
         ),
-      ));
+      );
     }
     return out;
   }
@@ -110,49 +112,69 @@ class _EnReadingPaneState extends State<EnReadingPane> {
         sheet: _sheet,
         sheetTitle: 'Teks & tampilan',
         body: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
-        children: [
-          _titleCard(),
-          const SizedBox(height: 10),
-          _player(),
-          const SizedBox(height: 12),
-          _body(),
-          ValueListenableBuilder<String?>(
-            valueListenable: _gloss,
-            builder: (_, g, __) => g == null
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: EnFxPanel(
-                      active: true,
-                      padding: const EdgeInsets.all(12),
-                      child: Row(children: [
-                        Icon(Icons.menu_book_rounded, size: 17, color: EnFx.cyanInk),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text.rich(TextSpan(children: [
-                            TextSpan(text: g, style: TextStyle(fontWeight: FontWeight.w700, color: EnFx.ink)),
-                            TextSpan(text: '  =  ${tx.glossary.entries.firstWhere((e) => e.key.toLowerCase() == g.toLowerCase(), orElse: () => MapEntry(g, '?')).value}', style: TextStyle(color: EnFx.body)),
-                          ])),
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
+          children: [
+            _titleCard(),
+            const SizedBox(height: 10),
+            _player(),
+            const SizedBox(height: 12),
+            _body(),
+            ValueListenableBuilder<String?>(
+              valueListenable: _gloss,
+              builder: (_, g, __) => g == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: EnFxPanel(
+                        active: true,
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            Icon(Icons.menu_book_rounded, size: 17, color: EnFx.cyanInk),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: g,
+                                      style: TextStyle(fontWeight: FontWeight.w700, color: EnFx.ink),
+                                    ),
+                                    TextSpan(
+                                      text: '  =  ${tx.glossary.entries.firstWhere((e) => e.key.toLowerCase() == g.toLowerCase(), orElse: () => MapEntry(g, '?')).value}',
+                                      style: TextStyle(color: EnFx.body),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            EnFxIconBtn(Icons.close_rounded, tooltip: 'Tutup', size: 30, onTap: () => _gloss.value = null),
+                          ],
                         ),
-                        EnFxIconBtn(Icons.close_rounded, tooltip: 'Tutup', size: 30, onTap: () => _gloss.value = null),
-                      ]),
+                      ),
                     ),
+            ),
+            const SizedBox(height: 14),
+            EnFxLabel('Kosakata penting', trailing: '${tx.glossary.length} kata · ketuk untuk dengar'),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final MapEntry<String, String> g in tx.glossary.entries)
+                  EnFxChip(
+                    '${g.key} · ${g.value}',
+                    icon: Icons.volume_up_rounded,
+                    onTap: () {
+                      _gloss.value = g.key;
+                      EnglishVoice.instance.speak(g.key);
+                    },
                   ),
-          ),
-          const SizedBox(height: 14),
-          EnFxLabel('Kosakata penting', trailing: '${tx.glossary.length} kata · ketuk untuk dengar'),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final MapEntry<String, String> g in tx.glossary.entries)
-              EnFxChip('${g.key} · ${g.value}', icon: Icons.volume_up_rounded, onTap: () {
-                _gloss.value = g.key;
-                EnglishVoice.instance.speak(g.key);
-              }),
-          ]),
-          const SizedBox(height: 18),
-          _questions(),
-        ],
-      ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            _questions(),
+          ],
+        ),
       ),
     );
   }
@@ -160,55 +182,77 @@ class _EnReadingPaneState extends State<EnReadingPane> {
   Widget _sheet(BuildContext context) {
     return ValueListenableBuilder<int>(
       valueListenable: _text,
-      builder: (_, ti, __) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        EnFxSheetSection(
-          'Teks',
-          trailing: '${EnglishLabData.texts.length} teks',
-          child: Wrap(spacing: 6, runSpacing: 6, children: [
-            for (int i = 0; i < EnglishLabData.texts.length; i++)
-              EnFxChip('${EnglishLabData.texts[i].genre} · ${EnglishLabData.texts[i].title}', selected: i == ti, onTap: () {
-                _select(i);
-                Navigator.of(context).maybePop();
-              }),
-          ]),
-        ),
-        EnFxSheetSection(
-          'Tampilan',
-          child: ListenableBuilder(
-            listenable: Listenable.merge([_listenMode, _structure]),
-            builder: (_, __) => Wrap(spacing: 6, runSpacing: 6, children: [
-              EnFxChip('Mode simak', icon: Icons.headphones_rounded, selected: _listenMode.value, onTap: () => _listenMode.value = !_listenMode.value),
-              EnFxChip('Label struktur', icon: Icons.account_tree_rounded, selected: _structure.value, onTap: () => _structure.value = !_structure.value),
-            ]),
+      builder: (_, ti, __) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          EnFxSheetSection(
+            'Teks',
+            trailing: '${EnglishLabData.texts.length} teks',
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (int i = 0; i < EnglishLabData.texts.length; i++)
+                  EnFxChip(
+                    '${EnglishLabData.texts[i].genre} · ${EnglishLabData.texts[i].title}',
+                    selected: i == ti,
+                    onTap: () {
+                      _select(i);
+                      Navigator.of(context).maybePop();
+                    },
+                  ),
+              ],
+            ),
           ),
-        ),
-      ]),
+          EnFxSheetSection(
+            'Tampilan',
+            child: ListenableBuilder(
+              listenable: Listenable.merge([_listenMode, _structure]),
+              builder: (_, __) => Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  EnFxChip('Mode simak', icon: Icons.headphones_rounded, selected: _listenMode.value, onTap: () => _listenMode.value = !_listenMode.value),
+                  EnFxChip('Label struktur', icon: Icons.account_tree_rounded, selected: _structure.value, onTap: () => _structure.value = !_structure.value),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _titleCard() {
     return EnFxPanel(
       padding: const EdgeInsets.all(14),
-      child: Row(children: [
-        Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(color: EnFx.surface2, borderRadius: BorderRadius.circular(14), ),
-          alignment: Alignment.center,
-          child: EnEmoji(tx.emoji, size: 36),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            EnFxTag('${tx.genre} · ${tx.genreId}'),
-            const SizedBox(height: 5),
-            Text(tx.title, style: EnFx.h(17)),
-            Text(tx.purpose, maxLines: 2, overflow: TextOverflow.ellipsis, style: EnFx.t(12)),
-          ]),
-        ),
-        if (widget.toBoard != null)
-          EnFxIconBtn(Icons.edit_note_rounded, tooltip: 'Tulis ke papan', size: 36, onTap: () => widget.toBoard!('${tx.title} — ${tx.genre}\n${tx.parts.map((p) => '[${p[0]}] ${p[1]}').join('\n')}')),
-      ]),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: EnFx.surface2,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            alignment: Alignment.center,
+            child: EnEmoji(tx.emoji, size: 36),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                EnFxTag('${tx.genre} · ${tx.genreId}'),
+                const SizedBox(height: 5),
+                Text(tx.title, style: EnFx.h(17)),
+                Text(tx.purpose, maxLines: 2, overflow: TextOverflow.ellipsis, style: EnFx.t(12)),
+              ],
+            ),
+          ),
+          if (widget.toBoard != null) EnFxIconBtn(Icons.edit_note_rounded, tooltip: 'Tulis ke papan', size: 36, onTap: () => widget.toBoard!('${tx.title} — ${tx.genre}\n${tx.parts.map((p) => '[${p[0]}] ${p[1]}').join('\n')}')),
+        ],
+      ),
     );
   }
 
@@ -221,46 +265,56 @@ class _EnReadingPaneState extends State<EnReadingPane> {
         final bool playing = st == EnReadState.playing, loading = st == EnReadState.loading;
         return EnFxPanel(
           padding: const EdgeInsets.all(10),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              GestureDetector(
-                onTap: () => _audio.toggle(tx),
-                child: Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(gradient: EnFx.grad, borderRadius: BorderRadius.circular(14), boxShadow: EnFx.glow(0.18)),
-                  child: loading
-                      ? const Padding(padding: EdgeInsets.all(13), child: CircularProgressIndicator(strokeWidth: 2.4, color: EnFx.onGrad))
-                      : Icon(playing ? (_audio.recorded.value ? Icons.pause_rounded : Icons.stop_rounded) : Icons.play_arrow_rounded, color: EnFx.onGrad, size: 26),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => _audio.toggle(tx),
+                    child: Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(gradient: EnFx.grad, borderRadius: BorderRadius.circular(14), boxShadow: EnFx.glow(0.18)),
+                      child: loading
+                          ? const Padding(
+                              padding: EdgeInsets.all(13),
+                              child: CircularProgressIndicator(strokeWidth: 2.4, color: EnFx.onGrad),
+                            )
+                          : Icon(playing ? (_audio.recorded.value ? Icons.pause_rounded : Icons.stop_rounded) : Icons.play_arrow_rounded, color: EnFx.onGrad, size: 26),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(loading ? 'Menyiapkan audio…' : (playing ? 'Sedang dibacakan' : (st == EnReadState.paused ? 'Dijeda' : 'Bacakan teks')), style: EnFx.h(13, w: FontWeight.w600)),
+                        const SizedBox(height: 2),
+                        Text(mine && st != EnReadState.idle && !loading ? (_audio.recorded.value ? 'Audio rekaman' : 'Suara perangkat') : 'Kata yang dibaca akan disorot', style: EnFx.t(11)),
+                      ],
+                    ),
+                  ),
+                  if (_listenMode.value) EnFxPill('Mode simak', icon: Icons.headphones_rounded),
+                ],
+              ),
+              if (mine && _audio.recorded.value && st != EnReadState.idle) ...[
+                const SizedBox(height: 8),
+                ValueListenableBuilder<double>(
+                  valueListenable: _audio.progress,
+                  builder: (_, p, __) => SliderTheme(
+                    data: SliderTheme.of(context).copyWith(trackHeight: 3, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6), overlayShape: SliderComponentShape.noOverlay, activeTrackColor: EnFx.cyan, inactiveTrackColor: EnFx.line, thumbColor: EnFx.cyan),
+                    child: Slider(value: p, onChanged: (v) => _audio.seekFraction(v)),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(loading ? 'Menyiapkan audio…' : (playing ? 'Sedang dibacakan' : (st == EnReadState.paused ? 'Dijeda' : 'Bacakan teks')), style: EnFx.h(13, w: FontWeight.w600)),
-                  const SizedBox(height: 2),
-                  Text(mine && st != EnReadState.idle && !loading ? (_audio.recorded.value ? 'Audio rekaman' : 'Suara perangkat') : 'Kata yang dibaca akan disorot', style: EnFx.t(11)),
-                ]),
-              ),
-              if (_listenMode.value) EnFxPill('Mode simak', icon: Icons.headphones_rounded),
-            ]),
-            if (mine && _audio.recorded.value && st != EnReadState.idle) ...[
-              const SizedBox(height: 8),
-              ValueListenableBuilder<double>(
-                valueListenable: _audio.progress,
-                builder: (_, p, __) => SliderTheme(
-                  data: SliderTheme.of(context).copyWith(trackHeight: 3, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6), overlayShape: SliderComponentShape.noOverlay, activeTrackColor: EnFx.cyan, inactiveTrackColor: EnFx.line, thumbColor: EnFx.cyan),
-                  child: Slider(value: p, onChanged: (v) => _audio.seekFraction(v)),
-                ),
-              ),
+              ],
             ],
-          ]),
+          ),
         );
       },
     );
   }
-
-
 
   Widget _body() {
     return ListenableBuilder(
@@ -270,11 +324,15 @@ class _EnReadingPaneState extends State<EnReadingPane> {
         if (_listenMode.value && !allDone) {
           return EnFxPanel(
             padding: const EdgeInsets.all(18),
-            child: Row(children: [
-              Icon(Icons.headphones_rounded, color: EnFx.cyanInk),
-              const SizedBox(width: 12),
-              Expanded(child: Text('Dengarkan teksnya dengan tombol putar, lalu jawab pertanyaan di bawah. Teks muncul setelah semua soal terjawab.', style: EnFx.t(13, color: EnFx.body))),
-            ]),
+            child: Row(
+              children: [
+                Icon(Icons.headphones_rounded, color: EnFx.cyanInk),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text('Dengarkan teksnya dengan tombol putar, lalu jawab pertanyaan di bawah. Teks muncul setelah semua soal terjawab.', style: EnFx.t(13, color: EnFx.body)),
+                ),
+              ],
+            ),
           );
         }
         return ValueListenableBuilder<List<int>?>(
@@ -284,16 +342,33 @@ class _EnReadingPaneState extends State<EnReadingPane> {
             int off = 0;
             final List<Widget> paras = <Widget>[];
             for (final List<String> p in tx.parts) {
-              paras.add(Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (_structure.value) Padding(padding: const EdgeInsets.only(bottom: 5), child: EnFxTag(p[0], color: EnFx.indigoInk)),
-                  RichText(text: TextSpan(style: TextStyle(fontSize: 15.5, height: 1.65, color: EnFx.ink), children: _spans(p[1], off, r))),
-                ]),
-              ));
+              paras.add(
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_structure.value)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 5),
+                          child: EnFxTag(p[0], color: EnFx.indigoInk),
+                        ),
+                      RichText(
+                        text: TextSpan(
+                          style: TextStyle(fontSize: 15.5, height: 1.65, color: EnFx.ink),
+                          children: _spans(p[1], off, r),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
               off += p[1].length + 2;
             }
-            return EnFxPanel(padding: const EdgeInsets.fromLTRB(16, 16, 16, 6), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: paras));
+            return EnFxPanel(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: paras),
+            );
           },
         );
       },
@@ -305,36 +380,47 @@ class _EnReadingPaneState extends State<EnReadingPane> {
       valueListenable: _answers,
       builder: (_, ans, __) {
         final int correct = ans.entries.where((e) => tx.questions[e.key].answer == e.value).length;
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          EnFxLabel('Pertanyaan pemahaman', trailing: '$correct benar · ${ans.length}/${tx.questions.length} dijawab'),
-          for (int qi = 0; qi < tx.questions.length; qi++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: EnFxPanel(
-                padding: const EdgeInsets.all(12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    EnFxTag('${qi + 1}'),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(tx.questions[qi].q, style: EnFx.h(13.5, w: FontWeight.w600))),
-                    EnFxSpeakButton(tx.questions[qi].q, size: 30),
-                  ]),
-                  const SizedBox(height: 8),
-                  for (int o = 0; o < tx.questions[qi].options.length; o++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: EnFxOption(
-                        '${String.fromCharCode(65 + o)}. ${tx.questions[qi].options[o]}',
-                        state: ans[qi] == o ? o == tx.questions[qi].answer : null,
-                        reveal: ans[qi] != null && o == tx.questions[qi].answer,
-                        onTap: ans[qi] != null ? null : () => _answers.value = <int, int>{...ans, qi: o},
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            EnFxLabel('Pertanyaan pemahaman', trailing: '$correct benar · ${ans.length}/${tx.questions.length} dijawab'),
+            for (int qi = 0; qi < tx.questions.length; qi++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: EnFxPanel(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          EnFxTag('${qi + 1}'),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(tx.questions[qi].q, style: EnFx.h(13.5, w: FontWeight.w600)),
+                          ),
+                          EnFxSpeakButton(tx.questions[qi].q, size: 30),
+                        ],
                       ),
-                    ),
-                  if (ans[qi] != null) Text(tx.questions[qi].why, style: EnFx.t(12, color: EnFx.body)),
-                ]),
+                      const SizedBox(height: 8),
+                      for (int o = 0; o < tx.questions[qi].options.length; o++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: EnFxOption(
+                            '${String.fromCharCode(65 + o)}. ${tx.questions[qi].options[o]}',
+                            state: ans[qi] == o ? o == tx.questions[qi].answer : null,
+                            reveal: ans[qi] != null && o == tx.questions[qi].answer,
+                            onTap: ans[qi] != null ? null : () => _answers.value = <int, int>{...ans, qi: o},
+                          ),
+                        ),
+                      if (ans[qi] != null) Text(tx.questions[qi].why, style: EnFx.t(12, color: EnFx.body)),
+                    ],
+                  ),
+                ),
               ),
-            ),
-        ]);
+          ],
+        );
       },
     );
   }

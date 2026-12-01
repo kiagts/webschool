@@ -1,7 +1,7 @@
 // parent_dashboard_controller.dart
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -109,12 +109,8 @@ class ChildAttendanceRecordDetail {
 
   bool get hasCheckedIn => checkInTime != null;
   bool get hasCheckedOut => checkOutTime != null;
-  bool get isLateIn =>
-      checkInStatus == 'late' ||
-          checkInStatus == 'late_and_early' ||
-          status == 'late';
-  bool get isEarlyOut =>
-      checkOutStatus == 'early' || checkOutStatus == 'late_and_early';
+  bool get isLateIn => checkInStatus == 'late' || checkInStatus == 'late_and_early' || status == 'late';
+  bool get isEarlyOut => checkOutStatus == 'early' || checkOutStatus == 'late_and_early';
 }
 
 /// Catatan tanggal ketika anak tidak hadir (Alpha / Sakit / Izin) pada suatu Mata Pelajaran
@@ -211,28 +207,18 @@ class StudentActivityInsight {
     String? initialScore,
     String? initialFeedback,
   }) : subjectName = (initialSubject ?? 'Mata Pelajaran').obs,
-        studyProgramName = (initialProgram ?? '').obs,
-        submissionStatus =
-            (initialStatus ?? StudentSubmissionStatus.unknown).obs,
-        scoreText = RxnString(initialScore),
-        feedbackText = RxnString(initialFeedback);
+       studyProgramName = (initialProgram ?? '').obs,
+       submissionStatus = (initialStatus ?? StudentSubmissionStatus.unknown).obs,
+       scoreText = RxnString(initialScore),
+       feedbackText = RxnString(initialFeedback);
 
-  bool get isStatusLoaded =>
-      submissionStatus.value != StudentSubmissionStatus.unknown;
+  bool get isStatusLoaded => submissionStatus.value != StudentSubmissionStatus.unknown;
 
-  bool get isMissed =>
-      submissionStatus.value == StudentSubmissionStatus.missed ||
-          (submissionStatus.value == StudentSubmissionStatus.pending &&
-              status == ActivityDueStatus.passed);
+  bool get isMissed => submissionStatus.value == StudentSubmissionStatus.missed || (submissionStatus.value == StudentSubmissionStatus.pending && status == ActivityDueStatus.passed);
 
-  bool get isNeedToDo =>
-      (submissionStatus.value == StudentSubmissionStatus.pending ||
-          submissionStatus.value == StudentSubmissionStatus.rejected) &&
-          status != ActivityDueStatus.passed;
+  bool get isNeedToDo => (submissionStatus.value == StudentSubmissionStatus.pending || submissionStatus.value == StudentSubmissionStatus.rejected) && status != ActivityDueStatus.passed;
 
-  bool get isCompleted =>
-      submissionStatus.value == StudentSubmissionStatus.submitted ||
-          submissionStatus.value == StudentSubmissionStatus.graded;
+  bool get isCompleted => submissionStatus.value == StudentSubmissionStatus.submitted || submissionStatus.value == StudentSubmissionStatus.graded;
 }
 
 class DailyAttendanceEvent {
@@ -294,8 +280,7 @@ class ParentDashboardController extends GetxController {
   final isLoadingChildren = true.obs;
   final RxList<UserModel> myChildren = <UserModel>[].obs;
   final Rxn<UserModel> selectedChild = Rxn<UserModel>();
-  final RxList<ParentChildQuickOverview> childrenOverviews =
-      <ParentChildQuickOverview>[].obs;
+  final RxList<ParentChildQuickOverview> childrenOverviews = <ParentChildQuickOverview>[].obs;
 
   // --- Dashboard State ---
   final isLoadingDashboard = true.obs;
@@ -336,10 +321,8 @@ class ParentDashboardController extends GetxController {
   final totalSubjectAbsentCount = 0.obs;
 
   // --- Schedule & Activities Data Lists ---
-  final RxList<StudentScheduleSlotData> scheduleSlots =
-      <StudentScheduleSlotData>[].obs;
-  final RxList<StudentActivityInsight> activeActivities =
-      <StudentActivityInsight>[].obs;
+  final RxList<StudentScheduleSlotData> scheduleSlots = <StudentScheduleSlotData>[].obs;
+  final RxList<StudentActivityInsight> activeActivities = <StudentActivityInsight>[].obs;
   final RxList<DayConfig> _dayConfigs = <DayConfig>[].obs;
 
   // --- In-Memory Caches for Fast Database Fetching ---
@@ -386,13 +369,10 @@ class ParentDashboardController extends GetxController {
     ).subtract(Duration(days: date.weekday - 1));
   }
 
-  String get _selectedDayName =>
-      DateFormat('EEEE', 'en_US').format(selectedDate.value);
+  String get _selectedDayName => DateFormat('EEEE', 'en_US').format(selectedDate.value);
   String get _currentClassroomId => _currentAdmission?.classroomId ?? '';
   String get currentClassroomName => _cachedClassroomName ?? '-';
-  String get runningYear =>
-      institutionSettingController?.schoolSetting.value?.runningYear ??
-          '2025-2026';
+  String get runningYear => institutionSettingController?.schoolSetting.value?.runningYear ?? '2025-2026';
 
   /// Flattened list of weekly subject attendance events (sorted newest first)
   List<DailyAttendanceEvent> get flatWeeklySubjectEvents {
@@ -452,18 +432,9 @@ class ParentDashboardController extends GetxController {
     }
 
     try {
-      final relationSnapshot = await dbRefs.studentParentRef
-          .where('parent_id', isEqualTo: parentId)
-          .get();
-      final relations = relationSnapshot.docs
-          .map((doc) => StudentParentModel.fromFirestore(doc))
-          .toList();
-      final studentIds = relations
-          .map((r) => r.studentId)
-          .whereType<String>()
-          .where((id) => id.isNotEmpty)
-          .toSet()
-          .toList();
+      final relationSnapshot = await dbRefs.studentParentRef.where('parent_id', isEqualTo: parentId).get();
+      final relations = relationSnapshot.docs.map((doc) => StudentParentModel.fromFirestore(doc)).toList();
+      final studentIds = relations.map((r) => r.studentId).whereType<String>().where((id) => id.isNotEmpty).toSet().toList();
 
       if (studentIds.isNotEmpty) {
         final students = await FirebaseService.getItemsByListId<UserModel>(
@@ -473,7 +444,7 @@ class ParentDashboardController extends GetxController {
         );
 
         students.sort(
-              (a, b) => (a.name ?? '').toLowerCase().compareTo(
+          (a, b) => (a.name ?? '').toLowerCase().compareTo(
             (b.name ?? '').toLowerCase(),
           ),
         );
@@ -500,20 +471,13 @@ class ParentDashboardController extends GetxController {
       final now = DateTime.now();
       final dateId = DateFormat('dd-MM-yyyy').format(now);
       final year = runningYear;
-      final childIds = children
-          .map((c) => c.id ?? '')
-          .where((id) => id.isNotEmpty)
-          .toList();
+      final childIds = children.map((c) => c.id ?? '').where((id) => id.isNotEmpty).toList();
 
       // Hanya ambil admission milik anak-anak dari orang tua ini + dokumen kehadiran hari ini per anak secara paralel
-      final admFuture = dbRefs.studentAdmissionRef
-          .where('running_year', isEqualTo: year)
-          .where('admission_status', isEqualTo: 'active')
-          .where('user_id', whereIn: childIds.take(10).toList())
-          .get();
+      final admFuture = dbRefs.studentAdmissionRef.where('running_year', isEqualTo: year).where('admission_status', isEqualTo: 'active').where('user_id', whereIn: childIds.take(10).toList()).get();
 
       final todayRecordFutures = childIds.map(
-            (cid) => dbRefs.dailyAttendanceRecordsRef(dateId: dateId).doc(cid).get(),
+        (cid) => dbRefs.dailyAttendanceRecordsRef(dateId: dateId).doc(cid).get(),
       );
 
       final results = await Future.wait([
@@ -566,10 +530,7 @@ class ParentDashboardController extends GetxController {
         final cid = child.id ?? '';
         final adm = _childAdmissionMap[cid];
         final classroomId = adm?.classroomId ?? '';
-        final classroomName =
-            _classroomNameCache[classroomId] ??
-                adm?.className ??
-                'Belum Ada Kelas';
+        final classroomName = _classroomNameCache[classroomId] ?? adm?.className ?? 'Belum Ada Kelas';
 
         final rec = todayRecordsMap[cid];
         String status = 'not_yet';
@@ -584,9 +545,7 @@ class ParentDashboardController extends GetxController {
           final inStatus = (rec.checkInStatus ?? '').toLowerCase();
 
           if (inTime != null) {
-            if (inStatus == 'late' ||
-                inStatus == 'late_and_early' ||
-                rawStatus == 'late') {
+            if (inStatus == 'late' || inStatus == 'late_and_early' || rawStatus == 'late') {
               status = 'late';
               statusLabel = 'Terlambat (${DateFormat('HH:mm').format(inTime)})';
             } else {
@@ -706,12 +665,7 @@ class ParentDashboardController extends GetxController {
       _currentAdmission = _childAdmissionMap[studentId];
       return;
     }
-    final snapshot = await dbRefs.studentAdmissionRef
-        .where('user_id', isEqualTo: studentId)
-        .where('running_year', isEqualTo: year)
-        .where('admission_status', isEqualTo: 'active')
-        .limit(1)
-        .get();
+    final snapshot = await dbRefs.studentAdmissionRef.where('user_id', isEqualTo: studentId).where('running_year', isEqualTo: year).where('admission_status', isEqualTo: 'active').limit(1).get();
 
     if (snapshot.docs.isNotEmpty) {
       _currentAdmission = StudentAdmissionModel.fromFirestore(
@@ -749,10 +703,7 @@ class ParentDashboardController extends GetxController {
       return;
     }
 
-    final assignmentSnapshot = await dbRefs.teachingAssignmentRef
-        .where('classroom_id', isEqualTo: classroomId)
-        .where('running_year', isEqualTo: year)
-        .get();
+    final assignmentSnapshot = await dbRefs.teachingAssignmentRef.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: year).get();
 
     final uniqueSubjectIds = <String>{};
     for (var doc in assignmentSnapshot.docs) {
@@ -782,10 +733,10 @@ class ParentDashboardController extends GetxController {
   // 🔹 3. UNIFIED SUBJECT ATTENDANCE + SCHEDULE + WEEKLY LOG (1 QUERY ONLY!)
   // ===========================================================================
   Future<void> _fetchUnifiedSubjectAttendanceAndSchedule(
-      String year,
-      String classroomId,
-      String studentId,
-      ) async {
+    String year,
+    String classroomId,
+    String studentId,
+  ) async {
     if (classroomId.isEmpty) return;
 
     try {
@@ -796,25 +747,17 @@ class ParentDashboardController extends GetxController {
 
       // Ambil semua dokumen subjectAttendance kelas ini & jadwal kelas secara paralel (1x saja)
       final results = await Future.wait([
-        dbRefs.subjectAttendanceRef
-            .where('classroom_id', isEqualTo: classroomId)
-            .where('running_year', isEqualTo: year)
-            .get(),
-        if (needTimetableFetch)
-          dbRefs.scheduleRef
-              .doc(year)
-              .collection('timeslot')
-              .where('classroomId', isEqualTo: classroomId)
-              .get(),
+        dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: year).get(),
+        if (needTimetableFetch) dbRefs.scheduleRef.doc(year).collection('timeslot').where('classroomId', isEqualTo: classroomId).get(),
       ]);
 
       final attSnap = results[0] as QuerySnapshot;
       _cachedClassSubjectAttendances = attSnap.docs
           .map(
             (doc) => SubjectAttendanceModel.fromFirestore(
-          doc as DocumentSnapshot<Map<String, dynamic>>,
-        ),
-      )
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            ),
+          )
           .toList();
 
       if (needTimetableFetch && results.length > 1) {
@@ -862,13 +805,12 @@ class ParentDashboardController extends GetxController {
 
     for (var data in _cachedClassSubjectAttendances) {
       final sid = data.subjectId ?? 'unknown';
-      if (data.attendanceData != null &&
-          data.attendanceData!.containsKey(studentId)) {
+      if (data.attendanceData != null && data.attendanceData!.containsKey(studentId)) {
         totalSessions++;
 
         final subjItem = subjSummaryMap.putIfAbsent(
           sid,
-              () => ChildSubjectAttendanceSummary(
+          () => ChildSubjectAttendanceSummary(
             subjectId: sid,
             subjectName: _subjectNameMap[sid] ?? 'Mata Pelajaran',
           ),
@@ -894,9 +836,7 @@ class ParentDashboardController extends GetxController {
           final sM = tr.startTime.minute.toString().padLeft(2, '0');
           return 'Jam ke-$slotNum ($sH:$sM)';
         }).toList();
-        final slotInfoStr = slotParts.isNotEmpty
-            ? slotParts.join(', ')
-            : 'Sesi Kelas';
+        final slotInfoStr = slotParts.isNotEmpty ? slotParts.join(', ') : 'Sesi Kelas';
 
         if (status == 'present') {
           earnedPoints += 1.0;
@@ -916,9 +856,7 @@ class ParentDashboardController extends GetxController {
             subjItem.absentCount++;
           }
 
-          final combinedNote = (studentNote ?? '').isNotEmpty
-              ? studentNote
-              : data.note;
+          final combinedNote = (studentNote ?? '').isNotEmpty ? studentNote : data.note;
 
           subjItem.absenceRecords.add(
             SubjectAbsenceRecord(
@@ -977,9 +915,7 @@ class ParentDashboardController extends GetxController {
       });
     subjectAttendanceSummaries.assignAll(sortedSubjList);
 
-    performanceMetrics['Attendance'] = totalSessions == 0
-        ? 100.0
-        : (earnedPoints / totalSessions) * 100;
+    performanceMetrics['Attendance'] = totalSessions == 0 ? 100.0 : (earnedPoints / totalSessions) * 100;
   }
 
   // ===========================================================================
@@ -1024,9 +960,7 @@ class ParentDashboardController extends GetxController {
       final data = settingsDoc.data() as Map<String, dynamic>?;
       if (data != null && data.containsKey('dayConfigs')) {
         final List<dynamic> configData = data['dayConfigs'];
-        _dayConfigs.value = configData
-            .map((json) => DayConfig.fromJson(json))
-            .toList();
+        _dayConfigs.value = configData.map((json) => DayConfig.fromJson(json)).toList();
       }
     }
     if (_dayConfigs.isEmpty) {
@@ -1038,18 +972,16 @@ class ParentDashboardController extends GetxController {
   }
 
   void _buildScheduleSlotsFromCache(
-      String year,
-      String classroomId,
-      String studentId,
-      ) {
+    String year,
+    String classroomId,
+    String studentId,
+  ) {
     scheduleSlots.clear();
     if (classroomId.isEmpty) return;
 
     final timetableKey = '${year}_$classroomId';
     final allClassSlots = _classroomTimetableCache[timetableKey] ?? [];
-    final rawSlots = allClassSlots
-        .where((s) => s.day == _selectedDayName)
-        .toList();
+    final rawSlots = allClassSlots.where((s) => s.day == _selectedDayName).toList();
 
     if (rawSlots.isEmpty) {
       totalClassesSelectedDay.value = 0;
@@ -1063,29 +995,20 @@ class ParentDashboardController extends GetxController {
     for (var data in _cachedClassSubjectAttendances) {
       final dt = data.dateTime?.toDate();
       if (dt == null) continue;
-      if (dt.year == selDate.year &&
-          dt.month == selDate.month &&
-          dt.day == selDate.day) {
-        if (data.attendanceData != null &&
-            data.attendanceData!.containsKey(studentId)) {
+      if (dt.year == selDate.year && dt.month == selDate.month && dt.day == selDate.day) {
+        if (data.attendanceData != null && data.attendanceData!.containsKey(studentId)) {
           final slots = data.slotNumbers ?? [];
           final studentData = data.attendanceData![studentId];
-          final status = (studentData is Map)
-              ? studentData['status']
-              : (studentData is String ? studentData : 'present');
+          final status = (studentData is Map) ? studentData['status'] : (studentData is String ? studentData : 'present');
           for (var slot in slots) {
-            attendanceMap[slot] =
-                status?.toString().toLowerCase() ?? 'present';
+            attendanceMap[slot] = status?.toString().toLowerCase() ?? 'present';
           }
         }
       }
     }
 
     final now = DateTime.now();
-    final isToday =
-        selDate.year == now.year &&
-            selDate.month == now.month &&
-            selDate.day == now.day;
+    final isToday = selDate.year == now.year && selDate.month == now.month && selDate.day == now.day;
     final isPastDate = selDate.isBefore(DateTime(now.year, now.month, now.day));
 
     for (var slot in rawSlots) {
@@ -1102,10 +1025,8 @@ class ParentDashboardController extends GetxController {
       } else {
         final currentTime = TimeOfDay.fromDateTime(now);
         final double nowMinutes = currentTime.hour * 60.0 + currentTime.minute;
-        final double startMinutes =
-            timeRange.startTime.hour * 60.0 + timeRange.startTime.minute;
-        final double endMinutes =
-            timeRange.endTime.hour * 60.0 + timeRange.endTime.minute;
+        final double startMinutes = timeRange.startTime.hour * 60.0 + timeRange.startTime.minute;
+        final double endMinutes = timeRange.endTime.hour * 60.0 + timeRange.endTime.minute;
 
         if (nowMinutes > endMinutes) {
           status = ScheduleStatus.passed;
@@ -1131,21 +1052,18 @@ class ParentDashboardController extends GetxController {
     }
 
     scheduleSlots.sort(
-          (a, b) => (a.timeRange.startTime.hour * 60 + a.timeRange.startTime.minute)
-          .compareTo(
+      (a, b) => (a.timeRange.startTime.hour * 60 + a.timeRange.startTime.minute).compareTo(
         b.timeRange.startTime.hour * 60 + b.timeRange.startTime.minute,
       ),
     );
 
     totalClassesSelectedDay.value = scheduleSlots.length;
-    pendingClassesSelectedDay.value = scheduleSlots
-        .where((s) => s.status != ScheduleStatus.passed)
-        .length;
+    pendingClassesSelectedDay.value = scheduleSlots.where((s) => s.status != ScheduleStatus.passed).length;
   }
 
   TimeRange _getTimeRangeForSlot(int slotNum, String day) {
     final dayConfig = _dayConfigs.firstWhereOrNull(
-          (config) => config.day == day,
+      (config) => config.day == day,
     );
     if (dayConfig != null) {
       dayConfig.ensureTimeRanges();
@@ -1163,10 +1081,10 @@ class ParentDashboardController extends GetxController {
   // 🔹 5. UNIFIED ACTIVITIES, SCORES, DUE & MISSED TASKS/QUIZZES (NO N+1!)
   // ===========================================================================
   Future<void> _fetchUnifiedActivitiesAndPerformance(
-      String year,
-      String studentId,
-      String classroomId,
-      ) async {
+    String year,
+    String studentId,
+    String classroomId,
+  ) async {
     try {
       activeActivities.clear();
       _activityScoreCache.clear();
@@ -1176,17 +1094,15 @@ class ParentDashboardController extends GetxController {
         dbRefs.activityRef
             .where('assignedClassIds', arrayContains: classroomId)
             .where(
-          'type',
-          whereIn: [
-            Activity.activityTypeString(ActivityType.quiz),
-            Activity.activityTypeString(ActivityType.task),
-          ],
-        )
+              'type',
+              whereIn: [
+                Activity.activityTypeString(ActivityType.quiz),
+                Activity.activityTypeString(ActivityType.task),
+              ],
+            )
             .get(),
         dbRefs.quizResultRef.where('userId', isEqualTo: studentId).get(),
-        dbRefs.taskSubmissionsRef
-            .where('studentIds', arrayContains: studentId)
-            .get(),
+        dbRefs.taskSubmissionsRef.where('studentIds', arrayContains: studentId).get(),
       ]);
 
       final activitySnapshot = results[0];
@@ -1205,8 +1121,7 @@ class ParentDashboardController extends GetxController {
         if (pct == 0.0 && (result.maxMark ?? 0) > 0) {
           pct = ((result.totalMark ?? 0) / result.maxMark!) * 100.0;
         }
-        if (!bestQuizPercentageMap.containsKey(actId) ||
-            pct >= bestQuizPercentageMap[actId]!) {
+        if (!bestQuizPercentageMap.containsKey(actId) || pct >= bestQuizPercentageMap[actId]!) {
           bestQuizPercentageMap[actId] = pct;
           bestQuizAttemptMap[actId] = result;
         }
@@ -1222,20 +1137,14 @@ class ParentDashboardController extends GetxController {
         }
       }
 
-      final List<Activity> activities = activitySnapshot.docs
-          .map((doc) => Activity.fromFirebase(doc))
-          .toList();
+      final List<Activity> activities = activitySnapshot.docs.map((doc) => Activity.fromFirebase(doc)).toList();
 
       // Ambil nama StudyProgram & Subject untuk aktivitas secara batch (1x)
-      final Set<String> studyProgramIds = activities
-          .map((a) => a.studyProgramId ?? '')
-          .where((id) => id.isNotEmpty)
-          .toSet();
+      final Set<String> studyProgramIds = activities.map((a) => a.studyProgramId ?? '').where((id) => id.isNotEmpty).toSet();
       final Map<String, StudyProgram> studyProgramMap = {};
 
       if (studyProgramIds.isNotEmpty) {
-        final studyPrograms =
-        await FirebaseService.getItemsByListId<StudyProgram>(
+        final studyPrograms = await FirebaseService.getItemsByListId<StudyProgram>(
           collectionRef: dbRefs.studyProgramRef,
           listIds: studyProgramIds.toList(),
           fromFirestore: StudyProgram.fromFirestore,
@@ -1249,8 +1158,7 @@ class ParentDashboardController extends GetxController {
           }
         }
         if (missingSubjIds.isNotEmpty) {
-          final extraSubjects =
-          await FirebaseService.getItemsByListId<SubjectModel>(
+          final extraSubjects = await FirebaseService.getItemsByListId<SubjectModel>(
             collectionRef: dbRefs.subjectRef,
             listIds: missingSubjIds.toList(),
             fromFirestore: SubjectModel.fromFirestore,
@@ -1298,8 +1206,7 @@ class ParentDashboardController extends GetxController {
 
         // Cek jadwal tenggat waktu untuk kelas ini
         DateTime dueDate = now.add(const Duration(days: 7));
-        if (activity.classSchedules != null &&
-            activity.classSchedules![classroomId] != null) {
+        if (activity.classSchedules != null && activity.classSchedules![classroomId] != null) {
           final dueTs = activity.classSchedules![classroomId]!['endTime'];
           if (dueTs is Timestamp) {
             dueDate = dueTs.toDate();
@@ -1338,8 +1245,7 @@ class ParentDashboardController extends GetxController {
               final total = bestAttempt.totalMark ?? 0;
               final max = bestAttempt.maxMark ?? 100;
               final pct = bestAttempt.markPercentage ?? 0.0;
-              String fmt(double v) =>
-                  v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
+              String fmt(double v) => v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
               scoreStr = '${fmt(total)}/${fmt(max)} (${fmt(pct)}%)';
               detailRes = ActivityDetailResult(
                 statusText: 'Sudah Dinilai',
@@ -1412,9 +1318,7 @@ class ParentDashboardController extends GetxController {
 
         final progId = activity.studyProgramId ?? '';
         final sp = studyProgramMap[progId];
-        final resolvedSubjName = sp != null
-            ? (_subjectNameMap[sp.subjectId ?? ''] ?? 'Mata Pelajaran')
-            : (_subjectNameMap[progId] ?? 'Mata Pelajaran');
+        final resolvedSubjName = sp != null ? (_subjectNameMap[sp.subjectId ?? ''] ?? 'Mata Pelajaran') : (_subjectNameMap[progId] ?? 'Mata Pelajaran');
 
         final insight = StudentActivityInsight(
           id: '${actId}_$classroomId',
@@ -1467,32 +1371,22 @@ class ParentDashboardController extends GetxController {
       allInsights.sort((a, b) => a.dueDate.compareTo(b.dueDate));
       activeActivities.assignAll(allInsights);
 
-      performanceMetrics['Quiz'] = assignedQuizCount == 0
-          ? 100.0
-          : (totalQuizScore / assignedQuizCount);
-      performanceMetrics['Task'] = assignedTaskCount == 0
-          ? 100.0
-          : (totalTaskScore / assignedTaskCount);
+      performanceMetrics['Quiz'] = assignedQuizCount == 0 ? 100.0 : (totalQuizScore / assignedQuizCount);
+      performanceMetrics['Task'] = assignedTaskCount == 0 ? 100.0 : (totalTaskScore / assignedTaskCount);
     } catch (e) {
       debugPrint("Error in _fetchUnifiedActivitiesAndPerformance: $e");
     }
   }
 
   Future<ActivityDetailResult> getActivityScore(
-      StudentActivityInsight insight,
-      ) async {
+    StudentActivityInsight insight,
+  ) async {
     if (_activityScoreCache.containsKey(insight.activityId)) {
       return _activityScoreCache[insight.activityId]!;
     }
     return ActivityDetailResult(
-      statusText: insight.isMissed
-          ? 'Terlewat (Belum Dikerjakan)'
-          : (insight.isCompleted ? 'Sudah Dikumpulkan' : 'Perlu Dikerjakan'),
-      statusColor: insight.isMissed
-          ? const Color(0xFFE56A63)
-          : (insight.isCompleted
-          ? const Color(0xFF23C16B)
-          : const Color(0xFFF59E0B)),
+      statusText: insight.isMissed ? 'Terlewat (Belum Dikerjakan)' : (insight.isCompleted ? 'Sudah Dikumpulkan' : 'Perlu Dikerjakan'),
+      statusColor: insight.isMissed ? const Color(0xFFE56A63) : (insight.isCompleted ? const Color(0xFF23C16B) : const Color(0xFFF59E0B)),
       scoreText: insight.scoreText.value,
       feedback: insight.feedbackText.value,
     );
@@ -1520,9 +1414,7 @@ class ParentDashboardController extends GetxController {
       selectedWeekStart.value.month,
       selectedWeekStart.value.day,
     );
-    final endOfWeek = startOfWeek
-        .add(const Duration(days: 7))
-        .subtract(const Duration(seconds: 1));
+    final endOfWeek = startOfWeek.add(const Duration(days: 7)).subtract(const Duration(seconds: 1));
 
     final Map<DateTime, List<DailyAttendanceEvent>> tempMap = {};
 
@@ -1531,8 +1423,7 @@ class ParentDashboardController extends GetxController {
       if (dt == null) continue;
       if (dt.isBefore(startOfWeek) || dt.isAfter(endOfWeek)) continue;
 
-      if (data.attendanceData != null &&
-          data.attendanceData!.containsKey(studentId)) {
+      if (data.attendanceData != null && data.attendanceData!.containsKey(studentId)) {
         final dateKey = DateTime(dt.year, dt.month, dt.day);
         final dayName = DateFormat('EEEE', 'en_US').format(dateKey);
 
@@ -1546,8 +1437,7 @@ class ParentDashboardController extends GetxController {
           status = raw.toLowerCase();
         }
 
-        final subjectName =
-            _subjectNameMap[data.subjectId] ?? 'Mata Pelajaran';
+        final subjectName = _subjectNameMap[data.subjectId] ?? 'Mata Pelajaran';
         final classNote = data.note;
 
         Color color = const Color(0xFF10B981);
@@ -1567,25 +1457,23 @@ class ParentDashboardController extends GetxController {
           formattedSlotParts.add("Jam ke-$slotNum ($sH:$sM-$eH:$eM)");
         }
 
-        String slotInfo = formattedSlotParts.isNotEmpty
-            ? formattedSlotParts.join(", ")
-            : "Kelas Tambahan";
-        String displayTime = formattedSlotParts.isNotEmpty
-            ? formattedSlotParts.first
-            : DateFormat('HH:mm').format(dt);
+        String slotInfo = formattedSlotParts.isNotEmpty ? formattedSlotParts.join(", ") : "Kelas Tambahan";
+        String displayTime = formattedSlotParts.isNotEmpty ? formattedSlotParts.first : DateFormat('HH:mm').format(dt);
 
-        tempMap.putIfAbsent(dateKey, () => []).add(
-          DailyAttendanceEvent(
-            subjectName: subjectName,
-            status: status,
-            date: dt,
-            timeRangeString: displayTime,
-            slotInfo: slotInfo,
-            color: color,
-            studentNote: studentNote,
-            classNote: classNote,
-          ),
-        );
+        tempMap
+            .putIfAbsent(dateKey, () => [])
+            .add(
+              DailyAttendanceEvent(
+                subjectName: subjectName,
+                status: status,
+                date: dt,
+                timeRangeString: displayTime,
+                slotInfo: slotInfo,
+                color: color,
+                studentNote: studentNote,
+                classNote: classNote,
+              ),
+            );
       }
     }
 
@@ -1632,14 +1520,8 @@ class ParentDashboardController extends GetxController {
 
       // Jalankan query special case, custom event, dan rules (jika belum di-cache) secara paralel
       final futures = <Future>[
-        dbRefs.attendanceSpecialCasesRef
-            .where('date', isGreaterThanOrEqualTo: startOfDay)
-            .where('date', isLessThanOrEqualTo: endOfDay)
-            .get(),
-        dbRefs.customAttendancesRef
-            .where('date', isGreaterThanOrEqualTo: startOfDay)
-            .where('date', isLessThanOrEqualTo: endOfDay)
-            .get(),
+        dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get(),
+        dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get(),
         if (_cachedAttendanceRules == null) dbRefs.attendanceRuleRef.get(),
       ];
 
@@ -1660,9 +1542,7 @@ class ParentDashboardController extends GetxController {
         final sc = AttendanceSpecialCaseModel.fromFirestore(
           doc as DocumentSnapshot<Map<String, dynamic>>,
         );
-        if (sc.appliesGlobally ||
-            sc.isForAllStudents ||
-            sc.participantType == 'classroom') {
+        if (sc.appliesGlobally || sc.isForAllStudents || sc.participantType == 'classroom') {
           validSpecialCase = sc;
           break;
         }
@@ -1672,18 +1552,13 @@ class ParentDashboardController extends GetxController {
         if (!validSpecialCase.allowDailyAttendance) {
           isHoliday = true;
           dailyTitle = validSpecialCase.title ?? 'Hari Libur';
-          holidayMsg =
-              validSpecialCase.note ??
-                  validSpecialCase.description ??
-                  'Tidak ada jadwal kehadiran reguler pada tanggal ini.';
+          holidayMsg = validSpecialCase.note ?? validSpecialCase.description ?? 'Tidak ada jadwal kehadiran reguler pada tanggal ini.';
         } else {
-          dailyTitle =
-          '${AppHelper.translate("daily_prefix")}: ${validSpecialCase.title ?? "Aturan Khusus"}';
+          dailyTitle = '${AppHelper.translate("daily_prefix")}: ${validSpecialCase.title ?? "Aturan Khusus"}';
         }
       } else if (_cachedAttendanceRules != null) {
         final dayName = DateFormat('EEEE', 'en_US').format(date).toLowerCase();
-        final ruleForToday =
-        _cachedAttendanceRules!.studentRule.dailyRules[dayName];
+        final ruleForToday = _cachedAttendanceRules!.studentRule.dailyRules[dayName];
         if (ruleForToday == null || !ruleForToday.isActive) {
           isHoliday = true;
           dailyTitle = AppHelper.translate("weekend_holiday");
@@ -1730,10 +1605,10 @@ class ParentDashboardController extends GetxController {
   }
 
   Future<void> _fetchSingleChildRecordForActiveSession(
-      DateTime date, {
-        bool isDailyHoliday = false,
-        String dailyHolidayMessage = '',
-      }) async {
+    DateTime date, {
+    bool isDailyHoliday = false,
+    String dailyHolidayMessage = '',
+  }) async {
     final studentId = selectedChild.value?.id;
     if (studentId == null) return;
 
@@ -1742,11 +1617,11 @@ class ParentDashboardController extends GetxController {
       final sessionId = selectedRecordSessionId.value;
       final currentSession =
           availableRecordSessions.firstWhereOrNull((s) => s.id == sessionId) ??
-              ParentAttendanceSessionOption(
-                id: null,
-                title: 'Kehadiran Harian',
-                type: 'daily',
-              );
+          ParentAttendanceSessionOption(
+            id: null,
+            title: 'Kehadiran Harian',
+            type: 'daily',
+          );
 
       if (isDailyHoliday && currentSession.type == 'daily') {
         currentAttendanceRecord.value = ChildAttendanceRecordDetail(
@@ -1764,15 +1639,9 @@ class ParentDashboardController extends GetxController {
       DocumentSnapshot? recordDoc;
 
       if (sessionId == null) {
-        recordDoc = await dbRefs
-            .dailyAttendanceRecordsRef(dateId: dateId)
-            .doc(studentId)
-            .get();
+        recordDoc = await dbRefs.dailyAttendanceRecordsRef(dateId: dateId).doc(studentId).get();
       } else {
-        recordDoc = await dbRefs
-            .customAttendanceRecordsRef(sessionId: sessionId)
-            .doc(studentId)
-            .get();
+        recordDoc = await dbRefs.customAttendanceRecordsRef(sessionId: sessionId).doc(studentId).get();
       }
 
       if (recordDoc.exists) {
@@ -1791,10 +1660,7 @@ class ParentDashboardController extends GetxController {
       } else {
         // Cek apakah sudah ada di recentAttendanceRecords memori dulu sebelum query ke Firestore
         final cachedInMonth = recentAttendanceRecords.firstWhereOrNull(
-              (r) =>
-          r.date.year == date.year &&
-              r.date.month == date.month &&
-              r.date.day == date.day,
+          (r) => r.date.year == date.year && r.date.month == date.month && r.date.day == date.day,
         );
         if (cachedInMonth != null) {
           currentAttendanceRecord.value = cachedInMonth;
@@ -1807,11 +1673,7 @@ class ParentDashboardController extends GetxController {
         final endOfDay = Timestamp.fromDate(
           DateTime(date.year, date.month, date.day, 23, 59, 59),
         );
-        final recapSnap = await dbRefs.institutionAttendanceRecapRef
-            .where('date', isGreaterThanOrEqualTo: startOfDay)
-            .where('date', isLessThanOrEqualTo: endOfDay)
-            .limit(1)
-            .get();
+        final recapSnap = await dbRefs.institutionAttendanceRecapRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
 
         if (recapSnap.docs.isNotEmpty) {
           final recap = InstitutionAttendanceRecapModel.fromFirestore(
@@ -1878,10 +1740,7 @@ class ParentDashboardController extends GetxController {
     );
 
     try {
-      final snapshot = await dbRefs.institutionAttendanceRecapRef
-          .where('date', isGreaterThanOrEqualTo: startTs)
-          .where('date', isLessThanOrEqualTo: endTs)
-          .get();
+      final snapshot = await dbRefs.institutionAttendanceRecapRef.where('date', isGreaterThanOrEqualTo: startTs).where('date', isLessThanOrEqualTo: endTs).get();
 
       final Map<int, Map<String, double>> dailyCounts = {};
       final List<ChildAttendanceRecordDetail> monthRecordItems = [];
@@ -1896,9 +1755,9 @@ class ParentDashboardController extends GetxController {
       final recaps = snapshot.docs
           .map(
             (doc) => InstitutionAttendanceRecapModel.fromFirestore(
-          doc as DocumentSnapshot<Map<String, dynamic>>,
-        ),
-      )
+              doc as DocumentSnapshot<Map<String, dynamic>>,
+            ),
+          )
           .toList();
 
       for (var recap in recaps) {
@@ -1912,7 +1771,7 @@ class ParentDashboardController extends GetxController {
 
           dailyCounts.putIfAbsent(
             day,
-                () => {
+            () => {
               'present': 0.0,
               'late': 0.0,
               'absent': 0.0,
@@ -1921,56 +1780,41 @@ class ParentDashboardController extends GetxController {
             },
           );
 
-          final bool isLate =
-              status == 'late' ||
-                  inStatus == 'late' ||
-                  inStatus == 'late_and_early';
+          final bool isLate = status == 'late' || inStatus == 'late' || inStatus == 'late_and_early';
 
           if ((status == 'present' || status == 'early') && !isLate) {
-            dailyCounts[day]!['present'] =
-                (dailyCounts[day]!['present'] ?? 0) + 1;
+            dailyCounts[day]!['present'] = (dailyCounts[day]!['present'] ?? 0) + 1;
             presCount++;
           } else if (isLate) {
             dailyCounts[day]!['late'] = (dailyCounts[day]!['late'] ?? 0) + 1;
             ltCount++;
           } else if (status == 'absent') {
-            dailyCounts[day]!['absent'] =
-                (dailyCounts[day]!['absent'] ?? 0) + 1;
+            dailyCounts[day]!['absent'] = (dailyCounts[day]!['absent'] ?? 0) + 1;
             absCount++;
           } else if (status == 'sick') {
             dailyCounts[day]!['sick'] = (dailyCounts[day]!['sick'] ?? 0) + 1;
             sickCount++;
           } else if (status == 'permission') {
-            dailyCounts[day]!['permission'] =
-                (dailyCounts[day]!['permission'] ?? 0) + 1;
+            dailyCounts[day]!['permission'] = (dailyCounts[day]!['permission'] ?? 0) + 1;
             permCount++;
           }
 
           final recordItem = ChildAttendanceRecordDetail(
             date: date,
-            sessionTitle: recap.title.isNotEmpty
-                ? recap.title
-                : 'Kehadiran Harian Sekolah',
+            sessionTitle: recap.title.isNotEmpty ? recap.title : 'Kehadiran Harian Sekolah',
             sessionType: 'daily',
             status: isLate && status == 'present' ? 'late' : status,
             checkInTime: detail.checkIn.time?.toDate(),
             checkOutTime: detail.checkOut.time?.toDate(),
-            checkInStatus: detail.checkIn.status.isNotEmpty
-                ? detail.checkIn.status
-                : (isLate ? 'late' : 'on_time'),
-            checkOutStatus: detail.checkOut.status.isNotEmpty
-                ? detail.checkOut.status
-                : (status == 'early' ? 'early' : 'on_time'),
+            checkInStatus: detail.checkIn.status.isNotEmpty ? detail.checkIn.status : (isLate ? 'late' : 'on_time'),
+            checkOutStatus: detail.checkOut.status.isNotEmpty ? detail.checkOut.status : (status == 'early' ? 'early' : 'on_time'),
             note: detail.notes,
           );
 
           monthRecordItems.add(recordItem);
 
           // Simpan tanggal di mana anak pernah Alpha, Sakit, Izin, atau Terlambat agar orang tua bisa langsung memantau
-          if (status == 'absent' ||
-              status == 'sick' ||
-              status == 'permission' ||
-              isLate) {
+          if (status == 'absent' || status == 'sick' || status == 'permission' || isLate) {
             nonPresentItems.add(recordItem);
           }
         }
@@ -1991,11 +1835,7 @@ class ParentDashboardController extends GetxController {
 
       final int spCount = sickCount + permCount;
       final int totalTrackedDays = presCount + ltCount + spCount + absCount;
-      monthlyAttendanceRate.value = totalTrackedDays > 0
-          ? (((presCount + ltCount + (spCount * 0.5)) / totalTrackedDays) *
-          100.0)
-          .clamp(0.0, 100.0)
-          : 100.0;
+      monthlyAttendanceRate.value = totalTrackedDays > 0 ? (((presCount + ltCount + (spCount * 0.5)) / totalTrackedDays) * 100.0).clamp(0.0, 100.0) : 100.0;
 
       monthlyInstitutionAttendanceTrend.value = dailyCounts;
     } catch (e) {

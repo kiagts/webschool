@@ -6,7 +6,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'physics_lab_core.dart';
 
@@ -76,22 +76,23 @@ class StrukturSelExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Organel', selected, '', PD.amber),
-        PhysReadout('Fungsi', fn[selected] ?? ''),
-        PhysReadout('Tipe', type == 2 ? 'Prokariot (tanpa membran inti)' : 'Eukariot (bermembran inti)'),
-        PhysReadout('Ukuran khas', ['10–30 µm', '10–100 µm', '1–5 µm'][type]),
-      ];
+    PhysReadout('Organel', selected, '', PD.amber),
+    PhysReadout('Fungsi', fn[selected] ?? ''),
+    PhysReadout('Tipe', type == 2 ? 'Prokariot (tanpa membran inti)' : 'Eukariot (bermembran inti)'),
+    PhysReadout('Ukuran khas', ['10–30 µm', '10–100 µm', '1–5 µm'][type]),
+  ];
 
   @override
   List<String> formulas() => [
-        'Sel hewan vs tumbuhan: tumbuhan punya dinding sel, kloroplas, vakuola besar; hewan punya sentriol & lisosom, bentuk tidak tetap.',
-        'Prokariot (bakteri): tanpa membran inti & organel bermembran; DNA di nukleoid, ribosom 70S.',
-        'Teori sel: semua makhluk hidup tersusun atas sel; sel berasal dari sel sebelumnya (omnis cellula e cellula).',
-        'Jalur protein sekretori: ribosom → RE kasar → vesikel → Golgi → membran sel (eksositosis).',
-      ];
+    'Sel hewan vs tumbuhan: tumbuhan punya dinding sel, kloroplas, vakuola besar; hewan punya sentriol & lisosom, bentuk tidak tetap.',
+    'Prokariot (bakteri): tanpa membran inti & organel bermembran; DNA di nukleoid, ribosom 70S.',
+    'Teori sel: semua makhluk hidup tersusun atas sel; sel berasal dari sel sebelumnya (omnis cellula e cellula).',
+    'Jalur protein sekretori: ribosom → RE kasar → vesikel → Golgi → membran sel (eksositosis).',
+  ];
 
   @override
-  String get theory => 'Sel adalah unit struktural dan fungsional terkecil makhluk hidup. Pilih jenis sel lalu ketuk organel untuk mempelajari fungsinya. '
+  String get theory =>
+      'Sel adalah unit struktural dan fungsional terkecil makhluk hidup. Pilih jenis sel lalu ketuk organel untuk mempelajari fungsinya. '
       'Mode kuis menyembunyikan label: tunjuk organel dan minta siswa menebak namanya.';
 
   @override
@@ -114,9 +115,13 @@ class StrukturSelExp extends PhysExperiment {
 
   void _label(Canvas c, String n, Offset at, Offset txt) {
     if (choice('labels') == 1 && n != selected) return;
-    c.drawLine(at, txt, Paint()
-      ..color = n == selected ? PD.amber : Colors.white54
-      ..strokeWidth = 1);
+    c.drawLine(
+      at,
+      txt,
+      Paint()
+        ..color = n == selected ? PD.amber : Colors.white54
+        ..strokeWidth = 1,
+    );
     c.drawCircle(at, 2.5, Paint()..color = n == selected ? PD.amber : Colors.white70);
     PD.pill(c, choice('labels') == 1 ? '?' : n, txt, color: n == selected ? PD.amber : PD.ink, size: 10.5);
   }
@@ -155,11 +160,12 @@ class StrukturSelExp extends PhysExperiment {
     c.drawPath(outline, _fill('Sitoplasma', plant ? const Color(0xFFD9F99D).withOpacity(0.35) : const Color(0xFFFBCFE8).withOpacity(0.3)));
     final Path mem = Path.from(outline);
     c.drawPath(
-        mem,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5
-          ..color = selected == 'Membran sel' ? PD.amber : const Color(0xFFF9A8D4));
+      mem,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..color = selected == 'Membran sel' ? PD.amber : const Color(0xFFF9A8D4),
+    );
     // ring tipis untuk tap membran
     final Path memHit = Path()
       ..addPath(outline, Offset.zero)
@@ -218,20 +224,27 @@ class StrukturSelExp extends PhysExperiment {
       ..cubicTo(serC.dx - 10, serC.dy - 14, serC.dx + 2, serC.dy + 14, serC.dx + 12, serC.dy)
       ..cubicTo(serC.dx + 18, serC.dy - 10, serC.dx + 24, serC.dy + 6, serC.dx + 30, serC.dy - 4);
     c.drawPath(
-        ser,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4
-          ..color = selected == 'Retikulum endoplasma halus' ? PD.amber : const Color(0xFF67E8F9));
+      ser,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..color = selected == 'Retikulum endoplasma halus' ? PD.amber : const Color(0xFF67E8F9),
+    );
     _reg(Path()..addOval(Rect.fromCircle(center: serC + const Offset(5, 0), radius: 20)), 'Retikulum endoplasma halus');
     // Golgi
     final Offset gc = plant ? Offset(r.left + w * 0.22, r.bottom - h * 0.25) : o + Offset(w * 0.22, h * 0.12);
     for (int k = 0; k < 4; k++) {
       final Rect gr = Rect.fromCenter(center: gc + Offset(0, k * 7.0), width: 46 - k * 4.0, height: 14);
-      c.drawArc(gr, math.pi * 1.1, math.pi * 0.8, false, Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.5
-        ..color = selected == 'Badan Golgi' ? PD.amber : const Color(0xFFFB923C));
+      c.drawArc(
+        gr,
+        math.pi * 1.1,
+        math.pi * 0.8,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.5
+          ..color = selected == 'Badan Golgi' ? PD.amber : const Color(0xFFFB923C),
+      );
     }
     c.drawCircle(gc + const Offset(30, 2), 4, Paint()..color = const Color(0xFFFB923C));
     _reg(Path()..addOval(Rect.fromCircle(center: gc + const Offset(0, 8), radius: 26)), 'Badan Golgi');
@@ -250,11 +263,12 @@ class StrukturSelExp extends PhysExperiment {
         cr.lineTo(-15 + k * 6.0, k.isEven ? -7 : 7);
       }
       c.drawPath(
-          cr,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5
-            ..color = const Color(0xFFFFEDD5));
+        cr,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = const Color(0xFFFFEDD5),
+      );
       c.restore();
       _reg(Path()..addOval(Rect.fromCircle(center: mc, radius: 24)), 'Mitokondria');
     }
@@ -313,19 +327,24 @@ class StrukturSelExp extends PhysExperiment {
       fl.lineTo(x, o.dy + math.sin(i * 0.6 - t * 8) * 10);
     }
     c.drawPath(
-        fl,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = selected == 'Flagela' ? PD.amber : const Color(0xFFCBD5E1));
+      fl,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = selected == 'Flagela' ? PD.amber : const Color(0xFFCBD5E1),
+    );
     _reg(Path()..addRect(Rect.fromLTWH(r.right, o.dy - 16, 150, 32)), 'Flagela');
     // pili
     for (int i = 0; i < 18; i++) {
       final double a = i / 18 * 2 * math.pi;
       final Offset q = o + Offset(math.cos(a) * w * 0.52, math.sin(a) * h * 0.58);
-      c.drawLine(q, q + Offset(math.cos(a), math.sin(a)) * 14, Paint()
-        ..color = selected == 'Pili' ? PD.amber : const Color(0xFF94A3B8)
-        ..strokeWidth = 1.2);
+      c.drawLine(
+        q,
+        q + Offset(math.cos(a), math.sin(a)) * 14,
+        Paint()
+          ..color = selected == 'Pili' ? PD.amber : const Color(0xFF94A3B8)
+          ..strokeWidth = 1.2,
+      );
     }
     final Offset piliAt = o + Offset(0, -h * 0.58 - 8);
     _reg(Path()..addOval(Rect.fromCircle(center: piliAt, radius: 12)), 'Pili');
@@ -339,11 +358,12 @@ class StrukturSelExp extends PhysExperiment {
     _reg(cell, 'Sitoplasma');
     c.drawPath(cell, _fill('Sitoplasma', const Color(0xFF134E4A)));
     c.drawPath(
-        cell,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = selected == 'Membran sel' ? PD.amber : const Color(0xFFF9A8D4));
+      cell,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = selected == 'Membran sel' ? PD.amber : const Color(0xFFF9A8D4),
+    );
     // nukleoid
     final Path nuc = Path()..moveTo(o.dx - w * 0.2, o.dy);
     for (int i = 0; i <= 60; i++) {
@@ -351,21 +371,23 @@ class StrukturSelExp extends PhysExperiment {
       nuc.lineTo(o.dx + math.cos(a) * w * 0.18 + math.sin(a * 7) * 8, o.dy + math.sin(a) * h * 0.25 + math.cos(a * 5) * 6);
     }
     c.drawPath(
-        nuc,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = selected == 'Nukleoid' ? PD.amber : const Color(0xFFC4B5FD));
+      nuc,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = selected == 'Nukleoid' ? PD.amber : const Color(0xFFC4B5FD),
+    );
     _reg(Path()..addOval(Rect.fromCenter(center: o, width: w * 0.4, height: h * 0.55)), 'Nukleoid');
     // plasmid
     final Offset pl = o + Offset(w * 0.32, -h * 0.12);
     c.drawCircle(
-        pl,
-        12,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = selected == 'Plasmid' ? PD.amber : const Color(0xFFF472B6));
+      pl,
+      12,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = selected == 'Plasmid' ? PD.amber : const Color(0xFFF472B6),
+    );
     _reg(Path()..addOval(Rect.fromCircle(center: pl, radius: 16)), 'Plasmid');
     // ribosom
     final math.Random rnd = math.Random(8);
@@ -469,23 +491,24 @@ class OsmosisExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Larutan', tonicity, '', PD.cyan),
-        PhysReadout(cell == 2 ? 'Massa kentang' : 'Volume sel', cell == 2 ? fmt(mass * vol, 2) : fmt(vol * 100, 0), cell == 2 ? 'g' : '%', PD.green),
-        PhysReadout('Hasil', outcome, '', PD.amber),
-        PhysReadout('Isotonis untuk bahan ini', '±${fmt(inside, 2)} % NaCl'),
-      ];
+    PhysReadout('Larutan', tonicity, '', PD.cyan),
+    PhysReadout(cell == 2 ? 'Massa kentang' : 'Volume sel', cell == 2 ? fmt(mass * vol, 2) : fmt(vol * 100, 0), cell == 2 ? 'g' : '%', PD.green),
+    PhysReadout('Hasil', outcome, '', PD.amber),
+    PhysReadout('Isotonis untuk bahan ini', '±${fmt(inside, 2)} % NaCl'),
+  ];
 
   @override
   List<String> formulas() => [
-        'Osmosis: perpindahan air melalui membran selektif permeabel dari larutan hipotonis (encer) ke hipertonis (pekat).',
-        'Tekanan osmotik π = M·R·T·i  (NaCl: i ≈ 2)',
-        'Sel hewan di hipotonis → lisis (hemolisis); di hipertonis → krenasi.',
-        'Sel tumbuhan di hipotonis → turgid; di hipertonis → plasmolisis.',
-        'Infus/cairan fisiologis = NaCl 0,9 % (isotonis dengan darah).',
-      ];
+    'Osmosis: perpindahan air melalui membran selektif permeabel dari larutan hipotonis (encer) ke hipertonis (pekat).',
+    'Tekanan osmotik π = M·R·T·i  (NaCl: i ≈ 2)',
+    'Sel hewan di hipotonis → lisis (hemolisis); di hipertonis → krenasi.',
+    'Sel tumbuhan di hipotonis → turgid; di hipertonis → plasmolisis.',
+    'Infus/cairan fisiologis = NaCl 0,9 % (isotonis dengan darah).',
+  ];
 
   @override
-  String get theory => 'Geser konsentrasi NaCl dan amati air bergerak menembus membran (panah biru). '
+  String get theory =>
+      'Geser konsentrasi NaCl dan amati air bergerak menembus membran (panah biru). '
       'Sel darah merah tidak berdinding sehingga bisa pecah, sedangkan sel tumbuhan dilindungi dinding sel. Potongan kentang menunjukkan perubahan massa yang dapat ditimbang.';
 
   @override
@@ -506,11 +529,12 @@ class OsmosisExp extends PhysExperiment {
       c.drawCircle(q + Offset(math.sin(t * 3 + i) * 2, math.cos(t * 2 + i) * 2), 2.2, Paint()..color = const Color(0xFFF8FAFC));
     }
     c.drawRect(
-        beaker,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = Colors.white60);
+      beaker,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = Colors.white60,
+    );
     final Offset o = liq.center;
     final double base = math.min(liq.width, liq.height) * 0.24;
     if (cell == 0) {
@@ -552,10 +576,16 @@ class OsmosisExp extends PhysExperiment {
       // pecah: membran sobek + hemoglobin menyebar
       for (int i = 0; i < 8; i++) {
         final double a = i / 8 * 2 * math.pi;
-        c.drawArc(Rect.fromCircle(center: o + Offset(math.cos(a), math.sin(a)) * base * 0.5, radius: base * 0.7), a, 0.6, false, Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = const Color(0xAAFCA5A5));
+        c.drawArc(
+          Rect.fromCircle(center: o + Offset(math.cos(a), math.sin(a)) * base * 0.5, radius: base * 0.7),
+          a,
+          0.6,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = const Color(0xAAFCA5A5),
+        );
       }
       c.drawCircle(o, base * 2.4, Paint()..shader = ui.Gradient.radial(o, base * 2.4, const [Color(0x66DC2626), Color(0x00DC2626)]));
       return;
@@ -588,11 +618,12 @@ class OsmosisExp extends PhysExperiment {
     final Rect wall = Rect.fromCenter(center: o, width: base * 2.2, height: base * 1.3);
     c.drawRect(wall, Paint()..color = const Color(0x2216A34A));
     c.drawRect(
-        wall,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5
-          ..color = const Color(0xFF65A30D));
+      wall,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..color = const Color(0xFF65A30D),
+    );
     final double f = math.sqrt(v0.clamp(0.3, 1.0));
     final Rect proto = Rect.fromCenter(center: o, width: (wall.width - 10) * f, height: (wall.height - 10) * f);
     c.drawRRect(RRect.fromRectAndRadius(proto, Radius.circular(v0 < 0.92 ? proto.shortestSide * 0.4 : 4)), Paint()..color = const Color(0xFFC026D3).withOpacity(0.75));
@@ -700,24 +731,25 @@ class EnzimExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Laju reaksi', fmt(rate * math.max(0.0, 1 - o2 / (v('S') * 6 + 0.001)), 2), 'mL/s', PD.green),
-        PhysReadout('O₂ terkumpul', fmt(o2, 2), 'mL', PD.cyan),
-        PhysReadout('Enzim rusak', fmt(denat * 100, 0), '%', denat > 0.5 ? PD.red : PD.dim),
-        PhysReadout('Keadaan', state, '', PD.amber),
-        PhysReadout('Uji bara api', o2 > 3 ? 'Bara lidi menyala → O₂' : '—'),
-      ];
+    PhysReadout('Laju reaksi', fmt(rate * math.max(0.0, 1 - o2 / (v('S') * 6 + 0.001)), 2), 'mL/s', PD.green),
+    PhysReadout('O₂ terkumpul', fmt(o2, 2), 'mL', PD.cyan),
+    PhysReadout('Enzim rusak', fmt(denat * 100, 0), '%', denat > 0.5 ? PD.red : PD.dim),
+    PhysReadout('Keadaan', state, '', PD.amber),
+    PhysReadout('Uji bara api', o2 > 3 ? 'Bara lidi menyala → O₂' : '—'),
+  ];
 
   @override
   List<String> formulas() => [
-        '2H₂O₂ —(katalase)→ 2H₂O + O₂',
-        'Enzim = biokatalisator protein; bekerja spesifik (model gembok–kunci / induced fit).',
-        'Suhu optimum ±37 °C; suhu tinggi → denaturasi (tidak kembali), suhu rendah → inaktif (bisa kembali).',
-        'pH optimum katalase ±7; pepsin ±2; tripsin ±8.',
-        'Laju naik dengan konsentrasi substrat hingga jenuh (Vmaks) — kinetika Michaelis–Menten.',
-      ];
+    '2H₂O₂ —(katalase)→ 2H₂O + O₂',
+    'Enzim = biokatalisator protein; bekerja spesifik (model gembok–kunci / induced fit).',
+    'Suhu optimum ±37 °C; suhu tinggi → denaturasi (tidak kembali), suhu rendah → inaktif (bisa kembali).',
+    'pH optimum katalase ±7; pepsin ±2; tripsin ±8.',
+    'Laju naik dengan konsentrasi substrat hingga jenuh (Vmaks) — kinetika Michaelis–Menten.',
+  ];
 
   @override
-  String get theory => 'Katalase pada hati dan kentang menguraikan hidrogen peroksida (racun hasil metabolisme) menjadi air dan oksigen. '
+  String get theory =>
+      'Katalase pada hati dan kentang menguraikan hidrogen peroksida (racun hasil metabolisme) menjadi air dan oksigen. '
       'Banyaknya gelembung menunjukkan kecepatan reaksi. Ubah suhu, pH, dan konsentrasi H₂O₂ untuk menemukan kondisi optimum, lalu bandingkan hati segar dengan hati yang direbus.';
 
   @override
@@ -737,23 +769,32 @@ class EnzimExp extends PhysExperiment {
     c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, liq.bottom - 22), width: 46, height: 26), const Radius.circular(8)), Paint()..color = piece);
     for (final List<double> b in bubbles) {
       final Offset q = Offset(liq.left + 8 + b[0] * (liq.width - 16), ui.lerpDouble(liq.bottom - 30, liq.top - foam, b[1])!);
-      c.drawCircle(q, b[2], Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.3
-        ..color = Colors.white);
-    }
-    c.drawRRect(
-        RRect.fromRectAndCorners(tube, bottomLeft: const Radius.circular(44), bottomRight: const Radius.circular(44)),
+      c.drawCircle(
+        q,
+        b[2],
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = Colors.white70);
+          ..strokeWidth = 1.3
+          ..color = Colors.white,
+      );
+    }
+    c.drawRRect(
+      RRect.fromRectAndCorners(tube, bottomLeft: const Radius.circular(44), bottomRight: const Radius.circular(44)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = Colors.white70,
+    );
     // bara lidi
     if (o2 > 3) {
       final Offset tip = Offset(cx + 10, tube.top - 6);
-      c.drawLine(tip, tip + const Offset(60, -70), Paint()
-        ..color = const Color(0xFFA16207)
-        ..strokeWidth = 4);
+      c.drawLine(
+        tip,
+        tip + const Offset(60, -70),
+        Paint()
+          ..color = const Color(0xFFA16207)
+          ..strokeWidth = 4,
+      );
       c.drawCircle(tip, 7 + math.sin(t * 20) * 1.5, Paint()..color = const Color(0xFFFB923C));
       c.drawCircle(tip, 14, Paint()..shader = ui.Gradient.radial(tip, 14, const [Color(0xAAFDE047), Color(0x00FDE047)]));
     }
@@ -766,11 +807,14 @@ class EnzimExp extends PhysExperiment {
       c.drawRect(Rect.fromLTWH(px + pw * i / 14, py, pw / 14, 14), Paint()..color = col);
     }
     final double mx = px + pw * (v('pH') - 0.5) / 14;
-    c.drawPath(Path()
-      ..moveTo(mx, py - 2)
-      ..lineTo(mx - 6, py - 12)
-      ..lineTo(mx + 6, py - 12)
-      ..close(), Paint()..color = Colors.white);
+    c.drawPath(
+      Path()
+        ..moveTo(mx, py - 2)
+        ..lineTo(mx - 6, py - 12)
+        ..lineTo(mx + 6, py - 12)
+        ..close(),
+      Paint()..color = Colors.white,
+    );
     PD.text(c, 'pH ${fmt(v('pH'), 1)}', Offset(px, py + 18), size: 11, color: PD.ink);
     // diagram enzim–substrat
     final Offset e0 = Offset(s.width * 0.72, s.height * 0.22);
@@ -834,14 +878,14 @@ class PembelahanSelExp extends PhysExperiment {
 
   @override
   List<PhysAction> actions() => [
-        PhysAction('Fase sebelumnya', Icons.skip_previous_rounded, () {
-          t = math.max(0.0, (phase - 1) * v('dur'));
-          finished = false;
-        }),
-        PhysAction('Fase berikutnya', Icons.skip_next_rounded, () {
-          t = math.min(phases.length * v('dur') - 0.001, (phase + 1) * v('dur'));
-        }),
-      ];
+    PhysAction('Fase sebelumnya', Icons.skip_previous_rounded, () {
+      t = math.max(0.0, (phase - 1) * v('dur'));
+      finished = false;
+    }),
+    PhysAction('Fase berikutnya', Icons.skip_next_rounded, () {
+      t = math.min(phases.length * v('dur') - 0.001, (phase + 1) * v('dur'));
+    }),
+  ];
 
   @override
   void reset() => resetClock();
@@ -887,14 +931,15 @@ class PembelahanSelExp extends PhysExperiment {
 
   @override
   List<String> formulas() => [
-        'Mitosis: 1 sel 2n → 2 sel 2n identik (pertumbuhan, regenerasi, perkembangbiakan aseksual).',
-        'Meiosis: 1 sel 2n → 4 sel n berbeda (pembentukan gamet; terjadi pindah silang).',
-        'Urutan fase: P-M-A-T (Profase, Metafase, Anafase, Telofase).',
-        'Manusia: 2n = 46 → gamet n = 23.',
-      ];
+    'Mitosis: 1 sel 2n → 2 sel 2n identik (pertumbuhan, regenerasi, perkembangbiakan aseksual).',
+    'Meiosis: 1 sel 2n → 4 sel n berbeda (pembentukan gamet; terjadi pindah silang).',
+    'Urutan fase: P-M-A-T (Profase, Metafase, Anafase, Telofase).',
+    'Manusia: 2n = 46 → gamet n = 23.',
+  ];
 
   @override
-  String get theory => 'Model sel ini memiliki 2n = 4 (dua pasang kromosom homolog: merah dari ayah, biru dari ibu). '
+  String get theory =>
+      'Model sel ini memiliki 2n = 4 (dua pasang kromosom homolog: merah dari ayah, biru dari ibu). '
       'Putar animasi atau loncat per fase dengan tombol fase. Pada meiosis perhatikan pindah silang di profase I sehingga kromosom menjadi berwarna campuran.';
 
   // gambar satu kromosom (dua kromatid jika dup)
@@ -954,19 +999,21 @@ class PembelahanSelExp extends PhysExperiment {
     p.close();
     c.drawPath(p, Paint()..color = const Color(0x2214B8A6));
     c.drawPath(
-        p,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = const Color(0xFF2DD4BF));
+      p,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = const Color(0xFF2DD4BF),
+    );
     if (nucleus) {
       c.drawCircle(
-          o,
-          math.min(rx, ry) * 0.55,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = const Color(0xFFA78BFA).withOpacity(nucA));
+        o,
+        math.min(rx, ry) * 0.55,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = const Color(0xFFA78BFA).withOpacity(nucA),
+      );
     }
   }
 
@@ -1002,11 +1049,12 @@ class PembelahanSelExp extends PhysExperiment {
             p.relativeLineTo((rnd.nextDouble() - 0.5) * 22, (rnd.nextDouble() - 0.5) * 22);
           }
           c.drawPath(
-              p,
-              Paint()
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 2
-                ..color = chrCol[k % 2].withOpacity(0.6));
+            p,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2
+              ..color = chrCol[k % 2].withOpacity(0.6),
+          );
         }
         break;
       case 1:
@@ -1025,9 +1073,13 @@ class PembelahanSelExp extends PhysExperiment {
           final Offset to = o + Offset(0, ys[k] * len * 0.6);
           _chr(c, Offset.lerp(from, to, l)!, len, ui.lerpDouble(k * 0.8, math.pi / 2, l)!, chrCol[k % 2], chrCol[k % 2]);
         }
-        c.drawLine(o - Offset(0, big * 0.75), o + Offset(0, big * 0.75), Paint()
-          ..color = Colors.white24
-          ..strokeWidth = 1);
+        c.drawLine(
+          o - Offset(0, big * 0.75),
+          o + Offset(0, big * 0.75),
+          Paint()
+            ..color = Colors.white24
+            ..strokeWidth = 1,
+        );
         break;
       case 3:
         _cellOutline(c, o, big * (1 + 0.15 * l), big * 0.8, 0);
@@ -1040,13 +1092,14 @@ class PembelahanSelExp extends PhysExperiment {
               ..lineTo(at.dx, at.dy)
               ..lineTo(at.dx - dir * len * 0.35 * (0.3 + l), at.dy + len * 0.4);
             c.drawPath(
-                v0,
-                Paint()
-                  ..style = PaintingStyle.stroke
-                  ..strokeWidth = 7
-                  ..strokeCap = StrokeCap.round
-                  ..strokeJoin = StrokeJoin.round
-                  ..color = chrCol[k % 2]);
+              v0,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 7
+                ..strokeCap = StrokeCap.round
+                ..strokeJoin = StrokeJoin.round
+                ..color = chrCol[k % 2],
+            );
           }
         }
         break;
@@ -1078,10 +1131,16 @@ class PembelahanSelExp extends PhysExperiment {
     if (ph == 0) {
       _cellOutline(c, o, big, big * 0.8, 0, nucleus: true);
       for (int k = 0; k < 4; k++) {
-        c.drawArc(Rect.fromCircle(center: o + Offset((k - 1.5) * 12, 0), radius: 18), k.toDouble(), 3, false, Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = chrCol[k % 2].withOpacity(0.6));
+        c.drawArc(
+          Rect.fromCircle(center: o + Offset((k - 1.5) * 12, 0), radius: 18),
+          k.toDouble(),
+          3,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = chrCol[k % 2].withOpacity(0.6),
+        );
       }
       return;
     }
@@ -1159,14 +1218,70 @@ class SintesisProteinExp extends PhysExperiment {
 
   static const String baseDna = 'TACAAACCGTTTGGAATT'; // template 3'→5'
   static const Map<String, String> codon = {
-    'UUU': 'Phe', 'UUC': 'Phe', 'UUA': 'Leu', 'UUG': 'Leu', 'CUU': 'Leu', 'CUC': 'Leu', 'CUA': 'Leu', 'CUG': 'Leu',
-    'AUU': 'Ile', 'AUC': 'Ile', 'AUA': 'Ile', 'AUG': 'Met', 'GUU': 'Val', 'GUC': 'Val', 'GUA': 'Val', 'GUG': 'Val',
-    'UCU': 'Ser', 'UCC': 'Ser', 'UCA': 'Ser', 'UCG': 'Ser', 'CCU': 'Pro', 'CCC': 'Pro', 'CCA': 'Pro', 'CCG': 'Pro',
-    'ACU': 'Thr', 'ACC': 'Thr', 'ACA': 'Thr', 'ACG': 'Thr', 'GCU': 'Ala', 'GCC': 'Ala', 'GCA': 'Ala', 'GCG': 'Ala',
-    'UAU': 'Tyr', 'UAC': 'Tyr', 'UAA': 'STOP', 'UAG': 'STOP', 'CAU': 'His', 'CAC': 'His', 'CAA': 'Gln', 'CAG': 'Gln',
-    'AAU': 'Asn', 'AAC': 'Asn', 'AAA': 'Lys', 'AAG': 'Lys', 'GAU': 'Asp', 'GAC': 'Asp', 'GAA': 'Glu', 'GAG': 'Glu',
-    'UGU': 'Cys', 'UGC': 'Cys', 'UGA': 'STOP', 'UGG': 'Trp', 'CGU': 'Arg', 'CGC': 'Arg', 'CGA': 'Arg', 'CGG': 'Arg',
-    'AGU': 'Ser', 'AGC': 'Ser', 'AGA': 'Arg', 'AGG': 'Arg', 'GGU': 'Gly', 'GGC': 'Gly', 'GGA': 'Gly', 'GGG': 'Gly',
+    'UUU': 'Phe',
+    'UUC': 'Phe',
+    'UUA': 'Leu',
+    'UUG': 'Leu',
+    'CUU': 'Leu',
+    'CUC': 'Leu',
+    'CUA': 'Leu',
+    'CUG': 'Leu',
+    'AUU': 'Ile',
+    'AUC': 'Ile',
+    'AUA': 'Ile',
+    'AUG': 'Met',
+    'GUU': 'Val',
+    'GUC': 'Val',
+    'GUA': 'Val',
+    'GUG': 'Val',
+    'UCU': 'Ser',
+    'UCC': 'Ser',
+    'UCA': 'Ser',
+    'UCG': 'Ser',
+    'CCU': 'Pro',
+    'CCC': 'Pro',
+    'CCA': 'Pro',
+    'CCG': 'Pro',
+    'ACU': 'Thr',
+    'ACC': 'Thr',
+    'ACA': 'Thr',
+    'ACG': 'Thr',
+    'GCU': 'Ala',
+    'GCC': 'Ala',
+    'GCA': 'Ala',
+    'GCG': 'Ala',
+    'UAU': 'Tyr',
+    'UAC': 'Tyr',
+    'UAA': 'STOP',
+    'UAG': 'STOP',
+    'CAU': 'His',
+    'CAC': 'His',
+    'CAA': 'Gln',
+    'CAG': 'Gln',
+    'AAU': 'Asn',
+    'AAC': 'Asn',
+    'AAA': 'Lys',
+    'AAG': 'Lys',
+    'GAU': 'Asp',
+    'GAC': 'Asp',
+    'GAA': 'Glu',
+    'GAG': 'Glu',
+    'UGU': 'Cys',
+    'UGC': 'Cys',
+    'UGA': 'STOP',
+    'UGG': 'Trp',
+    'CGU': 'Arg',
+    'CGC': 'Arg',
+    'CGA': 'Arg',
+    'CGG': 'Arg',
+    'AGU': 'Ser',
+    'AGC': 'Ser',
+    'AGA': 'Arg',
+    'AGG': 'Arg',
+    'GGU': 'Gly',
+    'GGC': 'Gly',
+    'GGA': 'Gly',
+    'GGG': 'Gly',
   };
   static const Map<String, Color> baseCol = {
     'A': Color(0xFFEF4444),
@@ -1254,24 +1369,25 @@ class SintesisProteinExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Tahap', stage < 1 ? 'Transkripsi (di nukleus)' : (stage < 2 ? 'mRNA keluar dari nukleus' : 'Translasi (di ribosom)'), '', PD.amber),
-        PhysReadout('DNA templat', dna),
-        PhysReadout('mRNA', mrna, '', PD.cyan),
-        PhysReadout('Protein', protein.join('–'), '', PD.green),
-        PhysReadout('Protein normal', normalProtein.join('–')),
-        PhysReadout('Efek mutasi', effect, '', choice('mut') == 0 ? PD.dim : PD.red),
-      ];
+    PhysReadout('Tahap', stage < 1 ? 'Transkripsi (di nukleus)' : (stage < 2 ? 'mRNA keluar dari nukleus' : 'Translasi (di ribosom)'), '', PD.amber),
+    PhysReadout('DNA templat', dna),
+    PhysReadout('mRNA', mrna, '', PD.cyan),
+    PhysReadout('Protein', protein.join('–'), '', PD.green),
+    PhysReadout('Protein normal', normalProtein.join('–')),
+    PhysReadout('Efek mutasi', effect, '', choice('mut') == 0 ? PD.dim : PD.red),
+  ];
 
   @override
   List<String> formulas() => [
-        'Dogma sentral: DNA —(transkripsi)→ mRNA —(translasi)→ protein',
-        'Pasangan basa: DNA A–T, G–C; RNA A–U, G–C',
-        'Kodon = 3 basa mRNA → 1 asam amino. Kodon start AUG (Met); stop UAA, UAG, UGA.',
-        'tRNA membawa asam amino dengan antikodon yang komplementer dengan kodon.',
-      ];
+    'Dogma sentral: DNA —(transkripsi)→ mRNA —(translasi)→ protein',
+    'Pasangan basa: DNA A–T, G–C; RNA A–U, G–C',
+    'Kodon = 3 basa mRNA → 1 asam amino. Kodon start AUG (Met); stop UAA, UAG, UGA.',
+    'tRNA membawa asam amino dengan antikodon yang komplementer dengan kodon.',
+  ];
 
   @override
-  String get theory => 'Ikuti tahapan sintesis protein: RNA polimerase menyalin DNA templat menjadi mRNA di nukleus, mRNA keluar lewat pori inti menuju ribosom, lalu tRNA membawa asam amino sesuai kodon hingga kodon stop. '
+  String get theory =>
+      'Ikuti tahapan sintesis protein: RNA polimerase menyalin DNA templat menjadi mRNA di nukleus, mRNA keluar lewat pori inti menuju ribosom, lalu tRNA membawa asam amino sesuai kodon hingga kodon stop. '
       'Pilih jenis mutasi untuk melihat pengaruhnya terhadap protein.';
 
   void _base(Canvas c, Offset at, String b, {double w = 22, bool up = true}) {
@@ -1292,11 +1408,12 @@ class SintesisProteinExp extends PhysExperiment {
     final Rect nuc = Rect.fromLTWH(10, 40, s.width - 20, s.height * 0.38);
     c.drawRRect(RRect.fromRectAndRadius(nuc, const Radius.circular(30)), Paint()..color = const Color(0x228B5CF6));
     c.drawRRect(
-        RRect.fromRectAndRadius(nuc, const Radius.circular(30)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = const Color(0xFFA78BFA));
+      RRect.fromRectAndRadius(nuc, const Radius.circular(30)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = const Color(0xFFA78BFA),
+    );
     PD.text(c, 'NUKLEUS', Offset(nuc.left + 18, nuc.top + 8), size: 10, color: const Color(0xFFC4B5FD), bold: true);
     // DNA templat
     final double dy = nuc.top + 60;
@@ -1304,9 +1421,13 @@ class SintesisProteinExp extends PhysExperiment {
     for (int i = 0; i < d.length; i++) {
       _base(c, Offset(x0 + (i + 0.5) * bw, dy), d[i], w: bw, up: false);
     }
-    c.drawLine(Offset(x0, dy), Offset(x0 + d.length * bw, dy), Paint()
-      ..color = Colors.white54
-      ..strokeWidth = 3);
+    c.drawLine(
+      Offset(x0, dy),
+      Offset(x0 + d.length * bw, dy),
+      Paint()
+        ..color = Colors.white54
+        ..strokeWidth = 3,
+    );
     // transkripsi
     final int shown = st < 1 ? (st * m.length).floor() : m.length;
     final double mOffY = st < 1 ? 0.0 : (st < 2 ? (st - 1) : 1.0) * (s.height * 0.5 - (dy + 30));
@@ -1320,9 +1441,13 @@ class SintesisProteinExp extends PhysExperiment {
       _base(c, Offset(x0 + (i + 0.5) * bw, my), m[i], w: bw, up: false);
     }
     if (shown > 0) {
-      c.drawLine(Offset(x0, my + 22), Offset(x0 + shown * bw, my + 22), Paint()
-        ..color = const Color(0xFFFDBA74)
-        ..strokeWidth = 3);
+      c.drawLine(
+        Offset(x0, my + 22),
+        Offset(x0 + shown * bw, my + 22),
+        Paint()
+          ..color = const Color(0xFFFDBA74)
+          ..strokeWidth = 3,
+      );
       PD.text(c, "mRNA 5'", Offset(x0, my + 26), size: 10, color: const Color(0xFFFDBA74));
     }
     // translasi
@@ -1340,9 +1465,13 @@ class SintesisProteinExp extends PhysExperiment {
         final String anti = cod.split('').map((b) => const {'A': 'U', 'U': 'A', 'G': 'C', 'C': 'G'}[b] ?? '?').join();
         final double drop = ((tl * nCodon) % 1.0);
         final double ty = my - 70 + 40 * math.min(1.0, drop * 2);
-        c.drawLine(Offset(rx, ty - 30), Offset(rx, ty - 4), Paint()
-          ..color = const Color(0xFFF472B6)
-          ..strokeWidth = 3);
+        c.drawLine(
+          Offset(rx, ty - 30),
+          Offset(rx, ty - 4),
+          Paint()
+            ..color = const Color(0xFFF472B6)
+            ..strokeWidth = 3,
+        );
         PD.pill(c, protein[done], Offset(rx, ty - 40), color: PD.green, border: PD.green, size: 10);
         for (int k = 0; k < anti.length; k++) {
           _base(c, Offset(rx + (k - 1) * bw, ty + 18), anti[k], w: bw);
@@ -1359,9 +1488,13 @@ class SintesisProteinExp extends PhysExperiment {
         c.drawCircle(Offset(px + 22, py + 6), 20, Paint()..color = col.withOpacity(0.85));
         PD.text(c, aa, Offset(px + 22, py - 1), size: 10, bold: true, color: Colors.black, center: true);
         if (i > 0) {
-          c.drawLine(Offset(px - 6, py + 6), Offset(px + 2, py + 6), Paint()
-            ..color = Colors.white
-            ..strokeWidth = 2);
+          c.drawLine(
+            Offset(px - 6, py + 6),
+            Offset(px + 2, py + 6),
+            Paint()
+              ..color = Colors.white
+              ..strokeWidth = 2,
+          );
         }
         px += 48;
       }
@@ -1369,9 +1502,13 @@ class SintesisProteinExp extends PhysExperiment {
     // pembatas kodon
     if (st >= 1) {
       for (int i = 0; i <= m.length; i += 3) {
-        c.drawLine(Offset(x0 + i * bw, my - 4), Offset(x0 + i * bw, my + 26), Paint()
-          ..color = Colors.white30
-          ..strokeWidth = 1);
+        c.drawLine(
+          Offset(x0 + i * bw, my - 4),
+          Offset(x0 + i * bw, my + 26),
+          Paint()
+            ..color = Colors.white30
+            ..strokeWidth = 1,
+        );
       }
     }
     PD.pill(c, st < 1 ? '1. Transkripsi' : (st < 2 ? '2. mRNA keluar lewat pori inti' : '3. Translasi di ribosom'), Offset(s.width / 2, 20), color: PD.amber, border: PD.amber);

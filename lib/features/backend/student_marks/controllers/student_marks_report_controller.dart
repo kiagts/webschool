@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
 import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';

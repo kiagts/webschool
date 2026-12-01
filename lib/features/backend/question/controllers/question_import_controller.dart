@@ -1,18 +1,16 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:file_saver/file_saver.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:get/get.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:markdown_quill/markdown_quill.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/question/question_group_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
@@ -20,6 +18,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/quill_helper.dart';
+import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -248,23 +247,22 @@ STRICT FORMATTING RULES:
 
   Future<void> pickWordOrPdfForPromptOrImport(BuildContext context) async {
     try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['docx', 'pdf', 'txt'],
-        withData: true,
+      final PlatformFile? file = await StorageService.pickFile(
+        allowedType: ['docx', 'pdf', 'txt'],
       );
-      if (result == null || result.files.isEmpty) return;
-      final file = result.files.first;
-      if (file.bytes == null) return;
+      if (file == null) return;
 
-      final ext = (file.extension ?? '').toLowerCase();
+      final Uint8List bytes = await file.readAsBytes();
+      if (bytes.isEmpty) return;
+
+      final String ext = (file.extension ?? '').toLowerCase();
       String extracted = '';
       if (ext == 'docx') {
-        extracted = _extractTextFromDocx(file.bytes!);
+        extracted = _extractTextFromDocx(bytes);
       } else if (ext == 'pdf') {
-        extracted = _extractTextFromPdf(file.bytes!);
+        extracted = _extractTextFromPdf(bytes);
       } else {
-        extracted = utf8.decode(file.bytes!, allowMalformed: true);
+        extracted = utf8.decode(bytes, allowMalformed: true);
       }
 
       extracted = QuillHelper.sanitizeMarkdownAndLatex(extracted.trim());
@@ -389,30 +387,32 @@ STRICT FORMATTING RULES:
 
   Future<void> pickExcelFile(BuildContext context) async {
     try {
-      FilePickerResult? result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['xlsx', 'xls', 'csv', 'docx', 'pdf'],
-        withData: true,
+      final PlatformFile? file = await StorageService.pickFile(
+        allowedType: ['xlsx', 'xls', 'csv', 'docx', 'pdf'],
       );
+      if (file == null) return;
 
-      if (result != null && result.files.isNotEmpty) {
-        selectedFile.value = result.files.first;
-        final file = selectedFile.value!;
-        final ext = (file.extension ?? '').toLowerCase();
+      selectedFile.value = file;
+      final String ext = (file.extension ?? '').toLowerCase();
 
-        if (ext == 'xlsx' || ext == 'xls') {
-          await _parseExcel(context, file.bytes!, file.name);
-        } else if (ext == 'csv') {
-          csvTextController.text = utf8.decode(file.bytes!, allowMalformed: true);
-          if (!context.mounted) return;
-          processCsvInput(context);
-        } else if (ext == 'docx' || ext == 'pdf') {
-          await _parseWordOrPdfImport(context, file);
-        }
+      if (ext == 'xlsx' || ext == 'xls') {
+        final Uint8List bytes = await file.readAsBytes();
+        if (!context.mounted) return;
+        await _parseExcel(context, bytes, file.name);
+      } else if (ext == 'csv') {
+        final Uint8List bytes = await file.readAsBytes();
+        csvTextController.text = utf8.decode(bytes, allowMalformed: true);
+        if (!context.mounted) return;
+        processCsvInput(context);
+      } else if (ext == 'docx' || ext == 'pdf') {
+        if (!context.mounted) return;
+        await _parseWordOrPdfImport(context, file);
       }
     } catch (e) {
       errorMessage.value = '${AppHelper.translate('error_picking_file')}: $e';
-      AppSnackbar.error(context, errorMessage.value);
+      if (context.mounted) {
+        AppSnackbar.error(context, errorMessage.value);
+      }
     }
   }
 
@@ -420,8 +420,9 @@ STRICT FORMATTING RULES:
     isLoading.value = true;
     errorMessage.value = '';
     try {
-      final ext = (file.extension ?? '').toLowerCase();
-      final String text = ext == 'docx' ? _extractTextFromDocx(file.bytes!) : _extractTextFromPdf(file.bytes!);
+      final Uint8List bytes = await file.readAsBytes();
+      final String ext = (file.extension ?? '').toLowerCase();
+      final String text = ext == 'docx' ? _extractTextFromDocx(bytes) : _extractTextFromPdf(bytes);
 
       if (text.trim().isEmpty) {
         if (!context.mounted) return;

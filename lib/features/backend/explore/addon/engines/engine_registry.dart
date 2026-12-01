@@ -11,7 +11,7 @@
 //   3. daftarkan di [engines] + tambahkan validator di AddonPackValidator.engines
 // ============================================================================
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'engine_api.dart';
 import 'play/play_engine.dart' deferred as play;
@@ -44,27 +44,87 @@ class AddonEngineRegistry {
       build: (ctx) => edu_games.EduGamesEngine(ctx: ctx),
     ),
     // ---- lab bawaan (kode dari aplikasi papan tulis, satu paket deferred) ----
-    'physics_sim': AddonEngineInfo(id: 'physics_sim', title: 'Lab Fisika', version: 1, load: () => labs.loadLibrary(), build: (ctx) => labs.PhysicsLabEngine(ctx: ctx)),
-    'bio_lab': AddonEngineInfo(id: 'bio_lab', title: 'Lab Biologi', version: 1, load: () => labs.loadLibrary(), build: (ctx) => labs.BiologyLabEngine(ctx: ctx)),
-    'chem_lab': AddonEngineInfo(id: 'chem_lab', title: 'Lab Kimia', version: 1, load: () => labs.loadLibrary(), build: (ctx) => labs.ChemLabEngine(ctx: ctx)),
-    'english_grammar': AddonEngineInfo(id: 'english_grammar', title: 'Lab Bahasa Inggris', version: 1, load: () => labs.loadLibrary(), build: (ctx) => labs.EnglishGrammarEngine(ctx: ctx)),
+    'physics_sim': AddonEngineInfo(
+      id: 'physics_sim',
+      title: 'Lab Fisika',
+      version: 1,
+      load: () => labs.loadLibrary(),
+      build: (ctx) => labs.PhysicsLabEngine(ctx: ctx),
+    ),
+    'bio_lab': AddonEngineInfo(
+      id: 'bio_lab',
+      title: 'Lab Biologi',
+      version: 1,
+      load: () => labs.loadLibrary(),
+      build: (ctx) => labs.BiologyLabEngine(ctx: ctx),
+    ),
+    'chem_lab': AddonEngineInfo(
+      id: 'chem_lab',
+      title: 'Lab Kimia',
+      version: 1,
+      load: () => labs.loadLibrary(),
+      build: (ctx) => labs.ChemLabEngine(ctx: ctx),
+    ),
+    'english_grammar': AddonEngineInfo(
+      id: 'english_grammar',
+      title: 'Lab Bahasa Inggris',
+      version: 1,
+      load: () => labs.loadLibrary(),
+      build: (ctx) => labs.EnglishGrammarEngine(ctx: ctx),
+    ),
     // ---- materi ----
-    'ecourse': AddonEngineInfo(id: 'ecourse', title: 'E-Course', version: 1, load: () => content.loadLibrary(), build: (ctx) => content.ECourseEngine(ctx: ctx)),
-    'tutorial': AddonEngineInfo(id: 'tutorial', title: 'Tutorial', version: 1, load: () => content.loadLibrary(), build: (ctx) => content.TutorialEngine(ctx: ctx)),
-    'quiz_set': AddonEngineInfo(id: 'quiz_set', title: 'Kuis & Latihan', version: 1, load: () => content.loadLibrary(), build: (ctx) => content.QuizSetEngine(ctx: ctx)),
-    'flashcard': AddonEngineInfo(id: 'flashcard', title: 'Flashcard', version: 1, load: () => content.loadLibrary(), build: (ctx) => content.FlashcardEngine(ctx: ctx)),
-    'math_graph': AddonEngineInfo(id: 'math_graph', title: 'Lab Matematika', version: 1, load: () => labs.loadLibrary(), build: (ctx) => labs.MathLabEngine(ctx: ctx)),
-    'history_globe': AddonEngineInfo(id: 'history_globe', title: 'Lab Sejarah', version: 1, load: () => labs.loadLibrary(), build: (ctx) => labs.HistoryLabEngine(ctx: ctx)),
+    'ecourse': AddonEngineInfo(
+      id: 'ecourse',
+      title: 'E-Course',
+      version: 1,
+      load: () => content.loadLibrary(),
+      build: (ctx) => content.ECourseEngine(ctx: ctx),
+    ),
+    'tutorial': AddonEngineInfo(
+      id: 'tutorial',
+      title: 'Tutorial',
+      version: 1,
+      load: () => content.loadLibrary(),
+      build: (ctx) => content.TutorialEngine(ctx: ctx),
+    ),
+    'quiz_set': AddonEngineInfo(
+      id: 'quiz_set',
+      title: 'Kuis & Latihan',
+      version: 1,
+      load: () => content.loadLibrary(),
+      build: (ctx) => content.QuizSetEngine(ctx: ctx),
+    ),
+    'flashcard': AddonEngineInfo(
+      id: 'flashcard',
+      title: 'Flashcard',
+      version: 1,
+      load: () => content.loadLibrary(),
+      build: (ctx) => content.FlashcardEngine(ctx: ctx),
+    ),
+    'math_graph': AddonEngineInfo(
+      id: 'math_graph',
+      title: 'Lab Matematika',
+      version: 1,
+      load: () => labs.loadLibrary(),
+      build: (ctx) => labs.MathLabEngine(ctx: ctx),
+    ),
+    'history_globe': AddonEngineInfo(
+      id: 'history_globe',
+      title: 'Lab Sejarah',
+      version: 1,
+      load: () => labs.loadLibrary(),
+      build: (ctx) => labs.HistoryLabEngine(ctx: ctx),
+    ),
   };
 
   static AddonEngineInfo _soon(String id, String title) => AddonEngineInfo(
-        id: id,
-        title: title,
-        version: 0,
-        available: false,
-        load: () async {},
-        build: (_) => const Center(child: Text('Engine ini akan tersedia di pembaruan aplikasi berikutnya.')),
-      );
+    id: id,
+    title: title,
+    version: 0,
+    available: false,
+    load: () async {},
+    build: (_) => const Center(child: Text('Engine ini akan tersedia di pembaruan aplikasi berikutnya.')),
+  );
 
   static AddonEngineInfo? of(String? id) => id == null ? null : engines[id];
 

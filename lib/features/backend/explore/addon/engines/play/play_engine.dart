@@ -11,7 +11,7 @@
 // Skor: kunci = id game (vocab_set: "<idGame>:<mode>", sama dengan paket lama).
 // ============================================================================
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:skulhub/models/marketplace/addon/addon_pack.dart';
 import 'package:skulhub/models/marketplace/addon/play_format.dart';
@@ -154,20 +154,26 @@ class _PlayEngineState extends State<PlayEngine> {
         if (def == null) return;
         await GamePlayPage.open(context, def: def, data: _pp.resolve(g), pack: _pack, title: g.title, onOutcome: (o) => _report(g.id, o.score, o.total));
       case PlayKind.vocab:
-        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _VocabRunner(game: g, theme: _themeOf(g), onScore: _report)));
-      case PlayKind.adventure:
-        await Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => AdventurePage(
-            advId: g.id,
-            data: _pp.resolve(g),
-            pack: _pack,
-            color: _accent,
-            scores: _scores.value,
-            onScore: _report,
-            modules: {for (final PlayGame x in _pp.games) x.id: _pp.resolve(x)},
-            defOf: (type) => type == 'adventure' ? null : EduGames.of(type),
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => _VocabRunner(game: g, theme: _themeOf(g), onScore: _report),
           ),
-        ));
+        );
+      case PlayKind.adventure:
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => AdventurePage(
+              advId: g.id,
+              data: _pp.resolve(g),
+              pack: _pack,
+              color: _accent,
+              scores: _scores.value,
+              onScore: _report,
+              modules: {for (final PlayGame x in _pp.games) x.id: _pp.resolve(x)},
+              defOf: (type) => type == 'adventure' ? null : EduGames.of(type),
+            ),
+          ),
+        );
         _scores.value = Map<String, dynamic>.from(_scores.value);
       case PlayKind.flame:
         _loading.value = (g.title, 0);
@@ -199,8 +205,7 @@ class _PlayEngineState extends State<PlayEngine> {
     final Map<String, dynamic>? meta = _pp.themes[gStr(d['theme'])];
     final List<EnWord> words = [
       for (final Map<String, dynamic> w in gMaps(d['words']))
-        if (gStr(w['word']).isNotEmpty)
-          EnWord(gStr(w['word']), gStr(w['pos']), gStr(w['ipa']), gStr(w['meaning']), gStr(w['example']), gStr(w['emoji']), image: gStr(w['image']).isEmpty ? null : gStr(w['image'])),
+        if (gStr(w['word']).isNotEmpty) EnWord(gStr(w['word']), gStr(w['pos']), gStr(w['ipa']), gStr(w['meaning']), gStr(w['example']), gStr(w['emoji']), image: gStr(w['image']).isEmpty ? null : gStr(w['image'])),
     ];
     return EnTheme(g.id, gStr(meta?['title'], g.title), gStr(meta?['title_id']), gStr(meta?['emoji'] ?? g.cover, '📚'), words, games: gStrs(d['games']));
   }
@@ -217,33 +222,40 @@ class _PlayEngineState extends State<PlayEngine> {
     }
     return Container(
       color: EnFx.bg,
-      child: Stack(children: [
-        ListenableBuilder(
-          listenable: Listenable.merge([_scores, _assetTick]),
-          builder: (_, __) => CustomScrollView(slivers: [
-            SliverToBoxAdapter(child: _hero(games)),
-            for (final String grp in groups) ...[
-              if (groups.length > 1 || grp.isNotEmpty)
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                  sliver: SliverToBoxAdapter(child: Text(grp.isEmpty ? 'Permainan' : grp, style: EnFx.h(14))),
-                ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-                sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 230, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 172),
-                  delegate: SliverChildListDelegate([for (final PlayGame g in games) if ((g.group ?? '') == grp) _card(g)]),
-                ),
-              ),
-            ],
-            const SliverToBoxAdapter(child: SizedBox(height: 28)),
-          ]),
-        ),
-        ValueListenableBuilder<(String, double)?>(
-          valueListenable: _loading,
-          builder: (_, l, __) => l == null ? const SizedBox.shrink() : _loadingOverlay(l.$1, l.$2),
-        ),
-      ]),
+      child: Stack(
+        children: [
+          ListenableBuilder(
+            listenable: Listenable.merge([_scores, _assetTick]),
+            builder: (_, __) => CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(child: _hero(games)),
+                for (final String grp in groups) ...[
+                  if (groups.length > 1 || grp.isNotEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                      sliver: SliverToBoxAdapter(child: Text(grp.isEmpty ? 'Permainan' : grp, style: EnFx.h(14))),
+                    ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                    sliver: SliverGrid(
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 230, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 172),
+                      delegate: SliverChildListDelegate([
+                        for (final PlayGame g in games)
+                          if ((g.group ?? '') == grp) _card(g),
+                      ]),
+                    ),
+                  ),
+                ],
+                const SliverToBoxAdapter(child: SizedBox(height: 28)),
+              ],
+            ),
+          ),
+          ValueListenableBuilder<(String, double)?>(
+            valueListenable: _loading,
+            builder: (_, l, __) => l == null ? const SizedBox.shrink() : _loadingOverlay(l.$1, l.$2),
+          ),
+        ],
+      ),
     );
   }
 
@@ -261,50 +273,66 @@ class _PlayEngineState extends State<PlayEngine> {
         child: Container(
           height: 128,
           color: _accent.withOpacity(EnFx.dark ? 0.16 : 0.12),
-          child: Stack(fit: StackFit.expand, children: [
-            if (hasBg) Opacity(opacity: 0.35, child: GameMedia(bg, _pack, fit: BoxFit.cover)),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: Text(_pack.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: EnFx.h(18))),
-                  const PlayMuteButton(size: 36),
-                ]),
-                // Lebar HP siswa beragam (≈320–430 dp): teks lencana dipendekkan & diperkecil
-                // bila perlu, tombol jadi ikon saja di layar yang sangat sempit.
-                LayoutBuilder(builder: (_, box) {
-                  final double w = box.maxWidth;
-                  final bool longText = w >= 370;
-                  final bool labeled = w >= 270;
-                  return Row(children: [
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            EnFxPill('$earned/$possible', icon: Icons.star_rounded, color: const Color(0xFFF59E0B)),
-                            const SizedBox(width: 6),
-                            EnFxPill(longText ? '$played/${scored.length} dimainkan' : '$played/${scored.length}', icon: Icons.sports_esports_rounded),
-                          ]),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (hasBg) Opacity(opacity: 0.35, child: GameMedia(bg, _pack, fit: BoxFit.cover)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(_pack.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: EnFx.h(18)),
                         ),
-                      ),
+                        const PlayMuteButton(size: 36),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    if (labeled)
-                      EnFxButton('Main Bersama', icon: Icons.groups_rounded, primary: true, height: 36, onTap: _openMulti)
-                    else
-                      _MultiIconButton(onTap: _openMulti),
-                  ]);
-                }),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(minHeight: 5, value: possible == 0 ? 0 : earned / possible, backgroundColor: EnFx.line, color: _accent),
+                    // Lebar HP siswa beragam (≈320–430 dp): teks lencana dipendekkan & diperkecil
+                    // bila perlu, tombol jadi ikon saja di layar yang sangat sempit.
+                    LayoutBuilder(
+                      builder: (_, box) {
+                        final double w = box.maxWidth;
+                        final bool longText = w >= 370;
+                        final bool labeled = w >= 270;
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      EnFxPill('$earned/$possible', icon: Icons.star_rounded, color: const Color(0xFFF59E0B)),
+                                      const SizedBox(width: 6),
+                                      EnFxPill(longText ? '$played/${scored.length} dimainkan' : '$played/${scored.length}', icon: Icons.sports_esports_rounded),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            if (labeled) EnFxButton('Main Bersama', icon: Icons.groups_rounded, primary: true, height: 36, onTap: _openMulti) else _MultiIconButton(onTap: _openMulti),
+                          ],
+                        );
+                      },
+                    ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(minHeight: 5, value: possible == 0 ? 0 : earned / possible, backgroundColor: EnFx.line, color: _accent),
+                    ),
+                  ],
                 ),
-              ]),
-            ),
-          ]),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -327,39 +355,57 @@ class _PlayEngineState extends State<PlayEngine> {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => _open(g),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(
-              child: Container(
-                color: c.withOpacity(EnFx.dark ? 0.14 : 0.10),
-                child: Stack(fit: StackFit.expand, children: [
-                  Center(child: _coverOf(g, t, c)),
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: soon
-                        ? EnFxPill('Segera', icon: Icons.schedule_rounded)
-                        : locked
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Container(
+                  color: c.withOpacity(EnFx.dark ? 0.14 : 0.10),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Center(child: _coverOf(g, t, c)),
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: soon
+                            ? EnFxPill('Segera', icon: Icons.schedule_rounded)
+                            : locked
                             ? EnFxPill('Terkunci', icon: Icons.lock_rounded)
                             : missing > 0
-                                ? EnFxPill(bytes > 0 ? _size(bytes) : 'Unduh', icon: Icons.download_rounded)
-                                : const SizedBox.shrink(),
+                            ? EnFxPill(bytes > 0 ? _size(bytes) : 'Unduh', icon: Icons.download_rounded)
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
                   ),
-                ]),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(g.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: EnFx.ink)),
-                const SizedBox(height: 3),
-                Row(children: [
-                  Expanded(child: Text(t?.label ?? g.template, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.t(11))),
-                  if (!soon)
-                    for (int i = 0; i < 3; i++) Icon(Icons.star_rounded, size: 14, color: i < stars ? const Color(0xFFF59E0B) : EnFx.line),
-                ]),
-              ]),
-            ),
-          ]),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      g.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: EnFx.ink),
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(t?.label ?? g.template, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.t(11)),
+                        ),
+                        if (!soon)
+                          for (int i = 0; i < 3; i++) Icon(Icons.star_rounded, size: 14, color: i < stars ? const Color(0xFFF59E0B) : EnFx.line),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -375,14 +421,14 @@ class _PlayEngineState extends State<PlayEngine> {
   }
 
   static Color _colorOf(PlayTemplate? t) => switch (t?.category) {
-        PlayFormat.catVocab => EnFx.sky,
-        PlayFormat.catWord => const Color(0xFFF59E0B),
-        PlayFormat.catConcept => EnFx.teal,
-        PlayFormat.catArcade => const Color(0xFFF43F5E),
-        PlayFormat.catBoard => const Color(0xFFEC4899),
-        PlayFormat.catAdventure => const Color(0xFF34D399),
-        _ => EnFx.sky,
-      };
+    PlayFormat.catVocab => EnFx.sky,
+    PlayFormat.catWord => const Color(0xFFF59E0B),
+    PlayFormat.catConcept => EnFx.teal,
+    PlayFormat.catArcade => const Color(0xFFF43F5E),
+    PlayFormat.catBoard => const Color(0xFFEC4899),
+    PlayFormat.catAdventure => const Color(0xFF34D399),
+    _ => EnFx.sky,
+  };
 
   static IconData _iconOf(PlayTemplate? t) {
     if (t == null) return Icons.extension_rounded;
@@ -418,20 +464,23 @@ class _PlayEngineState extends State<PlayEngine> {
             width: 280,
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
             decoration: BoxDecoration(color: EnFx.sheet, borderRadius: BorderRadius.circular(20)),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.cloud_download_rounded, size: 30, color: _accent),
-              const SizedBox(height: 10),
-              Text('Menyiapkan "$title"', textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: EnFx.h(14)),
-              const SizedBox(height: 4),
-              Text('Gambar & suara diunduh sekali, berikutnya bisa tanpa internet.', textAlign: TextAlign.center, style: EnFx.t(11.5)),
-              const SizedBox(height: 14),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(minHeight: 6, value: p <= 0 ? null : p, backgroundColor: EnFx.line, color: _accent),
-              ),
-              const SizedBox(height: 6),
-              Text('${(p * 100).round()}%', style: EnFx.t(11)),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.cloud_download_rounded, size: 30, color: _accent),
+                const SizedBox(height: 10),
+                Text('Menyiapkan "$title"', textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: EnFx.h(14)),
+                const SizedBox(height: 4),
+                Text('Gambar & suara diunduh sekali, berikutnya bisa tanpa internet.', textAlign: TextAlign.center, style: EnFx.t(11.5)),
+                const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(minHeight: 6, value: p <= 0 ? null : p, backgroundColor: EnFx.line, color: _accent),
+                ),
+                const SizedBox(height: 6),
+                Text('${(p * 100).round()}%', style: EnFx.t(11)),
+              ],
+            ),
           ),
         ),
       ),
@@ -453,13 +502,37 @@ class _VocabRunner extends StatelessWidget {
     void back() => Navigator.of(context).maybePop();
     final String t = game.def?.id ?? game.template;
     final Widget body = switch (t) {
-      'falling_pictures' => EnFxStage(title: game.title, onBack: back, body: Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: EnRainGame(theme: theme, mode: gInt(game.rules['mode'], 0), onScore: (s, n) => onScore(game.id, s, n)))),
-      'guess_picture' => EnFxStage(title: game.title, onBack: back, body: Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: EnGuessGame(theme: theme, onScore: (s, n) => onScore(game.id, s, n)))),
-      'memory_match' => EnFxStage(title: game.title, onBack: back, body: Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: EnMemoryGame(theme: theme, onScore: (s, n) => onScore(game.id, s, n)))),
+      'falling_pictures' => EnFxStage(
+        title: game.title,
+        onBack: back,
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: EnRainGame(theme: theme, mode: gInt(game.rules['mode'], 0), onScore: (s, n) => onScore(game.id, s, n)),
+        ),
+      ),
+      'guess_picture' => EnFxStage(
+        title: game.title,
+        onBack: back,
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: EnGuessGame(theme: theme, onScore: (s, n) => onScore(game.id, s, n)),
+        ),
+      ),
+      'memory_match' => EnFxStage(
+        title: game.title,
+        onBack: back,
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: EnMemoryGame(theme: theme, onScore: (s, n) => onScore(game.id, s, n)),
+        ),
+      ),
       'vocab_set' => EnVocabPane(title: game.title, themes: [theme], includeGames: true, onBack: back, onScore: (_, mode, s, n) => onScore('${game.id}:$mode', s, n)),
       _ => EnVocabPane(title: game.title, themes: [theme], onlyModes: [t], onBack: back, onScore: (_, __, s, n) => onScore(game.id, s, n)),
     };
-    return Scaffold(backgroundColor: EnFx.bg, body: SafeArea(child: body));
+    return Scaffold(
+      backgroundColor: EnFx.bg,
+      body: SafeArea(child: body),
+    );
   }
 }
 

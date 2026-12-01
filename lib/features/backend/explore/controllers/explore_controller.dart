@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_url.dart';
@@ -18,7 +18,6 @@ int _sortValue(DocumentSnapshot d, String field) {
   if (v is num) return v.toInt();
   return 0;
 }
-
 
 class ExploreController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();

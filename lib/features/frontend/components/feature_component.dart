@@ -1,7 +1,7 @@
 import 'dart:ui'; // Required for ImageFilter
 
 import 'package:carousel_slider/carousel_slider.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/frontend/constants.dart';
 import 'package:skulhub/models/fronted/feature_block_model.dart';

@@ -1,7 +1,7 @@
 // image_content.dart
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:skulhub/package/drawing_board/paint_contents.dart';
 import 'package:skulhub/package/drawing_board/paint_extension.dart';
 

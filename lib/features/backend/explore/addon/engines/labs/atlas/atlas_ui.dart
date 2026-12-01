@@ -6,7 +6,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'atlas_data.dart';
@@ -41,20 +41,22 @@ class AtlasTimeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, c) {
-      void at(Offset p) => onYear(AtlasEra.yearAt(p.dx / c.maxWidth, segs));
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (d) => at(d.localPosition),
-        onHorizontalDragStart: (d) => at(d.localPosition),
-        onHorizontalDragUpdate: (d) => at(d.localPosition),
-        child: SizedBox(
-          height: showLabels ? 36 : 24,
-          width: c.maxWidth,
-          child: CustomPaint(painter: _TimelinePainter(year, dark, showLabels, segs)),
-        ),
-      );
-    });
+    return LayoutBuilder(
+      builder: (context, c) {
+        void at(Offset p) => onYear(AtlasEra.yearAt(p.dx / c.maxWidth, segs));
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (d) => at(d.localPosition),
+          onHorizontalDragStart: (d) => at(d.localPosition),
+          onHorizontalDragUpdate: (d) => at(d.localPosition),
+          child: SizedBox(
+            height: showLabels ? 36 : 24,
+            width: c.maxWidth,
+            child: CustomPaint(painter: _TimelinePainter(year, dark, showLabels, segs)),
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -130,15 +132,32 @@ class AtlasEraPill extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: Colors.white.withOpacity(0.14)),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 7, height: 7, decoration: BoxDecoration(color: c, shape: BoxShape.circle, boxShadow: [BoxShadow(color: c.withOpacity(0.7), blurRadius: 6)])),
-            const SizedBox(width: 7),
-            Text(deepTitle ?? e.name, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
-            if (deepTitle == null) ...[
-              Container(margin: const EdgeInsets.symmetric(horizontal: 7), width: 1, height: 10, color: Colors.white24),
-              Text(yearText ?? atlasYear(year), style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w600)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: c,
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: c.withOpacity(0.7), blurRadius: 6)],
+                ),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                deepTitle ?? e.name,
+                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+              ),
+              if (deepTitle == null) ...[
+                Container(margin: const EdgeInsets.symmetric(horizontal: 7), width: 1, height: 10, color: Colors.white24),
+                Text(
+                  yearText ?? atlasYear(year),
+                  style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w600),
+                ),
+              ],
             ],
-          ]),
+          ),
         ),
       ),
     );
@@ -163,70 +182,122 @@ class AtlasInfoCard extends StatelessWidget {
     final Color line = (dark ? Colors.white : Colors.black).withOpacity(0.08);
     final int span = polity.to - polity.from;
     Widget stat(IconData ic, String k, String v) => Expanded(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
-            decoration: BoxDecoration(color: (dark ? Colors.white : Colors.black).withOpacity(0.035), borderRadius: BorderRadius.circular(10), border: Border.all(color: line)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Row(children: [
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
+        decoration: BoxDecoration(
+          color: (dark ? Colors.white : Colors.black).withOpacity(0.035),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
                 Icon(ic, size: 11, color: sub),
                 const SizedBox(width: 4),
-                Flexible(child: Text(k, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9.5, color: sub))),
-              ]),
-              const SizedBox(height: 2),
-              Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: ink)),
-            ]),
-          ),
-        );
+                Flexible(
+                  child: Text(
+                    k,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 9.5, color: sub),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              v,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: ink),
+            ),
+          ],
+        ),
+      ),
+    );
     return Material(
       color: dark ? const Color(0xF2161A26) : const Color(0xF7FFFFFF),
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: Container(
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: line),
+        ),
         padding: const EdgeInsets.fromLTRB(12, 10, 6, 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(margin: const EdgeInsets.only(top: 4), width: 10, height: 10, decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(3))),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(polity.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ink, height: 1.2)),
-                const SizedBox(height: 1),
-                Text(
-                  '${atlasYear(polity.from)} – ${atlasYear(polity.to)} · ${span > 0 ? '$span tahun' : 'singkat'}${polity.nameEn != polity.name ? ' · ${polity.nameEn}' : ''}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10.5, color: sub),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(3)),
                 ),
-              ]),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        polity.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ink, height: 1.2),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        '${atlasYear(polity.from)} – ${atlasYear(polity.to)} · ${span > 0 ? '$span tahun' : 'singkat'}${polity.nameEn != polity.name ? ' · ${polity.nameEn}' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 10.5, color: sub),
+                      ),
+                    ],
+                  ),
+                ),
+                _icon(Icons.my_location_rounded, 'Pusatkan', sub, onFocus),
+                _icon(Icons.close_rounded, 'Tutup', sub, onClose),
+              ],
             ),
-            _icon(Icons.my_location_rounded, 'Pusatkan', sub, onFocus),
-            _icon(Icons.close_rounded, 'Tutup', sub, onClose),
-          ]),
-          Padding(
-            padding: const EdgeInsets.only(right: 6, top: 8),
-            child: Row(children: [
-              stat(Icons.square_foot_rounded, 'Wilayah terluas', polity.maxArea > 0 ? '±${atlasNum(polity.maxArea)} km²' : '—'),
-              const SizedBox(width: 6),
-              stat(Icons.event_rounded, 'Puncak', polity.maxArea > 0 ? 'sekitar ${atlasYear(polity.maxAreaYear)}' : '—'),
-            ]),
-          ),
-          if (desc != null && desc!.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(right: 6, top: 8),
-              child: Text(desc!, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: ink.withOpacity(0.85), height: 1.4)),
-            ),
-          if (polity.wiki.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: TextButton.icon(
-                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap, foregroundColor: col),
-                onPressed: () => launchUrl(Uri.parse(_wikiUrl(polity.wiki)), mode: LaunchMode.externalApplication),
-                icon: const Icon(Icons.menu_book_rounded, size: 14),
-                label: const Text('Baca selengkapnya', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+              child: Row(
+                children: [
+                  stat(Icons.square_foot_rounded, 'Wilayah terluas', polity.maxArea > 0 ? '±${atlasNum(polity.maxArea)} km²' : '—'),
+                  const SizedBox(width: 6),
+                  stat(Icons.event_rounded, 'Puncak', polity.maxArea > 0 ? 'sekitar ${atlasYear(polity.maxAreaYear)}' : '—'),
+                ],
               ),
             ),
-        ]),
+            if (desc != null && desc!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(right: 6, top: 8),
+                child: Text(
+                  desc!,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: ink.withOpacity(0.85), height: 1.4),
+                ),
+              ),
+            if (polity.wiki.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap, foregroundColor: col),
+                  onPressed: () => launchUrl(Uri.parse(_wikiUrl(polity.wiki)), mode: LaunchMode.externalApplication),
+                  icon: const Icon(Icons.menu_book_rounded, size: 14),
+                  label: const Text('Baca selengkapnya', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -239,9 +310,16 @@ class AtlasInfoCard extends StatelessWidget {
   }
 
   Widget _icon(IconData ic, String tip, Color c, VoidCallback onTap) => Tooltip(
-        message: tip,
-        child: InkResponse(onTap: onTap, radius: 18, child: Padding(padding: const EdgeInsets.all(6), child: Icon(ic, size: 17, color: c))),
-      );
+    message: tip,
+    child: InkResponse(
+      onTap: onTap,
+      radius: 18,
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Icon(ic, size: 17, color: c),
+      ),
+    ),
+  );
 }
 
 /// Atribusi data (wajib CC BY).
@@ -275,47 +353,80 @@ class DeepEventCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: Container(
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: line),
+        ),
         padding: const EdgeInsets.fromLTRB(12, 10, 6, 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(color: col.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
-              child: Icon(icon, size: 16, color: col),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(color: col.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
+                  child: Icon(icon, size: 16, color: col),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: ink, height: 1.2),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        when,
+                        style: TextStyle(fontSize: 10.5, color: col, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ),
+                Tooltip(
+                  message: 'Tutup',
+                  child: InkResponse(
+                    onTap: onClose,
+                    radius: 18,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(Icons.close_rounded, size: 17, color: sub),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: ink, height: 1.2)),
-                const SizedBox(height: 1),
-                Text(when, style: TextStyle(fontSize: 10.5, color: col, fontWeight: FontWeight.w500)),
-              ]),
-            ),
-            Tooltip(
-              message: 'Tutup',
-              child: InkResponse(onTap: onClose, radius: 18, child: Padding(padding: const EdgeInsets.all(6), child: Icon(Icons.close_rounded, size: 17, color: sub))),
-            ),
-          ]),
-          Padding(
-            padding: const EdgeInsets.only(right: 6, top: 8),
-            child: Text(desc, style: TextStyle(fontSize: 11.5, color: ink.withOpacity(0.85), height: 1.45)),
-          ),
-          if (action != null && onAction != null)
             Padding(
-              padding: const EdgeInsets.only(top: 8, right: 6),
-              child: SizedBox(
-                height: 32,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: col, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 12), textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                  onPressed: onAction,
-                  icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                  label: Text(action!),
+              padding: const EdgeInsets.only(right: 6, top: 8),
+              child: Text(desc, style: TextStyle(fontSize: 11.5, color: ink.withOpacity(0.85), height: 1.45)),
+            ),
+            if (action != null && onAction != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, right: 6),
+                child: SizedBox(
+                  height: 32,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: col,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: onAction,
+                    icon: const Icon(Icons.play_arrow_rounded, size: 17),
+                    label: Text(action!),
+                  ),
                 ),
               ),
-            ),
-        ]),
+          ],
+        ),
       ),
     );
   }

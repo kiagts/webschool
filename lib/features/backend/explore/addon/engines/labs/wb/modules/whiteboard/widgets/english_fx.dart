@@ -11,7 +11,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../theme/board_theme.dart';
@@ -102,12 +102,16 @@ class EnFxLabel extends StatelessWidget {
   const EnFxLabel(this.text, {super.key, this.trailing});
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Row(children: [
-          Expanded(child: Text(text, style: EnFx.h(13, w: FontWeight.w500))),
-          if (trailing != null) Text(trailing!, style: EnFx.t(11)),
-        ]),
-      );
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(text, style: EnFx.h(13, w: FontWeight.w500)),
+        ),
+        if (trailing != null) Text(trailing!, style: EnFx.t(11)),
+      ],
+    ),
+  );
 }
 
 /// Tombol: utama (isi biru langit) atau sekunder (isi permukaan).
@@ -122,10 +126,21 @@ class EnFxButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color fg = primary ? EnFx.onGrad : EnFx.ink;
-    final Widget content = Row(mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-      if (icon != null) ...[Icon(icon, size: 17, color: fg), const SizedBox(width: 7)],
-      Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: primary ? FontWeight.w600 : FontWeight.w500, color: fg))),
-    ]);
+    final Widget content = Row(
+      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (icon != null) ...[Icon(icon, size: 17, color: fg), const SizedBox(width: 7)],
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13, fontWeight: primary ? FontWeight.w600 : FontWeight.w500, color: fg),
+          ),
+        ),
+      ],
+    );
     return Opacity(
       opacity: onTap == null ? 0.5 : 1,
       child: Material(
@@ -134,7 +149,10 @@ class EnFxButton extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
-          child: SizedBox(height: height, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: content)),
+          child: SizedBox(
+            height: height,
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: content),
+          ),
         ),
       ),
     );
@@ -159,7 +177,11 @@ class EnFxIconBtn extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(size * 0.34),
           onTap: onTap,
-          child: SizedBox(width: size, height: size, child: Icon(icon, size: math.min(20, size * 0.48), color: active ? EnFx.cyanInk : EnFx.body)),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(icon, size: math.min(20, size * 0.48), color: active ? EnFx.cyanInk : EnFx.body),
+          ),
         ),
       ),
     );
@@ -185,10 +207,16 @@ class EnFxChip extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null) ...[Icon(icon, size: 14, color: fg), const SizedBox(width: 5)],
-            Text(label, style: mono ? EnFx.mono(12, fg) : TextStyle(fontSize: 12.5, color: fg, fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
-          ]),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[Icon(icon, size: 14, color: fg), const SizedBox(width: 5)],
+              Text(
+                label,
+                style: mono ? EnFx.mono(12, fg) : TextStyle(fontSize: 12.5, color: fg, fontWeight: selected ? FontWeight.w600 : FontWeight.w400),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -224,10 +252,16 @@ class EnFxPill extends StatelessWidget {
       height: 32,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(color: EnFx.surface2, borderRadius: BorderRadius.circular(16)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[Icon(icon, size: 14, color: c), const SizedBox(width: 5)],
-        Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c)),
-      ]),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[Icon(icon, size: 14, color: c), const SizedBox(width: 5)],
+          Text(
+            text,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -249,10 +283,14 @@ class EnFxTabs extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 2),
           itemCount: tabs.length,
           separatorBuilder: (_, __) => const SizedBox(width: 6),
-          itemBuilder: (_, i) => EnFxChip(tabs[i], selected: i == cur, onTap: () {
-            index.value = i;
-            onChanged?.call(i);
-          }),
+          itemBuilder: (_, i) => EnFxChip(
+            tabs[i],
+            selected: i == cur,
+            onTap: () {
+              index.value = i;
+              onChanged?.call(i);
+            },
+          ),
         ),
       ),
     );
@@ -271,23 +309,30 @@ class EnFxSegment extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: EnFx.surface2, borderRadius: BorderRadius.circular(14)),
-      child: Row(children: [
-        for (int i = 0; i < items.length; i++)
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onChanged(i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                height: 36,
-                margin: EdgeInsets.only(right: i == items.length - 1 ? 0 : 4),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: i == value ? EnFx.sky : Colors.transparent, borderRadius: BorderRadius.circular(10)),
-                child: Text(items[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: mono ? EnFx.mono(12, i == value ? EnFx.onGrad : EnFx.sub) : TextStyle(fontSize: 12.5, color: i == value ? EnFx.onGrad : EnFx.sub, fontWeight: i == value ? FontWeight.w600 : FontWeight.w400)),
+      child: Row(
+        children: [
+          for (int i = 0; i < items.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  height: 36,
+                  margin: EdgeInsets.only(right: i == items.length - 1 ? 0 : 4),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: i == value ? EnFx.sky : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+                  child: Text(
+                    items[i],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: mono ? EnFx.mono(12, i == value ? EnFx.onGrad : EnFx.sub) : TextStyle(fontSize: 12.5, color: i == value ? EnFx.onGrad : EnFx.sub, fontWeight: i == value ? FontWeight.w600 : FontWeight.w400),
+                  ),
+                ),
               ),
             ),
-          ),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -411,16 +456,22 @@ class EnFxToolHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-      child: Row(children: [
-        if (onBack != null) ...[EnFxIconBtn(Icons.arrow_back_rounded, tooltip: 'Kembali', onTap: onBack), const SizedBox(width: 10)],
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(16)),
-            if (subtitle != null) Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.t(11)),
-          ]),
-        ),
-        for (final Widget a in actions) Padding(padding: const EdgeInsets.only(left: 6), child: a),
-      ]),
+      child: Row(
+        children: [
+          if (onBack != null) ...[EnFxIconBtn(Icons.arrow_back_rounded, tooltip: 'Kembali', onTap: onBack), const SizedBox(width: 10)],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(16)),
+                if (subtitle != null) Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.t(11)),
+              ],
+            ),
+          ),
+          for (final Widget a in actions) Padding(padding: const EdgeInsets.only(left: 6), child: a),
+        ],
+      ),
     );
   }
 }
@@ -449,11 +500,18 @@ class EnFxOption extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          child: Row(children: [
-            Expanded(child: Text(label, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: fg))),
-            if (state == true || reveal) const Icon(Icons.check_circle_rounded, size: 18, color: EnFx.good),
-            if (state == false) const Icon(Icons.cancel_rounded, size: 18, color: EnFx.bad),
-          ]),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: fg),
+                ),
+              ),
+              if (state == true || reveal) const Icon(Icons.check_circle_rounded, size: 18, color: EnFx.good),
+              if (state == false) const Icon(Icons.cancel_rounded, size: 18, color: EnFx.bad),
+            ],
+          ),
         ),
       ),
     );
@@ -471,11 +529,19 @@ class EnFxHighlight extends StatelessWidget {
     final TextStyle base = TextStyle(fontSize: size, fontWeight: FontWeight.w600, color: EnFx.ink, height: 1.3);
     final int i = key_.isEmpty ? -1 : text.toLowerCase().indexOf(RegExp('\\b${RegExp.escape(key_.toLowerCase())}\\b'));
     if (i < 0) return Text(text, style: base);
-    return Text.rich(TextSpan(style: base, children: [
-      TextSpan(text: text.substring(0, i)),
-      TextSpan(text: text.substring(i, i + key_.length), style: TextStyle(color: EnFx.cyanInk)),
-      TextSpan(text: text.substring(i + key_.length)),
-    ]));
+    return Text.rich(
+      TextSpan(
+        style: base,
+        children: [
+          TextSpan(text: text.substring(0, i)),
+          TextSpan(
+            text: text.substring(i, i + key_.length),
+            style: TextStyle(color: EnFx.cyanInk),
+          ),
+          TextSpan(text: text.substring(i + key_.length)),
+        ],
+      ),
+    );
   }
 }
 
@@ -499,28 +565,48 @@ class EnFxSheet {
           data: ProTokens.materialTheme(ProTokens.t),
           child: Container(
             constraints: BoxConstraints(maxHeight: maxH),
-            decoration: BoxDecoration(color: EnFx.sheet, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
+            decoration: BoxDecoration(
+              color: EnFx.sheet,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
             child: SafeArea(
               top: false,
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Center(child: Container(margin: const EdgeInsets.only(top: 10, bottom: 6), width: 38, height: 4, decoration: BoxDecoration(color: EnFx.sub.withOpacity(0.35), borderRadius: BorderRadius.circular(2)))),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 4, 10, 6),
-                  child: Row(children: [
-                    Expanded(child: Text(title, style: EnFx.h(16))),
-                    EnFxIconBtn(Icons.close_rounded, tooltip: 'Tutup', size: 36, onTap: () => Navigator.of(ctx).pop()),
-                  ]),
-                ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                      builder(ctx),
-                      if (voice) ...[const SizedBox(height: 18), const EnFxVoiceSettings()],
-                    ]),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      margin: const EdgeInsets.only(top: 10, bottom: 6),
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(color: EnFx.sub.withOpacity(0.35), borderRadius: BorderRadius.circular(2)),
+                    ),
                   ),
-                ),
-              ]),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 4, 10, 6),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(title, style: EnFx.h(16))),
+                        EnFxIconBtn(Icons.close_rounded, tooltip: 'Tutup', size: 36, onTap: () => Navigator.of(ctx).pop()),
+                      ],
+                    ),
+                  ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          builder(ctx),
+                          if (voice) ...[const SizedBox(height: 18), const EnFxVoiceSettings()],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -537,12 +623,15 @@ class EnFxSheetSection extends StatelessWidget {
   const EnFxSheetSection(this.title, {super.key, required this.child, this.trailing});
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          EnFxLabel(title, trailing: trailing),
-          child,
-        ]),
-      );
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EnFxLabel(title, trailing: trailing),
+        child,
+      ],
+    ),
+  );
 }
 
 /// Pengaturan suara bersama (logat, pelan) — muncul di setiap bottom sheet.
@@ -568,20 +657,37 @@ class _EnFxVoiceSettingsState extends State<EnFxVoiceSettings> {
         final EnglishVoice v = EnglishVoice.instance;
         return EnFxSheetSection(
           'Suara',
-          child: Wrap(spacing: 6, runSpacing: 6, children: [
-            EnFxChip('Logat Amerika', selected: v.accent == 'en-US', onTap: () {
-              v.accent = 'en-US';
-              _tick.value++;
-            }),
-            EnFxChip('Logat Inggris', selected: v.accent == 'en-GB', onTap: () {
-              v.accent = 'en-GB';
-              _tick.value++;
-            }),
-            EnFxChip('Pelan', icon: Icons.slow_motion_video_rounded, selected: v.slow, onTap: () {
-              v.slow = !v.slow;
-              _tick.value++;
-            }),
-          ]),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              EnFxChip(
+                'Logat Amerika',
+                selected: v.accent == 'en-US',
+                onTap: () {
+                  v.accent = 'en-US';
+                  _tick.value++;
+                },
+              ),
+              EnFxChip(
+                'Logat Inggris',
+                selected: v.accent == 'en-GB',
+                onTap: () {
+                  v.accent = 'en-GB';
+                  _tick.value++;
+                },
+              ),
+              EnFxChip(
+                'Pelan',
+                icon: Icons.slow_motion_video_rounded,
+                selected: v.slow,
+                onTap: () {
+                  v.slow = !v.slow;
+                  _tick.value++;
+                },
+              ),
+            ],
+          ),
         );
       },
     );
@@ -613,30 +719,35 @@ class EnFxStage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-        child: Row(children: [
-          if (onBack != null) EnFxIconBtn(Icons.arrow_back_rounded, tooltip: 'Kembali', size: 40, onTap: onBack),
-          const SizedBox(width: 10),
-          Expanded(
-            child: showTitle
-                ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(15))
-                : const SizedBox.shrink(),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+          child: Row(
+            children: [
+              if (onBack != null) EnFxIconBtn(Icons.arrow_back_rounded, tooltip: 'Kembali', size: 40, onTap: onBack),
+              const SizedBox(width: 10),
+              Expanded(
+                child: showTitle ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(15)) : const SizedBox.shrink(),
+              ),
+              for (final Widget h in hud) Padding(padding: const EdgeInsets.only(left: 6), child: h),
+              for (final Widget a in actions) Padding(padding: const EdgeInsets.only(left: 6), child: a),
+              if (sheet != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Builder(
+                    builder: (ctx) => EnFxIconBtn(Icons.tune_rounded, tooltip: 'Atur', size: 40, onTap: () => openSheet(ctx)),
+                  ),
+                ),
+            ],
           ),
-          for (final Widget h in hud) Padding(padding: const EdgeInsets.only(left: 6), child: h),
-          for (final Widget a in actions) Padding(padding: const EdgeInsets.only(left: 6), child: a),
-          if (sheet != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: Builder(builder: (ctx) => EnFxIconBtn(Icons.tune_rounded, tooltip: 'Atur', size: 40, onTap: () => openSheet(ctx))),
-            ),
-        ]),
-      ),
-      for (final Widget c in controls) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), child: c),
-      Expanded(child: body),
-      if (bottom != null) bottom!,
-    ]);
+        ),
+        for (final Widget c in controls) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), child: c),
+        Expanded(child: body),
+        if (bottom != null) bottom!,
+      ],
+    );
   }
 }
 
@@ -652,35 +763,47 @@ class EnFxGroupBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
       valueListenable: value,
-      builder: (_, cur, __) => LayoutBuilder(builder: (_, box) {
-        final bool fit = items.length * 78.0 <= box.maxWidth;
-        Widget seg(int i) {
-          final bool on = i == cur;
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              if (!on) {
-                HapticFeedback.selectionClick();
-                onChanged(i);
-              }
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(color: on ? EnFx.surface : Colors.transparent, borderRadius: BorderRadius.circular(10), boxShadow: on ? EnFx.glow() : null),
-              alignment: Alignment.center,
-              child: Text(items[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? EnFx.cyanInk : EnFx.sub)),
-            ),
-          );
-        }
+      builder: (_, cur, __) => LayoutBuilder(
+        builder: (_, box) {
+          final bool fit = items.length * 78.0 <= box.maxWidth;
+          Widget seg(int i) {
+            final bool on = i == cur;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                if (!on) {
+                  HapticFeedback.selectionClick();
+                  onChanged(i);
+                }
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(color: on ? EnFx.surface : Colors.transparent, borderRadius: BorderRadius.circular(10), boxShadow: on ? EnFx.glow() : null),
+                alignment: Alignment.center,
+                child: Text(
+                  items[i],
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? EnFx.cyanInk : EnFx.sub),
+                ),
+              ),
+            );
+          }
 
-        final List<Widget> row = [for (int i = 0; i < items.length; i++) fit ? Expanded(child: seg(i)) : seg(i)];
-        return Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(color: EnFx.surface2, borderRadius: BorderRadius.circular(13)),
-          child: fit ? Row(children: row) : SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: row)),
-        );
-      }),
+          final List<Widget> row = [for (int i = 0; i < items.length; i++) fit ? Expanded(child: seg(i)) : seg(i)];
+          return Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(color: EnFx.surface2, borderRadius: BorderRadius.circular(13)),
+            child: fit
+                ? Row(children: row)
+                : SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(children: row),
+                  ),
+          );
+        },
+      ),
     );
   }
 }
@@ -743,14 +866,16 @@ class _EnFxStripState extends State<EnFxStrip> {
         valueListenable: widget.selected,
         builder: (_, cur, __) => SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            for (int i = 0; i < widget.items.length; i++)
-              Padding(
-                key: _keys[i],
-                padding: EdgeInsets.only(right: i == widget.items.length - 1 ? 0 : 6),
-                child: EnFxChip(widget.items[i], mono: widget.mono, selected: i == cur, onTap: () => widget.onTap(i)),
-              ),
-          ]),
+          child: Row(
+            children: [
+              for (int i = 0; i < widget.items.length; i++)
+                Padding(
+                  key: _keys[i],
+                  padding: EdgeInsets.only(right: i == widget.items.length - 1 ? 0 : 6),
+                  child: EnFxChip(widget.items[i], mono: widget.mono, selected: i == cur, onTap: () => widget.onTap(i)),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -763,12 +888,14 @@ class EnFxBottomBar extends StatelessWidget {
   const EnFxBottomBar({super.key, required this.children});
   @override
   Widget build(BuildContext context) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-          child: Row(children: [
-            for (int i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(width: 8), children[i]],
-          ]),
-        ),
-      );
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+      child: Row(
+        children: [
+          for (int i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(width: 8), children[i]],
+        ],
+      ),
+    ),
+  );
 }

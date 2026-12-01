@@ -1,5 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/language/language.dart';
 import 'package:skulhub/config/language/language_bottomsheet.dart';

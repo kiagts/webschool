@@ -13,7 +13,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:skulhub/features/backend/explore/addon/widgets/addon_notify.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;

@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/marketplace/addon/addon_model.dart';
@@ -60,7 +60,11 @@ class _AddonHostScreenState extends State<AddonHostScreen> {
       if (!_mgr.isReady(other)) throw AddonException('Pasang "${other.title ?? addonId}" terlebih dahulu dari menu Explore.');
       if (!await _mgr.canOpenInstalled(other)) throw AddonException(AddonManager.accessMessage(_mgr.accessFor(other)));
       if (!context.mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AddonHostScreen(addon: other, initialItem: item)));
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => AddonHostScreen(addon: other, initialItem: item),
+        ),
+      );
     } catch (e) {
       if (context.mounted) AddonNotify.warning(context, e is AddonException ? e.message : '$e', title: 'Belum bisa dibuka');
     }
@@ -76,81 +80,111 @@ class _AddonHostScreenState extends State<AddonHostScreen> {
       backgroundColor: ui.bg,
       body: SafeArea(
         bottom: false,
-        child: Column(children: [
-          // header lembut
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 12, 4),
-            child: Row(children: [
-              AddonCircleButton(icon: Remix.arrow_left_s_line, onTap: () => Navigator.of(context).maybePop(), tooltip: 'Kembali'),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(color: ui.soft(sc, 0.16), borderRadius: BorderRadius.circular(12)),
-                child: Icon(AddonSubjectStyle.typeIcon(a), size: 16, color: ui.onSoft(sc)),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(a.title ?? 'Addon', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ui.text)),
-                  Text('${AddonKind.short(a.type)} · ${a.subjectLabel} · $ver', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: ui.sub)),
-                ]),
-              ),
-            ]),
-          ),
-          Expanded(
-            child: SafeArea(
-              top: false,
-              child: ValueListenableBuilder<Future<AddonEngineContext>>(
-                valueListenable: _future,
-                builder: (_, fut, __) => FutureBuilder<AddonEngineContext>(
-                future: fut,
-                builder: (ctx, snap) {
-                  if (snap.connectionState != ConnectionState.done) {
-                    return Center(
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Container(
-                          padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(color: ui.soft(sc, 0.14), shape: BoxShape.circle),
-                          child: SizedBox(width: 30, height: 30, child: CircularProgressIndicator(strokeWidth: 3, color: sc)),
+        child: Column(
+          children: [
+            // header lembut
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 12, 4),
+              child: Row(
+                children: [
+                  AddonCircleButton(icon: Remix.arrow_left_s_line, onTap: () => Navigator.of(context).maybePop(), tooltip: 'Kembali'),
+                  const SizedBox(width: 10),
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(color: ui.soft(sc, 0.16), borderRadius: BorderRadius.circular(12)),
+                    child: Icon(AddonSubjectStyle.typeIcon(a), size: 16, color: ui.onSoft(sc)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          a.title ?? 'Addon',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ui.text),
                         ),
-                        const SizedBox(height: 14),
-                        Text('Menyiapkan ${AddonKind.short(a.type).toLowerCase()}…', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: ui.sub)),
-                      ]),
-                    );
-                  }
-                  if (snap.hasError) {
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 420),
-                          child: Container(
-                            padding: const EdgeInsets.all(22),
-                            decoration: ui.card(radius: 26),
-                            child: Column(mainAxisSize: MainAxisSize.min, children: [
-                              Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(color: ui.soft(AddonUi.gold, 0.16), shape: BoxShape.circle),
-                                child: Icon(Remix.lock_line, size: 30, color: ui.onSoft(AddonUi.gold)),
-                              ),
-                              const SizedBox(height: 14),
-                              Text('${snap.error}', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.5, color: ui.text)),
-                              const SizedBox(height: 16),
-                              AddonPrimaryButton(text: 'Coba lagi', icon: Icons.refresh_rounded, color: sc, height: 44, onTap: () => _future.value = _prepare()),
-                            ]),
-                          ),
+                        Text(
+                          '${AddonKind.short(a.type)} · ${a.subjectLabel} · $ver',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: ui.sub),
                         ),
-                      ),
-                    );
-                  }
-                  final AddonEngineContext c = snap.data!;
-                  return AddonSoftTheme(accent: sc, child: AddonEngineRegistry.of(a.engine)!.build(c));
-                },
-              ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-        ]),
+            Expanded(
+              child: SafeArea(
+                top: false,
+                child: ValueListenableBuilder<Future<AddonEngineContext>>(
+                  valueListenable: _future,
+                  builder: (_, fut, __) => FutureBuilder<AddonEngineContext>(
+                    future: fut,
+                    builder: (ctx, snap) {
+                      if (snap.connectionState != ConnectionState.done) {
+                        return Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(18),
+                                decoration: BoxDecoration(color: ui.soft(sc, 0.14), shape: BoxShape.circle),
+                                child: SizedBox(width: 30, height: 30, child: CircularProgressIndicator(strokeWidth: 3, color: sc)),
+                              ),
+                              const SizedBox(height: 14),
+                              Text(
+                                'Menyiapkan ${AddonKind.short(a.type).toLowerCase()}…',
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: ui.sub),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                      if (snap.hasError) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 420),
+                              child: Container(
+                                padding: const EdgeInsets.all(22),
+                                decoration: ui.card(radius: 26),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(16),
+                                      decoration: BoxDecoration(color: ui.soft(AddonUi.gold, 0.16), shape: BoxShape.circle),
+                                      child: Icon(Remix.lock_line, size: 30, color: ui.onSoft(AddonUi.gold)),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    Text(
+                                      '${snap.error}',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(fontSize: 13, height: 1.5, color: ui.text),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    AddonPrimaryButton(text: 'Coba lagi', icon: Icons.refresh_rounded, color: sc, height: 44, onTap: () => _future.value = _prepare()),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+                      final AddonEngineContext c = snap.data!;
+                      return AddonSoftTheme(accent: sc, child: AddonEngineRegistry.of(a.engine)!.build(c));
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

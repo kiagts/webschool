@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 // Import AppRoutes
 import 'package:skulhub/config/routes/app_routes.dart';

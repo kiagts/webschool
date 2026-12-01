@@ -1,10 +1,9 @@
 // study_program_form_controller.dart
-import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -261,44 +260,33 @@ class StudyProgramFormController extends GetxController {
 
   Future<void> pickSyllabusAndExtractText(BuildContext context) async {
     try {
-      isExtractingPdf.value = true;
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pdf', 'doc', 'docx'],
-        withData: true,
+      final PlatformFile? pickedFile = await StorageService.pickFile(
+        allowedType: ['pdf', 'doc', 'docx'],
       );
+      if (pickedFile == null) return;
 
-      if (result != null && result.files.isNotEmpty) {
-        final pickedFile = result.files.single;
-        syllabusFile.value = pickedFile;
-        syllabusFileName.value = pickedFile.name;
+      isExtractingPdf.value = true;
+      syllabusFile.value = pickedFile;
+      syllabusFileName.value = pickedFile.name;
 
-        if (pickedFile.extension?.toLowerCase() == 'pdf') {
-          Uint8List? fileBytes;
-          if (kIsWeb) {
-            fileBytes = pickedFile.bytes;
-          } else {
-            if (pickedFile.bytes != null) {
-              fileBytes = pickedFile.bytes;
-            } else if (pickedFile.path != null) {
-              fileBytes = await File(pickedFile.path!).readAsBytes();
-            }
-          }
-
-          if (fileBytes != null) {
-            final document = PdfDocument(inputBytes: fileBytes);
-            final extractor = PdfTextExtractor(document);
-            String extractedText = extractor.extractText();
-            document.dispose();
-
+      if (pickedFile.extension?.toLowerCase() == 'pdf') {
+        final Uint8List fileBytes = await pickedFile.readAsBytes();
+        if (fileBytes.isNotEmpty) {
+          final PdfDocument document = PdfDocument(inputBytes: fileBytes);
+          try {
+            String extractedText = PdfTextExtractor(document).extractText();
             if (extractedText.length > 15000) {
               extractedText = extractedText.substring(0, 15000);
             }
             aiPdfContextText.value = extractedText;
+          } finally {
+            document.dispose();
           }
         } else {
           aiPdfContextText.value = '';
         }
+      } else {
+        aiPdfContextText.value = '';
       }
     } catch (e) {
       debugPrint('Error extracting PDF: $e');

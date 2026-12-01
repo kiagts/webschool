@@ -1,6 +1,6 @@
 // student_marks_report_screen.dart
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
 import 'package:get/get.dart';
 import 'package:intl/intl.dart' hide TextDirection;

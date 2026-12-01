@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:skulhub/shared_components/backend/widget/image_network_widget.dart';
 
 class ImageWidget extends StatelessWidget {

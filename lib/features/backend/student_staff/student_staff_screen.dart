@@ -1,5 +1,4 @@
-import 'package:contentsize_tabbarview/contentsize_tabbarview.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_sticky_header/flutter_sticky_header.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -30,6 +29,12 @@ class _StudentStaffScreenState extends State<StudentStaffScreen> with SingleTick
   }
 
   @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor,
@@ -47,9 +52,9 @@ class _StudentStaffScreenState extends State<StudentStaffScreen> with SingleTick
         SliverStickyHeader.builder(
           builder: (context, state) => _buildTabHeader(state),
           sliver: SliverToBoxAdapter(
-            child: ContentSizeTabBarView(
-              controller: _tabController,
-              children: _getViews(),
+            child: ListenableBuilder(
+              listenable: _tabController,
+              builder: (context, _) => _getViews()[_tabController.index],
             ),
           ),
         ),
@@ -86,13 +91,13 @@ class _StudentStaffScreenState extends State<StudentStaffScreen> with SingleTick
   Widget _buildTabHeader(SliverStickyHeaderState state) {
     return Container(
       // Padding disesuaikan karena tidak ada sliver appbar lagi di atasnya
-      padding: EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: 10),
       color: state.isPinned ? Theme.of(context).canvasColor : Theme.of(context).cardColor,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Container(
           margin: EdgeInsets.all(kSpacing),
-          padding: EdgeInsets.all(5),
+          padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
             color: Theme.of(context).canvasColor,
             borderRadius: BorderRadius.circular(kBorderRadius * 2),

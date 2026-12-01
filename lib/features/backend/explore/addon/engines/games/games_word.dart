@@ -4,7 +4,7 @@
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'crossword_layout.dart';
@@ -45,7 +45,15 @@ class LetterPad extends StatelessWidget {
                       GameFx.tap();
                       onKey(ch);
                     },
-              child: SizedBox(height: keyHeight, child: Center(child: Text(ch, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: mk != null ? Colors.white : (off ? th.disabledColor : null))))),
+              child: SizedBox(
+                height: keyHeight,
+                child: Center(
+                  child: Text(
+                    ch,
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: mk != null ? Colors.white : (off ? th.disabledColor : null)),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -54,26 +62,38 @@ class LetterPad extends StatelessWidget {
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 640),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        for (int r = 0; r < _rows.length; r++)
-          Row(children: [
-            if (r == 1) const Spacer(flex: 1),
-            for (final String ch in _rows[r].split('')) key(ch),
-            if (r == 1) const Spacer(flex: 1),
-            if (r == 2 && onBack != null)
-              Expanded(
-                flex: 2,
-                child: Padding(
-                  padding: const EdgeInsets.all(2.5),
-                  child: Material(
-                    color: color.withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(8),
-                    child: InkWell(borderRadius: BorderRadius.circular(8), onTap: onBack, child: SizedBox(height: keyHeight, child: Icon(Icons.backspace_outlined, color: color, size: 20))),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int r = 0; r < _rows.length; r++)
+            Row(
+              children: [
+                if (r == 1) const Spacer(flex: 1),
+                for (final String ch in _rows[r].split('')) key(ch),
+                if (r == 1) const Spacer(flex: 1),
+                if (r == 2 && onBack != null)
+                  Expanded(
+                    flex: 2,
+                    child: Padding(
+                      padding: const EdgeInsets.all(2.5),
+                      child: Material(
+                        color: color.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(8),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: onBack,
+                          child: SizedBox(
+                            height: keyHeight,
+                            child: Icon(Icons.backspace_outlined, color: color, size: 20),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-          ]),
-      ]),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }
@@ -283,50 +303,67 @@ class _CrosswordGameState extends State<CrosswordGame> {
       focusNode: _focus,
       autofocus: true,
       onKeyEvent: _onKey,
-      child: LayoutBuilder(builder: (context, cons) {
-        final bool wide = cons.maxWidth >= 860;
-        final Widget board = Column(children: [
-          GameHud([
-            if (widget.args.timeLimit > 0) ClockChip(_clock),
-            HudChip(icon: Icons.check_circle_outline_rounded, text: '$_correctWords/${lay.placed.length} kata', color: GameColors.good),
-            ActionChip(avatar: const Icon(Icons.lightbulb_outline_rounded, size: 16), label: Text('Petunjuk ($_hints)'), onPressed: _hints > 0 && !_done ? _hint : null),
-            ActionChip(avatar: const Icon(Icons.fact_check_outlined, size: 16), label: const Text('Periksa'), onPressed: _done ? null : () => setState(() => _showWrong = true)),
-            if (!wide) ActionChip(avatar: const Icon(Icons.list_alt_rounded, size: 16), label: const Text('Daftar soal'), onPressed: () => _clueSheet(context)),
-            ActionChip(avatar: const Icon(Icons.flag_outlined, size: 16), label: const Text('Selesai'), onPressed: _done ? null : () => _end()),
-          ]),
-          Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: _grid(col))),
-          if (w != null && gw != null) _clueBar(w, gw, col),
-          Padding(padding: const EdgeInsets.fromLTRB(6, 4, 6, 8), child: LetterPad(onKey: _type, onBack: _back, color: col, keyHeight: wide ? 46 : 42)),
-        ]);
-        if (!wide) return board;
-        return Row(children: [
-          Expanded(child: board),
-          SizedBox(width: 320, child: _clueList(col)),
-        ]);
-      }),
+      child: LayoutBuilder(
+        builder: (context, cons) {
+          final bool wide = cons.maxWidth >= 860;
+          final Widget board = Column(
+            children: [
+              GameHud([
+                if (widget.args.timeLimit > 0) ClockChip(_clock),
+                HudChip(icon: Icons.check_circle_outline_rounded, text: '$_correctWords/${lay.placed.length} kata', color: GameColors.good),
+                ActionChip(avatar: const Icon(Icons.lightbulb_outline_rounded, size: 16), label: Text('Petunjuk ($_hints)'), onPressed: _hints > 0 && !_done ? _hint : null),
+                ActionChip(avatar: const Icon(Icons.fact_check_outlined, size: 16), label: const Text('Periksa'), onPressed: _done ? null : () => setState(() => _showWrong = true)),
+                if (!wide) ActionChip(avatar: const Icon(Icons.list_alt_rounded, size: 16), label: const Text('Daftar soal'), onPressed: () => _clueSheet(context)),
+                ActionChip(avatar: const Icon(Icons.flag_outlined, size: 16), label: const Text('Selesai'), onPressed: _done ? null : () => _end()),
+              ]),
+              Expanded(
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: _grid(col)),
+              ),
+              if (w != null && gw != null) _clueBar(w, gw, col),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+                child: LetterPad(onKey: _type, onBack: _back, color: col, keyHeight: wide ? 46 : 42),
+              ),
+            ],
+          );
+          if (!wide) return board;
+          return Row(
+            children: [
+              Expanded(child: board),
+              SizedBox(width: 320, child: _clueList(col)),
+            ],
+          );
+        },
+      ),
     );
   }
 
-  Widget _grid(Color col) => LayoutBuilder(builder: (context, c) {
-        final double cell = math.min(c.maxWidth / lay.cols, c.maxHeight / lay.rows).floorToDouble().clamp(14.0, 52.0);
-        final CwPlacement? w = _word;
-        final ThemeData th = Theme.of(context);
-        return Center(
-          child: InteractiveViewer(
-            maxScale: 3,
-            child: SizedBox(
-              width: cell * lay.cols,
-              height: cell * lay.rows,
-              child: Column(children: [
+  Widget _grid(Color col) => LayoutBuilder(
+    builder: (context, c) {
+      final double cell = math.min(c.maxWidth / lay.cols, c.maxHeight / lay.rows).floorToDouble().clamp(14.0, 52.0);
+      final CwPlacement? w = _word;
+      final ThemeData th = Theme.of(context);
+      return Center(
+        child: InteractiveViewer(
+          maxScale: 3,
+          child: SizedBox(
+            width: cell * lay.cols,
+            height: cell * lay.rows,
+            child: Column(
+              children: [
                 for (int r = 0; r < lay.rows; r++)
-                  Row(children: [
-                    for (int cc = 0; cc < lay.cols; cc++) _cell(r, cc, cell, col, w, th),
-                  ]),
-              ]),
+                  Row(
+                    children: [
+                      for (int cc = 0; cc < lay.cols; cc++) _cell(r, cc, cell, col, w, th),
+                    ],
+                  ),
+              ],
             ),
           ),
-        );
-      });
+        ),
+      );
+    },
+  );
 
   Widget _cell(int r, int c, double size, Color col, CwPlacement? w, ThemeData th) {
     if (!lay.isCell(r, c)) return SizedBox(width: size, height: size);
@@ -348,18 +385,33 @@ class _CrosswordGameState extends State<CrosswordGame> {
       child: Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: bg, border: Border.all(color: sel ? col : th.dividerColor.withOpacity(0.22), width: sel ? 2 : 0.6)),
-        child: Stack(children: [
-          if (n > 0) Positioned(left: 2, top: 1, child: Text('$n', style: TextStyle(fontSize: size * 0.26, fontWeight: FontWeight.w700, color: th.disabledColor))),
-          Center(
-            child: Text(shown,
+        decoration: BoxDecoration(
+          color: bg,
+          border: Border.all(color: sel ? col : th.dividerColor.withOpacity(0.22), width: sel ? 2 : 0.6),
+        ),
+        child: Stack(
+          children: [
+            if (n > 0)
+              Positioned(
+                left: 2,
+                top: 1,
+                child: Text(
+                  '$n',
+                  style: TextStyle(fontSize: size * 0.26, fontWeight: FontWeight.w700, color: th.disabledColor),
+                ),
+              ),
+            Center(
+              child: Text(
+                shown,
                 style: TextStyle(
                   fontSize: size * 0.55,
                   fontWeight: FontWeight.w700,
                   color: _revealed.contains(k) ? GameColors.purple : (wrong ? GameColors.bad : (_done && v.isEmpty ? th.disabledColor : null)),
-                )),
-          ),
-        ]),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -371,67 +423,101 @@ class _CrosswordGameState extends State<CrosswordGame> {
       margin: const EdgeInsets.fromLTRB(10, 6, 10, 2),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       decoration: gameBox(col),
-      child: Row(children: [
-        IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_left_rounded), onPressed: () => _selectWord(all[(i - 1 + all.length) % all.length])),
-        if (gw.image != null) Padding(padding: const EdgeInsets.only(right: 8), child: GameMedia(gw.image, widget.args.pack, width: 40, height: 40, emojiSize: 28, radius: BorderRadius.circular(8))),
-        Expanded(
-          child: Text.rich(
-            TextSpan(children: [
-              TextSpan(text: '${w.number} ${w.across ? 'Mendatar' : 'Menurun'} · ', style: TextStyle(fontWeight: FontWeight.w700, color: col)),
-              TextSpan(text: gw.clue.isEmpty ? '${w.length} huruf' : gw.clue),
-              TextSpan(text: '  (${w.length})', style: const TextStyle(color: Colors.grey, fontSize: 12)),
-            ]),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
+      child: Row(
+        children: [
+          IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_left_rounded), onPressed: () => _selectWord(all[(i - 1 + all.length) % all.length])),
+          if (gw.image != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: GameMedia(gw.image, widget.args.pack, width: 40, height: 40, emojiSize: 28, radius: BorderRadius.circular(8)),
+            ),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '${w.number} ${w.across ? 'Mendatar' : 'Menurun'} · ',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: col),
+                  ),
+                  TextSpan(text: gw.clue.isEmpty ? '${w.length} huruf' : gw.clue),
+                  TextSpan(
+                    text: '  (${w.length})',
+                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
+                ],
+              ),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
-        IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_right_rounded), onPressed: () => _selectWord(all[(i + 1) % all.length])),
-      ]),
+          IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.chevron_right_rounded), onPressed: () => _selectWord(all[(i + 1) % all.length])),
+        ],
+      ),
     );
   }
 
   Widget _clueList(Color col) {
-    Widget group(String t, List<CwPlacement> l) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 4), child: Text(t, style: TextStyle(fontWeight: FontWeight.w700, color: col))),
-          for (final CwPlacement p in l)
-            ListTile(
-              dense: true,
-              selected: _word == p,
-              selectedTileColor: col.withOpacity(0.1),
-              leading: Text('${p.number}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              title: Text(words[p.word].clue.isEmpty ? '${p.length} huruf' : words[p.word].clue, style: TextStyle(decoration: _wordCorrect(p) ? TextDecoration.lineThrough : null)),
-              trailing: _wordCorrect(p) ? const Icon(Icons.check_rounded, color: GameColors.good, size: 18) : null,
-              onTap: () => _selectWord(p),
-            ),
-        ]);
+    Widget group(String t, List<CwPlacement> l) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+          child: Text(
+            t,
+            style: TextStyle(fontWeight: FontWeight.w700, color: col),
+          ),
+        ),
+        for (final CwPlacement p in l)
+          ListTile(
+            dense: true,
+            selected: _word == p,
+            selectedTileColor: col.withOpacity(0.1),
+            leading: Text('${p.number}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            title: Text(words[p.word].clue.isEmpty ? '${p.length} huruf' : words[p.word].clue, style: TextStyle(decoration: _wordCorrect(p) ? TextDecoration.lineThrough : null)),
+            trailing: _wordCorrect(p) ? const Icon(Icons.check_rounded, color: GameColors.good, size: 18) : null,
+            onTap: () => _selectWord(p),
+          ),
+      ],
+    );
     return ListView(children: [group('Mendatar', lay.across), group('Menurun', lay.down)]);
   }
 
   void _clueSheet(BuildContext context) => showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (ctx) => SizedBox(
-          height: MediaQuery.of(ctx).size.height * 0.6,
-          child: StatefulBuilder(builder: (ctx, set) {
-            Widget group(String t, List<CwPlacement> l) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: Text(t, style: TextStyle(fontWeight: FontWeight.w700, color: widget.args.color))),
-                  for (final CwPlacement p in l)
-                    ListTile(
-                      dense: true,
-                      leading: Text('${p.number}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                      title: Text(words[p.word].clue.isEmpty ? '${p.length} huruf' : words[p.word].clue),
-                      trailing: _wordCorrect(p) ? const Icon(Icons.check_rounded, color: GameColors.good, size: 18) : Text('${p.length}'),
-                      onTap: () {
-                        _selectWord(p);
-                        Navigator.of(ctx).pop();
-                      },
-                    ),
-                ]);
-            return ListView(children: [group('Mendatar', lay.across), group('Menurun', lay.down)]);
-          }),
-        ),
-      );
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => SizedBox(
+      height: MediaQuery.of(ctx).size.height * 0.6,
+      child: StatefulBuilder(
+        builder: (ctx, set) {
+          Widget group(String t, List<CwPlacement> l) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Text(
+                  t,
+                  style: TextStyle(fontWeight: FontWeight.w700, color: widget.args.color),
+                ),
+              ),
+              for (final CwPlacement p in l)
+                ListTile(
+                  dense: true,
+                  leading: Text('${p.number}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  title: Text(words[p.word].clue.isEmpty ? '${p.length} huruf' : words[p.word].clue),
+                  trailing: _wordCorrect(p) ? const Icon(Icons.check_rounded, color: GameColors.good, size: 18) : Text('${p.length}'),
+                  onTap: () {
+                    _selectWord(p);
+                    Navigator.of(ctx).pop();
+                  },
+                ),
+            ],
+          );
+          return ListView(children: [group('Mendatar', lay.across), group('Menurun', lay.down)]);
+        },
+      ),
+    ),
+  );
 }
 
 // ============================================================================
@@ -493,7 +579,10 @@ class _WordSearchGameState extends State<WordSearchGame> {
         [-1, 1],
       ],
     ];
-    if (dirs.contains('reverse')) vec.addAll([for (final List<int> v in List<List<int>>.from(vec)) [-v[0], -v[1]]]);
+    if (dirs.contains('reverse'))
+      vec.addAll([
+        for (final List<int> v in List<List<int>>.from(vec)) [-v[0], -v[1]],
+      ]);
     if (vec.isEmpty) vec.add([0, 1]);
     final List<String?> g = List<String?>.filled(n * n, null);
     for (final GameWord w in ws) {
@@ -584,86 +673,128 @@ class _WordSearchGameState extends State<WordSearchGame> {
         }
       }
     }
-    final Widget words = Wrap(spacing: 6, runSpacing: 6, children: [
-      for (final _WsWord w in list)
-        Chip(
-          visualDensity: VisualDensity.compact,
-          backgroundColor: w.found >= 0 ? GameColors.palette[w.found].withOpacity(0.18) : null,
-          avatar: w.w.image != null ? GameMedia(w.w.image, widget.args.pack, width: 20, height: 20, emojiSize: 14) : null,
-          label: Text(
-            cluesOnly && w.found < 0 ? (w.w.clue.isEmpty ? '${w.letters.length} huruf' : w.w.clue) : w.w.answer,
-            style: TextStyle(decoration: w.found >= 0 ? TextDecoration.lineThrough : null, fontWeight: FontWeight.w700),
-          ),
-        ),
-    ]);
-    return LayoutBuilder(builder: (context, cons) {
-      final bool wide = cons.maxWidth > cons.maxHeight * 1.15;
-      final Widget board = LayoutBuilder(builder: (context, c) {
-        _cell = math.min(c.maxWidth, c.maxHeight).clamp(120.0, 760.0) / n;
-        return Center(
-          child: GestureDetector(
-            onPanStart: _done ? null : (d) => setState(() => _a = _b = _cellAt(d.localPosition)),
-            onPanUpdate: _done
-                ? null
-                : (d) {
-                    final int? x = _cellAt(d.localPosition);
-                    if (x != null && x != _b) setState(() => _b = x);
-                  },
-            onPanEnd: _done ? null : (_) => _commit(),
-            onTapUp: _done
-                ? null
-                : (d) {
-                    final int? x = _cellAt(d.localPosition);
-                    if (x == null) return;
-                    if (_a == null) {
-                      setState(() => _a = x);
-                    } else {
-                      setState(() => _b = x);
-                      _commit();
-                    }
-                  },
-            child: Container(
-              width: _cell * n,
-              height: _cell * n,
-              decoration: BoxDecoration(color: th.cardColor, borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 3))]),
-              child: Column(children: [
-                for (int r = 0; r < n; r++)
-                  Row(children: [
-                    for (int cc = 0; cc < n; cc++)
-                      Container(
-                        width: _cell,
-                        height: _cell,
-                        margin: EdgeInsets.zero,
-                        decoration: BoxDecoration(
-                          color: sel.contains(r * 100 + cc) ? col.withOpacity(0.45) : (foundCol[r * 100 + cc]?.withOpacity(0.32)),
-                          borderRadius: BorderRadius.circular(_cell * 0.3),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(grid[r * n + cc], style: TextStyle(fontSize: _cell * 0.5, fontWeight: FontWeight.w600)),
-                      ),
-                  ]),
-              ]),
+    final Widget words = Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final _WsWord w in list)
+          Chip(
+            visualDensity: VisualDensity.compact,
+            backgroundColor: w.found >= 0 ? GameColors.palette[w.found].withOpacity(0.18) : null,
+            avatar: w.w.image != null ? GameMedia(w.w.image, widget.args.pack, width: 20, height: 20, emojiSize: 14) : null,
+            label: Text(
+              cluesOnly && w.found < 0 ? (w.w.clue.isEmpty ? '${w.letters.length} huruf' : w.w.clue) : w.w.answer,
+              style: TextStyle(decoration: w.found >= 0 ? TextDecoration.lineThrough : null, fontWeight: FontWeight.w700),
             ),
           ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, cons) {
+        final bool wide = cons.maxWidth > cons.maxHeight * 1.15;
+        final Widget board = LayoutBuilder(
+          builder: (context, c) {
+            _cell = math.min(c.maxWidth, c.maxHeight).clamp(120.0, 760.0) / n;
+            return Center(
+              child: GestureDetector(
+                onPanStart: _done ? null : (d) => setState(() => _a = _b = _cellAt(d.localPosition)),
+                onPanUpdate: _done
+                    ? null
+                    : (d) {
+                        final int? x = _cellAt(d.localPosition);
+                        if (x != null && x != _b) setState(() => _b = x);
+                      },
+                onPanEnd: _done ? null : (_) => _commit(),
+                onTapUp: _done
+                    ? null
+                    : (d) {
+                        final int? x = _cellAt(d.localPosition);
+                        if (x == null) return;
+                        if (_a == null) {
+                          setState(() => _a = x);
+                        } else {
+                          setState(() => _b = x);
+                          _commit();
+                        }
+                      },
+                child: Container(
+                  width: _cell * n,
+                  height: _cell * n,
+                  decoration: BoxDecoration(
+                    color: th.cardColor,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 3))],
+                  ),
+                  child: Column(
+                    children: [
+                      for (int r = 0; r < n; r++)
+                        Row(
+                          children: [
+                            for (int cc = 0; cc < n; cc++)
+                              Container(
+                                width: _cell,
+                                height: _cell,
+                                margin: EdgeInsets.zero,
+                                decoration: BoxDecoration(
+                                  color: sel.contains(r * 100 + cc) ? col.withOpacity(0.45) : (foundCol[r * 100 + cc]?.withOpacity(0.32)),
+                                  borderRadius: BorderRadius.circular(_cell * 0.3),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  grid[r * n + cc],
+                                  style: TextStyle(fontSize: _cell * 0.5, fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         );
-      });
-      final Widget hud = GameHud([
-        if (widget.args.timeLimit > 0) ClockChip(_clock),
-        HudChip(icon: Icons.search_rounded, text: '${list.where((w) => w.found >= 0).length}/${list.length} ditemukan', color: GameColors.good),
-        if (!_done) ActionChip(avatar: const Icon(Icons.flag_outlined, size: 16), label: const Text('Selesai'), onPressed: () => _end()),
-      ]);
-      if (wide) {
-        return Row(children: [
-          Expanded(child: Padding(padding: const EdgeInsets.all(10), child: board)),
-          SizedBox(width: 300, child: ListView(padding: const EdgeInsets.all(8), children: [hud, Padding(padding: const EdgeInsets.all(12), child: words)])),
+        final Widget hud = GameHud([
+          if (widget.args.timeLimit > 0) ClockChip(_clock),
+          HudChip(icon: Icons.search_rounded, text: '${list.where((w) => w.found >= 0).length}/${list.length} ditemukan', color: GameColors.good),
+          if (!_done) ActionChip(avatar: const Icon(Icons.flag_outlined, size: 16), label: const Text('Selesai'), onPressed: () => _end()),
         ]);
-      }
-      return Column(children: [
-        hud,
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: ConstrainedBox(constraints: BoxConstraints(maxHeight: cons.maxHeight * 0.28), child: SingleChildScrollView(child: words))),
-        Expanded(child: Padding(padding: const EdgeInsets.all(10), child: board)),
-      ]);
-    });
+        if (wide) {
+          return Row(
+            children: [
+              Expanded(
+                child: Padding(padding: const EdgeInsets.all(10), child: board),
+              ),
+              SizedBox(
+                width: 300,
+                child: ListView(
+                  padding: const EdgeInsets.all(8),
+                  children: [
+                    hud,
+                    Padding(padding: const EdgeInsets.all(12), child: words),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
+        return Column(
+          children: [
+            hud,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: cons.maxHeight * 0.28),
+                child: SingleChildScrollView(child: words),
+              ),
+            ),
+            Expanded(
+              child: Padding(padding: const EdgeInsets.all(10), child: board),
+            ),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -807,63 +938,97 @@ class _ScrambleGameState extends State<ScrambleGame> {
     final double tile = (MediaQuery.of(context).size.width - 40) / math.max(_ans.length, 6);
     final double ts = tile.clamp(34.0, 58.0);
     Widget tileBox(String ch, {Color? c, VoidCallback? onTap, bool ghost = false}) => GestureDetector(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            width: ts,
-            height: ts,
-            margin: const EdgeInsets.all(3),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: ghost ? Colors.transparent : (c ?? col).withOpacity(0.15),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: (c ?? col).withOpacity(ghost ? 0.25 : 0.7), width: 2),
-            ),
-            child: Text(ch, style: TextStyle(fontSize: ts * 0.48, fontWeight: FontWeight.w700, color: c)),
-          ),
-        );
-    final Color? state = _ok == null ? null : (_ok! ? GameColors.good : GameColors.bad);
-    return Column(children: [
-      GameHud([
-        if (widget.args.timeLimit > 0) ClockChip(_clock),
-        HudChip(icon: Icons.format_list_numbered_rounded, text: '${_i + 1}/${words.length}', color: col),
-        HudChip(icon: Icons.star_rounded, text: '$_score poin', color: GameColors.gold),
-      ]),
-      Expanded(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(children: [
-            if (w.image != null) GameMedia(w.image, widget.args.pack, height: 120, emojiSize: 72, radius: BorderRadius.circular(14)),
-            if (w.clue.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(w.clue, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.35)),
-              ),
-            const SizedBox(height: 8),
-            Wrap(alignment: WrapAlignment.center, children: [
-              for (int si = 0; si < _slots.length; si++)
-                tileBox(_slots[si] == null ? '' : _pool[_slots[si]!], c: _locked.contains(si) ? GameColors.purple : state, onTap: () => _tapSlot(si), ghost: _slots[si] == null),
-            ]),
-            if (_ok == false) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Belum tepat — ketuk huruf untuk mengembalikan.', style: TextStyle(color: GameColors.bad, fontWeight: FontWeight.w700))),
-            const SizedBox(height: 22),
-            Wrap(alignment: WrapAlignment.center, children: [
-              for (int pi = 0; pi < _pool.length; pi++) _slots.contains(pi) ? SizedBox(width: ts + 6, height: ts + 6) : tileBox(_pool[pi], onTap: () => _tapPool(pi)),
-            ]),
-            const SizedBox(height: 22),
-            Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
-              GameButton('Petunjuk', icon: Icons.lightbulb_outline_rounded, color: GameColors.purple, outline: true, onTap: _ok == true ? null : _hint),
-              GameButton('Kosongkan', icon: Icons.clear_all_rounded, color: col, outline: true, onTap: () => setState(() {
-                    for (int si = 0; si < _slots.length; si++) {
-                      if (!_locked.contains(si)) _slots[si] = null;
-                    }
-                    _ok = null;
-                  })),
-              GameButton('Lewati', icon: Icons.skip_next_rounded, color: Colors.grey, outline: true, onTap: _ok == true ? null : _next),
-            ]),
-          ]),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        width: ts,
+        height: ts,
+        margin: const EdgeInsets.all(3),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: ghost ? Colors.transparent : (c ?? col).withOpacity(0.15),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: (c ?? col).withOpacity(ghost ? 0.25 : 0.7), width: 2),
+        ),
+        child: Text(
+          ch,
+          style: TextStyle(fontSize: ts * 0.48, fontWeight: FontWeight.w700, color: c),
         ),
       ),
-    ]);
+    );
+    final Color? state = _ok == null ? null : (_ok! ? GameColors.good : GameColors.bad);
+    return Column(
+      children: [
+        GameHud([
+          if (widget.args.timeLimit > 0) ClockChip(_clock),
+          HudChip(icon: Icons.format_list_numbered_rounded, text: '${_i + 1}/${words.length}', color: col),
+          HudChip(icon: Icons.star_rounded, text: '$_score poin', color: GameColors.gold),
+        ]),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                if (w.image != null) GameMedia(w.image, widget.args.pack, height: 120, emojiSize: 72, radius: BorderRadius.circular(14)),
+                if (w.clue.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      w.clue,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.35),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (int si = 0; si < _slots.length; si++) tileBox(_slots[si] == null ? '' : _pool[_slots[si]!], c: _locked.contains(si) ? GameColors.purple : state, onTap: () => _tapSlot(si), ghost: _slots[si] == null),
+                  ],
+                ),
+                if (_ok == false)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Belum tepat — ketuk huruf untuk mengembalikan.',
+                      style: TextStyle(color: GameColors.bad, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                const SizedBox(height: 22),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (int pi = 0; pi < _pool.length; pi++) _slots.contains(pi) ? SizedBox(width: ts + 6, height: ts + 6) : tileBox(_pool[pi], onTap: () => _tapPool(pi)),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    GameButton('Petunjuk', icon: Icons.lightbulb_outline_rounded, color: GameColors.purple, outline: true, onTap: _ok == true ? null : _hint),
+                    GameButton(
+                      'Kosongkan',
+                      icon: Icons.clear_all_rounded,
+                      color: col,
+                      outline: true,
+                      onTap: () => setState(() {
+                        for (int si = 0; si < _slots.length; si++) {
+                          if (!_locked.contains(si)) _slots[si] = null;
+                        }
+                        _ok = null;
+                      }),
+                    ),
+                    GameButton('Lewati', icon: Icons.skip_next_rounded, color: Colors.grey, outline: true, onTap: _ok == true ? null : _next),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -938,70 +1103,99 @@ class _GuessWordGameState extends State<GuessWordGame> {
     final Color col = widget.args.color;
     final GameWord w = words[_i];
     final int left = maxWrong - _wrong;
-    return Column(children: [
-      GameHud([
-        if (widget.args.timeLimit > 0) ClockChip(_clock),
-        HudChip(icon: Icons.format_list_numbered_rounded, text: '${_i + 1}/${words.length}', color: col),
-        HudChip(icon: Icons.emoji_events_outlined, text: '$_score benar', color: GameColors.good),
-      ]),
-      Expanded(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(14),
-          child: Column(children: [
-            // balon: satu pecah setiap tebakan salah
-            Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
-              for (int b = 0; b < maxWrong; b++)
-                AnimatedScale(
-                  scale: b < left ? 1 : 0.0,
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeInBack,
-                  child: Column(children: [
-                    Icon(Icons.circle, size: 34, color: GameColors.palette[b % GameColors.palette.length]),
-                    Container(width: 1.2, height: 18, color: Colors.grey),
-                  ]),
+    return Column(
+      children: [
+        GameHud([
+          if (widget.args.timeLimit > 0) ClockChip(_clock),
+          HudChip(icon: Icons.format_list_numbered_rounded, text: '${_i + 1}/${words.length}', color: col),
+          HudChip(icon: Icons.emoji_events_outlined, text: '$_score benar', color: GameColors.good),
+        ]),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              children: [
+                // balon: satu pecah setiap tebakan salah
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 4,
+                  children: [
+                    for (int b = 0; b < maxWrong; b++)
+                      AnimatedScale(
+                        scale: b < left ? 1 : 0.0,
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeInBack,
+                        child: Column(
+                          children: [
+                            Icon(Icons.circle, size: 34, color: GameColors.palette[b % GameColors.palette.length]),
+                            Container(width: 1.2, height: 18, color: Colors.grey),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
-            ]),
-            const SizedBox(height: 10),
-            if (w.image != null) GameMedia(w.image, widget.args.pack, height: 100, emojiSize: 64, radius: BorderRadius.circular(12)),
-            if (w.clue.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(w.clue, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.35))),
-            const SizedBox(height: 6),
-            Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 8, children: [
-              for (final String ch in _ans.split(''))
-                if (ch == ' ')
-                  const SizedBox(width: 18)
-                else if (!RegExp(r'[A-Z0-9]').hasMatch(ch))
-                  Text(ch, style: const TextStyle(fontSize: 22.5, fontWeight: FontWeight.w700))
-                else
-                  Container(
-                    width: 30,
-                    padding: const EdgeInsets.only(bottom: 2),
-                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: col, width: 3))),
+                const SizedBox(height: 10),
+                if (w.image != null) GameMedia(w.image, widget.args.pack, height: 100, emojiSize: 64, radius: BorderRadius.circular(12)),
+                if (w.clue.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Text(
-                      _used.contains(ch) || _won != null ? ch : '',
+                      w.clue,
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 22.5, fontWeight: FontWeight.w700, color: _won == false && !_used.contains(ch) ? GameColors.bad : null),
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.35),
                     ),
                   ),
-            ]),
-            const SizedBox(height: 14),
-            if (_won != null) ...[
-              Text(_won! ? 'Hebat, tebakanmu benar! 🎉' : 'Balon habis! Jawabannya: ${w.answer}', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: _won! ? GameColors.good : GameColors.bad)),
-              const SizedBox(height: 10),
-              GameButton(_i + 1 >= words.length ? 'Lihat hasil' : 'Kata berikutnya', icon: Icons.arrow_forward_rounded, color: col, onTap: _next),
-            ],
-          ]),
+                const SizedBox(height: 6),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 6,
+                  runSpacing: 8,
+                  children: [
+                    for (final String ch in _ans.split(''))
+                      if (ch == ' ')
+                        const SizedBox(width: 18)
+                      else if (!RegExp(r'[A-Z0-9]').hasMatch(ch))
+                        Text(ch, style: const TextStyle(fontSize: 22.5, fontWeight: FontWeight.w700))
+                      else
+                        Container(
+                          width: 30,
+                          padding: const EdgeInsets.only(bottom: 2),
+                          decoration: BoxDecoration(
+                            border: Border(bottom: BorderSide(color: col, width: 3)),
+                          ),
+                          child: Text(
+                            _used.contains(ch) || _won != null ? ch : '',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 22.5, fontWeight: FontWeight.w700, color: _won == false && !_used.contains(ch) ? GameColors.bad : null),
+                          ),
+                        ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                if (_won != null) ...[
+                  Text(
+                    _won! ? 'Hebat, tebakanmu benar! 🎉' : 'Balon habis! Jawabannya: ${w.answer}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontWeight: FontWeight.w700, color: _won! ? GameColors.good : GameColors.bad),
+                  ),
+                  const SizedBox(height: 10),
+                  GameButton(_i + 1 >= words.length ? 'Lihat hasil' : 'Kata berikutnya', icon: Icons.arrow_forward_rounded, color: col, onTap: _next),
+                ],
+              ],
+            ),
+          ),
         ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
-        child: LetterPad(
-          onKey: _guess,
-          color: col,
-          disabled: _won != null ? {for (int i = 0; i < 26; i++) String.fromCharCode(65 + i)} : _used,
-          marks: {for (final String c in _used) c: _need.contains(c) ? GameColors.good : GameColors.bad},
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+          child: LetterPad(
+            onKey: _guess,
+            color: col,
+            disabled: _won != null ? {for (int i = 0; i < 26; i++) String.fromCharCode(65 + i)} : _used,
+            marks: {for (final String c in _used) c: _need.contains(c) ? GameColors.good : GameColors.bad},
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -1124,31 +1318,47 @@ class _FillBlankGameState extends State<FillBlankGame> {
       final Color bc = !_checked ? col : (b.ok ? GameColors.good : GameColors.bad);
       if (mode == 'type') {
         final TextEditingController ctrl = _ctrls[idx];
-        out.add(Container(
-          width: math.max(90.0, b.main.length * 13.0 + 30),
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-          child: TextField(
-            controller: ctrl,
-            enabled: !_checked,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: _checked ? bc : null),
-            decoration: InputDecoration(isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 8), enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: bc, width: 2))),
-            onSubmitted: (_) {
-              if (!_checked) _check();
-            },
-          ),
-        ));
-      } else {
-        out.add(GestureDetector(
-          onTap: _checked ? null : () => setState(() => b.value = ''),
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 80),
+        out.add(
+          Container(
+            width: math.max(90.0, b.main.length * 13.0 + 30),
             margin: const EdgeInsets.symmetric(horizontal: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(color: bc.withOpacity(b.value.isEmpty ? 0.05 : 0.15), borderRadius: BorderRadius.circular(10), border: Border.all(color: bc, width: 2)),
-            child: Text(b.value.isEmpty ? ' ' : b.value, textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: _checked ? bc : null)),
+            child: TextField(
+              controller: ctrl,
+              enabled: !_checked,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: _checked ? bc : null),
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: bc, width: 2)),
+              ),
+              onSubmitted: (_) {
+                if (!_checked) _check();
+              },
+            ),
           ),
-        ));
+        );
+      } else {
+        out.add(
+          GestureDetector(
+            onTap: _checked ? null : () => setState(() => b.value = ''),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 80),
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: bc.withOpacity(b.value.isEmpty ? 0.05 : 0.15),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: bc, width: 2),
+              ),
+              child: Text(
+                b.value.isEmpty ? ' ' : b.value,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: _checked ? bc : null),
+              ),
+            ),
+          ),
+        );
       }
       idx++;
     }
@@ -1161,48 +1371,75 @@ class _FillBlankGameState extends State<FillBlankGame> {
     final ThemeData th = Theme.of(context);
     final Map<String, dynamic> it = items[_i];
     final Set<String> usedWords = _blanks.map((b) => b.value).toSet();
-    return Column(children: [
-      GameHud([
-        if (widget.args.timeLimit > 0) ClockChip(_clock),
-        HudChip(icon: Icons.format_list_numbered_rounded, text: '${_i + 1}/${items.length}', color: col),
-        HudChip(icon: Icons.check_rounded, text: '$_score benar', color: GameColors.good),
-      ]),
-      Expanded(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(18),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (gStr(it['image']).isNotEmpty) Center(child: Padding(padding: const EdgeInsets.only(bottom: 14), child: GameMedia(gStr(it['image']), widget.args.pack, height: 140, emojiSize: 72, radius: BorderRadius.circular(12)))),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: gameBox(col, alpha: 0.06),
-              child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 10, children: [
-                ..._partWidgets(col),
-              ]),
-            ),
-            if (_checked && _blanks.any((b) => !b.ok))
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text('Jawaban benar: ${_blanks.map((b) => b.main).join(', ')}', style: const TextStyle(color: GameColors.good, fontWeight: FontWeight.w600)),
-              ),
-            if (_checked && gStr(it['explanation']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(gStr(it['explanation']), style: TextStyle(color: th.disabledColor))),
-            const SizedBox(height: 20),
-            if (mode != 'type' && !_checked)
-              Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-                for (final String w in _bank)
-                  ActionChip(
-                    label: Text(w, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                    onPressed: usedWords.contains(w) ? null : () => _fill(w),
+    return Column(
+      children: [
+        GameHud([
+          if (widget.args.timeLimit > 0) ClockChip(_clock),
+          HudChip(icon: Icons.format_list_numbered_rounded, text: '${_i + 1}/${items.length}', color: col),
+          HudChip(icon: Icons.check_rounded, text: '$_score benar', color: GameColors.good),
+        ]),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (gStr(it['image']).isNotEmpty)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: GameMedia(gStr(it['image']), widget.args.pack, height: 140, emojiSize: 72, radius: BorderRadius.circular(12)),
+                    ),
                   ),
-              ]),
-            const SizedBox(height: 20),
-            Center(
-              child: _checked
-                  ? GameButton(_i + 1 >= items.length ? 'Lihat hasil' : 'Berikutnya', icon: Icons.arrow_forward_rounded, color: col, onTap: _next)
-                  : GameButton('Periksa', icon: Icons.fact_check_outlined, color: col, onTap: mode == 'type' || _blanks.every((b) => b.value.isNotEmpty) ? _check : null),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: gameBox(col, alpha: 0.06),
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: 10,
+                    children: [
+                      ..._partWidgets(col),
+                    ],
+                  ),
+                ),
+                if (_checked && _blanks.any((b) => !b.ok))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      'Jawaban benar: ${_blanks.map((b) => b.main).join(', ')}',
+                      style: const TextStyle(color: GameColors.good, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                if (_checked && gStr(it['explanation']).isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(gStr(it['explanation']), style: TextStyle(color: th.disabledColor)),
+                  ),
+                const SizedBox(height: 20),
+                if (mode != 'type' && !_checked)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      for (final String w in _bank)
+                        ActionChip(
+                          label: Text(w, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                          onPressed: usedWords.contains(w) ? null : () => _fill(w),
+                        ),
+                    ],
+                  ),
+                const SizedBox(height: 20),
+                Center(
+                  child: _checked
+                      ? GameButton(_i + 1 >= items.length ? 'Lihat hasil' : 'Berikutnya', icon: Icons.arrow_forward_rounded, color: col, onTap: _next)
+                      : GameButton('Periksa', icon: Icons.fact_check_outlined, color: col, onTap: mode == 'type' || _blanks.every((b) => b.value.isNotEmpty) ? _check : null),
+                ),
+              ],
             ),
-          ]),
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 }

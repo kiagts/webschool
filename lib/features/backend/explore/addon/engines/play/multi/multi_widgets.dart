@@ -5,7 +5,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../labs/wb/modules/whiteboard/widgets/english_fx.dart';
@@ -51,12 +51,25 @@ class MultiOptionButton extends StatelessWidget {
           child: Container(
             constraints: BoxConstraints(minHeight: minHeight),
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-            decoration: selected ? BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white, width: 3)) : null,
-            child: Row(children: [
-              Icon(state == true ? Icons.check_rounded : (state == false ? Icons.close_rounded : MultiOpt.shape(index)), color: EnFx.onGrad, size: 22),
-              const SizedBox(width: 10),
-              Expanded(child: MultiFitText(text, maxLines: 4, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: EnFx.onGrad, height: 1.2))),
-            ]),
+            decoration: selected
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: Colors.white, width: 3),
+                  )
+                : null,
+            child: Row(
+              children: [
+                Icon(state == true ? Icons.check_rounded : (state == false ? Icons.close_rounded : MultiOpt.shape(index)), color: EnFx.onGrad, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: MultiFitText(
+                    text,
+                    maxLines: 4,
+                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: EnFx.onGrad, height: 1.2),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -79,44 +92,59 @@ class MultiFitText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) {
-      final double maxSize = style.fontSize ?? 15;
-      double size = maxSize;
-      if (box.maxWidth.isFinite && box.maxWidth > 0) {
-        final TextScaler scaler = MediaQuery.textScalerOf(context);
-        final TextDirection dir = Directionality.of(context);
-        final String key = '$text|${box.maxWidth.round()}|${box.maxHeight.isFinite ? box.maxHeight.round() : -1}|$maxSize|$maxLines|${scaler.scale(10)}|${style.fontWeight?.value}';
-        final double? hit = _cache[key];
-        if (hit != null) {
-          size = hit;
-        } else {
-          bool fits(double fs) {
-            final TextPainter tp = TextPainter(text: TextSpan(text: text, style: style.copyWith(fontSize: fs)), textDirection: dir, textScaler: scaler, maxLines: maxLines)
-              ..layout(maxWidth: box.maxWidth);
-            final bool ok = !tp.didExceedMaxLines && (!box.maxHeight.isFinite || tp.height <= box.maxHeight);
-            tp.dispose();
-            return ok;
-          }
-
-          if (!fits(maxSize)) {
-            // pencarian biner (±4 kali ukur, bukan 10)
-            double lo = minSize, hi = maxSize;
-            while (hi - lo > 0.5) {
-              final double mid = (lo + hi) / 2;
-              if (fits(mid)) {
-                lo = mid;
-              } else {
-                hi = mid;
-              }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final double maxSize = style.fontSize ?? 15;
+        double size = maxSize;
+        if (box.maxWidth.isFinite && box.maxWidth > 0) {
+          final TextScaler scaler = MediaQuery.textScalerOf(context);
+          final TextDirection dir = Directionality.of(context);
+          final String key = '$text|${box.maxWidth.round()}|${box.maxHeight.isFinite ? box.maxHeight.round() : -1}|$maxSize|$maxLines|${scaler.scale(10)}|${style.fontWeight?.value}';
+          final double? hit = _cache[key];
+          if (hit != null) {
+            size = hit;
+          } else {
+            bool fits(double fs) {
+              final TextPainter tp = TextPainter(
+                text: TextSpan(
+                  text: text,
+                  style: style.copyWith(fontSize: fs),
+                ),
+                textDirection: dir,
+                textScaler: scaler,
+                maxLines: maxLines,
+              )..layout(maxWidth: box.maxWidth);
+              final bool ok = !tp.didExceedMaxLines && (!box.maxHeight.isFinite || tp.height <= box.maxHeight);
+              tp.dispose();
+              return ok;
             }
-            size = lo;
+
+            if (!fits(maxSize)) {
+              // pencarian biner (±4 kali ukur, bukan 10)
+              double lo = minSize, hi = maxSize;
+              while (hi - lo > 0.5) {
+                final double mid = (lo + hi) / 2;
+                if (fits(mid)) {
+                  lo = mid;
+                } else {
+                  hi = mid;
+                }
+              }
+              size = lo;
+            }
+            if (_cache.length > 400) _cache.clear();
+            _cache[key] = size;
           }
-          if (_cache.length > 400) _cache.clear();
-          _cache[key] = size;
         }
-      }
-      return Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis, textAlign: align, style: style.copyWith(fontSize: math.max(size, minSize)));
-    });
+        return Text(
+          text,
+          maxLines: maxLines,
+          overflow: TextOverflow.ellipsis,
+          textAlign: align,
+          style: style.copyWith(fontSize: math.max(size, minSize)),
+        );
+      },
+    );
   }
 }
 
@@ -127,13 +155,19 @@ class MultiOptionGrid extends StatelessWidget {
   const MultiOptionGrid({super.key, required this.options, required this.item});
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (_, box) {
-      final bool two = box.maxWidth >= 520 || options.length == 2;
-      final int cols = two ? 2 : 1;
-      return Wrap(spacing: 10, runSpacing: 10, children: [
-        for (int i = 0; i < options.length; i++) SizedBox(width: (box.maxWidth - (cols - 1) * 10) / cols, child: item(i)),
-      ]);
-    });
+    return LayoutBuilder(
+      builder: (_, box) {
+        final bool two = box.maxWidth >= 520 || options.length == 2;
+        final int cols = two ? 2 : 1;
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (int i = 0; i < options.length; i++) SizedBox(width: (box.maxWidth - (cols - 1) * 10) / cols, child: item(i)),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -149,16 +183,24 @@ class MultiAvatar extends StatelessWidget {
     final String ini = name.trim().isEmpty ? '?' : name.trim().split(RegExp(r'\s+')).take(2).where((w) => w.isNotEmpty).map((w) => String.fromCharCode(w.runes.first).toUpperCase()).join();
     final Color c = MultiOpt.color(name.hashCode.abs());
     final Widget a = photo != null && photo!.startsWith('http')
-        ? ClipOval(child: Image.network(photo!, width: size, height: size, fit: BoxFit.cover, cacheWidth: (size * 2).round(), errorBuilder: (_, __, ___) => _ini(ini, c)))
+        ? ClipOval(
+            child: Image.network(photo!, width: size, height: size, fit: BoxFit.cover, cacheWidth: (size * 2).round(), errorBuilder: (_, __, ___) => _ini(ini, c)),
+          )
         : _ini(ini, c);
-    return Opacity(opacity: faded ? 0.4 : 1, child: SizedBox(width: size, height: size, child: a));
+    return Opacity(
+      opacity: faded ? 0.4 : 1,
+      child: SizedBox(width: size, height: size, child: a),
+    );
   }
 
   Widget _ini(String t, Color c) => Container(
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: c, shape: BoxShape.circle),
-        child: Text(t, style: TextStyle(fontSize: size * 0.38, fontWeight: FontWeight.w800, color: EnFx.onGrad)),
-      );
+    alignment: Alignment.center,
+    decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+    child: Text(
+      t,
+      style: TextStyle(fontSize: size * 0.38, fontWeight: FontWeight.w800, color: EnFx.onGrad),
+    ),
+  );
 }
 
 /// PIN besar berjarak (untuk proyektor).
@@ -169,7 +211,10 @@ class MultiPinText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String p = '$pin';
-    return Text('${p.substring(0, 3)} ${p.substring(3)}', style: TextStyle(fontSize: size, fontWeight: FontWeight.w800, letterSpacing: 4, color: EnFx.cyanInk, fontFeatures: const [FontFeature.tabularFigures()]));
+    return Text(
+      '${p.substring(0, 3)} ${p.substring(3)}',
+      style: TextStyle(fontSize: size, fontWeight: FontWeight.w800, letterSpacing: 4, color: EnFx.cyanInk, fontFeatures: const [FontFeature.tabularFigures()]),
+    );
   }
 }
 
@@ -202,10 +247,16 @@ class _MultiCountdownState extends State<MultiCountdown> with SingleTickerProvid
         return SizedBox(
           width: widget.size,
           height: widget.size,
-          child: Stack(alignment: Alignment.center, children: [
-            CircularProgressIndicator(value: f, strokeWidth: 5, backgroundColor: EnFx.line, color: sec <= 5 ? EnFx.bad : EnFx.orange),
-            Text('$sec', style: TextStyle(fontSize: widget.size * 0.36, fontWeight: FontWeight.w800, color: EnFx.ink)),
-          ]),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CircularProgressIndicator(value: f, strokeWidth: 5, backgroundColor: EnFx.line, color: sec <= 5 ? EnFx.bad : EnFx.orange),
+              Text(
+                '$sec',
+                style: TextStyle(fontSize: widget.size * 0.36, fontWeight: FontWeight.w800, color: EnFx.ink),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -223,21 +274,30 @@ class MultiPodium extends StatelessWidget {
       final MultiPlayer p = top[rank];
       const List<Color> medal = [Color(0xFFF59E0B), Color(0xFF94A3B8), Color(0xFFC2410C)];
       return Expanded(
-        child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-          MultiAvatar(name: p.name, photo: p.photo, size: rank == 0 ? 60 : 48),
-          const SizedBox(height: 6),
-          Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: EnFx.h(13)),
-          Text('${p.score}', style: EnFx.t(12, w: FontWeight.w700)),
-          const SizedBox(height: 6),
-          Container(
-            height: h,
-            margin: const EdgeInsets.symmetric(horizontal: 6),
-            alignment: Alignment.topCenter,
-            padding: const EdgeInsets.only(top: 8),
-            decoration: BoxDecoration(color: medal[rank].withOpacity(0.85), borderRadius: const BorderRadius.vertical(top: Radius.circular(14))),
-            child: Text('${rank + 1}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: EnFx.onGrad)),
-          ),
-        ]),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            MultiAvatar(name: p.name, photo: p.photo, size: rank == 0 ? 60 : 48),
+            const SizedBox(height: 6),
+            Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: EnFx.h(13)),
+            Text('${p.score}', style: EnFx.t(12, w: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Container(
+              height: h,
+              margin: const EdgeInsets.symmetric(horizontal: 6),
+              alignment: Alignment.topCenter,
+              padding: const EdgeInsets.only(top: 8),
+              decoration: BoxDecoration(
+                color: medal[rank].withOpacity(0.85),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+              ),
+              child: Text(
+                '${rank + 1}',
+                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: EnFx.onGrad),
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -261,15 +321,28 @@ class MultiRankRow extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       decoration: BoxDecoration(color: me ? EnFx.selFill : EnFx.surface, borderRadius: BorderRadius.circular(14)),
-      child: Row(children: [
-        SizedBox(width: 28, child: Text('$rank', style: EnFx.h(13))),
-        MultiAvatar(name: p.name, photo: p.photo, size: 30, faded: !p.alive || !p.online),
-        const SizedBox(width: 10),
-        Expanded(child: Text(p.name + (me ? ' (Anda)' : ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: p.alive ? EnFx.ink : EnFx.sub))),
-        if (!p.alive) Padding(padding: const EdgeInsets.only(right: 8), child: EnFxTag('tersingkir', color: EnFx.bad)),
-        Text('${p.score}', style: EnFx.h(14)),
-        if (trailing != null) ...[const SizedBox(width: 6), trailing!],
-      ]),
+      child: Row(
+        children: [
+          SizedBox(width: 28, child: Text('$rank', style: EnFx.h(13))),
+          MultiAvatar(name: p.name, photo: p.photo, size: 30, faded: !p.alive || !p.online),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              p.name + (me ? ' (Anda)' : ''),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: p.alive ? EnFx.ink : EnFx.sub),
+            ),
+          ),
+          if (!p.alive)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: EnFxTag('tersingkir', color: EnFx.bad),
+            ),
+          Text('${p.score}', style: EnFx.h(14)),
+          if (trailing != null) ...[const SizedBox(width: 6), trailing!],
+        ],
+      ),
     );
   }
 }
@@ -287,19 +360,26 @@ class MultiScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: EnFx.bg,
       body: SafeArea(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-            child: Row(children: [
-              EnFxIconBtn(Icons.arrow_back_rounded, tooltip: 'Kembali', size: 40, onTap: onBack),
-              const SizedBox(width: 10),
-              Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(15))),
-              ...actions,
-            ]),
-          ),
-          Expanded(child: body),
-          if (bottom != null) bottom!,
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+              child: Row(
+                children: [
+                  EnFxIconBtn(Icons.arrow_back_rounded, tooltip: 'Kembali', size: 40, onTap: onBack),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(15)),
+                  ),
+                  ...actions,
+                ],
+              ),
+            ),
+            Expanded(child: body),
+            if (bottom != null) bottom!,
+          ],
+        ),
       ),
     );
   }

@@ -6,7 +6,7 @@
 //                     tersingkir → menonton (Bertahan Hidup), peringkat akhir.
 // ============================================================================
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../widgets/addon_notify.dart';
@@ -88,57 +88,102 @@ class _MultiHostScreenState extends State<MultiHostScreen> {
       'reveal' => EnFxButton(_isLast(m, s) ? 'Lihat hasil akhir' : 'Soal berikutnya', icon: Icons.navigate_next_rounded, primary: true, expand: true, height: 52, onTap: r.next),
       _ => EnFxButton('Tutup ruang', icon: Icons.close_rounded, expand: true, height: 52, onTap: _exit),
     };
-    return SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 12), child: b));
+    return SafeArea(
+      top: false,
+      child: Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 12), child: b),
+    );
   }
 
   bool _isLast(MultiMeta m, MultiState s) => s.q + 1 >= m.qCount || (m.mode == MultiMode.survival && r.players.value.where((p) => p.alive).length <= 1 && r.players.value.length > 1);
 
-  Widget _center(List<Widget> c) => Center(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: c))));
+  Widget _center(List<Widget> c) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 900),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: c),
+      ),
+    ),
+  );
 
   // ------------------------------------------------------------------ lobi
   Widget _lobby(MultiMeta m) {
     return _center([
       EnFxPanel(
-        child: Column(children: [
-          Text('Gabung lewat aplikasi Skulhub → Main Bersama → Gabung dengan PIN', textAlign: TextAlign.center, style: EnFx.t(13, color: EnFx.body)),
-          const SizedBox(height: 10),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            MultiPinText(r.pin, size: 52),
-            const SizedBox(width: 6),
-            EnFxIconBtn(Icons.copy_rounded, tooltip: 'Salin PIN', size: 38, onTap: () {
-              Clipboard.setData(ClipboardData(text: '${r.pin}'));
-              AddonNotify.success(context, 'PIN disalin.');
-            }),
-          ]),
-          const SizedBox(height: 6),
-          Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
-            EnFxTag('${m.qCount} soal'),
-            EnFxTag('${m.qTime} detik / soal'),
-            EnFxTag(m.mode == MultiMode.survival ? 'salah = tersingkir' : 'benar + cepat = skor tinggi'),
-          ]),
-        ]),
+        child: Column(
+          children: [
+            Text(
+              'Gabung lewat aplikasi Skulhub → Main Bersama → Gabung dengan PIN',
+              textAlign: TextAlign.center,
+              style: EnFx.t(13, color: EnFx.body),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                MultiPinText(r.pin, size: 52),
+                const SizedBox(width: 6),
+                EnFxIconBtn(
+                  Icons.copy_rounded,
+                  tooltip: 'Salin PIN',
+                  size: 38,
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: '${r.pin}'));
+                    AddonNotify.success(context, 'PIN disalin.');
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              alignment: WrapAlignment.center,
+              children: [
+                EnFxTag('${m.qCount} soal'),
+                EnFxTag('${m.qTime} detik / soal'),
+                EnFxTag(m.mode == MultiMode.survival ? 'salah = tersingkir' : 'benar + cepat = skor tinggi'),
+              ],
+            ),
+          ],
+        ),
       ),
       const SizedBox(height: 14),
       EnFxLabel('Pemain', trailing: r.players.value.isEmpty ? 'belum ada' : 'ketuk nama untuk mengeluarkan'),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final MultiPlayer p in r.players.value)
-          Material(
-            color: EnFx.surface,
-            borderRadius: BorderRadius.circular(22),
-            child: InkWell(
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final MultiPlayer p in r.players.value)
+            Material(
+              color: EnFx.surface,
               borderRadius: BorderRadius.circular(22),
-              onTap: () => _kick(p),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  MultiAvatar(name: p.name, photo: p.photo, size: 28, faded: !p.online),
-                  const SizedBox(width: 6),
-                  ConstrainedBox(constraints: const BoxConstraints(maxWidth: 140), child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: EnFx.ink))),
-                ]),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(22),
+                onTap: () => _kick(p),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      MultiAvatar(name: p.name, photo: p.photo, size: 28, faded: !p.online),
+                      const SizedBox(width: 6),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 140),
+                        child: Text(
+                          p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: EnFx.ink),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-      ]),
+        ],
+      ),
     ]);
   }
 
@@ -152,19 +197,25 @@ class _MultiHostScreenState extends State<MultiHostScreen> {
     final MultiPublicQ? q = r.question.value;
     final int need = r.players.value.where((p) => p.alive && p.online).length;
     return _center([
-      Row(children: [
-        EnFxTag('Soal ${s.q + 1} / ${m.qCount}'),
-        const SizedBox(width: 8),
-        if (m.mode == MultiMode.survival) EnFxTag('${r.players.value.where((p) => p.alive).length} bertahan', color: EnFx.teal),
-        const Spacer(),
-        EnFxPill('${r.answered.value}/$need menjawab', icon: Icons.how_to_vote_rounded),
-        const SizedBox(width: 10),
-        MultiCountdown(pin: r.pin, endsAt: s.endsAt, durMs: s.dur, size: 58),
-      ]),
+      Row(
+        children: [
+          EnFxTag('Soal ${s.q + 1} / ${m.qCount}'),
+          const SizedBox(width: 8),
+          if (m.mode == MultiMode.survival) EnFxTag('${r.players.value.where((p) => p.alive).length} bertahan', color: EnFx.teal),
+          const Spacer(),
+          EnFxPill('${r.answered.value}/$need menjawab', icon: Icons.how_to_vote_rounded),
+          const SizedBox(width: 10),
+          MultiCountdown(pin: r.pin, endsAt: s.endsAt, durMs: s.dur, size: 58),
+        ],
+      ),
       const SizedBox(height: 16),
       Text(q?.q ?? '…', textAlign: TextAlign.center, style: EnFx.h(24)),
       const SizedBox(height: 20),
-      if (q != null) MultiOptionGrid(options: q.options, item: (i) => MultiOptionButton(index: i, text: q.options[i], minHeight: 76)),
+      if (q != null)
+        MultiOptionGrid(
+          options: q.options,
+          item: (i) => MultiOptionButton(index: i, text: q.options[i], minHeight: 76),
+        ),
     ]);
   }
 
@@ -182,23 +233,46 @@ class _MultiHostScreenState extends State<MultiHostScreen> {
         for (int i = 0; i < q.options.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Row(children: [
-              Expanded(flex: 5, child: MultiOptionButton(index: i, text: q.options[i], state: i == rv.correct ? true : null, dim: i != rv.correct, minHeight: 52)),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 3,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(minHeight: 14, value: total == 0 ? 0 : (i < rv.counts.length ? rv.counts[i] : 0) / total, backgroundColor: EnFx.line, color: MultiOpt.color(i)),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: MultiOptionButton(index: i, text: q.options[i], state: i == rv.correct ? true : null, dim: i != rv.correct, minHeight: 52),
                 ),
-              ),
-              SizedBox(width: 40, child: Text(' ${i < rv.counts.length ? rv.counts[i] : 0}', style: EnFx.h(14))),
-            ]),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 3,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(minHeight: 14, value: total == 0 ? 0 : (i < rv.counts.length ? rv.counts[i] : 0) / total, backgroundColor: EnFx.line, color: MultiOpt.color(i)),
+                  ),
+                ),
+                SizedBox(width: 40, child: Text(' ${i < rv.counts.length ? rv.counts[i] : 0}', style: EnFx.h(14))),
+              ],
+            ),
           ),
-      if (m.mode == MultiMode.survival && out > 0) Padding(padding: const EdgeInsets.only(top: 4, bottom: 8), child: Text('$out pemain tersingkir di soal ini · ${ps.where((p) => p.alive).length} masih bertahan', textAlign: TextAlign.center, style: EnFx.t(13, color: EnFx.bad, w: FontWeight.w600))),
+      if (m.mode == MultiMode.survival && out > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 8),
+          child: Text(
+            '$out pemain tersingkir di soal ini · ${ps.where((p) => p.alive).length} masih bertahan',
+            textAlign: TextAlign.center,
+            style: EnFx.t(13, color: EnFx.bad, w: FontWeight.w600),
+          ),
+        ),
       const SizedBox(height: 10),
       EnFxLabel('5 besar'),
-      for (int i = 0; i < ps.length && i < 5; i++) MultiRankRow(rank: i + 1, p: ps[i], trailing: ps[i].lastQ == s.q && ps[i].lastGain > 0 ? Text('+${ps[i].lastGain}', style: EnFx.t(12, color: EnFx.good, w: FontWeight.w700)) : null),
+      for (int i = 0; i < ps.length && i < 5; i++)
+        MultiRankRow(
+          rank: i + 1,
+          p: ps[i],
+          trailing: ps[i].lastQ == s.q && ps[i].lastGain > 0
+              ? Text(
+                  '+${ps[i].lastGain}',
+                  style: EnFx.t(12, color: EnFx.good, w: FontWeight.w700),
+                )
+              : null,
+        ),
     ]);
   }
 
@@ -264,13 +338,13 @@ class _MultiPlayerScreenState extends State<MultiPlayerScreen> {
             body: r.gone.value != null
                 ? _message(Icons.logout_rounded, r.gone.value!, action: 'Kembali', onAction: () => Navigator.of(context).pop())
                 : (m == null
-                    ? const Center(child: CircularProgressIndicator())
-                    : switch (s.status) {
-                        'question' => _question(m, s, me),
-                        'reveal' => _reveal(m, s, me),
-                        'end' => _end(m, me),
-                        _ => _lobby(m, s, me),
-                      }),
+                      ? const Center(child: CircularProgressIndicator())
+                      : switch (s.status) {
+                          'question' => _question(m, s, me),
+                          'reveal' => _reveal(m, s, me),
+                          'end' => _end(m, me),
+                          _ => _lobby(m, s, me),
+                        }),
           );
         },
       ),
@@ -281,13 +355,16 @@ class _MultiPlayerScreenState extends State<MultiPlayerScreen> {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 48, color: EnFx.orange),
-          const SizedBox(height: 12),
-          Text(text, textAlign: TextAlign.center, style: EnFx.h(17)),
-          if (sub != null) ...[const SizedBox(height: 6), Text(sub, textAlign: TextAlign.center, style: EnFx.t(13))],
-          if (action != null) ...[const SizedBox(height: 16), EnFxButton(action, primary: true, onTap: onAction)],
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: EnFx.orange),
+            const SizedBox(height: 12),
+            Text(text, textAlign: TextAlign.center, style: EnFx.h(17)),
+            if (sub != null) ...[const SizedBox(height: 6), Text(sub, textAlign: TextAlign.center, style: EnFx.t(13))],
+            if (action != null) ...[const SizedBox(height: 16), EnFxButton(action, primary: true, onTap: onAction)],
+          ],
+        ),
       ),
     );
   }
@@ -296,24 +373,35 @@ class _MultiPlayerScreenState extends State<MultiPlayerScreen> {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          MultiAvatar(name: r.me.name, photo: r.me.photo, size: 84),
-          const SizedBox(height: 12),
-          Text('Anda sudah masuk!', style: EnFx.h(20)),
-          const SizedBox(height: 4),
-          Text(r.me.name, style: EnFx.t(14, color: EnFx.body, w: FontWeight.w600)),
-          const SizedBox(height: 16),
-          Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
-            EnFxTag('PIN ${r.pin}'),
-            EnFxTag('${r.players.value.length} pemain'),
-            EnFxTag('${m.qCount} soal'),
-            if (m.mode == MultiMode.survival) EnFxTag('salah = tersingkir', color: EnFx.bad),
-          ]),
-          const SizedBox(height: 18),
-          Text(s.hostOnline ? 'Menunggu ${m.hostName.isEmpty ? 'tuan rumah' : m.hostName} memulai…' : 'Tuan rumah sedang terputus, tunggu sebentar…', textAlign: TextAlign.center, style: EnFx.t(13)),
-          const SizedBox(height: 10),
-          const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3)),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            MultiAvatar(name: r.me.name, photo: r.me.photo, size: 84),
+            const SizedBox(height: 12),
+            Text('Anda sudah masuk!', style: EnFx.h(20)),
+            const SizedBox(height: 4),
+            Text(
+              r.me.name,
+              style: EnFx.t(14, color: EnFx.body, w: FontWeight.w600),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              alignment: WrapAlignment.center,
+              children: [
+                EnFxTag('PIN ${r.pin}'),
+                EnFxTag('${r.players.value.length} pemain'),
+                EnFxTag('${m.qCount} soal'),
+                if (m.mode == MultiMode.survival) EnFxTag('salah = tersingkir', color: EnFx.bad),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Text(s.hostOnline ? 'Menunggu ${m.hostName.isEmpty ? 'tuan rumah' : m.hostName} memulai…' : 'Tuan rumah sedang terputus, tunggu sebentar…', textAlign: TextAlign.center, style: EnFx.t(13)),
+            const SizedBox(height: 10),
+            const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3)),
+          ],
+        ),
       ),
     );
   }
@@ -322,31 +410,43 @@ class _MultiPlayerScreenState extends State<MultiPlayerScreen> {
     final MultiPublicQ? q = r.question.value;
     final int? mine = r.myAnswer.value;
     final bool out = me != null && !me.alive;
-    return ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 20), children: [
-      Row(children: [
-        EnFxTag('Soal ${s.q + 1} / ${m.qCount}'),
-        if (out) ...[const SizedBox(width: 6), EnFxTag('menonton', color: EnFx.sub)],
-        const Spacer(),
-        MultiCountdown(pin: r.pin, endsAt: s.endsAt, durMs: s.dur, size: 50),
-      ]),
-      const SizedBox(height: 12),
-      Text(q?.q ?? '…', style: EnFx.h(19)),
-      const SizedBox(height: 16),
-      if (q != null)
-        MultiOptionGrid(
-          options: q.options,
-          item: (i) => MultiOptionButton(
-            index: i,
-            text: q.options[i],
-            minHeight: 72,
-            selected: mine == i,
-            dim: mine != null && mine != i,
-            onTap: (out || mine != null) ? null : () => r.answer(i),
-          ),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
+      children: [
+        Row(
+          children: [
+            EnFxTag('Soal ${s.q + 1} / ${m.qCount}'),
+            if (out) ...[const SizedBox(width: 6), EnFxTag('menonton', color: EnFx.sub)],
+            const Spacer(),
+            MultiCountdown(pin: r.pin, endsAt: s.endsAt, durMs: s.dur, size: 50),
+          ],
         ),
-      const SizedBox(height: 14),
-      if (out) Text('Anda sudah tersingkir — tetap bisa menonton sampai akhir.', textAlign: TextAlign.center, style: EnFx.t(13)) else if (mine != null) Text('Jawaban terkirim! Tunggu yang lain…', textAlign: TextAlign.center, style: EnFx.t(13, color: EnFx.body, w: FontWeight.w600)),
-    ]);
+        const SizedBox(height: 12),
+        Text(q?.q ?? '…', style: EnFx.h(19)),
+        const SizedBox(height: 16),
+        if (q != null)
+          MultiOptionGrid(
+            options: q.options,
+            item: (i) => MultiOptionButton(
+              index: i,
+              text: q.options[i],
+              minHeight: 72,
+              selected: mine == i,
+              dim: mine != null && mine != i,
+              onTap: (out || mine != null) ? null : () => r.answer(i),
+            ),
+          ),
+        const SizedBox(height: 14),
+        if (out)
+          Text('Anda sudah tersingkir — tetap bisa menonton sampai akhir.', textAlign: TextAlign.center, style: EnFx.t(13))
+        else if (mine != null)
+          Text(
+            'Jawaban terkirim! Tunggu yang lain…',
+            textAlign: TextAlign.center,
+            style: EnFx.t(13, color: EnFx.body, w: FontWeight.w600),
+          ),
+      ],
+    );
   }
 
   Widget _reveal(MultiMeta m, MultiState s, MultiPlayer? me) {
@@ -370,15 +470,18 @@ class _MultiPlayerScreenState extends State<MultiPlayerScreen> {
   Widget _end(MultiMeta m, MultiPlayer? me) {
     final List<MultiPlayer> ps = m.mode == MultiMode.survival ? ([...r.players.value]..sort((a, b) => a.alive != b.alive ? (a.alive ? -1 : 1) : b.score.compareTo(a.score))) : r.players.value;
     final int rank = ps.indexWhere((p) => p.uid == r.me.uid) + 1;
-    return ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 20), children: [
-      Text(rank == 1 ? 'Juara 1! 🏆' : (rank > 0 ? 'Peringkat $rank dari ${ps.length}' : 'Permainan selesai'), textAlign: TextAlign.center, style: EnFx.h(20)),
-      const SizedBox(height: 8),
-      MultiPodium(top: ps.take(3).toList()),
-      const SizedBox(height: 12),
-      for (int i = 0; i < ps.length && i < 10; i++) MultiRankRow(rank: i + 1, p: ps[i], me: ps[i].uid == r.me.uid),
-      if (rank > 10 && me != null) MultiRankRow(rank: rank, p: me, me: true),
-      const SizedBox(height: 12),
-      EnFxButton('Selesai', icon: Icons.check_rounded, primary: true, expand: true, onTap: () => Navigator.of(context).pop()),
-    ]);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
+      children: [
+        Text(rank == 1 ? 'Juara 1! 🏆' : (rank > 0 ? 'Peringkat $rank dari ${ps.length}' : 'Permainan selesai'), textAlign: TextAlign.center, style: EnFx.h(20)),
+        const SizedBox(height: 8),
+        MultiPodium(top: ps.take(3).toList()),
+        const SizedBox(height: 12),
+        for (int i = 0; i < ps.length && i < 10; i++) MultiRankRow(rank: i + 1, p: ps[i], me: ps[i].uid == r.me.uid),
+        if (rank > 10 && me != null) MultiRankRow(rank: rank, p: me, me: true),
+        const SizedBox(height: 12),
+        EnFxButton('Selesai', icon: Icons.check_rounded, primary: true, expand: true, onTap: () => Navigator.of(context).pop()),
+      ],
+    );
   }
 }

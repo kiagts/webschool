@@ -4,7 +4,7 @@ import 'dart:ui';
 
 import 'package:audioplayers/audioplayers.dart'; // IMPORT AUDIOPLAYERS
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';

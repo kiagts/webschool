@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
@@ -400,7 +400,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${(doc.size / 1024).toStringAsFixed(1)} KB • ${controller.detectedFormatSummary.value}',
+                        doc.lengthSync() != null ? '${(doc.lengthSync()! / 1024).toStringAsFixed(1)} KB • ${controller.detectedFormatSummary.value}' : controller.detectedFormatSummary.value,
                         style: TextStyle(
                           fontSize: 10.5,
                           color: _textSecondary,

@@ -1,5 +1,5 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
@@ -7,7 +7,7 @@ import 'package:skulhub/features/backend/learning_center/controllers/learning_ce
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:toggle_switch/toggle_switch.dart';
+import 'package:skulhub/utils/services/storage_service.dart';
 
 class LessonMaterialForm extends StatefulWidget {
   final LearningCenterDetailController controller;
@@ -63,23 +63,27 @@ class _LessonMaterialFormState extends State<LessonMaterialForm> {
                   decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('title').toSentenceCase()),
                 ),
                 SizedBox(height: kSpacing),
-                ToggleSwitch(
-                  minWidth: 100.0,
-                  minHeight: 40.0,
-                  cornerRadius: kBorderRadius,
-                  activeBgColor: [Theme.of(context).colorScheme.primary],
-                  activeFgColor: Colors.white,
-                  inactiveBgColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
-                  inactiveFgColor: Theme.of(context).colorScheme.onSurface,
-                  initialLabelIndex: linkMode ? 0 : 1,
-                  totalSwitches: 2,
-                  labels: [
-                    AppHelper.translate('link').toSentenceCase(),
-                    AppHelper.translate('file').toSentenceCase(),
-                  ],
-                  onToggle: (index) {
-                    isLinkMode.value = index == 0;
-                  },
+                Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
+                    borderRadius: BorderRadius.circular(kBorderRadius),
+                  ),
+                  child: ToggleButtons(
+                    isSelected: [linkMode, !linkMode],
+                    onPressed: (index) {
+                      isLinkMode.value = index == 0;
+                    },
+                    constraints: const BoxConstraints(minWidth: 100.0, minHeight: 40.0),
+                    borderRadius: BorderRadius.circular(kBorderRadius),
+                    renderBorder: false,
+                    fillColor: Theme.of(context).colorScheme.primary,
+                    selectedColor: Colors.white,
+                    color: Theme.of(context).colorScheme.onSurface,
+                    children: [
+                      Text(AppHelper.translate('link').toSentenceCase()),
+                      Text(AppHelper.translate('file').toSentenceCase()),
+                    ],
+                  ),
                 ),
                 SizedBox(height: kSpacing),
                 if (linkMode) ...[
@@ -109,22 +113,20 @@ class _LessonMaterialFormState extends State<LessonMaterialForm> {
                           if (progress == null) ...[
                             DynamicButton(
                               onTap: () async {
-                                final result = await FilePicker.pickFiles(
-                                  type: FileType.custom,
-                                  allowedExtensions: ['pdf'],
+                                final PlatformFile? file = await StorageService.pickFile(
+                                  allowedType: ['pdf'],
                                 );
-                                if (result != null && context.mounted) {
+                                if (file != null && context.mounted) {
                                   uploadProgress.value = 0.0; // Start upload
                                   // Simulate progress (replace with actual progress if available)
                                   for (double i = 0.1; i <= 1.0; i += 0.1) {
-                                    await Future.delayed(Duration(milliseconds: 300));
+                                    await Future.delayed(const Duration(milliseconds: 300));
                                     if (!context.mounted) return;
                                     uploadProgress.value = i;
                                   }
-                                  await widget.controller.addMaterial(context, file: result.files.first).then((_) {
-                                    uploadProgress.value = null;
-                                    if (context.mounted) Navigator.pop(context);
-                                  });
+                                  await widget.controller.addMaterial(context, file: file);
+                                  uploadProgress.value = null;
+                                  if (context.mounted) Navigator.pop(context);
                                 }
                               },
                               builder: (isHovered) => Text(

@@ -4,7 +4,7 @@
 // Semua warna dibaca dari Theme (brightness) sehingga otomatis ikut dark mode.
 // ============================================================================
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AddonUi {
   final bool dark;
@@ -44,17 +44,15 @@ class AddonUi {
   Color get line => dark ? Colors.white.withOpacity(0.07) : const Color(0xFF0F172A).withOpacity(0.08);
 
   /// Bayangan minimal (gaya admin): hanya memberi kedalaman tipis.
-  List<BoxShadow> shadow([Color? tint, double strength = 1]) => strength <= 0
-      ? const <BoxShadow>[]
-      : [BoxShadow(color: Colors.black.withOpacity((dark ? 0.22 : 0.025) * strength.clamp(0.0, 2.0)), blurRadius: 12, offset: const Offset(0, 4))];
+  List<BoxShadow> shadow([Color? tint, double strength = 1]) => strength <= 0 ? const <BoxShadow>[] : [BoxShadow(color: Colors.black.withOpacity((dark ? 0.22 : 0.025) * strength.clamp(0.0, 2.0)), blurRadius: 12, offset: const Offset(0, 4))];
 
   /// Kartu standar: permukaan + garis rambut + bayangan minimal.
   BoxDecoration card({double radius = 16, Color? color, Color? shadowTint, double shadowStrength = 1, bool border = true}) => BoxDecoration(
-        color: color ?? surface,
-        borderRadius: BorderRadius.circular(radius),
-        border: border ? Border.all(color: line) : null,
-        boxShadow: shadow(shadowTint, shadowStrength),
-      );
+    color: color ?? surface,
+    borderRadius: BorderRadius.circular(radius),
+    border: border ? Border.all(color: line) : null,
+    boxShadow: shadow(shadowTint, shadowStrength),
+  );
 }
 
 /// Efek tekan (mengecil) & hover (membesar sedikit) TANPA setState:
@@ -124,10 +122,16 @@ class AddonPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(color: solid ? color : ui.soft(color, 0.14), borderRadius: BorderRadius.circular(30)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[Icon(icon, size: 12, color: fg), const SizedBox(width: 5)],
-        Text(text, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: fg)),
-      ]),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[Icon(icon, size: 12, color: fg), const SizedBox(width: 5)],
+          Text(
+            text,
+            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: fg),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -160,26 +164,38 @@ class AddonPrimaryButton extends StatelessWidget {
           boxShadow: off ? null : [BoxShadow(color: c.withOpacity(ui.dark ? 0.35 : 0.22), blurRadius: 10, offset: const Offset(0, 3))],
         ),
         clipBehavior: Clip.antiAlias,
-        child: Stack(children: [
-          if (progress != null && progress! >= 0)
-            Positioned.fill(
-              child: FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: progress!.clamp(0.0, 1.0),
-                child: Container(color: Colors.white.withOpacity(0.22)),
+        child: Stack(
+          children: [
+            if (progress != null && progress! >= 0)
+              Positioned.fill(
+                child: FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: progress!.clamp(0.0, 1.0),
+                  child: Container(color: Colors.white.withOpacity(0.22)),
+                ),
+              ),
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 17, color: fg),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, size: 17, color: fg),
-                const SizedBox(width: 8),
-                Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg))),
-              ]),
-            ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -204,11 +220,22 @@ class AddonSoftButton extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 16, color: ui.onSoft(color)),
-            const SizedBox(width: 6),
-            Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: ui.onSoft(color)))),
-          ]),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16, color: ui.onSoft(color)),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: ui.onSoft(color)),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -229,7 +256,14 @@ class AddonCircleButton extends StatelessWidget {
     final Widget b = Material(
       color: onImage ? Colors.black.withOpacity(0.32) : ui.surface,
       shape: onImage ? const CircleBorder() : CircleBorder(side: BorderSide(color: ui.line)),
-      child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Padding(padding: const EdgeInsets.all(8), child: Icon(icon, size: 18, color: onImage ? Colors.white : ui.text))),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Icon(icon, size: 18, color: onImage ? Colors.white : ui.text),
+        ),
+      ),
     );
     return tooltip == null ? b : Tooltip(message: tooltip!, child: b);
   }
@@ -287,7 +321,13 @@ class AddonSoftTheme extends StatelessWidget {
         cardColor: ui.surface,
         dividerColor: ui.surface3,
         colorScheme: base.colorScheme.copyWith(primary: c, surface: ui.surface),
-        cardTheme: base.cardTheme.copyWith(elevation: 0, color: ui.surface, surfaceTintColor: Colors.transparent, margin: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+        cardTheme: base.cardTheme.copyWith(
+          elevation: 0,
+          color: ui.surface,
+          surfaceTintColor: Colors.transparent,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        ),
         appBarTheme: base.appBarTheme.copyWith(
           backgroundColor: ui.bg,
           foregroundColor: ui.text,
@@ -318,7 +358,9 @@ class AddonSoftTheme extends StatelessWidget {
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white, elevation: 0, shape: pill, textStyle: btn),
         ),
-        textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: ui.onSoft(c), shape: pill, textStyle: btn)),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(foregroundColor: ui.onSoft(c), shape: pill, textStyle: btn),
+        ),
         iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: ui.text)),
         segmentedButtonTheme: SegmentedButtonThemeData(
           style: ButtonStyle(
@@ -342,13 +384,27 @@ class AddonSoftTheme extends StatelessWidget {
           hintStyle: TextStyle(fontSize: 13, color: ui.faint),
         ),
         dividerTheme: DividerThemeData(color: ui.surface3, thickness: 1, space: 1),
-        dialogTheme: base.dialogTheme.copyWith(backgroundColor: ui.surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
-        bottomSheetTheme: base.bottomSheetTheme.copyWith(backgroundColor: ui.surface, surfaceTintColor: Colors.transparent, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26)))),
-        listTileTheme: base.listTileTheme.copyWith(titleTextStyle: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: ui.text), subtitleTextStyle: TextStyle(fontSize: 12, color: ui.sub)),
+        dialogTheme: base.dialogTheme.copyWith(
+          backgroundColor: ui.surface,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        ),
+        bottomSheetTheme: base.bottomSheetTheme.copyWith(
+          backgroundColor: ui.surface,
+          surfaceTintColor: Colors.transparent,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+        ),
+        listTileTheme: base.listTileTheme.copyWith(
+          titleTextStyle: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: ui.text),
+          subtitleTextStyle: TextStyle(fontSize: 12, color: ui.sub),
+        ),
         sliderTheme: base.sliderTheme.copyWith(activeTrackColor: c, inactiveTrackColor: ui.soft(c, 0.20), thumbColor: c, overlayColor: c.withOpacity(0.12), trackHeight: 4),
         progressIndicatorTheme: ProgressIndicatorThemeData(color: c, linearTrackColor: ui.soft(c, 0.16)),
       ),
-      child: DefaultTextStyle.merge(style: TextStyle(color: ui.text), child: child),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: ui.text),
+        child: child,
+      ),
     );
   }
 }

@@ -6,7 +6,7 @@
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../utils/english/english_grammar.dart';
 import '../../../utils/english/english_voice.dart';
@@ -25,11 +25,32 @@ class EnTense16Pane extends StatefulWidget {
 class _EnTense16PaneState extends State<EnTense16Pane> with SingleTickerProviderStateMixin {
   static const List<String> groups = ['Present', 'Past', 'Future', 'Past Future', 'Tambahan'];
   static const Map<String, String> objects = {
-    'study': 'English', 'play': 'football', 'watch': 'a movie', 'visit': 'my grandma', 'cook': 'fried rice', 'clean': 'the room',
-    'help': 'my mother', 'plant': 'a tree', 'stop': 'the car', 'write': 'a letter', 'read': 'a book', 'eat': 'breakfast',
-    'drink': 'milk', 'go': 'to school', 'do': 'my homework', 'have': 'lunch', 'make': 'a cake', 'take': 'a photo',
-    'buy': 'a new bag', 'build': 'a sandcastle', 'see': 'a rainbow', 'speak': 'English', 'swim': 'in the pool', 'run': 'in the park',
-    'teach': 'math', 'send': 'a message',
+    'study': 'English',
+    'play': 'football',
+    'watch': 'a movie',
+    'visit': 'my grandma',
+    'cook': 'fried rice',
+    'clean': 'the room',
+    'help': 'my mother',
+    'plant': 'a tree',
+    'stop': 'the car',
+    'write': 'a letter',
+    'read': 'a book',
+    'eat': 'breakfast',
+    'drink': 'milk',
+    'go': 'to school',
+    'do': 'my homework',
+    'have': 'lunch',
+    'make': 'a cake',
+    'take': 'a photo',
+    'buy': 'a new bag',
+    'build': 'a sandcastle',
+    'see': 'a rainbow',
+    'speak': 'English',
+    'swim': 'in the pool',
+    'run': 'in the park',
+    'teach': 'math',
+    'send': 'a message',
   };
 
   late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200))..repeat();
@@ -44,7 +65,10 @@ class _EnTense16PaneState extends State<EnTense16Pane> with SingleTickerProvider
   final ValueNotifier<int> _formI = ValueNotifier<int>(0);
   late final Listenable _sentenceDeps = Listenable.merge([_tense, _subject, _verb, _form, _signal]);
 
-  List<EnTense> _of(int g) => [for (final EnTense t in EnglishGrammar.tenses) if (EnglishGrammar.groupOf(t.id) == groups[g]) t];
+  List<EnTense> _of(int g) => [
+    for (final EnTense t in EnglishGrammar.tenses)
+      if (EnglishGrammar.groupOf(t.id) == groups[g]) t,
+  ];
 
   @override
   void initState() {
@@ -104,7 +128,10 @@ class _EnTense16PaneState extends State<EnTense16Pane> with SingleTickerProvider
       // pengecoh: utamakan tense yang mirip (kelompok sama) agar menantang
       final List<EnTense> near = all.where((EnTense o) => o.id != t.id && EnglishGrammar.groupOf(o.id) == EnglishGrammar.groupOf(t.id)).toList()..shuffle(r);
       final List<EnTense> far = all.where((EnTense o) => o.id != t.id && !near.contains(o)).toList()..shuffle(r);
-      final List<String> opts = <String>[t.name, ...[...near.take(2), ...far].take(3).map((EnTense o) => o.name)]..shuffle(r);
+      final List<String> opts = <String>[
+        t.name,
+        ...[...near.take(2), ...far].take(3).map((EnTense o) => o.name),
+      ]..shuffle(r);
       if (i.isEven) {
         qs.add(EnFxQ(prompt: s, hint: 'Kalimat di atas memakai tense apa?', options: opts, answer: opts.indexOf(t.name), explain: '${t.name}: ${t.formulaPos}. ${t.use}', speak: s));
       } else {
@@ -158,28 +185,50 @@ class _EnTense16PaneState extends State<EnTense16Pane> with SingleTickerProvider
               ),
               EnFxGroupBar(items: const ['+  Positif', '−  Negatif', '?  Tanya'], value: _formI, onChanged: (i) => _form.value = EnForm.values[i]),
             ],
-            body: LayoutBuilder(builder: (_, box) {
-              final bool wide = box.maxWidth >= 900;
-              final List<Widget> a = [_timeline(wide ? 240 : 200), const SizedBox(height: 12), _sentenceCard(), const SizedBox(height: 12), _formulas()];
-              final List<Widget> b = [_info()];
-              if (wide) {
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(flex: 6, child: ListView(padding: const EdgeInsets.only(bottom: 16), children: a)),
-                    const SizedBox(width: 14),
-                    Expanded(flex: 4, child: ListView(padding: const EdgeInsets.only(bottom: 16), children: b)),
-                  ]),
-                );
-              }
-              return ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 16), children: [...a, const SizedBox(height: 12), ...b]);
-            }),
-            bottom: EnFxBottomBar(children: [
-              EnFxIconBtn(Icons.chevron_left_rounded, tooltip: 'Tense sebelumnya', size: 44, onTap: () => _step(-1)),
-              EnFxIconBtn(Icons.chevron_right_rounded, tooltip: 'Tense berikutnya', size: 44, onTap: () => _step(1)),
-              Expanded(child: EnFxButton('Subjek & kata kerja', icon: Icons.edit_rounded, expand: true, onTap: () => EnFxSheet.show(context, title: 'Subjek & kata kerja', builder: _sheet))),
-              Expanded(child: EnFxButton('Latihan', icon: Icons.bolt_rounded, primary: true, expand: true, onTap: _startQuiz)),
-            ]),
+            body: LayoutBuilder(
+              builder: (_, box) {
+                final bool wide = box.maxWidth >= 900;
+                final List<Widget> a = [_timeline(wide ? 240 : 200), const SizedBox(height: 12), _sentenceCard(), const SizedBox(height: 12), _formulas()];
+                final List<Widget> b = [_info()];
+                if (wide) {
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 6,
+                          child: ListView(padding: const EdgeInsets.only(bottom: 16), children: a),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          flex: 4,
+                          child: ListView(padding: const EdgeInsets.only(bottom: 16), children: b),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                return ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 16), children: [...a, const SizedBox(height: 12), ...b]);
+              },
+            ),
+            bottom: EnFxBottomBar(
+              children: [
+                EnFxIconBtn(Icons.chevron_left_rounded, tooltip: 'Tense sebelumnya', size: 44, onTap: () => _step(-1)),
+                EnFxIconBtn(Icons.chevron_right_rounded, tooltip: 'Tense berikutnya', size: 44, onTap: () => _step(1)),
+                Expanded(
+                  child: EnFxButton(
+                    'Subjek & kata kerja',
+                    icon: Icons.edit_rounded,
+                    expand: true,
+                    onTap: () => EnFxSheet.show(context, title: 'Subjek & kata kerja', builder: _sheet),
+                  ),
+                ),
+                Expanded(
+                  child: EnFxButton('Latihan', icon: Icons.bolt_rounded, primary: true, expand: true, onTap: _startQuiz),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -205,13 +254,19 @@ class _EnTense16PaneState extends State<EnTense16Pane> with SingleTickerProvider
       builder: (_, id, __) => RepaintBoundary(
         child: Container(
           height: h,
-          decoration: BoxDecoration(color: EnFx.stage, borderRadius: BorderRadius.circular(18), ),
+          decoration: BoxDecoration(
+            color: EnFx.stage,
+            borderRadius: BorderRadius.circular(18),
+          ),
           clipBehavior: Clip.antiAlias,
-          child: Stack(fit: StackFit.expand, children: [
-            CustomPaint(painter: EnFxDots(EnFx.dots)),
-            CustomPaint(painter: _Timeline16(EnglishGrammar.tense(id), _anim, EnFx.dark)),
-            Positioned(left: 10, top: 10, child: EnFxTag('${EnglishGrammar.groupOf(id)} · ${_of(_group.value).indexWhere((t) => t.id == id) + 1}/${_of(_group.value).length}')),
-          ]),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              CustomPaint(painter: EnFxDots(EnFx.dots)),
+              CustomPaint(painter: _Timeline16(EnglishGrammar.tense(id), _anim, EnFx.dark)),
+              Positioned(left: 10, top: 10, child: EnFxTag('${EnglishGrammar.groupOf(id)} · ${_of(_group.value).indexWhere((t) => t.id == id) + 1}/${_of(_group.value).length}')),
+            ],
+          ),
         ),
       ),
     );
@@ -224,22 +279,32 @@ class _EnTense16PaneState extends State<EnTense16Pane> with SingleTickerProvider
         final EnTense t = EnglishGrammar.tense(id);
         return EnFxPanel(
           padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t.name, style: EnFx.h(16)),
-            const SizedBox(height: 2),
-            Text(t.nameId, style: EnFx.t(12, color: EnFx.cyanInk, w: FontWeight.w500)),
-            const SizedBox(height: 8),
-            Text(t.use, style: EnFx.t(12.5, color: EnFx.body, height: 1.5)),
-            const SizedBox(height: 10),
-            Text('Kata keterangan waktu', style: EnFx.t(11)),
-            const SizedBox(height: 6),
-            ValueListenableBuilder<String>(
-              valueListenable: _signal,
-              builder: (_, sig, __) => Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final String s in t.signals) EnFxChip(s, mono: true, selected: s == sig, onTap: () => _signal.value = s == sig ? '' : s),
-              ]),
-            ),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t.name, style: EnFx.h(16)),
+              const SizedBox(height: 2),
+              Text(
+                t.nameId,
+                style: EnFx.t(12, color: EnFx.cyanInk, w: FontWeight.w500),
+              ),
+              const SizedBox(height: 8),
+              Text(t.use, style: EnFx.t(12.5, color: EnFx.body, height: 1.5)),
+              const SizedBox(height: 10),
+              Text('Kata keterangan waktu', style: EnFx.t(11)),
+              const SizedBox(height: 6),
+              ValueListenableBuilder<String>(
+                valueListenable: _signal,
+                builder: (_, sig, __) => Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final String s in t.signals) EnFxChip(s, mono: true, selected: s == sig, onTap: () => _signal.value = s == sig ? '' : s),
+                  ],
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -251,53 +316,78 @@ class _EnTense16PaneState extends State<EnTense16Pane> with SingleTickerProvider
       builder: (_, id, __) {
         final EnTense t = EnglishGrammar.tense(id);
         Widget row(String sign, String f, Color c) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: c.withOpacity(0.14), borderRadius: BorderRadius.circular(7), ),
-                  child: Text(sign, style: EnFx.mono(13, c, weight: FontWeight.w700)),
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(7),
                 ),
-                const SizedBox(width: 10),
-                Expanded(child: Padding(padding: const EdgeInsets.only(top: 3), child: Text(f, style: EnFx.mono(12.5, EnFx.ink)))),
-              ]),
-            );
+                child: Text(sign, style: EnFx.mono(13, c, weight: FontWeight.w700)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(f, style: EnFx.mono(12.5, EnFx.ink)),
+                ),
+              ),
+            ],
+          ),
+        );
         return EnFxPanel(
           padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const EnFxLabel('Rumus'),
-            row('+', t.formulaPos, EnFx.good),
-            row('−', t.formulaNeg, EnFx.bad),
-            row('?', t.formulaQ, EnFx.cyanInk),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const EnFxLabel('Rumus'),
+              row('+', t.formulaPos, EnFx.good),
+              row('−', t.formulaNeg, EnFx.bad),
+              row('?', t.formulaQ, EnFx.cyanInk),
+            ],
+          ),
         );
       },
     );
   }
 
   Widget _builderControls() {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      EnFxSheetSection(
-        'Subjek',
-        child: ValueListenableBuilder<int>(
-          valueListenable: _subject,
-          builder: (_, s, __) => Wrap(spacing: 6, runSpacing: 6, children: [
-            for (int i = 0; i < EnglishGrammar.subjects.length; i++) EnFxChip(EnglishGrammar.subjects[i].word, selected: i == s, onTap: () => _subject.value = i),
-          ]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EnFxSheetSection(
+          'Subjek',
+          child: ValueListenableBuilder<int>(
+            valueListenable: _subject,
+            builder: (_, s, __) => Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (int i = 0; i < EnglishGrammar.subjects.length; i++) EnFxChip(EnglishGrammar.subjects[i].word, selected: i == s, onTap: () => _subject.value = i),
+              ],
+            ),
+          ),
         ),
-      ),
-      EnFxSheetSection(
-        'Kata kerja',
-        child: ValueListenableBuilder<int>(
-          valueListenable: _verb,
-          builder: (_, v, __) => Wrap(spacing: 6, runSpacing: 6, children: [
-            for (int i = 0; i < EnglishGrammar.verbs.length; i++) EnFxChip(EnglishGrammar.verbs[i].base, mono: true, selected: i == v, onTap: () => _verb.value = i),
-          ]),
+        EnFxSheetSection(
+          'Kata kerja',
+          child: ValueListenableBuilder<int>(
+            valueListenable: _verb,
+            builder: (_, v, __) => Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (int i = 0; i < EnglishGrammar.verbs.length; i++) EnFxChip(EnglishGrammar.verbs[i].base, mono: true, selected: i == v, onTap: () => _verb.value = i),
+              ],
+            ),
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 
   Widget _sentenceCard() {
@@ -309,22 +399,41 @@ class _EnTense16PaneState extends State<EnTense16Pane> with SingleTickerProvider
         return EnFxPanel(
           active: true,
           padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: Text(s, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: EnFx.ink, height: 1.35))),
-              const SizedBox(width: 8),
-              EnFxSpeakButton(s, size: 40),
-            ]),
-            const SizedBox(height: 8),
-            Row(children: [
-              Expanded(child: Text('${v.base} = ${v.id} · V2 ${v.past} · V3 ${v.pp}', style: EnFx.mono(10.5, EnFx.sub))),
-              if (widget.toBoard != null)
-                InkWell(
-                  onTap: () => widget.toBoard!(s),
-                  child: Padding(padding: const EdgeInsets.all(4), child: Text('Tulis ke papan', style: EnFx.t(11.5, color: EnFx.cyanInk, w: FontWeight.w500))),
-                ),
-            ]),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      s,
+                      style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: EnFx.ink, height: 1.35),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  EnFxSpeakButton(s, size: 40),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: Text('${v.base} = ${v.id} · V2 ${v.past} · V3 ${v.pp}', style: EnFx.mono(10.5, EnFx.sub))),
+                  if (widget.toBoard != null)
+                    InkWell(
+                      onTap: () => widget.toBoard!(s),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Text(
+                          'Tulis ke papan',
+                          style: EnFx.t(11.5, color: EnFx.cyanInk, w: FontWeight.w500),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );
@@ -343,7 +452,10 @@ class _Timeline16 extends CustomPainter {
   final Map<String, TextPainter> _tp = <String, TextPainter>{};
   void _text(Canvas c, String s, Offset at, Color col, double size, {bool bold = false, bool mono = false}) {
     final TextPainter tp = _tp['$s|$size|$bold|${col.value}'] ??= (TextPainter(
-      text: TextSpan(text: s, style: mono ? EnFx.mono(size, col) : TextStyle(fontSize: size, color: col, fontWeight: bold ? FontWeight.w600 : FontWeight.w400)),
+      text: TextSpan(
+        text: s,
+        style: mono ? EnFx.mono(size, col) : TextStyle(fontSize: size, color: col, fontWeight: bold ? FontWeight.w600 : FontWeight.w400),
+      ),
       textDirection: TextDirection.ltr,
     )..layout());
     tp.paint(c, at - Offset(tp.width / 2, 0));
@@ -376,17 +488,25 @@ class _Timeline16 extends CustomPainter {
       ..close();
     canvas.drawPath(arrow, Paint()..color = sub.withOpacity(0.6));
     for (int i = -3; i <= 3; i++) {
-      canvas.drawLine(Offset(X(i.toDouble()), y - 4), Offset(X(i.toDouble()), y + 4), Paint()
-        ..color = sub.withOpacity(0.35)
-        ..strokeWidth = 1);
+      canvas.drawLine(
+        Offset(X(i.toDouble()), y - 4),
+        Offset(X(i.toDouble()), y + 4),
+        Paint()
+          ..color = sub.withOpacity(0.35)
+          ..strokeWidth = 1,
+      );
     }
     _text(canvas, 'LAMPAU', Offset(X(-2), y + 14), sub, 10, mono: true);
     _text(canvas, 'MASA DEPAN', Offset(X(2), y + 14), sub, 10, mono: true);
     // NOW
     final double nx = X(0);
-    canvas.drawLine(Offset(nx, y - 44), Offset(nx, y + 8), Paint()
-      ..color = amber
-      ..strokeWidth = 1.6);
+    canvas.drawLine(
+      Offset(nx, y - 44),
+      Offset(nx, y + 8),
+      Paint()
+        ..color = amber
+        ..strokeWidth = 1.6,
+    );
     canvas.drawCircle(Offset(nx, y), 4, Paint()..color = amber);
     _text(canvas, 'SEKARANG', Offset(nx, y - 60), amber, 10, mono: true);
 
@@ -411,10 +531,14 @@ class _Timeline16 extends CustomPainter {
       final double pulse = 0.5 + 0.5 * math.sin(k * 2 * math.pi);
       canvas.drawCircle(Offset(sx, y), 16 + 6 * pulse, Paint()..color = cy.withOpacity(0.12 * grow));
       canvas.drawCircle(Offset(sx, y), 8 * grow, Paint()..color = cy);
-      canvas.drawCircle(Offset(sx, y), 8 * grow, Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = Colors.white.withOpacity(0.7));
+      canvas.drawCircle(
+        Offset(sx, y),
+        8 * grow,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = Colors.white.withOpacity(0.7),
+      );
       _text(canvas, 'kejadian', Offset(sx, y - 34), ink, 11, bold: true);
     } else {
       final double gx = sx + (ex - sx) * grow;
@@ -430,11 +554,14 @@ class _Timeline16 extends CustomPainter {
             wave.lineTo(x, yy);
           }
         }
-        canvas.drawPath(wave, Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4
-          ..strokeCap = StrokeCap.round
-          ..shader = EnFx.grad.createShader(Rect.fromLTRB(sx, y - 30, math.max(gx, sx + 1), y)));
+        canvas.drawPath(
+          wave,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.4
+            ..strokeCap = StrokeCap.round
+            ..shader = EnFx.grad.createShader(Rect.fromLTRB(sx, y - 30, math.max(gx, sx + 1), y)),
+        );
         _text(canvas, 'sedang berlangsung', Offset((sx + ex) / 2, y - 46), ink, 11, bold: true);
       } else {
         _text(canvas, t.id == 'simple_present' ? 'kebiasaan / fakta' : 'kejadian', Offset((sx + ex) / 2, y - 46), ink, 11, bold: true);
@@ -464,10 +591,13 @@ class _Timeline16 extends CustomPainter {
         final Path arc = Path()
           ..moveTo(from, y - 10)
           ..quadraticBezierTo((from + tx) / 2, y - 40, tx, y - 10);
-        canvas.drawPath(arc, Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
-          ..color = cy.withOpacity(0.8));
+        canvas.drawPath(
+          arc,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6
+            ..color = cy.withOpacity(0.8),
+        );
         if (kk >= 1) {
           final double dir = target > from ? 1 : -1;
           final Path head = Path()

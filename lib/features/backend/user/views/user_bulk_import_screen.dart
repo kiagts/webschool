@@ -4,7 +4,7 @@ import 'package:easy_separator/easy_separator.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
@@ -52,18 +52,26 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
 
   Widget documentField() => GestureDetector(
     onTap: () async {
-      PlatformFile? pickFile = await StorageService.pickFile(allowedType: ['xlsx', 'xls']);
+      final PlatformFile? pickFile = await StorageService.pickFile(
+        allowedType: ['xlsx', 'xls'],
+      );
       if (pickFile == null) return;
       controller.pickedFile.value = pickFile;
-      Uint8List? data = pickFile.bytes;
-      if (data == null && pickFile.path != null) {
-        data = await File(pickFile.path!).readAsBytes();
+
+      try {
+        final Uint8List data = await pickFile.readAsBytes();
+        if (data.isEmpty) {
+          if (context.mounted) {
+            AppSnackbar.error(context, AppHelper.translate('file_read_error'));
+          }
+          return;
+        }
+        controller.parseExcel(data);
+      } catch (_) {
+        if (context.mounted) {
+          AppSnackbar.error(context, AppHelper.translate('file_read_error'));
+        }
       }
-      if (data == null) {
-        if (context.mounted) AppSnackbar.error(context, AppHelper.translate('file_read_error'));
-        return;
-      }
-      controller.parseExcel(data);
     },
     child: Container(
       height: 100,
@@ -84,7 +92,11 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
             controller.pickedFile.value?.name ?? AppHelper.translate('upload_excel_file').toTitleCase(),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+            ),
           ),
         ],
       ),

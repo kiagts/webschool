@@ -16,7 +16,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:skulhub/features/backend/explore/addon/widgets/addon_ui.dart';
@@ -37,13 +37,13 @@ class VocabWord {
   const VocabWord({required this.word, required this.meaning, this.ipa = '', this.example = '', this.emoji = '', this.image});
 
   factory VocabWord.fromJson(Map<String, dynamic> j) => VocabWord(
-        word: '${j['word'] ?? ''}'.trim(),
-        meaning: '${j['meaning'] ?? ''}'.trim(),
-        ipa: '${j['ipa'] ?? ''}',
-        example: '${j['example'] ?? ''}',
-        emoji: '${j['emoji'] ?? ''}',
-        image: (j['image'] as String?)?.trim().isEmpty ?? true ? null : (j['image'] as String).trim(),
-      );
+    word: '${j['word'] ?? ''}'.trim(),
+    meaning: '${j['meaning'] ?? ''}'.trim(),
+    ipa: '${j['ipa'] ?? ''}',
+    example: '${j['example'] ?? ''}',
+    emoji: '${j['emoji'] ?? ''}',
+    image: (j['image'] as String?)?.trim().isEmpty ?? true ? null : (j['image'] as String).trim(),
+  );
 
   String get article => RegExp(r'^[aeiouAEIOU]').hasMatch(word) ? 'an' : 'a';
 }
@@ -55,13 +55,16 @@ class VocabTheme {
   const VocabTheme({required this.id, required this.title, this.titleId = '', this.emoji = '📘', required this.words, this.games = const []});
 
   factory VocabTheme.fromJson(Map<String, dynamic> j) => VocabTheme(
-        id: '${j['id']}',
-        title: '${j['title'] ?? j['id']}',
-        titleId: '${j['title_id'] ?? ''}',
-        emoji: '${j['emoji'] ?? '📘'}',
-        words: [for (final dynamic w in (j['words'] as List? ?? const [])) if (w is Map) VocabWord.fromJson(w.cast<String, dynamic>())]..removeWhere((w) => w.word.isEmpty),
-        games: [for (final dynamic g in (j['games'] as List? ?? const [])) '$g'],
-      );
+    id: '${j['id']}',
+    title: '${j['title'] ?? j['id']}',
+    titleId: '${j['title_id'] ?? ''}',
+    emoji: '${j['emoji'] ?? '📘'}',
+    words: [
+      for (final dynamic w in (j['words'] as List? ?? const []))
+        if (w is Map) VocabWord.fromJson(w.cast<String, dynamic>()),
+    ]..removeWhere((w) => w.word.isEmpty),
+    games: [for (final dynamic g in (j['games'] as List? ?? const [])) '$g'],
+  );
 
   bool allows(String g) => games.isEmpty || games.contains(g);
 }
@@ -103,7 +106,10 @@ class _EnglishVocabEngineState extends State<EnglishVocabEngine> {
   @override
   Widget build(BuildContext context) {
     final AddonUi u = AddonUi.of(context);
-    if (themes.isEmpty) return Center(child: Text('Paket ini belum berisi tema kosakata.', style: TextStyle(fontSize: 13, color: u.sub)));
+    if (themes.isEmpty)
+      return Center(
+        child: Text('Paket ini belum berisi tema kosakata.', style: TextStyle(fontSize: 13, color: u.sub)),
+      );
     final VocabTheme th = themes[_theme.clamp(0, themes.length - 1)];
     final List<(String, String, IconData)> modes = _modes.where((m) => th.allows(m.$1) || (m.$1 == 'picture_quiz' && th.allows('listen_quiz'))).toList();
     final int mode = _mode.clamp(0, modes.length - 1);
@@ -117,50 +123,63 @@ class _EnglishVocabEngineState extends State<EnglishVocabEngine> {
       _ => _MemoryGame(key: ValueKey('m${th.id}'), theme: th, pack: widget.ctx, onDone: (s, t) => _score('memory_match', s, t)),
     };
 
-    return LayoutBuilder(builder: (context, box) {
-      final bool wide = box.maxWidth >= 720;
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // tema + pengaturan suara
-        Padding(
-          padding: const EdgeInsets.fromLTRB(0, 2, 10, 6),
-          child: Row(children: [
-            Expanded(
-              child: SizedBox(
-                height: 34,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.only(left: 12),
-                  itemCount: themes.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 6),
-                  itemBuilder: (_, i) => _Pill(
-                    text: '${themes[i].emoji}  ${themes[i].title}',
-                    selected: i == _theme,
-                    onTap: () => setState(() {
-                      _theme = i;
-                      _mode = 0;
-                    }),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final bool wide = box.maxWidth >= 720;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // tema + pengaturan suara
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 2, 10, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 34,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.only(left: 12),
+                        itemCount: themes.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 6),
+                        itemBuilder: (_, i) => _Pill(
+                          text: '${themes[i].emoji}  ${themes[i].title}',
+                          selected: i == _theme,
+                          onTap: () => setState(() {
+                            _theme = i;
+                            _mode = 0;
+                          }),
+                        ),
+                      ),
+                    ),
                   ),
+                  const SizedBox(width: 8),
+                  const _VoiceToggles(),
+                ],
+              ),
+            ),
+            if (wide)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _ModeTabs(modes: modes, index: mode, onTap: (i) => setState(() => _mode = i)),
+                ),
+              ),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(wide ? 12 : 10, 0, wide ? 12 : 10, wide ? 12 : 0),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: KeyedSubtree(key: ValueKey('$modeId${th.id}'), child: body),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            const _VoiceToggles(),
-          ]),
-        ),
-        if (wide)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            child: Align(alignment: Alignment.centerLeft, child: _ModeTabs(modes: modes, index: mode, onTap: (i) => setState(() => _mode = i))),
-          ),
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(wide ? 12 : 10, 0, wide ? 12 : 10, wide ? 12 : 0),
-            child: AnimatedSwitcher(duration: const Duration(milliseconds: 200), child: KeyedSubtree(key: ValueKey('$modeId${th.id}'), child: body)),
-          ),
-        ),
-        if (!wide) _BottomModes(modes: modes, index: mode, onTap: (i) => setState(() => _mode = i)),
-      ]);
-    });
+            if (!wide) _BottomModes(modes: modes, index: mode, onTap: (i) => setState(() => _mode = i)),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -182,11 +201,21 @@ class _Pill extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: selected ? _kAccent : u.surface, borderRadius: BorderRadius.circular(20), boxShadow: selected ? [BoxShadow(color: _kAccent.withOpacity(0.28), blurRadius: 10, offset: const Offset(0, 3))] : u.shadow(null, 0.4)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[Icon(icon, size: 14, color: selected ? Colors.white : u.sub), const SizedBox(width: 5)],
-          Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: selected ? Colors.white : u.text)),
-        ]),
+        decoration: BoxDecoration(
+          color: selected ? _kAccent : u.surface,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: selected ? [BoxShadow(color: _kAccent.withOpacity(0.28), blurRadius: 10, offset: const Offset(0, 3))] : u.shadow(null, 0.4),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[Icon(icon, size: 14, color: selected ? Colors.white : u.sub), const SizedBox(width: 5)],
+            Text(
+              text,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: selected ? Colors.white : u.text),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -204,23 +233,29 @@ class _VoiceTogglesState extends State<_VoiceToggles> {
     final AddonUi u = AddonUi.of(context);
     final AddonEnglishVoice v = AddonEnglishVoice.instance;
     Widget b(String t, String tip, VoidCallback onTap) => Tooltip(
-          message: tip,
-          child: GestureDetector(
-            onTap: () => setState(onTap),
-            child: Container(
-              height: 34,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: u.surface2, borderRadius: BorderRadius.circular(20)),
-              child: Text(t, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: u.text)),
-            ),
+      message: tip,
+      child: GestureDetector(
+        onTap: () => setState(onTap),
+        child: Container(
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: u.surface2, borderRadius: BorderRadius.circular(20)),
+          child: Text(
+            t,
+            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: u.text),
           ),
-        );
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      b(v.accent == 'en-US' ? '🇺🇸 US' : '🇬🇧 UK', 'Logat', () => v.accent = v.accent == 'en-US' ? 'en-GB' : 'en-US'),
-      const SizedBox(width: 6),
-      b(v.slow ? '🐢' : '🗣️', v.slow ? 'Suara pelan' : 'Suara normal', () => v.slow = !v.slow),
-    ]);
+        ),
+      ),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        b(v.accent == 'en-US' ? '🇺🇸 US' : '🇬🇧 UK', 'Logat', () => v.accent = v.accent == 'en-US' ? 'en-GB' : 'en-US'),
+        const SizedBox(width: 6),
+        b(v.slow ? '🐢' : '🗣️', v.slow ? 'Suara pelan' : 'Suara normal', () => v.slow = !v.slow),
+      ],
+    );
   }
 }
 
@@ -235,26 +270,37 @@ class _BottomModes extends StatelessWidget {
     final AddonUi u = AddonUi.of(context);
     return Container(
       padding: EdgeInsets.fromLTRB(8, 6, 8, 6 + MediaQuery.of(context).padding.bottom),
-      decoration: BoxDecoration(color: u.surface, boxShadow: [BoxShadow(color: Colors.black.withOpacity(u.dark ? 0.3 : 0.05), blurRadius: 16, offset: const Offset(0, -4))]),
-      child: Row(children: [
-        for (int i = 0; i < modes.length; i++)
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onTap(i),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                  decoration: BoxDecoration(color: i == index ? u.soft(_kAccent, 0.16) : Colors.transparent, borderRadius: BorderRadius.circular(20)),
-                  child: Icon(modes[i].$3, size: 20, color: i == index ? u.onSoft(_kAccent) : u.faint),
+      decoration: BoxDecoration(
+        color: u.surface,
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(u.dark ? 0.3 : 0.05), blurRadius: 16, offset: const Offset(0, -4))],
+      ),
+      child: Row(
+        children: [
+          for (int i = 0; i < modes.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onTap(i),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                      decoration: BoxDecoration(color: i == index ? u.soft(_kAccent, 0.16) : Colors.transparent, borderRadius: BorderRadius.circular(20)),
+                      child: Icon(modes[i].$3, size: 20, color: i == index ? u.onSoft(_kAccent) : u.faint),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      modes[i].$2,
+                      style: TextStyle(fontSize: 10.5, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500, color: i == index ? u.text : u.sub),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 3),
-                Text(modes[i].$2, style: TextStyle(fontSize: 10.5, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500, color: i == index ? u.text : u.sub)),
-              ]),
+              ),
             ),
-          ),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -271,22 +317,31 @@ class _ModeTabs extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: u.surface2, borderRadius: BorderRadius.circular(16)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        for (int i = 0; i < modes.length; i++)
-          GestureDetector(
-            onTap: () => onTap(i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(color: i == index ? u.surface : Colors.transparent, borderRadius: BorderRadius.circular(12), boxShadow: i == index ? u.shadow(null, 0.5) : null),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(modes[i].$3, size: 15, color: i == index ? _kAccent : u.sub),
-                const SizedBox(width: 6),
-                Text(modes[i].$2, style: TextStyle(fontSize: 12, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500, color: i == index ? u.text : u.sub)),
-              ]),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < modes.length; i++)
+            GestureDetector(
+              onTap: () => onTap(i),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(color: i == index ? u.surface : Colors.transparent, borderRadius: BorderRadius.circular(12), boxShadow: i == index ? u.shadow(null, 0.5) : null),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(modes[i].$3, size: 15, color: i == index ? _kAccent : u.sub),
+                    const SizedBox(width: 6),
+                    Text(
+                      modes[i].$2,
+                      style: TextStyle(fontSize: 12, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500, color: i == index ? u.text : u.sub),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -308,10 +363,12 @@ class _Pic extends StatelessWidget {
   }
 
   Widget _emoji() => SizedBox(
-        width: size,
-        height: size,
-        child: Center(child: Text(w.emoji.isNotEmpty ? w.emoji : w.word.substring(0, 1).toUpperCase(), style: TextStyle(fontSize: size * 0.74))),
-      );
+    width: size,
+    height: size,
+    child: Center(
+      child: Text(w.emoji.isNotEmpty ? w.emoji : w.word.substring(0, 1).toUpperCase(), style: TextStyle(fontSize: size * 0.74)),
+    ),
+  );
 }
 
 class _SpeakBtn extends StatelessWidget {
@@ -327,7 +384,10 @@ class _SpeakBtn extends StatelessWidget {
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: () => AddonEnglishVoice.instance.speak(text),
-        child: Padding(padding: const EdgeInsets.all(7), child: Icon(Icons.volume_up_rounded, size: size, color: u.onSoft(_kAccent))),
+        child: Padding(
+          padding: const EdgeInsets.all(7),
+          child: Icon(Icons.volume_up_rounded, size: size, color: u.onSoft(_kAccent)),
+        ),
       ),
     );
   }
@@ -344,10 +404,16 @@ class _Chip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(color: u.soft(color, 0.14), borderRadius: BorderRadius.circular(20)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[Icon(icon, size: 13, color: u.onSoft(color)), const SizedBox(width: 4)],
-        Text(text, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: u.onSoft(color))),
-      ]),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[Icon(icon, size: 13, color: u.onSoft(color)), const SizedBox(width: 4)],
+          Text(
+            text,
+            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: u.onSoft(color)),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -363,7 +429,14 @@ class _RoundIcon extends StatelessWidget {
     final Widget w = Material(
       color: u.surface2,
       shape: const CircleBorder(),
-      child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Padding(padding: const EdgeInsets.all(7), child: Icon(icon, size: 17, color: u.text))),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(7),
+          child: Icon(icon, size: 17, color: u.text),
+        ),
+      ),
     );
     return tip == null ? w : Tooltip(message: tip!, child: w);
   }
@@ -387,51 +460,89 @@ class _CardsViewState extends State<_CardsView> {
   Widget build(BuildContext context) {
     final AddonUi u = AddonUi.of(context);
     final List<VocabWord> ws = widget.theme.words;
-    return LayoutBuilder(builder: (ctx, c) {
-      final int cols = (c.maxWidth / 170).floor().clamp(2, 6);
-      return GridView.builder(
-        padding: const EdgeInsets.only(top: 4, bottom: 12),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.86),
-        itemCount: ws.length,
-        itemBuilder: (ctx, i) {
-          final VocabWord w = ws[i];
-          final bool back = _flipped.contains(i);
-          return GestureDetector(
-            onTap: () {
-              setState(() => back ? _flipped.remove(i) : _flipped.add(i));
-              if (!back) AddonEnglishVoice.instance.speak(w.word);
-            },
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 240),
-              transitionBuilder: (child, a) => ScaleTransition(scale: Tween<double>(begin: 0.94, end: 1).animate(a), child: FadeTransition(opacity: a, child: child)),
-              child: Container(
-                key: ValueKey<bool>(back),
-                padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
-                decoration: u.card(radius: 20, color: back ? u.soft(_kAccent, 0.10) : u.surface, shadowStrength: 0.6),
-                child: back
-                    ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Text(w.meaning, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: u.onSoft(_kAccent))),
-                        if (w.example.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          Flexible(child: Text('“${w.example}”', textAlign: TextAlign.center, maxLines: 4, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, height: 1.35, color: u.sub))),
-                          const SizedBox(height: 6),
-                          _SpeakBtn(w.example, size: 15),
-                        ],
-                      ])
-                    : Column(children: [
-                        Expanded(child: Padding(padding: const EdgeInsets.all(4), child: FittedBox(child: _Pic(w, 90, widget.pack)))),
-                        const SizedBox(height: 4),
-                        Text(w.word, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: u.text)),
-                        if (w.ipa.isNotEmpty) Text(w.ipa, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: u.faint)),
-                        const SizedBox(height: 6),
-                        _SpeakBtn(w.word),
-                      ]),
+    return LayoutBuilder(
+      builder: (ctx, c) {
+        final int cols = (c.maxWidth / 170).floor().clamp(2, 6);
+        return GridView.builder(
+          padding: const EdgeInsets.only(top: 4, bottom: 12),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.86),
+          itemCount: ws.length,
+          itemBuilder: (ctx, i) {
+            final VocabWord w = ws[i];
+            final bool back = _flipped.contains(i);
+            return GestureDetector(
+              onTap: () {
+                setState(() => back ? _flipped.remove(i) : _flipped.add(i));
+                if (!back) AddonEnglishVoice.instance.speak(w.word);
+              },
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                transitionBuilder: (child, a) => ScaleTransition(
+                  scale: Tween<double>(begin: 0.94, end: 1).animate(a),
+                  child: FadeTransition(opacity: a, child: child),
+                ),
+                child: Container(
+                  key: ValueKey<bool>(back),
+                  padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
+                  decoration: u.card(radius: 20, color: back ? u.soft(_kAccent, 0.10) : u.surface, shadowStrength: 0.6),
+                  child: back
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              w.meaning,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: u.onSoft(_kAccent)),
+                            ),
+                            if (w.example.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Flexible(
+                                child: Text(
+                                  '“${w.example}”',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 4,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 11.5, height: 1.35, color: u.sub),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              _SpeakBtn(w.example, size: 15),
+                            ],
+                          ],
+                        )
+                      : Column(
+                          children: [
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: FittedBox(child: _Pic(w, 90, widget.pack)),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              w.word,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: u.text),
+                            ),
+                            if (w.ipa.isNotEmpty)
+                              Text(
+                                w.ipa,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11, color: u.faint),
+                              ),
+                            const SizedBox(height: 6),
+                            _SpeakBtn(w.word),
+                          ],
+                        ),
+                ),
               ),
-            ),
-          );
-        },
-      );
-    });
+            );
+          },
+        );
+      },
+    );
   }
 }
 
@@ -506,95 +617,144 @@ class _QuizViewState extends State<_QuizView> {
   Widget _view(BuildContext context) {
     final AddonUi u = AddonUi.of(context);
     final bool finished = _n >= rounds && _picked != null;
-    return LayoutBuilder(builder: (context, box) {
-      final double maxW = math.min(box.maxWidth, 620);
-      final double optW = (maxW - 10) / 2;
-      return Align(
-        alignment: Alignment.topCenter,
-        child: SizedBox(
-          width: maxW,
-          child: ListView(padding: const EdgeInsets.only(top: 4, bottom: 16), children: [
-            // progres
-            Row(children: [
-              Text('Soal $_n/$rounds', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: u.sub)),
-              const SizedBox(width: 10),
-              Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: _n / rounds, minHeight: 6, color: _kAccent, backgroundColor: u.surface3))),
-              const SizedBox(width: 10),
-              _Chip('Benar $_right', icon: Icons.check_rounded),
-            ]),
-            const SizedBox(height: 14),
-            // soal
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 14),
-              decoration: u.card(radius: 22, shadowStrength: 0.6),
-              child: Column(children: [
-                if (widget.listen)
-                  GestureDetector(
-                    onTap: () => AddonEnglishVoice.instance.speak(_q.word),
-                    child: Container(
-                      width: 76,
-                      height: 76,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(colors: [Color.lerp(_kAccent, Colors.white, 0.15)!, _kAccent], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                        boxShadow: [BoxShadow(color: _kAccent.withOpacity(0.35), blurRadius: 18, offset: const Offset(0, 6))],
-                      ),
-                      child: const Icon(Icons.volume_up_rounded, color: Colors.white, size: 34),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final double maxW = math.min(box.maxWidth, 620);
+        final double optW = (maxW - 10) / 2;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: maxW,
+            child: ListView(
+              padding: const EdgeInsets.only(top: 4, bottom: 16),
+              children: [
+                // progres
+                Row(
+                  children: [
+                    Text(
+                      'Soal $_n/$rounds',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: u.sub),
                     ),
-                  )
-                else
-                  _Pic(_q, 110, widget.pack),
-                const SizedBox(height: 12),
-                Text(widget.listen ? 'Gambar mana yang kamu dengar?' : 'Apa nama gambar ini dalam bahasa Inggris?', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: u.sub)),
-                if (widget.listen) Padding(padding: const EdgeInsets.only(top: 2), child: Text('Ketuk tombol untuk mendengar lagi', style: TextStyle(fontSize: 11, color: u.faint))),
-              ]),
-            ),
-            const SizedBox(height: 12),
-            // pilihan
-            Wrap(spacing: 10, runSpacing: 10, children: [
-              for (final VocabWord o in _opts) SizedBox(width: optW, child: _option(u, o)),
-            ]),
-            if (_picked != null) ...[
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: u.card(radius: 18, color: u.soft(identical(_picked, _q) ? _kGood : _kBad, 0.10), shadowStrength: 0),
-                child: Row(children: [
-                  _Pic(_q, 40, widget.pack),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text.rich(TextSpan(children: [
-                        TextSpan(text: _q.word, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: u.text)),
-                        if (_q.ipa.isNotEmpty) TextSpan(text: '  ${_q.ipa}', style: TextStyle(fontSize: 11.5, color: u.faint)),
-                      ])),
-                      Text(_q.meaning, style: TextStyle(fontSize: 12.5, color: u.sub)),
-                      if (_q.example.isNotEmpty) Text('“${_q.example}”', style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: u.sub)),
-                    ]),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(value: _n / rounds, minHeight: 6, color: _kAccent, backgroundColor: u.surface3),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    _Chip('Benar $_right', icon: Icons.check_rounded),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                // soal
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 14),
+                  decoration: u.card(radius: 22, shadowStrength: 0.6),
+                  child: Column(
+                    children: [
+                      if (widget.listen)
+                        GestureDetector(
+                          onTap: () => AddonEnglishVoice.instance.speak(_q.word),
+                          child: Container(
+                            width: 76,
+                            height: 76,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(colors: [Color.lerp(_kAccent, Colors.white, 0.15)!, _kAccent], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                              boxShadow: [BoxShadow(color: _kAccent.withOpacity(0.35), blurRadius: 18, offset: const Offset(0, 6))],
+                            ),
+                            child: const Icon(Icons.volume_up_rounded, color: Colors.white, size: 34),
+                          ),
+                        )
+                      else
+                        _Pic(_q, 110, widget.pack),
+                      const SizedBox(height: 12),
+                      Text(
+                        widget.listen ? 'Gambar mana yang kamu dengar?' : 'Apa nama gambar ini dalam bahasa Inggris?',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: u.sub),
+                      ),
+                      if (widget.listen)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text('Ketuk tombol untuk mendengar lagi', style: TextStyle(fontSize: 11, color: u.faint)),
+                        ),
+                    ],
                   ),
-                  _SpeakBtn(_q.example.isNotEmpty ? _q.example : _q.word),
-                ]),
-              ),
-              const SizedBox(height: 12),
-              AddonPrimaryButton(
-                text: finished ? 'Skor $_right/$rounds · Main lagi' : 'Berikutnya',
-                icon: finished ? Icons.replay_rounded : Icons.arrow_forward_rounded,
-                color: _kAccent,
-                height: 46,
-                onTap: () {
-                  if (finished) {
-                    _n = 0;
-                    _right = 0;
-                  }
-                  _next();
-                  _rev.value++;
-                },
-              ),
-            ],
-          ]),
-        ),
-      );
-    });
+                ),
+                const SizedBox(height: 12),
+                // pilihan
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final VocabWord o in _opts) SizedBox(width: optW, child: _option(u, o)),
+                  ],
+                ),
+                if (_picked != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: u.card(radius: 18, color: u.soft(identical(_picked, _q) ? _kGood : _kBad, 0.10), shadowStrength: 0),
+                    child: Row(
+                      children: [
+                        _Pic(_q, 40, widget.pack),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: _q.word,
+                                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: u.text),
+                                    ),
+                                    if (_q.ipa.isNotEmpty)
+                                      TextSpan(
+                                        text: '  ${_q.ipa}',
+                                        style: TextStyle(fontSize: 11.5, color: u.faint),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              Text(_q.meaning, style: TextStyle(fontSize: 12.5, color: u.sub)),
+                              if (_q.example.isNotEmpty)
+                                Text(
+                                  '“${_q.example}”',
+                                  style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: u.sub),
+                                ),
+                            ],
+                          ),
+                        ),
+                        _SpeakBtn(_q.example.isNotEmpty ? _q.example : _q.word),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  AddonPrimaryButton(
+                    text: finished ? 'Skor $_right/$rounds · Main lagi' : 'Berikutnya',
+                    icon: finished ? Icons.replay_rounded : Icons.arrow_forward_rounded,
+                    color: _kAccent,
+                    height: 46,
+                    onTap: () {
+                      if (finished) {
+                        _n = 0;
+                        _right = 0;
+                      }
+                      _next();
+                      _rev.value++;
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Widget _option(AddonUi u, VocabWord o) {
@@ -619,10 +779,19 @@ class _QuizViewState extends State<_QuizView> {
           onTap: () => _answer(o),
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 10, vertical: widget.listen ? 10 : 16),
-            child: Stack(alignment: Alignment.center, children: [
-              widget.listen ? _Pic(o, 72, widget.pack) : Text(o.word, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: u.text)),
-              if (mark != null) Positioned(top: 0, right: 0, child: Icon(mark == _kGood ? Icons.check_circle_rounded : Icons.cancel_rounded, size: 18, color: mark)),
-            ]),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                widget.listen
+                    ? _Pic(o, 72, widget.pack)
+                    : Text(
+                        o.word,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: u.text),
+                      ),
+                if (mark != null) Positioned(top: 0, right: 0, child: Icon(mark == _kGood ? Icons.check_circle_rounded : Icons.cancel_rounded, size: 18, color: mark)),
+              ],
+            ),
           ),
         ),
       ),
@@ -792,76 +961,108 @@ class _FallingGameState extends State<_FallingGame> with SingleTickerProviderSta
   Widget build(BuildContext context) {
     final AddonUi u = AddonUi.of(context);
     _dark = u.dark;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(
-        height: 34,
-        child: Row(children: [
-          Expanded(
-            child: ListView(scrollDirection: Axis.horizontal, children: [
-              _Pill(text: 'Sentuh & dengar', icon: Icons.touch_app_rounded, selected: _mode == 0, onTap: () => _restart(0)),
-              const SizedBox(width: 6),
-              _Pill(text: 'Dengar & tangkap', icon: Icons.hearing_rounded, selected: _mode == 1, onTap: () => _restart(1)),
-            ]),
-          ),
-          const SizedBox(width: 6),
-          if (_mode == 1 && _target != null) ...[_RoundIcon(Icons.volume_up_rounded, () => AddonEnglishVoice.instance.speak('Find the ${_target!.word}.'), tip: 'Ulangi kata'), const SizedBox(width: 6)],
-          _RoundIcon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded, () => setState(() => _paused = !_paused), tip: _paused ? 'Lanjut' : 'Jeda'),
-        ]),
-      ),
-      const SizedBox(height: 8),
-      Expanded(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(22),
-          child: LayoutBuilder(builder: (ctx, c) {
-            _size = Size(c.maxWidth, c.maxHeight);
-            return Stack(fit: StackFit.expand, children: [
-              GestureDetector(behavior: HitTestBehavior.opaque, onTapDown: (d) => _tap(d.localPosition), child: RepaintBoundary(child: CustomPaint(painter: _RainPainter(this, _frame)))),
-              // HUD melayang
-              Positioned(
-                top: 10,
-                left: 10,
-                right: 10,
-                child: IgnorePointer(
-                  child: Row(children: [
-                    _glass('⭐ $_score  ·  Lv $level'),
-                    const Spacer(),
-                    if (_mode == 1) _glass('❤️' * math.max(0, _lives)),
-                  ]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 34,
+          child: Row(
+            children: [
+              Expanded(
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    _Pill(text: 'Sentuh & dengar', icon: Icons.touch_app_rounded, selected: _mode == 0, onTap: () => _restart(0)),
+                    const SizedBox(width: 6),
+                    _Pill(text: 'Dengar & tangkap', icon: Icons.hearing_rounded, selected: _mode == 1, onTap: () => _restart(1)),
+                  ],
                 ),
               ),
-              if (_paused && !_over) Container(color: Colors.black26, child: const Center(child: Icon(Icons.pause_circle_filled_rounded, size: 64, color: Colors.white))),
-              if (_over)
-                Container(
-                  color: Colors.black.withOpacity(0.35),
-                  child: Center(
-                    child: Container(
-                      margin: const EdgeInsets.all(24),
-                      padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
-                      constraints: const BoxConstraints(maxWidth: 320),
-                      decoration: u.card(radius: 24),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text('Permainan selesai', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: u.text)),
-                        const SizedBox(height: 4),
-                        Text('Skor $_score · Level $level', style: TextStyle(fontSize: 13, color: u.sub)),
-                        const SizedBox(height: 16),
-                        AddonPrimaryButton(text: 'Main lagi', icon: Icons.replay_rounded, color: _kAccent, height: 44, onTap: () => _restart(_mode)),
-                      ]),
-                    ),
-                  ),
-                ),
-            ]);
-          }),
+              const SizedBox(width: 6),
+              if (_mode == 1 && _target != null) ...[_RoundIcon(Icons.volume_up_rounded, () => AddonEnglishVoice.instance.speak('Find the ${_target!.word}.'), tip: 'Ulangi kata'), const SizedBox(width: 6)],
+              _RoundIcon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded, () => setState(() => _paused = !_paused), tip: _paused ? 'Lanjut' : 'Jeda'),
+            ],
+          ),
         ),
-      ),
-      const SizedBox(height: 10),
-    ]);
+        const SizedBox(height: 8),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: LayoutBuilder(
+              builder: (ctx, c) {
+                _size = Size(c.maxWidth, c.maxHeight);
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (d) => _tap(d.localPosition),
+                      child: RepaintBoundary(child: CustomPaint(painter: _RainPainter(this, _frame))),
+                    ),
+                    // HUD melayang
+                    Positioned(
+                      top: 10,
+                      left: 10,
+                      right: 10,
+                      child: IgnorePointer(
+                        child: Row(
+                          children: [
+                            _glass('⭐ $_score  ·  Lv $level'),
+                            const Spacer(),
+                            if (_mode == 1) _glass('❤️' * math.max(0, _lives)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (_paused && !_over)
+                      Container(
+                        color: Colors.black26,
+                        child: const Center(child: Icon(Icons.pause_circle_filled_rounded, size: 64, color: Colors.white)),
+                      ),
+                    if (_over)
+                      Container(
+                        color: Colors.black.withOpacity(0.35),
+                        child: Center(
+                          child: Container(
+                            margin: const EdgeInsets.all(24),
+                            padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+                            constraints: const BoxConstraints(maxWidth: 320),
+                            decoration: u.card(radius: 24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Permainan selesai',
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: u.text),
+                                ),
+                                const SizedBox(height: 4),
+                                Text('Skor $_score · Level $level', style: TextStyle(fontSize: 13, color: u.sub)),
+                                const SizedBox(height: 16),
+                                AddonPrimaryButton(text: 'Main lagi', icon: Icons.replay_rounded, color: _kAccent, height: 44, onTap: () => _restart(_mode)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
+    );
   }
 
   static Widget _glass(String t) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: Colors.white.withOpacity(0.75), borderRadius: BorderRadius.circular(20)),
-        child: Text(t, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1F2937))),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(color: Colors.white.withOpacity(0.75), borderRadius: BorderRadius.circular(20)),
+    child: Text(
+      t,
+      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1F2937)),
+    ),
+  );
 }
 
 class _RainPainter extends CustomPainter {
@@ -869,7 +1070,13 @@ class _RainPainter extends CustomPainter {
   _RainPainter(this.g, Listenable repaint) : super(repaint: repaint);
 
   static final Map<String, TextPainter> _cache = <String, TextPainter>{};
-  static TextPainter _tp(String s) => _cache.putIfAbsent(s, () => TextPainter(text: TextSpan(text: s, style: const TextStyle(fontSize: 64)), textDirection: TextDirection.ltr)..layout());
+  static TextPainter _tp(String s) => _cache.putIfAbsent(
+    s,
+    () => TextPainter(
+      text: TextSpan(text: s, style: const TextStyle(fontSize: 64)),
+      textDirection: TextDirection.ltr,
+    )..layout(),
+  );
 
   @override
   void paint(Canvas c, Size s) {
@@ -903,7 +1110,15 @@ class _RainPainter extends CustomPainter {
     for (final List<Object> f in g._floats) {
       final double age = f[3] as double;
       final TextPainter tp = TextPainter(
-        text: TextSpan(text: f[0] as String, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: (f[4] as Color).withOpacity((1.4 - age).clamp(0.0, 1.0)), shadows: const [Shadow(color: Colors.white, blurRadius: 6)])),
+        text: TextSpan(
+          text: f[0] as String,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: (f[4] as Color).withOpacity((1.4 - age).clamp(0.0, 1.0)),
+            shadows: const [Shadow(color: Colors.white, blurRadius: 6)],
+          ),
+        ),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(c, Offset((f[1] as double) - tp.width / 2, (f[2] as double) - 40 - age * 50));
@@ -941,7 +1156,9 @@ class _MemoryGameState extends State<_MemoryGame> {
 
   void _deal() {
     final List<VocabWord> pick = (List<VocabWord>.from(widget.theme.words)..shuffle(_rnd)).take(6).toList();
-    _cards = [for (final VocabWord w in pick) ...[(w, true), (w, false)]]..shuffle(_rnd);
+    _cards = [
+      for (final VocabWord w in pick) ...[(w, true), (w, false)],
+    ]..shuffle(_rnd);
     _open.clear();
     _done.clear();
     _moves = 0;
@@ -973,53 +1190,73 @@ class _MemoryGameState extends State<_MemoryGame> {
   @override
   Widget build(BuildContext context) {
     final AddonUi u = AddonUi.of(context);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        _Chip('Langkah $_moves', color: _kAccent, icon: Icons.touch_app_rounded),
-        const SizedBox(width: 6),
-        _Chip('${_done.length ~/ 2}/${_cards.length ~/ 2} pasang', icon: Icons.check_rounded),
-        const Spacer(),
-        _RoundIcon(Icons.shuffle_rounded, () => setState(_deal), tip: 'Acak ulang'),
-      ]),
-      const SizedBox(height: 10),
-      Expanded(
-        child: LayoutBuilder(builder: (ctx, c) {
-          const double gap = 8;
-          final int cols = c.maxWidth > 700 ? 6 : (c.maxWidth > 420 ? 4 : 3);
-          final int rows = (_cards.length / cols).ceil();
-          final double cw = (c.maxWidth - gap * (cols - 1)) / cols;
-          final double ch = ((c.maxHeight - 10 - gap * (rows - 1)) / rows).clamp(60.0, cw * 1.5);
-          return GridView.builder(
-            padding: const EdgeInsets.only(bottom: 10),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: gap, crossAxisSpacing: gap, childAspectRatio: cw / ch),
-            itemCount: _cards.length,
-            itemBuilder: (ctx, i) {
-              final bool done = _done.contains(i);
-              final bool shown = _open.contains(i) || done;
-              final (VocabWord, bool) cd = _cards[i];
-              return GestureDetector(
-                onTap: () => _flip(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    color: done ? u.soft(_kGood, 0.18) : (shown ? u.surface : null),
-                    gradient: shown ? null : LinearGradient(colors: [Color.lerp(_kAccent, Colors.white, 0.12)!, Color.lerp(_kAccent, Colors.black, 0.15)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                    boxShadow: shown ? u.shadow(null, 0.5) : [BoxShadow(color: _kAccent.withOpacity(0.25), blurRadius: 10, offset: const Offset(0, 4))],
-                  ),
-                  child: Center(
-                    child: shown
-                        ? (cd.$2
-                            ? Padding(padding: const EdgeInsets.all(8), child: FittedBox(child: _Pic(cd.$1, 56, widget.pack)))
-                            : Padding(padding: const EdgeInsets.all(6), child: FittedBox(fit: BoxFit.scaleDown, child: Text(cd.$1.word, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: done ? u.onSoft(_kGood) : u.text)))))
-                        : Icon(Icons.question_mark_rounded, size: 22, color: Colors.white.withOpacity(0.9)),
-                  ),
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            _Chip('Langkah $_moves', color: _kAccent, icon: Icons.touch_app_rounded),
+            const SizedBox(width: 6),
+            _Chip('${_done.length ~/ 2}/${_cards.length ~/ 2} pasang', icon: Icons.check_rounded),
+            const Spacer(),
+            _RoundIcon(Icons.shuffle_rounded, () => setState(_deal), tip: 'Acak ulang'),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (ctx, c) {
+              const double gap = 8;
+              final int cols = c.maxWidth > 700 ? 6 : (c.maxWidth > 420 ? 4 : 3);
+              final int rows = (_cards.length / cols).ceil();
+              final double cw = (c.maxWidth - gap * (cols - 1)) / cols;
+              final double ch = ((c.maxHeight - 10 - gap * (rows - 1)) / rows).clamp(60.0, cw * 1.5);
+              return GridView.builder(
+                padding: const EdgeInsets.only(bottom: 10),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: gap, crossAxisSpacing: gap, childAspectRatio: cw / ch),
+                itemCount: _cards.length,
+                itemBuilder: (ctx, i) {
+                  final bool done = _done.contains(i);
+                  final bool shown = _open.contains(i) || done;
+                  final (VocabWord, bool) cd = _cards[i];
+                  return GestureDetector(
+                    onTap: () => _flip(i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        color: done ? u.soft(_kGood, 0.18) : (shown ? u.surface : null),
+                        gradient: shown ? null : LinearGradient(colors: [Color.lerp(_kAccent, Colors.white, 0.12)!, Color.lerp(_kAccent, Colors.black, 0.15)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                        boxShadow: shown ? u.shadow(null, 0.5) : [BoxShadow(color: _kAccent.withOpacity(0.25), blurRadius: 10, offset: const Offset(0, 4))],
+                      ),
+                      child: Center(
+                        child: shown
+                            ? (cd.$2
+                                  ? Padding(
+                                      padding: const EdgeInsets.all(8),
+                                      child: FittedBox(child: _Pic(cd.$1, 56, widget.pack)),
+                                    )
+                                  : Padding(
+                                      padding: const EdgeInsets.all(6),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          cd.$1.word,
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: done ? u.onSoft(_kGood) : u.text),
+                                        ),
+                                      ),
+                                    ))
+                            : Icon(Icons.question_mark_rounded, size: 22, color: Colors.white.withOpacity(0.9)),
+                      ),
+                    ),
+                  );
+                },
               );
             },
-          );
-        }),
-      ),
-    ]);
+          ),
+        ),
+      ],
+    );
   }
 }

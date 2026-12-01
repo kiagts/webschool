@@ -7,7 +7,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'game_kit.dart';
 
@@ -21,10 +21,18 @@ class _Face extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GameMedia.isPicture(v)
       ? GameMedia(v, a.pack, height: size, width: size * 1.4, radius: BorderRadius.circular(8))
-      : Text(v, textAlign: TextAlign.center, style: style ?? const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.25));
+      : Text(
+          v,
+          textAlign: TextAlign.center,
+          style: style ?? const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.25),
+        );
 }
 
-String _itemText(dynamic x) => x is Map ? gStr(x['image']).isNotEmpty && gStr(x['text']).isEmpty ? gStr(x['image']) : gStr(x['text'] ?? x['name']) : gStr(x);
+String _itemText(dynamic x) => x is Map
+    ? gStr(x['image']).isNotEmpty && gStr(x['text']).isEmpty
+          ? gStr(x['image'])
+          : gStr(x['text'] ?? x['name'])
+    : gStr(x);
 
 // ============================================================================
 // 6. PASANGKAN
@@ -126,13 +134,19 @@ class _MatchingGameState extends State<MatchingGame> {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Material(
         color: m != null || sel || wrong ? c.withOpacity(0.16) : Theme.of(context).cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: sel || m != null ? BorderSide(color: c, width: 2) : BorderSide.none),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: sel || m != null ? BorderSide(color: c, width: 2) : BorderSide.none,
+        ),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: () => left ? _tap(l: id) : _tap(r: id),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 58),
-            child: Padding(padding: const EdgeInsets.all(10), child: Center(child: _Face(v, widget.args, size: 48))),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Center(child: _Face(v, widget.args, size: 48)),
+            ),
           ),
         ),
       ),
@@ -140,28 +154,33 @@ class _MatchingGameState extends State<MatchingGame> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(children: [
-        GameHud([
-          if (widget.args.timeLimit > 0) ClockChip(_clock),
-          HudChip(icon: Icons.link_rounded, text: '${_matched.length}/${pairs.length} pasangan', color: GameColors.good),
-          if (_pages > 1) HudChip(icon: Icons.layers_outlined, text: 'Bagian ${_page + 1}/$_pages', color: widget.args.color),
-        ]),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 760),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget build(BuildContext context) => Column(
+    children: [
+      GameHud([
+        if (widget.args.timeLimit > 0) ClockChip(_clock),
+        HudChip(icon: Icons.link_rounded, text: '${_matched.length}/${pairs.length} pasangan', color: GameColors.good),
+        if (_pages > 1) HudChip(icon: Icons.layers_outlined, text: 'Bagian ${_page + 1}/$_pages', color: widget.args.color),
+      ]),
+      Expanded(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Expanded(child: Column(children: [for (final int i in _left) _tile(i, true)])),
                   const SizedBox(width: 14),
                   Expanded(child: Column(children: [for (final int i in _right) _tile(i, false)])),
-                ]),
+                ],
               ),
             ),
           ),
         ),
-      ]);
+      ),
+    ],
+  );
 }
 
 // ============================================================================
@@ -240,74 +259,105 @@ class _SequenceGameState extends State<SequenceGame> {
     final Color col = widget.args.color;
     final Map<String, dynamic> r = rounds[_i];
     final String prompt = gStr(r['prompt'] ?? r['question'], 'Urutkan dari atas ke bawah');
-    return Column(children: [
-      GameHud([
-        if (widget.args.timeLimit > 0) ClockChip(_clock),
-        if (rounds.length > 1) HudChip(icon: Icons.format_list_numbered_rounded, text: '${_i + 1}/${rounds.length}', color: col),
-        HudChip(icon: Icons.check_rounded, text: '$_score poin', color: GameColors.good),
-      ]),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        child: Row(children: [
-          Icon(Icons.swap_vert_rounded, color: col),
-          const SizedBox(width: 8),
-          Expanded(child: Text(prompt, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+    return Column(
+      children: [
+        GameHud([
+          if (widget.args.timeLimit > 0) ClockChip(_clock),
+          if (rounds.length > 1) HudChip(icon: Icons.format_list_numbered_rounded, text: '${_i + 1}/${rounds.length}', color: col),
+          HudChip(icon: Icons.check_rounded, text: '$_score poin', color: GameColors.good),
         ]),
-      ),
-      if (gStr(r['top_label']).isNotEmpty) Text('▲ ${gStr(r['top_label'])}', style: TextStyle(color: col, fontWeight: FontWeight.w700, fontSize: 12)),
-      Expanded(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: ReorderableListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              buildDefaultDragHandles: false,
-              itemCount: _order.length,
-              onReorder: (a, b) {
-                if (_checked) return;
-                setState(() {
-                  if (b > a) b--;
-                  _order.insert(b, _order.removeAt(a));
-                });
-              },
-              itemBuilder: (_, i) {
-                final int id = _order[i];
-                final bool ok = _checked && id == i;
-                final Color c = !_checked ? col : (ok ? GameColors.good : GameColors.bad);
-                return Padding(
-                  key: ValueKey<int>(id),
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: ReorderableDragStartListener(
-                    index: i,
-                    enabled: !_checked,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: gameBox(c, alpha: _checked ? 0.14 : 0.06),
-                      child: Row(children: [
-                        CircleAvatar(radius: 14, backgroundColor: c.withOpacity(0.18), child: Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w700, color: c, fontSize: 13))),
-                        const SizedBox(width: 12),
-                        Expanded(child: Align(alignment: Alignment.centerLeft, child: _Face(_items[id], widget.args, size: 44))),
-                        if (_checked && !ok) Text('→ ${id + 1}', style: const TextStyle(color: GameColors.bad, fontWeight: FontWeight.w700)),
-                        if (!_checked) Icon(Icons.drag_indicator_rounded, color: Theme.of(context).disabledColor),
-                        if (ok) const Icon(Icons.check_circle_rounded, color: GameColors.good),
-                      ]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Row(
+            children: [
+              Icon(Icons.swap_vert_rounded, color: col),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(prompt, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
+        ),
+        if (gStr(r['top_label']).isNotEmpty)
+          Text(
+            '▲ ${gStr(r['top_label'])}',
+            style: TextStyle(color: col, fontWeight: FontWeight.w700, fontSize: 12),
+          ),
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: ReorderableListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                buildDefaultDragHandles: false,
+                itemCount: _order.length,
+                onReorder: (a, b) {
+                  if (_checked) return;
+                  setState(() {
+                    if (b > a) b--;
+                    _order.insert(b, _order.removeAt(a));
+                  });
+                },
+                itemBuilder: (_, i) {
+                  final int id = _order[i];
+                  final bool ok = _checked && id == i;
+                  final Color c = !_checked ? col : (ok ? GameColors.good : GameColors.bad);
+                  return Padding(
+                    key: ValueKey<int>(id),
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: ReorderableDragStartListener(
+                      index: i,
+                      enabled: !_checked,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: gameBox(c, alpha: _checked ? 0.14 : 0.06),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 14,
+                              backgroundColor: c.withOpacity(0.18),
+                              child: Text(
+                                '${i + 1}',
+                                style: TextStyle(fontWeight: FontWeight.w700, color: c, fontSize: 13),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Align(alignment: Alignment.centerLeft, child: _Face(_items[id], widget.args, size: 44)),
+                            ),
+                            if (_checked && !ok)
+                              Text(
+                                '→ ${id + 1}',
+                                style: const TextStyle(color: GameColors.bad, fontWeight: FontWeight.w700),
+                              ),
+                            if (!_checked) Icon(Icons.drag_indicator_rounded, color: Theme.of(context).disabledColor),
+                            if (ok) const Icon(Icons.check_circle_rounded, color: GameColors.good),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ),
-      ),
-      if (gStr(r['bottom_label']).isNotEmpty) Text('▼ ${gStr(r['bottom_label'])}', style: TextStyle(color: col, fontWeight: FontWeight.w700, fontSize: 12)),
-      if (_checked && gStr(r['explanation']).isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 0), child: Text(gStr(r['explanation']), textAlign: TextAlign.center)),
-      Padding(
-        padding: const EdgeInsets.all(12),
-        child: _checked
-            ? GameButton(_i + 1 >= rounds.length ? 'Lihat hasil' : 'Berikutnya', icon: Icons.arrow_forward_rounded, color: col, onTap: _next)
-            : GameButton('Periksa urutan', icon: Icons.fact_check_outlined, color: col, onTap: _check),
-      ),
-    ]);
+        if (gStr(r['bottom_label']).isNotEmpty)
+          Text(
+            '▼ ${gStr(r['bottom_label'])}',
+            style: TextStyle(color: col, fontWeight: FontWeight.w700, fontSize: 12),
+          ),
+        if (_checked && gStr(r['explanation']).isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: Text(gStr(r['explanation']), textAlign: TextAlign.center),
+          ),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: _checked ? GameButton(_i + 1 >= rounds.length ? 'Lihat hasil' : 'Berikutnya', icon: Icons.arrow_forward_rounded, color: col, onTap: _next) : GameButton('Periksa urutan', icon: Icons.fact_check_outlined, color: col, onTap: _check),
+        ),
+      ],
+    );
   }
 }
 
@@ -324,10 +374,13 @@ class CategorizeGame extends StatefulWidget {
 
 class _CategorizeGameState extends State<CategorizeGame> {
   late final List<Map<String, dynamic>> cats = gMaps(widget.args.data['categories']);
-  late final List<(String, int)> items = shuffled([
-    for (int c = 0; c < cats.length; c++)
-      for (final dynamic x in (cats[c]['items'] as List? ?? const [])) (_itemText(x), c),
-  ].where((e) => e.$1.isNotEmpty), widget.args.rnd);
+  late final List<(String, int)> items = shuffled(
+    [
+      for (int c = 0; c < cats.length; c++)
+        for (final dynamic x in (cats[c]['items'] as List? ?? const [])) (_itemText(x), c),
+    ].where((e) => e.$1.isNotEmpty),
+    widget.args.rnd,
+  );
   int _i = 0, _score = 0;
   int? _flash; // kategori yang baru dipilih
   bool? _ok;
@@ -399,109 +452,146 @@ class _CategorizeGameState extends State<CategorizeGame> {
         border: Border.all(color: border, width: 2.5),
         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.10), blurRadius: 18, offset: const Offset(0, 8))],
       ),
-      child: Column(children: [
-        Icon(Icons.drag_indicator_rounded, size: 18, color: col.withOpacity(0.4)),
-        Expanded(
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: _Face(it.$1, widget.args, size: 76, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
-            ),
-          ),
-        ),
-      ]),
-    );
-    Widget ghost(double o, double angle, double dy) => Transform.translate(
-          offset: Offset(0, dy),
-          child: Transform.rotate(
-            angle: angle,
-            child: Container(
-              width: 240,
-              height: 150,
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor.withOpacity(o),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: col.withOpacity(0.22), width: 1.5),
+      child: Column(
+        children: [
+          Icon(Icons.drag_indicator_rounded, size: 18, color: col.withOpacity(0.4)),
+          Expanded(
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _Face(it.$1, widget.args, size: 76, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
               ),
             ),
           ),
-        );
+        ],
+      ),
+    );
+    Widget ghost(double o, double angle, double dy) => Transform.translate(
+      offset: Offset(0, dy),
+      child: Transform.rotate(
+        angle: angle,
+        child: Container(
+          width: 240,
+          height: 150,
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor.withOpacity(o),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: col.withOpacity(0.22), width: 1.5),
+          ),
+        ),
+      ),
+    );
     final int remaining = items.length - _i;
     final Widget top = _ok == null
-        ? Draggable<int>(data: 0, feedback: Material(color: Colors.transparent, child: Transform.rotate(angle: 0.05, child: card)), childWhenDragging: Opacity(opacity: 0.25, child: card), child: card)
+        ? Draggable<int>(
+            data: 0,
+            feedback: Material(
+              color: Colors.transparent,
+              child: Transform.rotate(angle: 0.05, child: card),
+            ),
+            childWhenDragging: Opacity(opacity: 0.25, child: card),
+            child: card,
+          )
         : card;
     // tumpukan kartu: sisa kartu tampak di belakang, kartu baru muncul dengan animasi
     final Widget deck = SizedBox(
       width: 268,
       height: 178,
-      child: Stack(alignment: Alignment.center, children: [
-        if (remaining > 2) ghost(0.55, -0.05, 14),
-        if (remaining > 1) ghost(0.8, 0.035, 7),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          transitionBuilder: (child, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween<double>(begin: 0.92, end: 1).animate(a), child: child)),
-          child: KeyedSubtree(key: ValueKey<int>(_i), child: top),
-        ),
-      ]),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (remaining > 2) ghost(0.55, -0.05, 14),
+          if (remaining > 1) ghost(0.8, 0.035, 7),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            transitionBuilder: (child, a) => FadeTransition(
+              opacity: a,
+              child: ScaleTransition(scale: Tween<double>(begin: 0.92, end: 1).animate(a), child: child),
+            ),
+            child: KeyedSubtree(key: ValueKey<int>(_i), child: top),
+          ),
+        ],
+      ),
     );
-    return Column(children: [
-      GameHud([
-        if (widget.args.timeLimit > 0) ClockChip(_clock),
-        HudChip(icon: Icons.style_outlined, text: '${math.min(_i + 1, items.length)}/${items.length}', color: col),
-        HudChip(icon: Icons.check_rounded, text: '$_score benar', color: GameColors.good),
-      ]),
-      Text(gStr(widget.args.data['prompt'], 'Seret kartu ke kelompok yang tepat (atau ketuk kelompoknya)'), textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).disabledColor)),
-      Expanded(
-        child: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            deck,
-            const SizedBox(height: 10),
-            // tinggi tetap agar kartu tidak melompat saat umpan balik muncul
-            SizedBox(
-              height: 22,
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 150),
-                opacity: _ok == null ? 0 : 1,
-                child: Text(
-                  _ok == null ? '' : (_ok! ? 'Tepat!' : 'Seharusnya: ${gStr(cats[it.$2]['name'])}'),
-                  style: TextStyle(fontWeight: FontWeight.w700, color: _ok == true ? GameColors.good : GameColors.bad),
-                ),
-              ),
-            ),
-          ]),
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
-        child: Row(children: [
-          for (int c = 0; c < cats.length; c++)
-            Expanded(
-              child: DragTarget<int>(
-                onAcceptWithDetails: (_) => _drop(c),
-                builder: (_, cand, __) {
-                  final Color cc = _c(c);
-                  final bool hi = cand.isNotEmpty || _flash == c;
-                  return GestureDetector(
-                    onTap: () => _drop(c),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 160),
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 6),
-                      decoration: BoxDecoration(color: cc.withOpacity(hi ? 0.32 : 0.12), borderRadius: BorderRadius.circular(18), border: hi ? Border.all(color: cc, width: 2.5) : null),
-                      child: Column(children: [
-                        if (gStr(cats[c]['icon']).isNotEmpty) Text(gStr(cats[c]['icon']), style: const TextStyle(fontSize: 22.5)),
-                        Text(gStr(cats[c]['name']), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: cc)),
-                        const SizedBox(height: 4),
-                        Text('${_counts[c]}', style: TextStyle(fontSize: 12, color: cc)),
-                      ]),
-                    ),
-                  );
-                },
-              ),
-            ),
+    return Column(
+      children: [
+        GameHud([
+          if (widget.args.timeLimit > 0) ClockChip(_clock),
+          HudChip(icon: Icons.style_outlined, text: '${math.min(_i + 1, items.length)}/${items.length}', color: col),
+          HudChip(icon: Icons.check_rounded, text: '$_score benar', color: GameColors.good),
         ]),
-      ),
-    ]);
+        Text(
+          gStr(widget.args.data['prompt'], 'Seret kartu ke kelompok yang tepat (atau ketuk kelompoknya)'),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Theme.of(context).disabledColor),
+        ),
+        Expanded(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                deck,
+                const SizedBox(height: 10),
+                // tinggi tetap agar kartu tidak melompat saat umpan balik muncul
+                SizedBox(
+                  height: 22,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 150),
+                    opacity: _ok == null ? 0 : 1,
+                    child: Text(
+                      _ok == null ? '' : (_ok! ? 'Tepat!' : 'Seharusnya: ${gStr(cats[it.$2]['name'])}'),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: _ok == true ? GameColors.good : GameColors.bad),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
+          child: Row(
+            children: [
+              for (int c = 0; c < cats.length; c++)
+                Expanded(
+                  child: DragTarget<int>(
+                    onAcceptWithDetails: (_) => _drop(c),
+                    builder: (_, cand, __) {
+                      final Color cc = _c(c);
+                      final bool hi = cand.isNotEmpty || _flash == c;
+                      return GestureDetector(
+                        onTap: () => _drop(c),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 6),
+                          decoration: BoxDecoration(
+                            color: cc.withOpacity(hi ? 0.32 : 0.12),
+                            borderRadius: BorderRadius.circular(18),
+                            border: hi ? Border.all(color: cc, width: 2.5) : null,
+                          ),
+                          child: Column(
+                            children: [
+                              if (gStr(cats[c]['icon']).isNotEmpty) Text(gStr(cats[c]['icon']), style: const TextStyle(fontSize: 22.5)),
+                              Text(
+                                gStr(cats[c]['name']),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontWeight: FontWeight.w700, color: cc),
+                              ),
+                              const SizedBox(height: 4),
+                              Text('${_counts[c]}', style: TextStyle(fontSize: 12, color: cc)),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -575,68 +665,95 @@ class _TrueFalseGameState extends State<TrueFalseGame> {
     final Map<String, dynamic> s = st[_i];
     final bool truth = gBool(s['answer'], true);
     final Color edge = _ok == null ? (_dx > 30 ? GameColors.good : (_dx < -30 ? GameColors.bad : widget.args.color)) : (_ok! ? GameColors.good : GameColors.bad);
-    return Column(children: [
-      GameHud([
-        if (per > 0) ClockChip(_clock),
-        HudChip(icon: Icons.format_list_numbered_rounded, text: '${_i + 1}/${st.length}', color: widget.args.color),
-        HudChip(icon: Icons.bolt_rounded, text: 'Combo ×${math.min(math.max(_combo, 1), 5)}', color: GameColors.orange),
-        HudChip(icon: Icons.star_rounded, text: '$_points', color: GameColors.gold),
-      ]),
-      const Text('Geser kanan = BENAR · kiri = SALAH', style: TextStyle(fontSize: 12, color: Colors.grey)),
-      Expanded(
-        child: Center(
-          child: GestureDetector(
-            onHorizontalDragUpdate: _ok != null ? null : (d) => setState(() => _dx += d.delta.dx),
-            onHorizontalDragEnd: _ok != null
-                ? null
-                : (_) {
-                    if (_dx > 90) {
-                      _answer(true);
-                    } else if (_dx < -90) {
-                      _answer(false);
-                    } else {
-                      setState(() => _dx = 0);
-                    }
-                  },
-            child: Transform.translate(
-              offset: Offset(_dx, 0),
-              child: Transform.rotate(
-                angle: _dx / 900,
-                child: Container(
-                  width: 340,
-                  constraints: const BoxConstraints(minHeight: 220),
-                  margin: const EdgeInsets.all(16),
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: edge, width: 3),
-                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 16, offset: const Offset(0, 8))],
+    return Column(
+      children: [
+        GameHud([
+          if (per > 0) ClockChip(_clock),
+          HudChip(icon: Icons.format_list_numbered_rounded, text: '${_i + 1}/${st.length}', color: widget.args.color),
+          HudChip(icon: Icons.bolt_rounded, text: 'Combo ×${math.min(math.max(_combo, 1), 5)}', color: GameColors.orange),
+          HudChip(icon: Icons.star_rounded, text: '$_points', color: GameColors.gold),
+        ]),
+        const Text('Geser kanan = BENAR · kiri = SALAH', style: TextStyle(fontSize: 12, color: Colors.grey)),
+        Expanded(
+          child: Center(
+            child: GestureDetector(
+              onHorizontalDragUpdate: _ok != null ? null : (d) => setState(() => _dx += d.delta.dx),
+              onHorizontalDragEnd: _ok != null
+                  ? null
+                  : (_) {
+                      if (_dx > 90) {
+                        _answer(true);
+                      } else if (_dx < -90) {
+                        _answer(false);
+                      } else {
+                        setState(() => _dx = 0);
+                      }
+                    },
+              child: Transform.translate(
+                offset: Offset(_dx, 0),
+                child: Transform.rotate(
+                  angle: _dx / 900,
+                  child: Container(
+                    width: 340,
+                    constraints: const BoxConstraints(minHeight: 220),
+                    margin: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).cardColor,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: edge, width: 3),
+                      boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 16, offset: const Offset(0, 8))],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (gStr(s['image']).isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: GameMedia(gStr(s['image']), widget.args.pack, height: 110, emojiSize: 64, radius: BorderRadius.circular(12)),
+                          ),
+                        Text(
+                          gStr(s['text']),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, height: 1.35),
+                        ),
+                        if (_ok != null) ...[
+                          const SizedBox(height: 14),
+                          Text(
+                            _ok! ? 'Tepat!' : 'Kurang tepat — pernyataan ini ${truth ? 'BENAR' : 'SALAH'}',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontWeight: FontWeight.w700, color: _ok! ? GameColors.good : GameColors.bad),
+                          ),
+                          if (gStr(s['explanation']).isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(gStr(s['explanation']), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+                            ),
+                        ],
+                      ],
+                    ),
                   ),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (gStr(s['image']).isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: GameMedia(gStr(s['image']), widget.args.pack, height: 110, emojiSize: 64, radius: BorderRadius.circular(12))),
-                    Text(gStr(s['text']), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, height: 1.35)),
-                    if (_ok != null) ...[
-                      const SizedBox(height: 14),
-                      Text(_ok! ? 'Tepat!' : 'Kurang tepat — pernyataan ini ${truth ? 'BENAR' : 'SALAH'}', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: _ok! ? GameColors.good : GameColors.bad)),
-                      if (gStr(s['explanation']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(gStr(s['explanation']), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13))),
-                    ],
-                  ]),
                 ),
               ),
             ),
           ),
         ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Row(children: [
-          Expanded(child: GameButton('SALAH', icon: Icons.close_rounded, color: GameColors.bad, onTap: _ok == null ? () => _answer(false) : null)),
-          const SizedBox(width: 12),
-          Expanded(child: GameButton('BENAR', icon: Icons.check_rounded, color: GameColors.good, onTap: _ok == null ? () => _answer(true) : null)),
-        ]),
-      ),
-    ]);
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: GameButton('SALAH', icon: Icons.close_rounded, color: GameColors.bad, onTap: _ok == null ? () => _answer(false) : null),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: GameButton('BENAR', icon: Icons.check_rounded, color: GameColors.good, onTap: _ok == null ? () => _answer(true) : null),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -653,7 +770,9 @@ class MemoryGame extends StatefulWidget {
 
 class _MemoryGameState extends State<MemoryGame> {
   late final List<(String, String)> pairs = shuffled(gMaps(widget.args.data['pairs']).map((p) => (gStr(p['a'] ?? p['left']), gStr(p['b'] ?? p['right']))).where((p) => p.$1.isNotEmpty), widget.args.rnd).take(12).toList();
-  late final List<(int, String)> cards = shuffled([for (int i = 0; i < pairs.length; i++) ...[(i, pairs[i].$1), (i, pairs[i].$2.isEmpty ? pairs[i].$1 : pairs[i].$2)]], widget.args.rnd);
+  late final List<(int, String)> cards = shuffled([
+    for (int i = 0; i < pairs.length; i++) ...[(i, pairs[i].$1), (i, pairs[i].$2.isEmpty ? pairs[i].$1 : pairs[i].$2)],
+  ], widget.args.rnd);
   final Set<int> _open = <int>{};
   final Set<int> _done = <int>{};
   int _moves = 0;
@@ -709,59 +828,77 @@ class _MemoryGameState extends State<MemoryGame> {
   @override
   Widget build(BuildContext context) {
     final Color col = widget.args.color;
-    return Column(children: [
-      GameHud([
-        if (widget.args.timeLimit > 0) ClockChip(_clock),
-        HudChip(icon: Icons.touch_app_outlined, text: '$_moves langkah', color: col),
-        HudChip(icon: Icons.done_all_rounded, text: '${_done.length}/${pairs.length}', color: GameColors.good),
-      ]),
-      Expanded(
-        child: LayoutBuilder(builder: (context, c) {
-          final int n = cards.length;
-          int cols = math.max(2, math.sqrt(n * c.maxWidth / math.max(1, c.maxHeight)).round());
-          cols = cols.clamp(2, 8);
-          final int rows = (n / cols).ceil();
-          final double size = math.min((c.maxWidth - 24) / cols, (c.maxHeight - 24) / rows) - 8;
-          return Center(
-            child: Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-              for (int i = 0; i < n; i++)
-                GestureDetector(
-                  onTap: () => _flip(i),
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween<double>(end: _open.contains(i) || _done.contains(cards[i].$1) ? 1 : 0),
-                    duration: const Duration(milliseconds: 280),
-                    builder: (_, v, __) {
-                      final bool front = v > 0.5;
-                      final bool solved = _done.contains(cards[i].$1);
-                      return Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.001)
-                          ..rotateY(math.pi * v),
-                        child: Container(
-                          width: size,
-                          height: size,
-                          decoration: BoxDecoration(
-                            gradient: front ? null : LinearGradient(colors: [col, col.withOpacity(0.65)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                            color: front ? (solved ? GameColors.good.withOpacity(0.15) : Theme.of(context).cardColor) : null,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: front ? (solved ? GameColors.good : col) : Colors.transparent, width: 2),
-                          ),
-                          alignment: Alignment.center,
-                          padding: const EdgeInsets.all(6),
-                          child: front
-                              ? Transform(alignment: Alignment.center, transform: Matrix4.rotationY(math.pi), child: _Face(cards[i].$2, widget.args, size: size * 0.6, style: TextStyle(fontSize: (size * 0.16).clamp(11, 22).toDouble(), fontWeight: FontWeight.w600)))
-                              : Icon(Icons.question_mark_rounded, color: Colors.white.withOpacity(0.9), size: size * 0.4),
+    return Column(
+      children: [
+        GameHud([
+          if (widget.args.timeLimit > 0) ClockChip(_clock),
+          HudChip(icon: Icons.touch_app_outlined, text: '$_moves langkah', color: col),
+          HudChip(icon: Icons.done_all_rounded, text: '${_done.length}/${pairs.length}', color: GameColors.good),
+        ]),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final int n = cards.length;
+              int cols = math.max(2, math.sqrt(n * c.maxWidth / math.max(1, c.maxHeight)).round());
+              cols = cols.clamp(2, 8);
+              final int rows = (n / cols).ceil();
+              final double size = math.min((c.maxWidth - 24) / cols, (c.maxHeight - 24) / rows) - 8;
+              return Center(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (int i = 0; i < n; i++)
+                      GestureDetector(
+                        onTap: () => _flip(i),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(end: _open.contains(i) || _done.contains(cards[i].$1) ? 1 : 0),
+                          duration: const Duration(milliseconds: 280),
+                          builder: (_, v, __) {
+                            final bool front = v > 0.5;
+                            final bool solved = _done.contains(cards[i].$1);
+                            return Transform(
+                              alignment: Alignment.center,
+                              transform: Matrix4.identity()
+                                ..setEntry(3, 2, 0.001)
+                                ..rotateY(math.pi * v),
+                              child: Container(
+                                width: size,
+                                height: size,
+                                decoration: BoxDecoration(
+                                  gradient: front ? null : LinearGradient(colors: [col, col.withOpacity(0.65)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                                  color: front ? (solved ? GameColors.good.withOpacity(0.15) : Theme.of(context).cardColor) : null,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: front ? (solved ? GameColors.good : col) : Colors.transparent, width: 2),
+                                ),
+                                alignment: Alignment.center,
+                                padding: const EdgeInsets.all(6),
+                                child: front
+                                    ? Transform(
+                                        alignment: Alignment.center,
+                                        transform: Matrix4.rotationY(math.pi),
+                                        child: _Face(
+                                          cards[i].$2,
+                                          widget.args,
+                                          size: size * 0.6,
+                                          style: TextStyle(fontSize: (size * 0.16).clamp(11, 22).toDouble(), fontWeight: FontWeight.w600),
+                                        ),
+                                      )
+                                    : Icon(Icons.question_mark_rounded, color: Colors.white.withOpacity(0.9), size: size * 0.4),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                  ],
                 ),
-            ]),
-          );
-        }),
-      ),
-    ]);
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -829,45 +966,72 @@ class _OddOneOutGameState extends State<OddOneOutGame> {
     final Map<String, dynamic> r = rounds[_i];
     final List<String> items = gStrs(r['items']);
     final int ans = gInt(r['answer'], 0);
-    return Column(children: [
-      GameHud([
-        if (widget.args.timeLimit > 0) ClockChip(_clock),
-        HudChip(icon: Icons.format_list_numbered_rounded, text: '${_i + 1}/${rounds.length}', color: col),
-        HudChip(icon: Icons.check_rounded, text: '$_score benar', color: GameColors.good),
-      ]),
-      Padding(padding: const EdgeInsets.all(12), child: Text(gStr(r['prompt'], 'Mana yang BERBEDA dari yang lain?'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600))),
-      Expanded(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(12),
-            child: Wrap(spacing: 12, runSpacing: 12, alignment: WrapAlignment.center, children: [
-              for (final int id in _order)
-                Builder(builder: (context) {
-                  final bool show = _pick != null && (id == ans || id == _pick);
-                  final Color c = !show ? col : (id == ans ? GameColors.good : GameColors.bad);
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: () => _tap(id),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: 150,
-                      height: 130,
-                      padding: const EdgeInsets.all(10),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: c.withOpacity(show ? 0.18 : 0.06), borderRadius: BorderRadius.circular(18), border: show ? Border.all(color: c, width: 2.5) : null),
-                      child: _Face(items[id], widget.args, size: 70, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
-                    ),
-                  );
-                }),
-            ]),
+    return Column(
+      children: [
+        GameHud([
+          if (widget.args.timeLimit > 0) ClockChip(_clock),
+          HudChip(icon: Icons.format_list_numbered_rounded, text: '${_i + 1}/${rounds.length}', color: col),
+          HudChip(icon: Icons.check_rounded, text: '$_score benar', color: GameColors.good),
+        ]),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(
+            gStr(r['prompt'], 'Mana yang BERBEDA dari yang lain?'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
           ),
         ),
-      ),
-      if (_pick != null) ...[
-        if (gStr(r['explanation']).isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Text(gStr(r['explanation']), textAlign: TextAlign.center)),
-        Padding(padding: const EdgeInsets.all(12), child: GameButton(_i + 1 >= rounds.length ? 'Lihat hasil' : 'Berikutnya', icon: Icons.arrow_forward_rounded, color: col, onTap: _next)),
+        Expanded(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(12),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final int id in _order)
+                    Builder(
+                      builder: (context) {
+                        final bool show = _pick != null && (id == ans || id == _pick);
+                        final Color c = !show ? col : (id == ans ? GameColors.good : GameColors.bad);
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: () => _tap(id),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            width: 150,
+                            height: 130,
+                            padding: const EdgeInsets.all(10),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: c.withOpacity(show ? 0.18 : 0.06),
+                              borderRadius: BorderRadius.circular(18),
+                              border: show ? Border.all(color: c, width: 2.5) : null,
+                            ),
+                            child: _Face(items[id], widget.args, size: 70, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (_pick != null) ...[
+          if (gStr(r['explanation']).isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Text(gStr(r['explanation']), textAlign: TextAlign.center),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: GameButton(_i + 1 >= rounds.length ? 'Lihat hasil' : 'Berikutnya', icon: Icons.arrow_forward_rounded, color: col, onTap: _next),
+          ),
+        ],
       ],
-    ]);
+    );
   }
 }
 
@@ -965,73 +1129,101 @@ class _LabelImageGameState extends State<LabelImageGame> {
   @override
   Widget build(BuildContext context) {
     final Color col = widget.args.color;
-    return Column(children: [
-      GameHud([
-        if (widget.args.timeLimit > 0) ClockChip(_clock),
-        HudChip(icon: Icons.label_outline_rounded, text: '${_placed.length}/${labels.length} label', color: GameColors.good),
-      ]),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Text(gStr(widget.args.data['prompt'], 'Pilih label, lalu ketuk titik yang sesuai pada gambar'), textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).disabledColor)),
-      ),
-      Expanded(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Center(
-            child: AspectRatio(
-              aspectRatio: _aspect,
-              child: LayoutBuilder(builder: (context, c) {
-                return Stack(clipBehavior: Clip.none, children: [
-                  Positioned.fill(child: GameMedia(gStr(widget.args.data['image']), widget.args.pack, fit: BoxFit.fill, radius: BorderRadius.circular(14))),
-                  for (int i = 0; i < labels.length; i++)
-                    Positioned(
-                      left: gDouble(labels[i]['x'], 0.5) * c.maxWidth - 16,
-                      top: gDouble(labels[i]['y'], 0.5) * c.maxHeight - 16,
-                      child: GestureDetector(
-                        onTap: () => _dot(i),
-                        child: _placed.contains(i)
-                            ? Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                                decoration: BoxDecoration(color: GameColors.good, borderRadius: BorderRadius.circular(10), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)]),
-                                child: Text(gStr(labels[i]['text']), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12.5)),
-                              )
-                            : AnimatedContainer(
-                                duration: const Duration(milliseconds: 180),
-                                width: 32,
-                                height: 32,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: _wrongDot == i ? GameColors.bad : (_sel != null ? col : Colors.white),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: col, width: 3),
-                                  boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
-                                ),
-                                child: Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w700, color: _sel != null || _wrongDot == i ? Colors.white : col)),
-                              ),
-                      ),
-                    ),
-                ]);
-              }),
+    return Column(
+      children: [
+        GameHud([
+          if (widget.args.timeLimit > 0) ClockChip(_clock),
+          HudChip(icon: Icons.label_outline_rounded, text: '${_placed.length}/${labels.length} label', color: GameColors.good),
+        ]),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            gStr(widget.args.data['prompt'], 'Pilih label, lalu ketuk titik yang sesuai pada gambar'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Theme.of(context).disabledColor),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: _aspect,
+                child: LayoutBuilder(
+                  builder: (context, c) {
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned.fill(
+                          child: GameMedia(gStr(widget.args.data['image']), widget.args.pack, fit: BoxFit.fill, radius: BorderRadius.circular(14)),
+                        ),
+                        for (int i = 0; i < labels.length; i++)
+                          Positioned(
+                            left: gDouble(labels[i]['x'], 0.5) * c.maxWidth - 16,
+                            top: gDouble(labels[i]['y'], 0.5) * c.maxHeight - 16,
+                            child: GestureDetector(
+                              onTap: () => _dot(i),
+                              child: _placed.contains(i)
+                                  ? Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: GameColors.good,
+                                        borderRadius: BorderRadius.circular(10),
+                                        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+                                      ),
+                                      child: Text(
+                                        gStr(labels[i]['text']),
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12.5),
+                                      ),
+                                    )
+                                  : AnimatedContainer(
+                                      duration: const Duration(milliseconds: 180),
+                                      width: 32,
+                                      height: 32,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: _wrongDot == i ? GameColors.bad : (_sel != null ? col : Colors.white),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: col, width: 3),
+                                        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+                                      ),
+                                      child: Text(
+                                        '${i + 1}',
+                                        style: TextStyle(fontWeight: FontWeight.w700, color: _sel != null || _wrongDot == i ? Colors.white : col),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
             ),
           ),
         ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
-        child: Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-          for (final int i in _chips)
-            if (!_placed.contains(i))
-              ChoiceChip(
-                label: Text(gStr(labels[i]['text']), style: const TextStyle(fontWeight: FontWeight.w700)),
-                selected: _sel == i,
-                selectedColor: col.withOpacity(0.25),
-                onSelected: (_) => setState(() {
-                  _sel = i;
-                  _wrongDot = null;
-                }),
-              ),
-        ]),
-      ),
-    ]);
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final int i in _chips)
+                if (!_placed.contains(i))
+                  ChoiceChip(
+                    label: Text(gStr(labels[i]['text']), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    selected: _sel == i,
+                    selectedColor: col.withOpacity(0.25),
+                    onSelected: (_) => setState(() {
+                      _sel = i;
+                      _wrongDot = null;
+                    }),
+                  ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

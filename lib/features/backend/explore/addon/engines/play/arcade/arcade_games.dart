@@ -12,7 +12,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../labs/wb/modules/whiteboard/widgets/english_fx.dart';
 import 'arcade_core.dart';
@@ -545,10 +545,22 @@ class MazeGame extends ArcadeGame {
     final Path p = Path();
     for (int i = 0; i < n; i++) {
       final double x = _origin.dx + (i % _cols) * _cell, y = _origin.dy + (i ~/ _cols) * _cell;
-      if (_walls[i] & _n != 0) p..moveTo(x, y)..lineTo(x + _cell, y);
-      if (_walls[i] & _w != 0) p..moveTo(x, y)..lineTo(x, y + _cell);
-      if (i % _cols == _cols - 1 && _walls[i] & _e != 0) p..moveTo(x + _cell, y)..lineTo(x + _cell, y + _cell);
-      if (i ~/ _cols == _rows - 1 && _walls[i] & _s != 0) p..moveTo(x, y + _cell)..lineTo(x + _cell, y + _cell);
+      if (_walls[i] & _n != 0)
+        p
+          ..moveTo(x, y)
+          ..lineTo(x + _cell, y);
+      if (_walls[i] & _w != 0)
+        p
+          ..moveTo(x, y)
+          ..lineTo(x, y + _cell);
+      if (i % _cols == _cols - 1 && _walls[i] & _e != 0)
+        p
+          ..moveTo(x + _cell, y)
+          ..lineTo(x + _cell, y + _cell);
+      if (i ~/ _cols == _rows - 1 && _walls[i] & _s != 0)
+        p
+          ..moveTo(x, y + _cell)
+          ..lineTo(x + _cell, y + _cell);
     }
     _wallPath = p;
   }
@@ -645,7 +657,15 @@ class MazeGame extends ArcadeGame {
     _doors.forEach((cell, i) {
       final Offset p = _cellCenter(cell);
       c.drawCircle(p, _cell * 0.36, ArcadeGame.fillOf(_doorColors[i]));
-      text.paintIn(c, _letters[i], Rect.fromCenter(center: p, width: _cell, height: _cell), _cell * 0.38, EnFx.onGrad, weight: FontWeight.w800, maxLines: 1);
+      text.paintIn(
+        c,
+        _letters[i],
+        Rect.fromCenter(center: p, width: _cell, height: _cell),
+        _cell * 0.38,
+        EnFx.onGrad,
+        weight: FontWeight.w800,
+        maxLines: 1,
+      );
     });
     final Rect pr = Rect.fromCenter(center: _drawPos, width: _cell * 0.8, height: _cell * 0.8);
     if (!paintSprite(c, 'player', pr)) {
@@ -762,9 +782,13 @@ class BalloonGame extends ArcadeGame {
         );
         continue;
       }
-      c.drawLine(ctr + Offset(0, r * 1.15), ctr + Offset(math.sin(t * 2 + b.phase) * 6, r * 2.1), Paint()
-        ..color = EnFx.sub.withOpacity(0.6)
-        ..strokeWidth = 1.5);
+      c.drawLine(
+        ctr + Offset(0, r * 1.15),
+        ctr + Offset(math.sin(t * 2 + b.phase) * 6, r * 2.1),
+        Paint()
+          ..color = EnFx.sub.withOpacity(0.6)
+          ..strokeWidth = 1.5,
+      );
       final Rect body = Rect.fromCenter(center: ctr, width: r * 2, height: r * 2.3);
       if (!paintSprite(c, 'item', body)) {
         c.drawOval(body, ArcadeGame.fillOf(col));
@@ -779,7 +803,14 @@ class BalloonGame extends ArcadeGame {
       if (b.o.hasPicture) {
         paintOption(c, b.o, Rect.fromCenter(center: ctr, width: r * 1.5, height: r * 1.5));
       } else {
-        text.paintIn(c, b.o.label, Rect.fromCenter(center: ctr, width: r * 1.8, height: r * 1.9), 15, EnFx.onGrad, weight: FontWeight.w700);
+        text.paintIn(
+          c,
+          b.o.label,
+          Rect.fromCenter(center: ctr, width: r * 1.8, height: r * 1.9),
+          15,
+          EnFx.onGrad,
+          weight: FontWeight.w700,
+        );
       }
     }
   }

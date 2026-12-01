@@ -8,7 +8,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 
 import 'atlas_data.dart';
@@ -211,12 +211,13 @@ class AtlasGlobe {
   static void drawRim(Canvas canvas, Offset c, double R) {
     canvas.drawCircle(c, R, Paint()..shader = const RadialGradient(colors: [Color(0x00000000), Color(0x00000000), Color(0x55000000)], stops: [0, 0.84, 1]).createShader(Rect.fromCircle(center: c, radius: R)));
     canvas.drawCircle(
-        c,
-        R + 0.5,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2
-          ..color = const Color(0x5593C5FD));
+      c,
+      R + 0.5,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = const Color(0x5593C5FD),
+    );
   }
 
   // ------------------------------------------------------------------ sorotan
@@ -244,20 +245,22 @@ class AtlasGlobe {
       }
     }
     canvas.drawPath(
-        p,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5
-          ..strokeJoin = StrokeJoin.round
-          ..color = Colors.white.withOpacity(0.35)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+      p,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..strokeJoin = StrokeJoin.round
+        ..color = Colors.white.withOpacity(0.35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
     canvas.drawPath(
-        p,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..strokeJoin = StrokeJoin.round
-          ..color = Colors.white);
+      p,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeJoin = StrokeJoin.round
+        ..color = Colors.white,
+    );
   }
 
   // ------------------------------------------------------------------ label
@@ -290,7 +293,10 @@ class AtlasGlobe {
             fontSize: fs.roundToDouble(),
             fontWeight: FontWeight.w600,
             letterSpacing: fs >= 12 ? 0.8 : 0.2,
-            shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 3), Shadow(color: Color(0x99000000), blurRadius: 1)],
+            shadows: const [
+              Shadow(color: Color(0xCC000000), blurRadius: 3),
+              Shadow(color: Color(0x99000000), blurRadius: 1),
+            ],
           ),
         ),
         textAlign: TextAlign.center,

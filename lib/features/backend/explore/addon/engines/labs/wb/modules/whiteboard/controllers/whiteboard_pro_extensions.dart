@@ -3,7 +3,7 @@
 // Hanya fungsi yang dipakai Lab Kimia; menaruh objek ke papan diganti salin teks.
 // ============================================================================
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../utils/chem/chem_lab_engine.dart';
 import 'whiteboard_controller.dart';

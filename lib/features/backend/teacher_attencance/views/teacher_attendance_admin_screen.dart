@@ -1,7 +1,7 @@
 // teacher_attendance_admin_screen.dart
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart'; // Dibutuhkan untuk scroll direction
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';

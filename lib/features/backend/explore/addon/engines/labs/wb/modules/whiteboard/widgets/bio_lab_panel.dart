@@ -4,7 +4,7 @@
 // Memakai layar lab yang sama dengan Lab Fisika (SciLabPanel).
 // ============================================================================
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../models/anatomy_models.dart';
 import '../../../models/object_3d_models.dart';

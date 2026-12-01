@@ -1,5 +1,5 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -152,16 +152,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
       final List<AddonModel> all = controller.addonItems;
       if (all.isEmpty) return const SizedBox.shrink();
       final List<AddonModel> list = filterAddons(all, controller.addonSubject.value);
-      final Set<String> subjects = {for (final AddonModel a in all) if (a.subject != null) a.subject!};
+      final Set<String> subjects = {
+        for (final AddonModel a in all)
+          if (a.subject != null) a.subject!,
+      };
       // unggulan otomatis: lab dulu, lalu yang paling banyak dipakai
-      final List<AddonModel> featured = (List<AddonModel>.from(all)
-            ..sort((a, b) {
-              final int la = a.type == 'lab' ? 0 : 1, lb = b.type == 'lab' ? 0 : 1;
-              if (la != lb) return la.compareTo(lb);
-              return b.totalInstalls.compareTo(a.totalInstalls);
-            }))
-          .take(6)
-          .toList();
+      final List<AddonModel> featured =
+          (List<AddonModel>.from(all)..sort((a, b) {
+                final int la = a.type == 'lab' ? 0 : 1, lb = b.type == 'lab' ? 0 : 1;
+                if (la != lb) return la.compareTo(lb);
+                return b.totalInstalls.compareTo(a.totalInstalls);
+              }))
+              .take(6)
+              .toList();
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -191,7 +194,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
           const SizedBox(height: 12),
           if (list.isEmpty)
-            Padding(padding: const EdgeInsets.all(20), child: Text('Belum ada untuk kategori ini.', style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor)))
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Text('Belum ada untuk kategori ini.', style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor)),
+            )
           else
             StaggeredGrid.count(
               crossAxisCount: isMobile ? 2 : 4,
@@ -220,74 +226,103 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: ui.card(radius: 16),
-      child: Stack(children: [
-        // sentuhan warna halus di pojok
-        Positioned(
-          right: -60,
-          top: -70,
-          child: Container(width: 220, height: 220, decoration: BoxDecoration(shape: BoxShape.circle, color: ui.soft(accent, 0.07))),
-        ),
-        Padding(
-          padding: EdgeInsets.all(isMobile ? 16 : 20),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: ui.soft(accent, 0.12), borderRadius: BorderRadius.circular(6)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.auto_awesome_rounded, size: 11, color: ui.onSoft(accent)),
-                    const SizedBox(width: 4),
-                    Text('LAB INTERAKTIF', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: ui.onSoft(accent))),
-                  ]),
+      child: Stack(
+        children: [
+          // sentuhan warna halus di pojok
+          Positioned(
+            right: -60,
+            top: -70,
+            child: Container(
+              width: 220,
+              height: 220,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: ui.soft(accent, 0.07)),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.all(isMobile ? 16 : 20),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: ui.soft(accent, 0.12), borderRadius: BorderRadius.circular(6)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.auto_awesome_rounded, size: 11, color: ui.onSoft(accent)),
+                            const SizedBox(width: 4),
+                            Text(
+                              'LAB INTERAKTIF',
+                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: ui.onSoft(accent)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Belajar lewat eksperimen',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.4, color: ui.text),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Coba simulasi fisika, kimia, biologi, matematika & game edukatif — langsung dari HP-mu, kapan saja.',
+                        style: TextStyle(fontSize: 12, height: 1.45, color: ui.sub),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 150,
+                            child: AddonPrimaryButton(
+                              text: 'Mulai jelajah',
+                              icon: Icons.arrow_forward_rounded,
+                              color: accent,
+                              height: 38,
+                              onTap: () => AppRoutes.pushGlobalScreen(child: const AddonStoreScreen()),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              '$total lab & game',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: ui.faint),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 10),
-                Text('Belajar lewat eksperimen', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.4, color: ui.text)),
-                const SizedBox(height: 4),
-                Text(
-                  'Coba simulasi fisika, kimia, biologi, matematika & game edukatif — langsung dari HP-mu, kapan saja.',
-                  style: TextStyle(fontSize: 12, height: 1.45, color: ui.sub),
-                ),
-                const SizedBox(height: 14),
-                Row(children: [
+                if (!isMobile || MediaQuery.of(context).size.width > 380) ...[
+                  const SizedBox(width: 12),
                   SizedBox(
-                    width: 150,
-                    child: AddonPrimaryButton(
-                      text: 'Mulai jelajah',
-                      icon: Icons.arrow_forward_rounded,
-                      color: accent,
-                      height: 38,
-                      onTap: () => AppRoutes.pushGlobalScreen(child: const AddonStoreScreen()),
+                    width: isMobile ? 96 : 150,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        for (final (IconData, Color) b in bubbles.take(isMobile ? 4 : 6))
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(color: ui.soft(b.$2, 0.14), borderRadius: BorderRadius.circular(12)),
+                            child: Icon(b.$1, size: 20, color: b.$2),
+                          ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Flexible(child: Text('$total lab & game', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: ui.faint))),
-                ]),
-              ]),
+                ],
+              ],
             ),
-            if (!isMobile || MediaQuery.of(context).size.width > 380) ...[
-              const SizedBox(width: 12),
-              SizedBox(
-                width: isMobile ? 96 : 150,
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    for (final (IconData, Color) b in bubbles.take(isMobile ? 4 : 6))
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(color: ui.soft(b.$2, 0.14), borderRadius: BorderRadius.circular(12)),
-                        child: Icon(b.$1, size: 20, color: b.$2),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ]),
-        ),
-      ]),
+          ),
+        ],
+      ),
     );
   }
 
@@ -297,64 +332,89 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final AddonManager mgr = AddonManager.to;
     return Obx(() {
       if (mgr.installed.isEmpty) return const SizedBox.shrink();
-      final Map<String, AddonModel> byId = {for (final AddonModel a in controller.addonItems) if (a.id != null) a.id!: a};
+      final Map<String, AddonModel> byId = {
+        for (final AddonModel a in controller.addonItems)
+          if (a.id != null) a.id!: a,
+      };
       final List<InstalledAddon> items = mgr.installed.values.toList()..sort((a, b) => b.installedAtMs.compareTo(a.installedAtMs));
       final AddonUi ui = AddonUi.of(context);
       return Padding(
         padding: const EdgeInsets.only(bottom: 26),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _buildSectionHeader(
-            title: 'Lanjutkan Belajar',
-            icon: Icons.history_rounded,
-            color: AppTheme.successColor,
-            onShowAll: () => AppRoutes.pushGlobalScreen(child: const MyAddonsScreen()),
-          ),
-          SizedBox(
-            height: 76,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (ctx, i) {
-                final InstalledAddon ins = items[i];
-                final AddonModel? a = byId[ins.id];
-                final Color c = AddonSubjectStyle.color(a?.subject);
-                return Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () => openAddonDetailById(ins.id, context),
-                    borderRadius: BorderRadius.circular(16),
-                    child: Ink(
-                      width: isMobile ? 210 : 240,
-                      padding: const EdgeInsets.all(10),
-                      decoration: ui.card(radius: 16, shadowStrength: 0.5),
-                      child: Row(children: [
-                        SizedBox(
-                          width: 46,
-                          height: 46,
-                          child: a != null
-                              ? AddonCover(item: a, radius: 12, iconSize: 18)
-                              : Container(decoration: BoxDecoration(color: ui.soft(c, 0.16), borderRadius: BorderRadius.circular(12)), child: Icon(Icons.extension_rounded, color: ui.onSoft(c), size: 20)),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                            Text(ins.title ?? a?.title ?? ins.id, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: ui.text)),
-                            const SizedBox(height: 2),
-                            Text(a != null ? '${AddonKind.short(a.type)} · ${a.subjectLabel}' : 'Lanjutkan belajar', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: ui.sub)),
-                          ]),
-                        ),
-                        Icon(Icons.chevron_right_rounded, color: ui.faint, size: 20),
-                      ]),
-                    ),
-                  ),
-                );
-              },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionHeader(
+              title: 'Lanjutkan Belajar',
+              icon: Icons.history_rounded,
+              color: AppTheme.successColor,
+              onShowAll: () => AppRoutes.pushGlobalScreen(child: const MyAddonsScreen()),
             ),
-          ),
-        ]),
+            SizedBox(
+              height: 76,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                itemCount: items.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (ctx, i) {
+                  final InstalledAddon ins = items[i];
+                  final AddonModel? a = byId[ins.id];
+                  final Color c = AddonSubjectStyle.color(a?.subject);
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => openAddonDetailById(ins.id, context),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Ink(
+                        width: isMobile ? 210 : 240,
+                        padding: const EdgeInsets.all(10),
+                        decoration: ui.card(radius: 16, shadowStrength: 0.5),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 46,
+                              height: 46,
+                              child: a != null
+                                  ? AddonCover(item: a, radius: 12, iconSize: 18)
+                                  : Container(
+                                      decoration: BoxDecoration(color: ui.soft(c, 0.16), borderRadius: BorderRadius.circular(12)),
+                                      child: Icon(Icons.extension_rounded, color: ui.onSoft(c), size: 20),
+                                    ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    ins.title ?? a?.title ?? ins.id,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: ui.text),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    a != null ? '${AddonKind.short(a.type)} · ${a.subjectLabel}' : 'Lanjutkan belajar',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 10.5, color: ui.sub),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(Icons.chevron_right_rounded, color: ui.faint, size: 20),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       );
     });
   }
@@ -538,22 +598,34 @@ class _ExploreScreenState extends State<ExploreScreen> {
             if (top.isEmpty) return const SizedBox.shrink();
             return Padding(
               padding: const EdgeInsets.only(bottom: 18),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                for (final AddonModel a in top)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: InkWell(
-                      onTap: () => openAddonDetail(a, context),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Row(children: [
-                        Icon(AddonSubjectStyle.typeIcon(a), size: 16, color: AddonSubjectStyle.color(a.subject)),
-                        const SizedBox(width: 10),
-                        Expanded(child: Text(a.title ?? '-', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface))),
-                      ]),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final AddonModel a in top)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: InkWell(
+                        onTap: () => openAddonDetail(a, context),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Row(
+                          children: [
+                            Icon(AddonSubjectStyle.typeIcon(a), size: 16, color: AddonSubjectStyle.color(a.subject)),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                a.title ?? '-',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                Divider(color: theme.dividerColor.withOpacity(0.1)),
-              ]),
+                  Divider(color: theme.dividerColor.withOpacity(0.1)),
+                ],
+              ),
             );
           }),
           Obx(() {

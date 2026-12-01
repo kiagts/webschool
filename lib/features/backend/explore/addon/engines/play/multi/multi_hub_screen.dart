@@ -7,7 +7,7 @@
 // ============================================================================
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -51,8 +51,11 @@ class MultiHubScreen extends StatefulWidget {
   final List<MultiSource> sources;
   const MultiHubScreen({super.key, required this.packTitle, required this.sources});
 
-  static Future<void> open(BuildContext context, {required String packTitle, required List<MultiSource> sources}) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MultiHubScreen(packTitle: packTitle, sources: sources)));
+  static Future<void> open(BuildContext context, {required String packTitle, required List<MultiSource> sources}) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => MultiHubScreen(packTitle: packTitle, sources: sources),
+    ),
+  );
 
   /// Dipanggil dari hub engine "play": soal diambil dari semua game paket.
   static Future<void> openForPack(BuildContext context, PlayPack pp) => open(context, packTitle: pp.pack.title, sources: MultiQuestions.fromPack(pp));
@@ -76,71 +79,102 @@ class _MultiHubScreenState extends State<MultiHubScreen> {
     return MultiScaffold(
       title: 'Main Bersama',
       onBack: () => Navigator.of(context).maybePop(),
-      body: Stack(children: [
-        ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 24), children: [
-          _joinCard(context),
-          const SizedBox(height: 18),
-          EnFxLabel('Buat ruang', trailing: widget.packTitle),
-          if (!has)
-            EnFxPanel(child: Text('Paket ini belum punya soal yang bisa dimainkan bersama (butuh soal pilihan ganda, kata, pasangan, atau benar–salah).', style: EnFx.t(13)))
-          else ...[
-            _mode(Icons.bolt_rounded, 'Kuis Langsung', 'Sampai ${MultiRoom.maxPlayers} pemain · tampilkan di proyektor · benar + cepat = skor tinggi', const Color(0xFFF97316), () => _setup(MultiMode.live)),
-            _mode(Icons.local_fire_department_rounded, 'Bertahan Hidup', 'Sampai ${MultiRoom.maxPlayers} pemain · salah atau telat = tersingkir · yang bertahan terakhir menang', const Color(0xFFE11D48), () => _setup(MultiMode.survival)),
-            _mode(Icons.people_alt_rounded, 'Duel Satu Layar', '2 pemain di satu HP/tablet · tanpa internet · cepat-cepatan menjawab', const Color(0xFF14B8A6), () => _setup(null)),
-          ],
-          const SizedBox(height: 10),
-          Text('Ruang terbuka untuk umum: siapa pun yang tahu PIN bisa bergabung. Tuan rumah bisa mengunci ruang dan mengeluarkan pemain.', style: EnFx.t(11.5)),
-        ]),
-        ValueListenableBuilder<bool>(
-          valueListenable: _busy,
-          builder: (_, b, __) => b ? const ColoredBox(color: Color(0x55000000), child: Center(child: CircularProgressIndicator())) : const SizedBox.shrink(),
-        ),
-      ]),
+      body: Stack(
+        children: [
+          ListView(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
+            children: [
+              _joinCard(context),
+              const SizedBox(height: 18),
+              EnFxLabel('Buat ruang', trailing: widget.packTitle),
+              if (!has)
+                EnFxPanel(child: Text('Paket ini belum punya soal yang bisa dimainkan bersama (butuh soal pilihan ganda, kata, pasangan, atau benar–salah).', style: EnFx.t(13)))
+              else ...[
+                _mode(Icons.bolt_rounded, 'Kuis Langsung', 'Sampai ${MultiRoom.maxPlayers} pemain · tampilkan di proyektor · benar + cepat = skor tinggi', const Color(0xFFF97316), () => _setup(MultiMode.live)),
+                _mode(Icons.local_fire_department_rounded, 'Bertahan Hidup', 'Sampai ${MultiRoom.maxPlayers} pemain · salah atau telat = tersingkir · yang bertahan terakhir menang', const Color(0xFFE11D48), () => _setup(MultiMode.survival)),
+                _mode(Icons.people_alt_rounded, 'Duel Satu Layar', '2 pemain di satu HP/tablet · tanpa internet · cepat-cepatan menjawab', const Color(0xFF14B8A6), () => _setup(null)),
+              ],
+              const SizedBox(height: 10),
+              Text('Ruang terbuka untuk umum: siapa pun yang tahu PIN bisa bergabung. Tuan rumah bisa mengunci ruang dan mengeluarkan pemain.', style: EnFx.t(11.5)),
+            ],
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: _busy,
+            builder: (_, b, __) => b
+                ? const ColoredBox(
+                    color: Color(0x55000000),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _joinCard(BuildContext context) => Material(
-        color: EnFx.selFill,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => MultiJoinScreen.open(context),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(children: [
-              const Icon(Icons.dialpad_rounded, size: 30, color: EnFx.orange),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    color: EnFx.selFill,
+    borderRadius: BorderRadius.circular(18),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () => MultiJoinScreen.open(context),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            const Icon(Icons.dialpad_rounded, size: 30, color: EnFx.orange),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text('Punya PIN? Gabung sekarang', style: EnFx.h(15)),
                   Text('Masukkan 6 angka dari layar tuan rumah', style: EnFx.t(12)),
-                ]),
+                ],
               ),
-              Icon(Icons.chevron_right_rounded, color: EnFx.sub),
-            ]),
-          ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: EnFx.sub),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 
   Widget _mode(IconData icon, String title, String sub, Color c, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Material(
-          color: EnFx.surface,
-          borderRadius: BorderRadius.circular(18),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(children: [
-                Container(width: 46, height: 46, decoration: BoxDecoration(color: c.withOpacity(0.16), borderRadius: BorderRadius.circular(14)), child: Icon(icon, color: c)),
-                const SizedBox(width: 12),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: EnFx.h(15)), const SizedBox(height: 2), Text(sub, style: EnFx.t(12))])),
-              ]),
-            ),
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Material(
+      color: EnFx.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: c.withOpacity(0.16), borderRadius: BorderRadius.circular(14)),
+                child: Icon(icon, color: c),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: EnFx.h(15)),
+                    const SizedBox(height: 2),
+                    Text(sub, style: EnFx.t(12)),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 
   /// [mode] null = Duel Satu Layar.
   Future<void> _setup(MultiMode? mode) async {
@@ -219,34 +253,56 @@ class _SetupSheetState extends State<_SetupSheet> {
             builder: (_, __) {
               final MultiSource src = widget.sources[_src.value.clamp(0, widget.sources.length - 1)];
               final int maxQ = src.questions.length;
-              return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: EnFx.line, borderRadius: BorderRadius.circular(2)))),
-                const SizedBox(height: 12),
-                Text(widget.duel ? 'Atur duel' : 'Atur ruang', style: EnFx.h(17)),
-                const SizedBox(height: 12),
-                EnFxLabel('Soal dari'),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 160),
-                  child: SingleChildScrollView(
-                    child: Wrap(spacing: 6, runSpacing: 6, children: [
-                      for (int i = 0; i < widget.sources.length; i++) EnFxChip('${widget.sources[i].title} · ${widget.sources[i].questions.length}', selected: i == _src.value, onTap: () => _src.value = i),
-                    ]),
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(color: EnFx.line, borderRadius: BorderRadius.circular(2)),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                EnFxLabel('Jumlah soal', trailing: 'tersedia $maxQ'),
-                Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (final int n in [5, 10, 15, 20, 30])
-                    if (n <= maxQ || n == 5) EnFxChip('${n > maxQ ? maxQ : n}', selected: _count.value == n, onTap: () => _count.value = n),
-                ]),
-                const SizedBox(height: 12),
-                EnFxLabel('Waktu per soal'),
-                Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (final int s in [10, 15, 20, 30]) EnFxChip('$s detik', selected: _sec.value == s, onTap: () => _sec.value = s),
-                ]),
-                const SizedBox(height: 18),
-                EnFxButton(widget.duel ? 'Mulai duel' : 'Buat ruang', icon: widget.duel ? Icons.play_arrow_rounded : Icons.add_rounded, primary: true, expand: true, height: 50, onTap: () => Navigator.of(context).pop(_SetupResult(src, _count.value.clamp(1, maxQ), _sec.value))),
-              ]);
+                  const SizedBox(height: 12),
+                  Text(widget.duel ? 'Atur duel' : 'Atur ruang', style: EnFx.h(17)),
+                  const SizedBox(height: 12),
+                  EnFxLabel('Soal dari'),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 160),
+                    child: SingleChildScrollView(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (int i = 0; i < widget.sources.length; i++) EnFxChip('${widget.sources[i].title} · ${widget.sources[i].questions.length}', selected: i == _src.value, onTap: () => _src.value = i),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  EnFxLabel('Jumlah soal', trailing: 'tersedia $maxQ'),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final int n in [5, 10, 15, 20, 30])
+                        if (n <= maxQ || n == 5) EnFxChip('${n > maxQ ? maxQ : n}', selected: _count.value == n, onTap: () => _count.value = n),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  EnFxLabel('Waktu per soal'),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final int s in [10, 15, 20, 30]) EnFxChip('$s detik', selected: _sec.value == s, onTap: () => _sec.value = s),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  EnFxButton(widget.duel ? 'Mulai duel' : 'Buat ruang', icon: widget.duel ? Icons.play_arrow_rounded : Icons.add_rounded, primary: true, expand: true, height: 50, onTap: () => Navigator.of(context).pop(_SetupResult(src, _count.value.clamp(1, maxQ), _sec.value))),
+                ],
+              );
             },
           ),
         ),
@@ -305,7 +361,11 @@ class _MultiJoinScreenState extends State<MultiJoinScreen> {
         return;
       }
       final MultiRoom room = j.room!;
-      await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => room.isHost ? MultiHostScreen(room: room) : MultiPlayerScreen(room: room)));
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => room.isHost ? MultiHostScreen(room: room) : MultiPlayerScreen(room: room),
+        ),
+      );
     } catch (e, st) {
       _log('Gagal bergabung', e, st);
       if (mounted) _err.value = _friendly(e);
@@ -324,40 +384,53 @@ class _MultiJoinScreenState extends State<MultiJoinScreen> {
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 380),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Icon(Icons.groups_rounded, size: 52, color: EnFx.orange),
-              const SizedBox(height: 10),
-              Text('Masukkan PIN ruang', textAlign: TextAlign.center, style: EnFx.h(19)),
-              const SizedBox(height: 4),
-              Text('PIN 6 angka tampil di layar tuan rumah', textAlign: TextAlign.center, style: EnFx.t(13)),
-              const SizedBox(height: 18),
-              TextField(
-                controller: _pin,
-                autofocus: widget.pin == null,
-                keyboardType: TextInputType.number,
-                textAlign: TextAlign.center,
-                maxLength: 6,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                onSubmitted: (_) => _join(),
-                style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: 10, color: EnFx.ink),
-                decoration: InputDecoration(
-                  counterText: '',
-                  hintText: '000000',
-                  hintStyle: TextStyle(color: EnFx.line, letterSpacing: 10),
-                  filled: true,
-                  fillColor: EnFx.surface,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Icon(Icons.groups_rounded, size: 52, color: EnFx.orange),
+                const SizedBox(height: 10),
+                Text('Masukkan PIN ruang', textAlign: TextAlign.center, style: EnFx.h(19)),
+                const SizedBox(height: 4),
+                Text('PIN 6 angka tampil di layar tuan rumah', textAlign: TextAlign.center, style: EnFx.t(13)),
+                const SizedBox(height: 18),
+                TextField(
+                  controller: _pin,
+                  autofocus: widget.pin == null,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  maxLength: 6,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onSubmitted: (_) => _join(),
+                  style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: 10, color: EnFx.ink),
+                  decoration: InputDecoration(
+                    counterText: '',
+                    hintText: '000000',
+                    hintStyle: TextStyle(color: EnFx.line, letterSpacing: 10),
+                    filled: true,
+                    fillColor: EnFx.surface,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                  ),
                 ),
-              ),
-              ValueListenableBuilder<String?>(
-                valueListenable: _err,
-                builder: (_, e, __) => e == null ? const SizedBox(height: 14) : Padding(padding: const EdgeInsets.only(top: 10, bottom: 4), child: Text(e, textAlign: TextAlign.center, style: EnFx.t(13, color: EnFx.bad, w: FontWeight.w600))),
-              ),
-              ValueListenableBuilder<bool>(
-                valueListenable: _busy,
-                builder: (_, b, __) => EnFxButton(b ? 'Menghubungkan…' : 'Gabung', icon: Icons.login_rounded, primary: true, expand: true, height: 52, onTap: b ? null : _join),
-              ),
-            ]),
+                ValueListenableBuilder<String?>(
+                  valueListenable: _err,
+                  builder: (_, e, __) => e == null
+                      ? const SizedBox(height: 14)
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 10, bottom: 4),
+                          child: Text(
+                            e,
+                            textAlign: TextAlign.center,
+                            style: EnFx.t(13, color: EnFx.bad, w: FontWeight.w600),
+                          ),
+                        ),
+                ),
+                ValueListenableBuilder<bool>(
+                  valueListenable: _busy,
+                  builder: (_, b, __) => EnFxButton(b ? 'Menghubungkan…' : 'Gabung', icon: Icons.login_rounded, primary: true, expand: true, height: 52, onTap: b ? null : _join),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -383,17 +456,22 @@ class MultiJoinButton extends StatelessWidget {
         onTap: () => MultiJoinScreen.open(context),
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: Row(children: [
-            const Icon(Icons.groups_rounded, size: 28, color: EnFx.orange),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Main Bersama', style: EnFx.h(14.5)),
-                Text('Gabung kuis langsung dengan PIN', style: EnFx.t(12)),
-              ]),
-            ),
-            Icon(Icons.chevron_right_rounded, color: EnFx.sub),
-          ]),
+          child: Row(
+            children: [
+              const Icon(Icons.groups_rounded, size: 28, color: EnFx.orange),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Main Bersama', style: EnFx.h(14.5)),
+                    Text('Gabung kuis langsung dengan PIN', style: EnFx.t(12)),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: EnFx.sub),
+            ],
+          ),
         ),
       ),
     );

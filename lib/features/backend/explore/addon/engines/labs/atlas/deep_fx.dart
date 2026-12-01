@@ -7,7 +7,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 
 import 'atlas_globe.dart';
@@ -28,34 +28,132 @@ class DeepEvent {
   bool activeAt(double y) => y >= from && y <= to;
 
   static const List<DeepEvent> all = [
-    DeepEvent('permian', 'Kepunahan Massal Permian', 'Kepunahan Permian', '252 juta tahun lalu', -252e6, -262e6, -244e6, 62, 95, 0xFFEF4444, Icons.local_fire_department_rounded,
-        'Letusan raksasa Perangkap Siberia memanaskan Bumi dan mengasamkan laut. Sekitar 90% spesies laut punah — kepunahan terbesar sepanjang sejarah Bumi.', DeepFx.eruption),
-    DeepEvent('dino', 'Dinosaurus Pertama', 'Dinosaurus pertama', '±231 juta tahun lalu', -231e6, -238e6, -222e6, -30, -67.8, 0xFF22C55E, Icons.pets_rounded,
-        'Fosil dinosaurus tertua, seperti Eoraptor dan Herrerasaurus, ditemukan di Formasi Ischigualasto, Argentina — saat itu bagian dari superbenua Pangea.'),
-    DeepEvent('atlantik', 'Samudra Atlantik Mulai Terbuka', 'Atlantik terbuka', '±180 juta tahun lalu', -180e6, -195e6, -165e6, 28, -40, 0xFF3B82F6, Icons.waves_rounded,
-        'Pangea retak: Amerika Utara memisah dari Afrika. Celah ini terus melebar beberapa sentimeter per tahun hingga menjadi Samudra Atlantik.'),
-    DeepEvent('chicxulub', 'Asteroid Chicxulub', 'Asteroid Chicxulub', '66 juta tahun lalu', -66e6, -68e6, -64.5e6, 21.4, -89.5, 0xFFF97316, Icons.flare_rounded,
-        'Asteroid selebar ±10 km menghantam Semenanjung Yukatan, Meksiko. Debu dan jelaga menutup sinar Matahari — dinosaurus non-unggas punah, era mamalia dimulai.', DeepFx.impact),
-    DeepEvent('himalaya', 'India Menabrak Asia', 'Himalaya terbentuk', '±50 juta tahun lalu', -50e6, -56e6, -40e6, 28.6, 84, 0xFFA855F7, Icons.landscape_rounded,
-        'Lempeng India yang bergerak cepat ke utara menabrak Asia. Kerak terlipat dan terangkat membentuk Pegunungan Himalaya — sampai sekarang masih naik beberapa milimeter per tahun.'),
-    DeepEvent('lucy', 'Lucy — Australopithecus', 'Lucy', '3,2 juta tahun lalu', -3.2e6, -3.6e6, -2.9e6, 11.1, 40.6, 0xFFEAB308, Icons.directions_walk_rounded,
-        'Kerangka Australopithecus afarensis di Hadar, Etiopia: leluhur manusia yang sudah berjalan tegak dengan dua kaki.'),
-    DeepEvent('sangiran', 'Homo erectus di Sangiran', 'Sangiran', '±1,5 juta tahun lalu', -1.5e6, -1.7e6, -0.25e6, -7.45, 110.83, 0xFFF59E0B, Icons.museum_rounded,
-        'Situs Sangiran (Jawa Tengah) menyimpan fosil Homo erectus (Pithecanthropus erectus) terlengkap di dunia. Saat zaman es, Jawa menyatu dengan Asia lewat Paparan Sunda. Situs Warisan Dunia UNESCO.'),
-    DeepEvent('sapiens', 'Homo sapiens Muncul', 'Homo sapiens', '±300 ribu tahun lalu', -300000, -330000, -150000, 31.9, -8.9, 0xFF14B8A6, Icons.person_rounded,
-        'Fosil Homo sapiens tertua ditemukan di Jebel Irhoud, Maroko. Manusia modern kemudian menyebar keluar Afrika ke seluruh dunia.'),
-    DeepEvent('toba', 'Letusan Supervulkan Toba', 'Letusan Toba', '±74 ribu tahun lalu', -74000, -80000, -68000, 2.6, 98.8, 0xFFEF4444, Icons.whatshot_rounded,
-        'Letusan terbesar dalam 2 juta tahun terakhir di Sumatra Utara. Abunya tersebar sampai India dan kalderanya kini menjadi Danau Toba.', DeepFx.eruption),
-    DeepEvent('flores', 'Manusia Flores', 'Homo floresiensis', '±100–50 ribu tahun lalu', -75000, -100000, -50000, -8.53, 120.44, 0xFF84CC16, Icons.emoji_people_rounded,
-        'Homo floresiensis, manusia bertubuh kecil (±1 m), ditemukan di Liang Bua, Flores, pada 2003.'),
-    DeepEvent('maros', 'Lukisan Gua Sulawesi', 'Lukisan gua Maros', '≥45.500 tahun lalu', -45500, -52000, -30000, -5.0, 119.6, 0xFFE11D48, Icons.brush_rounded,
-        'Lukisan babi kutil di gua karst Maros-Pangkep, Sulawesi Selatan, termasuk seni figuratif tertua yang diketahui di dunia.'),
-    DeepEvent('lgm', 'Puncak Zaman Es Terakhir', 'Puncak zaman es', '±21 ribu tahun lalu', -21000, -26000, -16000, 60, -95, 0xFF38BDF8, Icons.ac_unit_rounded,
-        'Lapisan es setebal 3 km menutup Kanada dan Eropa Utara. Muka laut ±120 m lebih rendah: Sumatra, Jawa, dan Kalimantan menyatu dengan Asia (Paparan Sunda), Papua dengan Australia (Sahul).'),
+    DeepEvent(
+      'permian',
+      'Kepunahan Massal Permian',
+      'Kepunahan Permian',
+      '252 juta tahun lalu',
+      -252e6,
+      -262e6,
+      -244e6,
+      62,
+      95,
+      0xFFEF4444,
+      Icons.local_fire_department_rounded,
+      'Letusan raksasa Perangkap Siberia memanaskan Bumi dan mengasamkan laut. Sekitar 90% spesies laut punah — kepunahan terbesar sepanjang sejarah Bumi.',
+      DeepFx.eruption,
+    ),
+    DeepEvent(
+      'dino',
+      'Dinosaurus Pertama',
+      'Dinosaurus pertama',
+      '±231 juta tahun lalu',
+      -231e6,
+      -238e6,
+      -222e6,
+      -30,
+      -67.8,
+      0xFF22C55E,
+      Icons.pets_rounded,
+      'Fosil dinosaurus tertua, seperti Eoraptor dan Herrerasaurus, ditemukan di Formasi Ischigualasto, Argentina — saat itu bagian dari superbenua Pangea.',
+    ),
+    DeepEvent(
+      'atlantik',
+      'Samudra Atlantik Mulai Terbuka',
+      'Atlantik terbuka',
+      '±180 juta tahun lalu',
+      -180e6,
+      -195e6,
+      -165e6,
+      28,
+      -40,
+      0xFF3B82F6,
+      Icons.waves_rounded,
+      'Pangea retak: Amerika Utara memisah dari Afrika. Celah ini terus melebar beberapa sentimeter per tahun hingga menjadi Samudra Atlantik.',
+    ),
+    DeepEvent(
+      'chicxulub',
+      'Asteroid Chicxulub',
+      'Asteroid Chicxulub',
+      '66 juta tahun lalu',
+      -66e6,
+      -68e6,
+      -64.5e6,
+      21.4,
+      -89.5,
+      0xFFF97316,
+      Icons.flare_rounded,
+      'Asteroid selebar ±10 km menghantam Semenanjung Yukatan, Meksiko. Debu dan jelaga menutup sinar Matahari — dinosaurus non-unggas punah, era mamalia dimulai.',
+      DeepFx.impact,
+    ),
+    DeepEvent(
+      'himalaya',
+      'India Menabrak Asia',
+      'Himalaya terbentuk',
+      '±50 juta tahun lalu',
+      -50e6,
+      -56e6,
+      -40e6,
+      28.6,
+      84,
+      0xFFA855F7,
+      Icons.landscape_rounded,
+      'Lempeng India yang bergerak cepat ke utara menabrak Asia. Kerak terlipat dan terangkat membentuk Pegunungan Himalaya — sampai sekarang masih naik beberapa milimeter per tahun.',
+    ),
+    DeepEvent('lucy', 'Lucy — Australopithecus', 'Lucy', '3,2 juta tahun lalu', -3.2e6, -3.6e6, -2.9e6, 11.1, 40.6, 0xFFEAB308, Icons.directions_walk_rounded, 'Kerangka Australopithecus afarensis di Hadar, Etiopia: leluhur manusia yang sudah berjalan tegak dengan dua kaki.'),
+    DeepEvent(
+      'sangiran',
+      'Homo erectus di Sangiran',
+      'Sangiran',
+      '±1,5 juta tahun lalu',
+      -1.5e6,
+      -1.7e6,
+      -0.25e6,
+      -7.45,
+      110.83,
+      0xFFF59E0B,
+      Icons.museum_rounded,
+      'Situs Sangiran (Jawa Tengah) menyimpan fosil Homo erectus (Pithecanthropus erectus) terlengkap di dunia. Saat zaman es, Jawa menyatu dengan Asia lewat Paparan Sunda. Situs Warisan Dunia UNESCO.',
+    ),
+    DeepEvent('sapiens', 'Homo sapiens Muncul', 'Homo sapiens', '±300 ribu tahun lalu', -300000, -330000, -150000, 31.9, -8.9, 0xFF14B8A6, Icons.person_rounded, 'Fosil Homo sapiens tertua ditemukan di Jebel Irhoud, Maroko. Manusia modern kemudian menyebar keluar Afrika ke seluruh dunia.'),
+    DeepEvent(
+      'toba',
+      'Letusan Supervulkan Toba',
+      'Letusan Toba',
+      '±74 ribu tahun lalu',
+      -74000,
+      -80000,
+      -68000,
+      2.6,
+      98.8,
+      0xFFEF4444,
+      Icons.whatshot_rounded,
+      'Letusan terbesar dalam 2 juta tahun terakhir di Sumatra Utara. Abunya tersebar sampai India dan kalderanya kini menjadi Danau Toba.',
+      DeepFx.eruption,
+    ),
+    DeepEvent('flores', 'Manusia Flores', 'Homo floresiensis', '±100–50 ribu tahun lalu', -75000, -100000, -50000, -8.53, 120.44, 0xFF84CC16, Icons.emoji_people_rounded, 'Homo floresiensis, manusia bertubuh kecil (±1 m), ditemukan di Liang Bua, Flores, pada 2003.'),
+    DeepEvent('maros', 'Lukisan Gua Sulawesi', 'Lukisan gua Maros', '≥45.500 tahun lalu', -45500, -52000, -30000, -5.0, 119.6, 0xFFE11D48, Icons.brush_rounded, 'Lukisan babi kutil di gua karst Maros-Pangkep, Sulawesi Selatan, termasuk seni figuratif tertua yang diketahui di dunia.'),
+    DeepEvent(
+      'lgm',
+      'Puncak Zaman Es Terakhir',
+      'Puncak zaman es',
+      '±21 ribu tahun lalu',
+      -21000,
+      -26000,
+      -16000,
+      60,
+      -95,
+      0xFF38BDF8,
+      Icons.ac_unit_rounded,
+      'Lapisan es setebal 3 km menutup Kanada dan Eropa Utara. Muka laut ±120 m lebih rendah: Sumatra, Jawa, dan Kalimantan menyatu dengan Asia (Paparan Sunda), Papua dengan Australia (Sahul).',
+    ),
   ];
 
   /// Peristiwa yang tampil di rentang zaman [from]..[to] (untuk daftar cerita).
-  static List<DeepEvent> within(double from, double to) => [for (final DeepEvent e in all) if (e.year >= from && e.year <= to) e];
+  static List<DeepEvent> within(double from, double to) => [
+    for (final DeepEvent e in all)
+      if (e.year >= from && e.year <= to) e,
+  ];
 }
 
 /// Titik pin di layar (untuk ketuk).
@@ -91,15 +189,24 @@ class DeepFxPainter {
       canvas.drawCircle(o, 8 + 12 * pulse, Paint()..color = col.withOpacity(0.35 * (1 - pulse)));
       canvas.drawCircle(o, sel ? 8 : 6.5, Paint()..color = col);
       canvas.drawCircle(
-          o,
-          sel ? 8 : 6.5,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = Colors.white);
+        o,
+        sel ? 8 : 6.5,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = Colors.white,
+      );
       if (labels || sel) {
         final TextPainter tp = _tp[e.id] ??= (TextPainter(
-          text: TextSpan(text: e.short, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600, shadows: [Shadow(color: Color(0xCC000000), blurRadius: 4)])),
+          text: TextSpan(
+            text: e.short,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              shadows: [Shadow(color: Color(0xCC000000), blurRadius: 4)],
+            ),
+          ),
           textDirection: TextDirection.ltr,
         )..layout(maxWidth: 160));
         tp.paint(canvas, o + Offset(11, -tp.height / 2));
@@ -129,6 +236,7 @@ class DeepFxPainter {
   static Offset get _p1 => _dir * 1.95 + _perp * 0.8;
   static Offset get _p2 => _dir * 1.16;
   static Offset _bez(double u) => _p0 * ((1 - u) * (1 - u)) + _p1 * (2 * (1 - u) * u) + _p2 * (u * u);
+
   /// arah gerak Theia saat menyentuh Bumi (dipakai semburan & pecahan)
   static Offset get _vdir {
     final Offset d = _p2 - _p1;
@@ -179,7 +287,7 @@ class DeepFxPainter {
           r.nextDouble(), // nasib: jatuh / cincin / Bulan
           (r.nextDouble() - 0.5) * 1.1, // sebaran arah semburan
           0.5 + r.nextDouble(), // kecepatan semburan
-        ]
+        ],
     ];
   }();
 
@@ -194,7 +302,7 @@ class DeepFxPainter {
           r.nextDouble() * 6.28, // rotasi awal
           (r.nextDouble() - 0.5) * 8, // laju rotasi
           r.nextDouble(), // bentuk
-        ]
+        ],
     ];
   }();
 
@@ -281,23 +389,25 @@ class DeepFxPainter {
       }
       final double a = (1 - k) * fe;
       canvas.drawPath(
-          jet,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeCap = StrokeCap.round
-            ..strokeWidth = R * 0.22 * (1 - 0.6 * k)
-            ..color = const Color(0xFFF97316).withOpacity(0.55 * a)
-            ..blendMode = BlendMode.plus
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, R * 0.08));
+        jet,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = R * 0.22 * (1 - 0.6 * k)
+          ..color = const Color(0xFFF97316).withOpacity(0.55 * a)
+          ..blendMode = BlendMode.plus
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, R * 0.08),
+      );
       canvas.drawPath(
-          jet,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeCap = StrokeCap.round
-            ..strokeWidth = R * 0.06 * (1 - 0.6 * k)
-            ..color = const Color(0xFFFFF1C2).withOpacity(0.8 * a)
-            ..blendMode = BlendMode.plus
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, R * 0.015));
+        jet,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = R * 0.06 * (1 - 0.6 * k)
+          ..color = const Color(0xFFFFF1C2).withOpacity(0.8 * a)
+          ..blendMode = BlendMode.plus
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, R * 0.015),
+      );
     }
     // kilat & gelombang kejut
     if (t > _tHit - 0.01 && t < 0.6) {
@@ -306,14 +416,15 @@ class DeepFxPainter {
         final double f = (k - w * 0.12).clamp(0.0, 1.0);
         if (f <= 0) continue;
         canvas.drawCircle(
-            hit,
-            R * 0.1 + R * 0.9 * Curves.easeOutCubic.transform(f),
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = R * 0.08 * (1 - f) + 1
-              ..color = Color.lerp(Colors.white, const Color(0xFFF97316), f)!.withOpacity(0.55 * (1 - f) * (1 - f))
-              ..blendMode = BlendMode.plus
-              ..maskFilter = MaskFilter.blur(BlurStyle.normal, R * 0.025));
+          hit,
+          R * 0.1 + R * 0.9 * Curves.easeOutCubic.transform(f),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = R * 0.08 * (1 - f) + 1
+            ..color = Color.lerp(Colors.white, const Color(0xFFF97316), f)!.withOpacity(0.55 * (1 - f) * (1 - f))
+            ..blendMode = BlendMode.plus
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, R * 0.025),
+        );
       }
       final double fr = R * (0.3 + 1.1 * Curves.easeOutCubic.transform(k));
       canvas.drawCircle(hit, fr, Paint()..shader = RadialGradient(colors: [Colors.white.withOpacity(0.95 * (1 - k)), const Color(0xFFFDE68A).withOpacity(0.55 * (1 - k)), const Color(0x00F97316)], stops: const [0, 0.3, 1]).createShader(Rect.fromCircle(center: hit, radius: fr)));
@@ -345,15 +456,16 @@ class DeepFxPainter {
     final double rr = R * (1.75 - 0.25 * k);
     final Color col = Color.lerp(const Color(0xFFFB923C), const Color(0xFF9CA3AF), k)!;
     canvas.drawArc(
-        Rect.fromCircle(center: Offset.zero, radius: rr),
-        back ? math.pi : 0,
-        math.pi,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = R * (0.75 - 0.35 * k)
-          ..color = col.withOpacity(a)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, R * 0.12));
+      Rect.fromCircle(center: Offset.zero, radius: rr),
+      back ? math.pi : 0,
+      math.pi,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = R * (0.75 - 0.35 * k)
+        ..color = col.withOpacity(a)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, R * 0.12),
+    );
     canvas.restore();
   }
 
@@ -398,8 +510,8 @@ class DeepFxPainter {
       final Color col = heat > 0.66
           ? Color.lerp(const Color(0xFFFFD27A), Colors.white, (heat - 0.66) / 0.34)!
           : heat > 0.33
-              ? Color.lerp(const Color(0xFFEA580C), const Color(0xFFFFD27A), (heat - 0.33) / 0.33)!
-              : Color.lerp(const Color(0xFF78716C), const Color(0xFFEA580C), heat / 0.33)!;
+          ? Color.lerp(const Color(0xFFEA580C), const Color(0xFFFFD27A), (heat - 0.33) / 0.33)!
+          : Color.lerp(const Color(0xFF78716C), const Color(0xFFEA580C), heat / 0.33)!;
       final Paint p = heat > 0.3 ? hotP : coolP;
       p
         ..color = col.withOpacity(alpha)
@@ -446,11 +558,12 @@ class DeepFxPainter {
       }
       canvas.drawPath(rock, Paint()..color = Color.lerp(const Color(0xFF57534E), const Color(0xFFFF8A3D), heat)!.withOpacity(alpha));
       canvas.drawPath(
-          rock,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.2
-            ..color = Color.lerp(const Color(0xFF292524), const Color(0xFFFFE08A), heat)!.withOpacity(alpha));
+        rock,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = Color.lerp(const Color(0xFF292524), const Color(0xFFFFE08A), heat)!.withOpacity(alpha),
+      );
     }
   }
 
@@ -501,7 +614,10 @@ class DeepFxPainter {
     const List<double> starts = [0, _tHit, 0.48, 0.68], ends = [_tHit, 0.48, 0.68, 1.0];
     final double a = math.min(((t - starts[i]) / 0.04).clamp(0.0, 1.0), ((ends[i] - t) / 0.04).clamp(0.0, 1.0)) * _fadeEnd(t).clamp(0.4, 1.0);
     final TextPainter tp = _cap[i] ??= (TextPainter(
-      text: TextSpan(text: _captions[i], style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+      text: TextSpan(
+        text: _captions[i],
+        style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600),
+      ),
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.center,
       maxLines: 2,
@@ -525,12 +641,13 @@ class DeepFxPainter {
       final Offset from = p + Offset(-R * 1.3, -R * 1.1);
       final Offset head = Offset.lerp(from, p, k)!;
       canvas.drawLine(
-          Offset.lerp(from, p, (k - 0.25).clamp(0.0, 1.0))!,
-          head,
-          Paint()
-            ..strokeWidth = 5
-            ..strokeCap = StrokeCap.round
-            ..shader = LinearGradient(colors: [const Color(0x00FDE68A), Colors.white]).createShader(Rect.fromPoints(from, head)));
+        Offset.lerp(from, p, (k - 0.25).clamp(0.0, 1.0))!,
+        head,
+        Paint()
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round
+          ..shader = LinearGradient(colors: [const Color(0x00FDE68A), Colors.white]).createShader(Rect.fromPoints(from, head)),
+      );
       canvas.drawCircle(head, 14, Paint()..shader = RadialGradient(colors: [const Color(0xFFFFF7D6).withOpacity(0.9), const Color(0x00F97316)]).createShader(Rect.fromCircle(center: head, radius: 14)));
       canvas.drawCircle(head, 4.5, Paint()..color = Colors.white);
       return;
@@ -572,12 +689,13 @@ class DeepFxPainter {
       }
       final Color col = eruption ? const Color(0xFF78716C) : const Color(0xFFFB923C);
       canvas.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = eruption ? 6 : 3
-            ..color = col.withOpacity(0.8 * (1 - f))
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, eruption ? 4 : 1.5));
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = eruption ? 6 : 3
+          ..color = col.withOpacity(0.8 * (1 - f))
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, eruption ? 4 : 1.5),
+      );
     }
     // puing lontaran
     final math.Random rnd = math.Random(eruption ? 4 : 8);

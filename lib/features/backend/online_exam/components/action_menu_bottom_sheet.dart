@@ -1,6 +1,6 @@
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/Get.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';

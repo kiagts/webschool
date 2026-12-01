@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/article/article_model.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_card_widget.dart';

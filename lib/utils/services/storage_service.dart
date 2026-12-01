@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
@@ -12,28 +12,19 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/shared_components/web_image_cropper_dialog.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:universal_platform/universal_platform.dart';
 
 class StorageService {
   static Future<PlatformFile?> pickFile({List<String>? allowedType}) async {
-    FilePickerResult? result;
-
-    if ((allowedType ?? []).isEmpty) {
-      result = await FilePicker.pickFiles(type: FileType.any, withData: true);
-    } else {
-      result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: allowedType,
-        withData: true,
-      );
+    if (allowedType == null || allowedType.isEmpty) {
+      return await FilePicker.pickFile(type: FileType.any);
     }
 
-    if (result != null) {
-      PlatformFile? file = result.files.isNotEmpty ? result.files.first : null;
-      return file;
-    } else {
-      return null;
-    }
+    return await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: allowedType,
+    );
   }
 
   static Future<XFile?> getImage({
@@ -193,22 +184,59 @@ class StorageService {
     required String path,
     required PlatformFile file,
     String contentType = 'application/pdf',
+    void Function(double progress)? onProgress,
   }) async {
-    String extension = file.extension ?? '';
+    final String extension = file.extension ?? '';
+    final metadata = SettableMetadata(
+      contentType: extension.isNotEmpty ? AppHelper.getContentTypeFromExtension(extension) : contentType,
+    );
 
     try {
       final ref = FirebaseStorage.instance.ref(path);
-      if (UniversalPlatform.isWeb) {
-        Uint8List data = file.bytes!;
-        return ref.putData(
-          data,
-          SettableMetadata(contentType: AppHelper.getContentTypeFromExtension(extension)),
-        );
+      final UploadTask uploadTask;
+
+      if (UniversalPlatform.isWeb || file.path == null) {
+        final Uint8List data = await file.readAsBytes();
+        uploadTask = ref.putData(data, metadata);
       } else {
-        return ref.putFile(File(file.path!));
+        uploadTask = ref.putFile(File(file.path!), metadata);
       }
+
+      if (onProgress != null) {
+        uploadTask.snapshotEvents.listen((TaskSnapshot snapshot) {
+          if (snapshot.totalBytes > 0) {
+            final double progress = (snapshot.bytesTransferred / snapshot.totalBytes * 100).clamp(0.0, 100.0);
+            onProgress(progress);
+          }
+        });
+      }
+
+      return await uploadTask;
     } on FirebaseException catch (_) {
       return null;
+    }
+  }
+
+  static Future<({String fileName, String text})?> pickAndExtractPdf({
+    int maxLength = 15000,
+  }) async {
+    final PlatformFile? pickedFile = await pickFile(allowedType: ['pdf']);
+    if (pickedFile == null) return null;
+
+    final Uint8List fileBytes = await pickedFile.readAsBytes();
+    if (fileBytes.isEmpty) {
+      throw const FormatException('EMPTY_PDF_DATA');
+    }
+
+    final PdfDocument document = PdfDocument(inputBytes: fileBytes);
+    try {
+      String extractedText = PdfTextExtractor(document).extractText();
+      if (extractedText.length > maxLength) {
+        extractedText = extractedText.substring(0, maxLength);
+      }
+      return (fileName: pickedFile.name, text: extractedText);
+    } finally {
+      document.dispose();
     }
   }
 

@@ -6,7 +6,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'physics_lab_core.dart';
 
@@ -81,25 +81,26 @@ class JantungExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Denyut jantung', fmt(hr, 0), 'kali/menit', const Color(0xFFF87171)),
-        PhysReadout('Volume sekuncup', fmt(sv, 0), 'mL'),
-        PhysReadout('Curah jantung', fmt(co, 1), 'L/menit', PD.green),
-        PhysReadout('Tekanan darah', '${fmt(sys, 0)}/${fmt(dia, 0)}', 'mmHg', PD.amber),
-        PhysReadout('Fase', phase < 0.12 ? 'Sistol atrium' : (phase < 0.45 ? 'Sistol ventrikel (katup semilunar terbuka)' : 'Diastol (pengisian)')),
-        PhysReadout('Denyut maksimum', fmt(220 - v('age'), 0), 'kali/menit'),
-      ];
+    PhysReadout('Denyut jantung', fmt(hr, 0), 'kali/menit', const Color(0xFFF87171)),
+    PhysReadout('Volume sekuncup', fmt(sv, 0), 'mL'),
+    PhysReadout('Curah jantung', fmt(co, 1), 'L/menit', PD.green),
+    PhysReadout('Tekanan darah', '${fmt(sys, 0)}/${fmt(dia, 0)}', 'mmHg', PD.amber),
+    PhysReadout('Fase', phase < 0.12 ? 'Sistol atrium' : (phase < 0.45 ? 'Sistol ventrikel (katup semilunar terbuka)' : 'Diastol (pengisian)')),
+    PhysReadout('Denyut maksimum', fmt(220 - v('age'), 0), 'kali/menit'),
+  ];
 
   @override
   List<String> formulas() => [
-        'Curah jantung = denyut × volume sekuncup = ${fmt(hr, 0)} × ${fmt(sv, 0)} mL = ${fmt(co, 1)} L/menit',
-        'Peredaran kecil (paru): bilik kanan → arteri pulmonalis → paru-paru → vena pulmonalis → serambi kiri',
-        'Peredaran besar (tubuh): bilik kiri → aorta → seluruh tubuh → vena kava → serambi kanan',
-        'EKG: gelombang P (depolarisasi atrium), QRS (ventrikel), T (repolarisasi ventrikel)',
-        'Denyut maksimum ≈ 220 − usia',
-      ];
+    'Curah jantung = denyut × volume sekuncup = ${fmt(hr, 0)} × ${fmt(sv, 0)} mL = ${fmt(co, 1)} L/menit',
+    'Peredaran kecil (paru): bilik kanan → arteri pulmonalis → paru-paru → vena pulmonalis → serambi kiri',
+    'Peredaran besar (tubuh): bilik kiri → aorta → seluruh tubuh → vena kava → serambi kanan',
+    'EKG: gelombang P (depolarisasi atrium), QRS (ventrikel), T (repolarisasi ventrikel)',
+    'Denyut maksimum ≈ 220 − usia',
+  ];
 
   @override
-  String get theory => 'Jantung manusia memiliki 4 ruang (2 serambi, 2 bilik) dan katup yang mencegah darah berbalik arah (trikuspidalis, bikuspidalis/mitral, semilunar). '
+  String get theory =>
+      'Jantung manusia memiliki 4 ruang (2 serambi, 2 bilik) dan katup yang mencegah darah berbalik arah (trikuspidalis, bikuspidalis/mitral, semilunar). '
       'Ubah aktivitas untuk melihat denyut dan curah jantung naik saat berolahraga. Darah merah = kaya O₂, biru = kaya CO₂. Peredaran darah manusia disebut ganda dan tertutup.';
 
   @override
@@ -129,11 +130,12 @@ class JantungExp extends PhysExperiment {
         }
       }
       c.drawPath(
-          p,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = const Color(0xFF4ADE80));
+        p,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = const Color(0xFF4ADE80),
+      );
     }
     PD.text(c, '♥ ${fmt(hr, 0)} bpm', Offset(mon.left + 8, mon.top + 6), size: 12, bold: true, color: const Color(0xFF4ADE80));
   }
@@ -149,10 +151,16 @@ class JantungExp extends PhysExperiment {
     final Paint red = Paint()..color = const Color(0xFFDC2626);
     final Paint blue = Paint()..color = const Color(0xFF2563EB);
     c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-30, -230, 50, 120), const Radius.circular(20)), red); // aorta
-    c.drawArc(const Rect.fromLTWH(-30, -260, 140, 90), math.pi, math.pi, false, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 40
-      ..color = const Color(0xFFDC2626));
+    c.drawArc(
+      const Rect.fromLTWH(-30, -260, 140, 90),
+      math.pi,
+      math.pi,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 40
+        ..color = const Color(0xFFDC2626),
+    );
     c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-150, -220, 46, 140), const Radius.circular(20)), blue); // vena kava superior
     c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-140, 90, 46, 110), const Radius.circular(20)), blue); // vena kava inferior
     c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(20, -200, 40, 100), const Radius.circular(18)), Paint()..color = const Color(0xFF3B82F6)); // a. pulmonalis
@@ -168,19 +176,31 @@ class JantungExp extends PhysExperiment {
     chamber(Rect.fromCenter(center: const Offset(-65, 70), width: 120 * va, height: 140 * va), const Color(0xFF1E40AF), 'Bilik kanan');
     chamber(Rect.fromCenter(center: const Offset(80, 75), width: 140 * va, height: 160 * va), const Color(0xFF991B1B), 'Bilik kiri');
     // sekat
-    c.drawLine(const Offset(5, -110), const Offset(5, 150), Paint()
-      ..color = const Color(0xFFFCA5A5)
-      ..strokeWidth = 8);
+    c.drawLine(
+      const Offset(5, -110),
+      const Offset(5, 150),
+      Paint()
+        ..color = const Color(0xFFFCA5A5)
+        ..strokeWidth = 8,
+    );
     // katup AV (terbuka saat diastol)
     final bool avOpen = vSys == 0;
     for (final Offset v0 in const [Offset(-70, 2), Offset(80, 4)]) {
       final double gap = avOpen ? 18 : 2;
-      c.drawLine(v0 - Offset(30, 0), v0 - Offset(gap, avOpen ? -14.0 : 0.0), Paint()
-        ..color = Colors.white
-        ..strokeWidth = 4);
-      c.drawLine(v0 + Offset(30, 0), v0 + Offset(gap, avOpen ? 14.0 : 0.0), Paint()
-        ..color = Colors.white
-        ..strokeWidth = 4);
+      c.drawLine(
+        v0 - Offset(30, 0),
+        v0 - Offset(gap, avOpen ? -14.0 : 0.0),
+        Paint()
+          ..color = Colors.white
+          ..strokeWidth = 4,
+      );
+      c.drawLine(
+        v0 + Offset(30, 0),
+        v0 + Offset(gap, avOpen ? 14.0 : 0.0),
+        Paint()
+          ..color = Colors.white
+          ..strokeWidth = 4,
+      );
     }
     // aliran darah (partikel)
     void flow(List<Offset> path, Color col, double speed) {
@@ -226,11 +246,12 @@ class JantungExp extends PhysExperiment {
         ..moveTo(p[0].dx, p[0].dy)
         ..quadraticBezierTo(p[1].dx, p[1].dy, p[2].dx, p[2].dy);
       c.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 10
-            ..color = l.$2.withOpacity(0.6));
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 10
+          ..color = l.$2.withOpacity(0.6),
+      );
       for (int i = 0; i < 5; i++) {
         final double f = (t * hr / 72 * 0.4 + i / 5) % 1.0;
         final Offset q = Offset(
@@ -279,11 +300,11 @@ class PernapasanExp extends PhysExperiment {
 
   @override
   List<PhysAction> actions() => [
-        PhysAction('Tarik napas maksimal', Icons.open_in_full_rounded, () {
-          deep = true;
-          deepT = 0;
-        }),
-      ];
+    PhysAction('Tarik napas maksimal', Icons.open_in_full_rounded, () {
+      deep = true;
+      deepT = 0;
+    }),
+  ];
 
   @override
   List<PhysSeries> get series => [sVol];
@@ -328,25 +349,26 @@ class PernapasanExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Frekuensi napas', fmt(rr, 0), 'kali/menit'),
-        PhysReadout('Volume tidal', fmt(tv, 1), 'L', PD.cyan),
-        PhysReadout('Ventilasi per menit', fmt(rr * tv, 1), 'L/menit', PD.green),
-        PhysReadout('Volume paru saat ini', fmt(vol, 2), 'L'),
-        PhysReadout('Saturasi O₂ darah', fmt(o2Sat, 0), '%', o2Sat < 90 ? PD.red : PD.green),
-        PhysReadout('Fase', inhaling ? 'Inspirasi: diafragma kontraksi (mendatar), tekanan paru < udara luar' : 'Ekspirasi: diafragma relaksasi (melengkung), tekanan paru > udara luar', '', PD.amber),
-      ];
+    PhysReadout('Frekuensi napas', fmt(rr, 0), 'kali/menit'),
+    PhysReadout('Volume tidal', fmt(tv, 1), 'L', PD.cyan),
+    PhysReadout('Ventilasi per menit', fmt(rr * tv, 1), 'L/menit', PD.green),
+    PhysReadout('Volume paru saat ini', fmt(vol, 2), 'L'),
+    PhysReadout('Saturasi O₂ darah', fmt(o2Sat, 0), '%', o2Sat < 90 ? PD.red : PD.green),
+    PhysReadout('Fase', inhaling ? 'Inspirasi: diafragma kontraksi (mendatar), tekanan paru < udara luar' : 'Ekspirasi: diafragma relaksasi (melengkung), tekanan paru > udara luar', '', PD.amber),
+  ];
 
   @override
   List<String> formulas() => [
-        'Ventilasi = frekuensi × volume tidal = ${fmt(rr, 0)} × ${fmt(tv, 1)} L',
-        'Kapasitas vital ≈ 4,5–4,8 L ; volume residu ≈ 1,2 L ; kapasitas total ≈ 6 L',
-        'Hukum Boyle: volume rongga dada naik → tekanan turun → udara masuk',
-        'Pertukaran gas di alveolus secara difusi: O₂ alveolus → darah, CO₂ darah → alveolus',
-        'Hb + O₂ ⇌ HbO₂ (oksihemoglobin)',
-      ];
+    'Ventilasi = frekuensi × volume tidal = ${fmt(rr, 0)} × ${fmt(tv, 1)} L',
+    'Kapasitas vital ≈ 4,5–4,8 L ; volume residu ≈ 1,2 L ; kapasitas total ≈ 6 L',
+    'Hukum Boyle: volume rongga dada naik → tekanan turun → udara masuk',
+    'Pertukaran gas di alveolus secara difusi: O₂ alveolus → darah, CO₂ darah → alveolus',
+    'Hb + O₂ ⇌ HbO₂ (oksihemoglobin)',
+  ];
 
   @override
-  String get theory => 'Model "bell jar": balon = paru-paru, karet di bawah = diafragma. Saat diafragma ditarik ke bawah, volume rongga dada membesar sehingga tekanan turun dan udara masuk. '
+  String get theory =>
+      'Model "bell jar": balon = paru-paru, karet di bawah = diafragma. Saat diafragma ditarik ke bawah, volume rongga dada membesar sehingga tekanan turun dan udara masuk. '
       'Tekan "Tarik napas maksimal" untuk merekam spirogram (kapasitas vital). Di dataran tinggi kadar O₂ udara lebih rendah sehingga napas lebih cepat.';
 
   @override
@@ -361,18 +383,25 @@ class PernapasanExp extends PhysExperiment {
     final Rect cav = jar.inflate(ribs);
     c.drawRRect(RRect.fromRectAndRadius(cav, const Radius.circular(30)), Paint()..color = Colors.white.withOpacity(0.06));
     c.drawRRect(
-        RRect.fromRectAndRadius(cav, const Radius.circular(30)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = Colors.white60);
+      RRect.fromRectAndRadius(cav, const Radius.circular(30)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = Colors.white60,
+    );
     if (chest) {
       for (int i = 0; i < 5; i++) {
         final double y = cav.top + 40 + i * (cav.height - 80) / 4;
-        c.drawArc(Rect.fromCenter(center: Offset(cx, y + 20), width: cav.width + 10, height: 50), math.pi * 1.1, math.pi * 0.8, false, Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4
-          ..color = const Color(0xFFE7E5E4).withOpacity(0.6));
+        c.drawArc(
+          Rect.fromCenter(center: Offset(cx, y + 20), width: cav.width + 10, height: 50),
+          math.pi * 1.1,
+          math.pi * 0.8,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4
+            ..color = const Color(0xFFE7E5E4).withOpacity(0.6),
+        );
       }
     }
     // trakea & bronkus
@@ -395,11 +424,12 @@ class PernapasanExp extends PhysExperiment {
       ..moveTo(jar.left, jar.bottom)
       ..quadraticBezierTo(cx, jar.bottom - 40 + dy * 1.5, jar.right, jar.bottom);
     c.drawPath(
-        dia,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 8
-          ..color = const Color(0xFFF97316));
+      dia,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 8
+        ..color = const Color(0xFFF97316),
+    );
     PD.text(c, 'diafragma', Offset(cx, jar.bottom + 10), size: 11, color: const Color(0xFFFDBA74), center: true, bold: true);
     // panah udara
     final double ph = (t * 1.2) % 1.0;
@@ -412,23 +442,25 @@ class PernapasanExp extends PhysExperiment {
     final double ar = math.min(s.width * 0.14, s.height * 0.22);
     c.drawCircle(al, ar, Paint()..color = const Color(0xFFFECDD3).withOpacity(0.25));
     c.drawCircle(
-        al,
-        ar,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = const Color(0xFFFDA4AF));
+      al,
+      ar,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = const Color(0xFFFDA4AF),
+    );
     PD.text(c, 'Alveolus', al - Offset(0, ar + 20), size: 12, bold: true, center: true);
     // kapiler
     final Path cap = Path()
       ..moveTo(al.dx - ar * 1.3, al.dy + ar * 0.8)
       ..quadraticBezierTo(al.dx, al.dy + ar * 1.5, al.dx + ar * 1.3, al.dy + ar * 0.8);
     c.drawPath(
-        cap,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 16
-          ..shader = ui.Gradient.linear(Offset(al.dx - ar, 0), Offset(al.dx + ar, 0), const [Color(0xFF3B82F6), Color(0xFFEF4444)]));
+      cap,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 16
+        ..shader = ui.Gradient.linear(Offset(al.dx - ar, 0), Offset(al.dx + ar, 0), const [Color(0xFF3B82F6), Color(0xFFEF4444)]),
+    );
     for (int i = 0; i < 4; i++) {
       final double f = (t * 0.7 + i / 4) % 1.0;
       c.drawCircle(Offset.lerp(al + Offset(-ar * 0.3, -ar * 0.3), al + Offset(-ar * 0.1, ar * 1.1), f)!, 4, Paint()..color = const Color(0xFF60A5FA));
@@ -540,24 +572,25 @@ class ImpulsSarafExp extends PhysExperiment {
 
   @override
   List<PhysReadout> readouts() => [
-        PhysReadout('Potensial membran', fmt(vm, 0), 'mV', vm > -55 ? PD.amber : PD.cyan),
-        PhysReadout('Status', vm > 0 ? 'Depolarisasi (Na⁺ masuk)' : (vm < -72 ? 'Hiperpolarisasi (K⁺ keluar)' : (_ref > 0 ? 'Repolarisasi / periode refrakter' : 'Potensial istirahat'))),
-        PhysReadout('Rangsang', -70 + v('stim') >= -55 ? 'Di atas ambang → potensial aksi' : 'Di bawah ambang (−55 mV) → tidak ada impuls', '', -70 + v('stim') >= -55 ? PD.green : PD.red),
-        PhysReadout('Kecepatan hantar', fmt(speed, 0), 'm/s', PD.green),
-        PhysReadout('Hukum', 'Semua atau tidak sama sekali (all-or-none)'),
-      ];
+    PhysReadout('Potensial membran', fmt(vm, 0), 'mV', vm > -55 ? PD.amber : PD.cyan),
+    PhysReadout('Status', vm > 0 ? 'Depolarisasi (Na⁺ masuk)' : (vm < -72 ? 'Hiperpolarisasi (K⁺ keluar)' : (_ref > 0 ? 'Repolarisasi / periode refrakter' : 'Potensial istirahat'))),
+    PhysReadout('Rangsang', -70 + v('stim') >= -55 ? 'Di atas ambang → potensial aksi' : 'Di bawah ambang (−55 mV) → tidak ada impuls', '', -70 + v('stim') >= -55 ? PD.green : PD.red),
+    PhysReadout('Kecepatan hantar', fmt(speed, 0), 'm/s', PD.green),
+    PhysReadout('Hukum', 'Semua atau tidak sama sekali (all-or-none)'),
+  ];
 
   @override
   List<String> formulas() => [
-        'Potensial istirahat ≈ −70 mV (pompa Na⁺/K⁺: 3 Na⁺ keluar, 2 K⁺ masuk)',
-        'Ambang ≈ −55 mV → kanal Na⁺ terbuka → puncak ≈ +40 mV',
-        'Akson bermielin: impuls meloncat antar nodus Ranvier (saltatori) ≈ 100 m/s; tanpa mielin ≈ 1–2 m/s',
-        'Sinapsis: impuls → Ca²⁺ masuk → neurotransmiter (asetilkolin) dilepas → reseptor neuron berikutnya',
-        'Lengkung refleks: reseptor → saraf sensorik → sumsum tulang belakang → saraf motorik → efektor',
-      ];
+    'Potensial istirahat ≈ −70 mV (pompa Na⁺/K⁺: 3 Na⁺ keluar, 2 K⁺ masuk)',
+    'Ambang ≈ −55 mV → kanal Na⁺ terbuka → puncak ≈ +40 mV',
+    'Akson bermielin: impuls meloncat antar nodus Ranvier (saltatori) ≈ 100 m/s; tanpa mielin ≈ 1–2 m/s',
+    'Sinapsis: impuls → Ca²⁺ masuk → neurotransmiter (asetilkolin) dilepas → reseptor neuron berikutnya',
+    'Lengkung refleks: reseptor → saraf sensorik → sumsum tulang belakang → saraf motorik → efektor',
+  ];
 
   @override
-  String get theory => 'Neuron menghantarkan impuls listrik berupa potensial aksi. Rangsang di bawah ambang tidak menghasilkan impuls; di atas ambang, besar impuls selalu sama (all-or-none). '
+  String get theory =>
+      'Neuron menghantarkan impuls listrik berupa potensial aksi. Rangsang di bawah ambang tidak menghasilkan impuls; di atas ambang, besar impuls selalu sama (all-or-none). '
       'Bandingkan akson bermielin dan tidak bermielin, lalu amati grafik potensial membran (depolarisasi, repolarisasi, hiperpolarisasi).';
 
   @override
@@ -570,20 +603,32 @@ class ImpulsSarafExp extends PhysExperiment {
     for (int i = 0; i < 7; i++) {
       final double a = math.pi * 0.55 + i / 6 * math.pi * 0.9;
       final Offset e = soma + Offset(math.cos(a), math.sin(a)) * 80;
-      c.drawLine(soma, e, Paint()
-        ..color = const Color(0xFFA78BFA)
-        ..strokeWidth = 4);
-      c.drawLine(e, e + Offset(math.cos(a + 0.5), math.sin(a + 0.5)) * 24, Paint()
-        ..color = const Color(0xFFA78BFA)
-        ..strokeWidth = 2);
+      c.drawLine(
+        soma,
+        e,
+        Paint()
+          ..color = const Color(0xFFA78BFA)
+          ..strokeWidth = 4,
+      );
+      c.drawLine(
+        e,
+        e + Offset(math.cos(a + 0.5), math.sin(a + 0.5)) * 24,
+        Paint()
+          ..color = const Color(0xFFA78BFA)
+          ..strokeWidth = 2,
+      );
     }
     c.drawCircle(soma, 38, Paint()..color = const Color(0xFF8B5CF6));
     c.drawCircle(soma, 14, Paint()..color = const Color(0xFF4C1D95));
     PD.text(c, 'badan sel', soma + const Offset(0, 44), size: 10, center: true, color: PD.dim);
     // akson
-    c.drawLine(Offset(x0, y), Offset(x1, y), Paint()
-      ..color = const Color(0xFFC4B5FD)
-      ..strokeWidth = 6);
+    c.drawLine(
+      Offset(x0, y),
+      Offset(x1, y),
+      Paint()
+        ..color = const Color(0xFFC4B5FD)
+        ..strokeWidth = 6,
+    );
     if (myelinated) {
       final int nSeg = 8;
       final double segW = (x1 - x0) / nSeg;
@@ -605,9 +650,13 @@ class ImpulsSarafExp extends PhysExperiment {
     }
     // titik rekam
     final double rx = (x0 + x1) / 2;
-    c.drawLine(Offset(rx, y - 60), Offset(rx, y - 6), Paint()
-      ..color = Colors.white70
-      ..strokeWidth = 1.5);
+    c.drawLine(
+      Offset(rx, y - 60),
+      Offset(rx, y - 6),
+      Paint()
+        ..color = Colors.white70
+        ..strokeWidth = 1.5,
+    );
     PD.text(c, 'elektroda', Offset(rx, y - 76), size: 10, center: true, color: PD.dim);
     // sinapsis
     final Offset term = Offset(x1 + 14, y);
@@ -624,9 +673,14 @@ class ImpulsSarafExp extends PhysExperiment {
     c.drawRRect(RRect.fromRectAndRadius(osc, const Radius.circular(10)), Paint()..color = Colors.black);
     double yOf(double mv) => osc.bottom - (mv + 90) / 140 * osc.height;
     for (final double mv in [-70.0, -55.0, 0.0, 40.0]) {
-      PD.dashLine(c, Offset(osc.left, yOf(mv)), Offset(osc.right, yOf(mv)), Paint()
-        ..color = mv == -55 ? PD.red.withOpacity(0.6) : Colors.white24
-        ..strokeWidth = 1);
+      PD.dashLine(
+        c,
+        Offset(osc.left, yOf(mv)),
+        Offset(osc.right, yOf(mv)),
+        Paint()
+          ..color = mv == -55 ? PD.red.withOpacity(0.6) : Colors.white24
+          ..strokeWidth = 1,
+      );
       PD.text(c, '${fmt(mv, 0)} mV', Offset(osc.left + 4, yOf(mv) - 13), size: 9, color: mv == -55 ? PD.red : PD.dim);
     }
     final List<Offset> pts = sV.pts;
@@ -646,11 +700,12 @@ class ImpulsSarafExp extends PhysExperiment {
         }
       }
       c.drawPath(
-          p,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = PD.amber);
+        p,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = PD.amber,
+      );
     }
   }
 }
@@ -786,14 +841,15 @@ class PencernaanExp extends PhysExperiment {
 
   @override
   List<String> formulas() => [
-        'Amilum —(amilase)→ maltosa —(maltase)→ glukosa',
-        'Protein —(pepsin)→ pepton —(tripsin)→ asam amino',
-        'Lemak —(empedu: emulsi)→ —(lipase)→ asam lemak + gliserol',
-        'Uji makanan: Lugol (amilum → biru kehitaman), Benedict (gula reduksi → merah bata), Biuret (protein → ungu), Sudan III (lemak → merah)',
-      ];
+    'Amilum —(amilase)→ maltosa —(maltase)→ glukosa',
+    'Protein —(pepsin)→ pepton —(tripsin)→ asam amino',
+    'Lemak —(empedu: emulsi)→ —(lipase)→ asam lemak + gliserol',
+    'Uji makanan: Lugol (amilum → biru kehitaman), Benedict (gula reduksi → merah bata), Biuret (protein → ungu), Sudan III (lemak → merah)',
+  ];
 
   @override
-  String get theory => 'Pencernaan mengubah makanan berukuran besar menjadi zat sederhana yang dapat diserap. Pilih jenis makanan lalu ikuti perjalanannya dari mulut hingga anus; '
+  String get theory =>
+      'Pencernaan mengubah makanan berukuran besar menjadi zat sederhana yang dapat diserap. Pilih jenis makanan lalu ikuti perjalanannya dari mulut hingga anus; '
       'grafik menunjukkan bagian yang belum tercerna. Perhatikan bahwa sebagian besar pencernaan kimiawi dan penyerapan terjadi di usus halus.';
 
   @override
@@ -823,13 +879,14 @@ class PencernaanExp extends PhysExperiment {
       }
       final bool active = i == organ && !finished;
       c.drawPath(
-          p,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = (i == 2 ? 34.0 : (i == 4 ? 22.0 : (i == 3 ? 12.0 : 10.0))) * k
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round
-            ..color = active ? Color.lerp(col[i], Colors.white, 0.3)! : col[i].withOpacity(0.75));
+        p,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (i == 2 ? 34.0 : (i == 4 ? 22.0 : (i == 3 ? 12.0 : 10.0))) * k
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = active ? Color.lerp(col[i], Colors.white, 0.3)! : col[i].withOpacity(0.75),
+      );
     }
     // hati, pankreas, kantong empedu
     c.drawOval(Rect.fromCenter(center: pt(-60, -60), width: 120 * k, height: 60 * k), Paint()..color = const Color(0xFF7F1D1D));

@@ -11,7 +11,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../wb/utils/geo/geo_data.dart';
 import 'atlas_data.dart';
@@ -78,22 +78,42 @@ class AtlasTextures {
     }
     final double k = w / 2048;
     c.drawPath(
-        p,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 10 * k
-          ..color = shelf.withOpacity(0.55)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6 * k));
+      p,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 10 * k
+        ..color = shelf.withOpacity(0.55)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6 * k),
+    );
     // daratan: salju di kutub, hijau di lintang sedang & tropis, cokelat di sabuk gurun
     final double yOf90 = (lat0 - 90) * sy, yOfM90 = (lat0 + 90) * sy;
     c.drawPath(
       p,
       Paint()
-        ..shader = ui.Gradient.linear(Offset(0, yOf90), Offset(0, yOfM90), const [
-          Color(0xFFE8EEF2), Color(0xFFB9C9A0), Color(0xFF8DB36B), Color(0xFFD2B47C), Color(0xFF7FB069), Color(0xFFD2B47C), Color(0xFF8DB36B), Color(0xFFE8EEF2),
-        ], const [
-          0.0, 0.14, 0.26, 0.36, 0.5, 0.64, 0.80, 1.0,
-        ]),
+        ..shader = ui.Gradient.linear(
+          Offset(0, yOf90),
+          Offset(0, yOfM90),
+          const [
+            Color(0xFFE8EEF2),
+            Color(0xFFB9C9A0),
+            Color(0xFF8DB36B),
+            Color(0xFFD2B47C),
+            Color(0xFF7FB069),
+            Color(0xFFD2B47C),
+            Color(0xFF8DB36B),
+            Color(0xFFE8EEF2),
+          ],
+          const [
+            0.0,
+            0.14,
+            0.26,
+            0.36,
+            0.5,
+            0.64,
+            0.80,
+            1.0,
+          ],
+        ),
     );
   }
 
@@ -148,11 +168,12 @@ class AtlasTextures {
       final Color col = Color(d.polities[s.polity].color);
       c.drawPath(p, Paint()..color = col.withOpacity(0.86));
       c.drawPath(
-          p,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = (fine ? 1.4 : 1.0) * k
-            ..color = Color.lerp(col, Colors.black, 0.45)!.withOpacity(0.85));
+        p,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (fine ? 1.4 : 1.0) * k
+          ..color = Color.lerp(col, Colors.black, 0.45)!.withOpacity(0.85),
+      );
     }
     if (cached) c.restore();
   }

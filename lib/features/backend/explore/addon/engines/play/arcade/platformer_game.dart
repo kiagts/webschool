@@ -12,7 +12,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../labs/wb/modules/whiteboard/widgets/english_fx.dart';
 import 'arcade_core.dart';
@@ -404,7 +404,15 @@ class PlatformerGame extends ArcadeGame {
     // efek kecil
     for (final _Pop p in _pops) {
       final double k = 1 - p.life / 0.6;
-      text.paintIn(c, p.good ? '+1' : '✕', Rect.fromCenter(center: Offset(p.x * t, (p.y - k * 0.8) * t), width: t * 2, height: t), t * 0.5, (p.good ? EnFx.good : EnFx.bad).withOpacity(1 - k), weight: FontWeight.w800, maxLines: 1);
+      text.paintIn(
+        c,
+        p.good ? '+1' : '✕',
+        Rect.fromCenter(center: Offset(p.x * t, (p.y - k * 0.8) * t), width: t * 2, height: t),
+        t * 0.5,
+        (p.good ? EnFx.good : EnFx.bad).withOpacity(1 - k),
+        weight: FontWeight.w800,
+        maxLines: 1,
+      );
     }
     c.restore();
   }

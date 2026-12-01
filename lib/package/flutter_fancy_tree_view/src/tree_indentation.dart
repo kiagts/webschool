@@ -1,6 +1,6 @@
 import 'dart:math' as math show min;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'tree_controller.dart' show TreeEntry;
 

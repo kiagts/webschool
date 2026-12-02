@@ -4,12 +4,12 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_fullscreen/flutter_fullscreen.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -57,7 +57,9 @@ void main() async {
       await LocalNotificationService.initialize();
 
       // Set Firebase background message handler
-      FirebaseMessaging.onBackgroundMessage(FirebaseMessagingService.firebaseMessagingBackgroundHandler);
+      FirebaseMessaging.onBackgroundMessage(
+        FirebaseMessagingService.firebaseMessagingBackgroundHandler,
+      );
 
       // Initialize FirebaseMessagingService (core setup, no context)
       await FirebaseMessagingService().initializeWithoutContext();
@@ -79,7 +81,7 @@ void main() async {
   Get.put(InstitutionSettingController(), permanent: true);
   Get.put(UserController(), permanent: true);
 
-  EasyLocalization.logger.enableBuildModes = [];
+  //EasyLocalization.logger.enableBuildModes = [];
 
   runApp(
     // Wrap the entire app in DevicePreview
@@ -99,10 +101,15 @@ void main() async {
 }
 
 /// Initializes Firebase with retry logic
-Future<void> initializeFirebaseWithRetry({int retryCount = 3, Duration retryDelay = const Duration(seconds: 2)}) async {
+Future<void> initializeFirebaseWithRetry({
+  int retryCount = 3,
+  Duration retryDelay = const Duration(seconds: 2),
+}) async {
   for (var attempt = 1; attempt <= retryCount; attempt++) {
     try {
-      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
       if (kDebugMode) {
         print('Firebase initialized successfully');
       }
@@ -122,7 +129,6 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    rebuildAllChildren(context);
     return Obx(() {
       final themeController = Get.find<ThemeController>();
       final bool isDark = themeController.isDark.value;
@@ -142,7 +148,12 @@ class MyApp extends StatelessWidget {
           scrollBehavior: CustomScrollBehavior(),
           debugShowCheckedModeBanner: false,
           scaffoldMessengerKey: globalMessengerKey,
-          localizationsDelegates: [FlutterQuillLocalizations.delegate, ...context.localizationDelegates],
+          localizationsDelegates: [
+            const FallbackMaterialLocalizationsDelegate(),
+            const FallbackCupertinoLocalizationsDelegate(),
+            FlutterQuillLocalizations.delegate,
+            ...context.localizationDelegates,
+          ],
           supportedLocales: context.supportedLocales,
           locale: context.locale,
           theme: themeController.theme,
@@ -175,14 +186,5 @@ class MyApp extends StatelessWidget {
         ),
       );
     });
-  }
-
-  void rebuildAllChildren(BuildContext context) {
-    void rebuild(Element el) {
-      el.markNeedsBuild();
-      el.visitChildren(rebuild);
-    }
-
-    (context as Element).visitChildren(rebuild);
   }
 }

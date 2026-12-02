@@ -134,6 +134,29 @@ class _MidtransPaymentStatusScreenState extends State<MidtransPaymentStatusScree
     }
   }
 
+  void _handleBackNavigation(BuildContext context) {
+    final GoRouter? router = GoRouter.maybeOf(context);
+    if (router != null && router.canPop()) {
+      router.pop(true);
+      return;
+    }
+
+    final NavigatorState navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop(true);
+      return;
+    }
+
+    if (router != null) {
+      final String? invoiceId = _transaction?.invoiceId;
+      if (_transaction?.invoicePaymentId != null && invoiceId != null && invoiceId.isNotEmpty) {
+        router.go('${AppUrl.billing}/$invoiceId');
+      } else {
+        router.go(AppUrl.billing);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -185,7 +208,7 @@ class _MidtransPaymentStatusScreenState extends State<MidtransPaymentStatusScree
           Text(AppHelper.translate("transaction_not_found"), style: TextStyle(color: Colors.grey[600], fontSize: 16)),
           const SizedBox(height: 24),
           TextButton(
-            onPressed: () => context.go(AppUrl.billing),
+            onPressed: () => _handleBackNavigation(context),
             child: Text(AppHelper.translate("back_to_billing")),
           ),
         ],
@@ -366,18 +389,7 @@ class _MidtransPaymentStatusScreenState extends State<MidtransPaymentStatusScree
 
   Widget _buildBottomActions(BuildContext context) {
     return TextButton.icon(
-      onPressed: () {
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          // Fallback navigation logic
-          if (_transaction?.invoicePaymentId != null) {
-            context.go('${AppUrl.billing}/${_transaction?.invoiceId}');
-          } else {
-            context.go(AppUrl.billing);
-          }
-        }
-      },
+      onPressed: () => _handleBackNavigation(context),
       icon: const Icon(Icons.arrow_back, size: 18),
       label: Text(AppHelper.translate("back_to_billing")),
       style: TextButton.styleFrom(

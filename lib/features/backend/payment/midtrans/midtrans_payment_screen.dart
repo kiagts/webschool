@@ -1,6 +1,11 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -8,6 +13,7 @@ import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -39,6 +45,62 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
   // These paths match your router setup
   final String _successPath = '/payment-status/midtrans';
   final String _cancelPath = '/payment-cancel/midtrans';
+
+  static const String _blobInterceptJs = '''
+    (function() {
+      if (window.__qrisBlobHooked) return;
+      window.__qrisBlobHooked = true;
+
+      function sendBlobUrlToFlutter(url) {
+        if (!url) return;
+        if (url.startsWith('data:image/')) {
+          QrisDownloader.postMessage(url);
+          return;
+        }
+        fetch(url)
+          .then(function(res) { return res.blob(); })
+          .then(function(blob) {
+            var reader = new FileReader();
+            reader.onloadend = function() {
+              if (reader.result) {
+                QrisDownloader.postMessage(reader.result);
+              }
+            };
+            reader.readAsDataURL(blob);
+          })
+          .catch(function(err) {
+            QrisDownloader.postMessage('ERROR:' + err.toString());
+          });
+      }
+
+      window.__downloadQrisBlob = sendBlobUrlToFlutter;
+
+      var origClick = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function() {
+        var href = this.getAttribute('href') || this.href || '';
+        if (href.startsWith('blob:') || href.startsWith('data:image/')) {
+          sendBlobUrlToFlutter(href);
+          return;
+        }
+        return origClick.apply(this, arguments);
+      };
+
+      document.addEventListener('click', function(e) {
+        var el = e.target;
+        while (el && el.tagName !== 'A') {
+          el = el.parentElement;
+        }
+        if (el) {
+          var href = el.getAttribute('href') || el.href || '';
+          if (href.startsWith('blob:') || href.startsWith('data:image/')) {
+            e.preventDefault();
+            e.stopPropagation();
+            sendBlobUrlToFlutter(href);
+          }
+        }
+      }, true);
+    })();
+  ''';
 
   @override
   void initState() {
@@ -96,23 +158,78 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
     }
   }
 
+  Future<void> _handleQrisDownload(String dataUrl) async {
+    if (dataUrl.startsWith('ERROR:')) {
+      if (mounted) {
+        AppSnackbar.error(context, 'Gagal mengunduh QRIS. Silakan coba lagi.');
+      }
+      return;
+    }
+
+    try {
+      final int commaIndex = dataUrl.indexOf(',');
+      final String base64Part = commaIndex != -1 ? dataUrl.substring(commaIndex + 1) : dataUrl;
+      final Uint8List bytes = base64Decode(base64Part);
+
+      final Directory tempDir = await getTemporaryDirectory();
+      final String filePath = '${tempDir.path}/QRIS_${widget.transactionRef}.png';
+      final File file = File(filePath);
+      await file.writeAsBytes(bytes, flush: true);
+
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'image/png')],
+          text: 'QRIS Pembayaran #${widget.transactionRef}',
+        ),
+      );
+    } catch (e) {
+      debugPrint('Error saving QRIS: $e');
+      if (mounted) {
+        AppSnackbar.error(context, 'Gagal menyimpan gambar QRIS.');
+      }
+    }
+  }
+
   void _loadWebView(String url) {
     final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel(
+        'QrisDownloader',
+        onMessageReceived: (JavaScriptMessage message) {
+          _handleQrisDownload(message.message);
+        },
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
-          onPageStarted: (url) => setState(() => _isLoading = true),
-          onPageFinished: (url) => setState(() => _isLoading = false),
+          onPageStarted: (url) {
+            if (mounted) setState(() => _isLoading = true);
+          },
+          onPageFinished: (url) {
+            if (mounted) setState(() => _isLoading = false);
+            _webViewController?.runJavaScript(_blobInterceptJs);
+          },
           onNavigationRequest: (NavigationRequest request) {
-            // DETECT REDIRECTS based on the path
-            // The domain doesn't strictly matter for interception here as long
-            // as the path matches what we sent in 'returnUrl'.
-            if (request.url.contains(_successPath)) {
-              context.go('/payment-status/midtrans?order_id=${widget.transactionRef}');
-              //Navigator.pop(context, true); // Return TRUE to trigger verification on previous screen
+            final reqUrl = request.url;
+
+            // Intercept QRIS blob:/data: downloads so Android WebView never shows ERR_FILE_NOT_FOUND
+            if (reqUrl.startsWith('blob:')) {
+              final safeUrl = jsonEncode(reqUrl);
+              _webViewController?.runJavaScript(
+                'window.__downloadQrisBlob && window.__downloadQrisBlob($safeUrl);',
+              );
               return NavigationDecision.prevent;
             }
-            if (request.url.contains(_cancelPath) || request.url.contains('cancel')) {
+            if (reqUrl.startsWith('data:image/')) {
+              _handleQrisDownload(reqUrl);
+              return NavigationDecision.prevent;
+            }
+
+            // DETECT REDIRECTS based on the path
+            if (reqUrl.contains(_successPath)) {
+              context.go('/payment-status/midtrans?order_id=${widget.transactionRef}');
+              return NavigationDecision.prevent;
+            }
+            if (reqUrl.contains(_cancelPath) || reqUrl.contains('cancel')) {
               Navigator.pop(context, false);
               return NavigationDecision.prevent;
             }
@@ -166,7 +283,7 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
                     const SizedBox(height: 24),
                     DynamicButton(
                       onTap: () => Navigator.pop(context, false),
-                      builder: (_) => Text(AppHelper.translate("go_back"), style: TextStyle(color: Colors.white)),
+                      builder: (_) => Text(AppHelper.translate("go_back"), style: const TextStyle(color: Colors.white)),
                     ),
                   ],
                 ),

@@ -88,14 +88,10 @@ class FacilityMultiPhotoPicker extends StatelessWidget {
 
             return Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppTheme.subtleBg(ctx2),
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(
-                  color: AppTheme.borderColor(ctx2),
-                  width: 0.85,
-                ),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,18 +99,18 @@ class FacilityMultiPhotoPicker extends StatelessWidget {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(5),
+                        padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
                           color: accentColor.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(7),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: Icon(
                           Remix.camera_lens_line,
-                          size: 13.5,
+                          size: 14,
                           color: accentColor,
                         ),
                       ),
-                      const SizedBox(width: 7),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,7 +118,7 @@ class FacilityMultiPhotoPicker extends StatelessWidget {
                             Text(
                               title,
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: AppTheme.textMain(ctx2),
                               ),
@@ -131,7 +127,7 @@ class FacilityMultiPhotoPicker extends StatelessWidget {
                               Text(
                                 subtitle!,
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 10.5,
                                   color: AppTheme.textSub(ctx2),
                                 ),
                               ),
@@ -140,8 +136,8 @@ class FacilityMultiPhotoPicker extends StatelessWidget {
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2.5,
+                          horizontal: 8,
+                          vertical: 3,
                         ),
                         decoration: BoxDecoration(
                           color:
@@ -149,12 +145,12 @@ class FacilityMultiPhotoPicker extends StatelessWidget {
                                       ? accentColor
                                       : const Color(0xFF94A3B8))
                                   .withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           '$totalCount/$maxPhotos',
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 10.2,
                             fontWeight: FontWeight.w600,
                             color: totalCount > 0
                                 ? accentColor
@@ -164,7 +160,7 @@ class FacilityMultiPhotoPicker extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 9),
+                  const SizedBox(height: 10),
                   SizedBox(
                     height: 76,
                     child: ListView(
@@ -173,18 +169,14 @@ class FacilityMultiPhotoPicker extends StatelessWidget {
                       children: [
                         if (canAddMore) ...[
                           InkWell(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(12),
                             onTap: () => _openPickerSheet(ctx2),
                             child: Container(
                               width: 74,
                               height: 74,
                               decoration: BoxDecoration(
-                                color: accentColor.withOpacity(0.08),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: accentColor.withOpacity(0.35),
-                                  width: 0.9,
-                                ),
+                                color: accentColor.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(12),
                               ),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -394,9 +386,8 @@ class _XFileThumbnailState extends State<_XFileThumbnail> {
           width: widget.size,
           height: widget.size,
           decoration: BoxDecoration(
-            color: AppTheme.cardBg(ctx),
+            color: AppTheme.subtleBg(ctx),
             borderRadius: BorderRadius.circular(widget.borderRadius),
-            border: Border.all(color: AppTheme.borderColor(ctx), width: 0.8),
           ),
           child: const Center(
             child: SizedBox(
@@ -463,12 +454,8 @@ class FacilityAssetThumbnail extends StatelessWidget {
                 width: size,
                 height: size,
                 decoration: BoxDecoration(
-                  color: accentColor.withOpacity(0.09),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: accentColor.withOpacity(0.2),
-                    width: 0.8,
-                  ),
+                  color: accentColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   Remix.box_3_line,
@@ -527,12 +514,11 @@ class FacilityEvidencePhotoStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     if (imageUrls.isEmpty) return const SizedBox.shrink();
     return Container(
-      margin: const EdgeInsets.only(top: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: AppTheme.subtleBg(context),
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: AppTheme.borderColor(context), width: 0.8),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -645,7 +631,7 @@ class FacilityPhotoLightboxDialog extends StatelessWidget {
     return Dialog(
       backgroundColor: AppTheme.cardBg(context),
       insetPadding: const EdgeInsets.all(16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680, maxHeight: 620),
         child: Column(
@@ -711,7 +697,6 @@ class FacilityPhotoLightboxDialog extends StatelessWidget {
                 ],
               ),
             ),
-            Divider(height: 1, color: AppTheme.borderColor(context)),
             Flexible(
               child: Container(
                 color: Colors.black.withOpacity(0.9),
@@ -794,11 +779,8 @@ class FacilityPhotoLightboxDialog extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: AppTheme.subtleBg(context),
-                  border: Border(
-                    top: BorderSide(
-                      color: AppTheme.borderColor(context),
-                      width: 0.85,
-                    ),
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(20),
                   ),
                 ),
                 child: ValueListenableBuilder<int>(

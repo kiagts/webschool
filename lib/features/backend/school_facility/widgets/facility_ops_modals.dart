@@ -22,28 +22,21 @@ class FacilityMaintenanceCreateDialog {
     FacilityAssetModel? initialAsset,
     Future<FacilityFundingSourceModel?> Function()? onQuickAddFunding,
   }) async {
-    final activeAssets = controller.assets
-        .where((a) => a.status != 'disposed')
-        .toList();
+    final activeAssets = controller.assets.where((a) => a.status != 'disposed').toList();
     if (activeAssets.isEmpty) {
       AppSnackbar.error(context, AppHelper.translate('facility_empty_assets'));
       return null;
     }
 
     final assetVN = ValueNotifier<FacilityAssetModel>(
-      initialAsset != null && activeAssets.any((a) => a.id == initialAsset.id)
-          ? activeAssets.firstWhere((a) => a.id == initialAsset.id)
-          : activeAssets.first,
+      initialAsset != null && activeAssets.any((a) => a.id == initialAsset.id) ? activeAssets.firstWhere((a) => a.id == initialAsset.id) : activeAssets.first,
     );
-    final initDamaged =
-        assetVN.value.damagedMinorQty + assetVN.value.damagedHeavyQty;
+    final initDamaged = assetVN.value.damagedMinorQty + assetVN.value.damagedHeavyQty;
     final poolVN = ValueNotifier<String>(
       initDamaged > 0 ? 'damaged' : 'available',
     );
     final fundingVN = ValueNotifier<String>(
-      controller.fundingSources.isNotEmpty
-          ? controller.fundingSources.first.code
-          : '',
+      controller.fundingSources.isNotEmpty ? controller.fundingSources.first.code : '',
     );
     final estDoneVN = ValueNotifier<DateTime?>(null);
     final existingUrlsVN = ValueNotifier<List<String>>(const []);
@@ -59,7 +52,7 @@ class FacilityMaintenanceCreateDialog {
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520, maxHeight: 690),
           child: Column(
@@ -96,22 +89,24 @@ class FacilityMaintenanceCreateDialog {
                   ],
                 ),
               ),
-              const Divider(height: 1),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       ValueListenableBuilder<FacilityAssetModel>(
                         valueListenable: assetVN,
                         builder: (_, sel, __) {
-                          final dmgPool =
-                              sel.damagedMinorQty + sel.damagedHeavyQty;
+                          final dmgPool = sel.damagedMinorQty + sel.damagedHeavyQty;
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               DropdownButtonFormField<FacilityAssetModel>(
+                                isDense: true,
+                                iconSize: 20,
+                                style: facilityModalInputStyle(ctx),
+
                                 value: sel,
                                 isExpanded: true,
                                 decoration: facilityModalInputDeco(
@@ -125,9 +120,7 @@ class FacilityMaintenanceCreateDialog {
                                         child: Text(
                                           '${a.name} (${a.assetCode} • ${a.locationName})',
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 12.2,
-                                          ),
+                                          style: const TextStyle(fontSize: 12),
                                         ),
                                       ),
                                     )
@@ -135,11 +128,8 @@ class FacilityMaintenanceCreateDialog {
                                 onChanged: (a) {
                                   if (a == null) return;
                                   assetVN.value = a;
-                                  final d =
-                                      a.damagedMinorQty + a.damagedHeavyQty;
-                                  poolVN.value = d > 0
-                                      ? 'damaged'
-                                      : 'available';
+                                  final d = a.damagedMinorQty + a.damagedHeavyQty;
+                                  poolVN.value = d > 0 ? 'damaged' : 'available';
                                 },
                               ),
                               const SizedBox(height: 8),
@@ -151,8 +141,7 @@ class FacilityMaintenanceCreateDialog {
                                       child: _poolChip(
                                         ctx: ctx,
                                         selected: pool == 'damaged',
-                                        label:
-                                            '${AppHelper.translate("facility_service_pool_damaged")} ($dmgPool)',
+                                        label: '${AppHelper.translate("facility_service_pool_damaged")} ($dmgPool)',
                                         color: const Color(0xFFE56A63),
                                         onTap: () => poolVN.value = 'damaged',
                                       ),
@@ -162,8 +151,7 @@ class FacilityMaintenanceCreateDialog {
                                       child: _poolChip(
                                         ctx: ctx,
                                         selected: pool == 'available',
-                                        label:
-                                            '${AppHelper.translate("facility_service_pool_routine")} (${sel.availableQty})',
+                                        label: '${AppHelper.translate("facility_service_pool_routine")} (${sel.availableQty})',
                                         color: const Color(0xFF5B8DEF),
                                         onTap: () => poolVN.value = 'available',
                                       ),
@@ -181,6 +169,8 @@ class FacilityMaintenanceCreateDialog {
                           SizedBox(
                             width: 110,
                             child: TextField(
+                              style: facilityModalInputStyle(ctx),
+
                               controller: qtyCtrl,
                               keyboardType: TextInputType.number,
                               decoration: facilityModalInputDeco(
@@ -192,6 +182,8 @@ class FacilityMaintenanceCreateDialog {
                           const SizedBox(width: 8),
                           Expanded(
                             child: TextField(
+                              style: facilityModalInputStyle(ctx),
+
                               controller: estCostCtrl,
                               keyboardType: TextInputType.number,
                               decoration: facilityModalInputDeco(
@@ -204,6 +196,8 @@ class FacilityMaintenanceCreateDialog {
                       ),
                       const SizedBox(height: 10),
                       TextField(
+                        style: facilityModalInputStyle(ctx),
+
                         controller: issueCtrl,
                         maxLines: 2,
                         decoration: facilityModalInputDeco(
@@ -216,6 +210,8 @@ class FacilityMaintenanceCreateDialog {
                         children: [
                           Expanded(
                             child: TextField(
+                              style: facilityModalInputStyle(ctx),
+
                               controller: vendorCtrl,
                               decoration: facilityModalInputDeco(
                                 ctx,
@@ -226,6 +222,8 @@ class FacilityMaintenanceCreateDialog {
                           const SizedBox(width: 8),
                           Expanded(
                             child: TextField(
+                              style: facilityModalInputStyle(ctx),
+
                               controller: contactCtrl,
                               decoration: facilityModalInputDeco(
                                 ctx,
@@ -241,14 +239,15 @@ class FacilityMaintenanceCreateDialog {
                         return ValueListenableBuilder<String>(
                           valueListenable: fundingVN,
                           builder: (_, curFund, __) {
-                            final safeVal =
-                                sources.any((s) => s.code == curFund)
-                                ? curFund
-                                : '';
+                            final safeVal = sources.any((s) => s.code == curFund) ? curFund : '';
                             return Row(
                               children: [
                                 Expanded(
                                   child: DropdownButtonFormField<String>(
+                                    isDense: true,
+                                    iconSize: 20,
+                                    style: facilityModalInputStyle(ctx),
+
                                     value: safeVal,
                                     isExpanded: true,
                                     decoration: facilityModalInputDeco(
@@ -265,7 +264,7 @@ class FacilityMaintenanceCreateDialog {
                                             'facility_funding_none',
                                           ),
                                           style: TextStyle(
-                                            fontSize: 12.2,
+                                            fontSize: 12,
                                             color: AppTheme.textSub(ctx),
                                           ),
                                         ),
@@ -277,7 +276,7 @@ class FacilityMaintenanceCreateDialog {
                                             s.name,
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
-                                              fontSize: 12.2,
+                                              fontSize: 12,
                                             ),
                                           ),
                                         ),
@@ -293,10 +292,9 @@ class FacilityMaintenanceCreateDialog {
                                       'facility_add_funding_source',
                                     ),
                                     child: InkWell(
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius: BorderRadius.circular(11),
                                       onTap: () async {
-                                        final created =
-                                            await onQuickAddFunding();
+                                        final created = await onQuickAddFunding();
                                         if (created != null) {
                                           fundingVN.value = created.code;
                                         }
@@ -305,19 +303,14 @@ class FacilityMaintenanceCreateDialog {
                                         width: 40,
                                         height: 40,
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF5B8DEF)
-                                              .withOpacity(0.11),
+                                          color: const Color(0xFF5B8DEF).withOpacity(0.12),
                                           borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
-                                          border: Border.all(
-                                            color: const Color(0xFF5B8DEF)
-                                                .withOpacity(0.35),
+                                            11,
                                           ),
                                         ),
                                         child: const Icon(
                                           Remix.add_line,
-                                          size: 18,
+                                          size: 17,
                                           color: Color(0xFF5B8DEF),
                                         ),
                                       ),
@@ -333,13 +326,11 @@ class FacilityMaintenanceCreateDialog {
                       ValueListenableBuilder<DateTime?>(
                         valueListenable: estDoneVN,
                         builder: (_, estDt, __) => InkWell(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(12),
                           onTap: () async {
                             final picked = await showDatePicker(
                               context: ctx,
-                              initialDate:
-                                  estDt ??
-                                  DateTime.now().add(const Duration(days: 7)),
+                              initialDate: estDt ?? DateTime.now().add(const Duration(days: 7)),
                               firstDate: DateTime.now().subtract(
                                 const Duration(days: 30),
                               ),
@@ -353,15 +344,11 @@ class FacilityMaintenanceCreateDialog {
                             width: double.infinity,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
-                              vertical: 10,
+                              vertical: 11,
                             ),
                             decoration: BoxDecoration(
                               color: AppTheme.subtleBg(ctx),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: AppTheme.borderColor(ctx),
-                                width: 0.85,
-                              ),
+                              borderRadius: BorderRadius.circular(11),
                             ),
                             child: Row(
                               children: [
@@ -380,9 +367,7 @@ class FacilityMaintenanceCreateDialog {
                                         : '${AppHelper.translate("facility_estimated_done_date")}: ${DateFormat("dd MMM yyyy").format(estDt)}',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: estDt == null
-                                          ? AppTheme.textSub(ctx)
-                                          : AppTheme.textMain(ctx),
+                                      color: estDt == null ? AppTheme.textSub(ctx) : AppTheme.textMain(ctx),
                                     ),
                                   ),
                                 ),
@@ -405,7 +390,6 @@ class FacilityMaintenanceCreateDialog {
                   ),
                 ),
               ),
-              const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
                 child: Row(
@@ -421,8 +405,9 @@ class FacilityMaintenanceCreateDialog {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFF59E0B),
                           foregroundColor: Colors.white,
+                          elevation: 0,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(11),
                           ),
                         ),
                         onPressed: controller.isSaving.value
@@ -435,8 +420,7 @@ class FacilityMaintenanceCreateDialog {
                                   );
                                   return;
                                 }
-                                final qty =
-                                    int.tryParse(qtyCtrl.text.trim()) ?? 0;
+                                final qty = int.tryParse(qtyCtrl.text.trim()) ?? 0;
                                 final cost =
                                     double.tryParse(
                                       estCostCtrl.text.trim().replaceAll(
@@ -445,22 +429,19 @@ class FacilityMaintenanceCreateDialog {
                                       ),
                                     ) ??
                                     0;
-                                final created = await controller
-                                    .createMaintenanceTicket(
-                                      context: ctx,
-                                      asset: assetVN.value,
-                                      servicedQty: qty,
-                                      sourcePool: poolVN.value,
-                                      issueDescription: issueCtrl.text,
-                                      vendorName: vendorCtrl.text,
-                                      vendorContact: contactCtrl.text,
-                                      fundingSource: fundingVN.value,
-                                      estimatedCost: cost,
-                                      estimatedDoneAtMs: estDoneVN
-                                          .value
-                                          ?.millisecondsSinceEpoch,
-                                      beforePhotos: pickedFilesVN.value,
-                                    );
+                                final created = await controller.createMaintenanceTicket(
+                                  context: ctx,
+                                  asset: assetVN.value,
+                                  servicedQty: qty,
+                                  sourcePool: poolVN.value,
+                                  issueDescription: issueCtrl.text,
+                                  vendorName: vendorCtrl.text,
+                                  vendorContact: contactCtrl.text,
+                                  fundingSource: fundingVN.value,
+                                  estimatedCost: cost,
+                                  estimatedDoneAtMs: estDoneVN.value?.millisecondsSinceEpoch,
+                                  beforePhotos: pickedFilesVN.value,
+                                );
                                 if (created != null && ctx.mounted) {
                                   Navigator.pop(ctx, created);
                                 }
@@ -499,17 +480,13 @@ class FacilityMaintenanceCreateDialog {
     required VoidCallback onTap,
   }) {
     return InkWell(
-      borderRadius: BorderRadius.circular(9),
+      borderRadius: BorderRadius.circular(10),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? color.withOpacity(0.14) : AppTheme.subtleBg(ctx),
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(
-            color: selected ? color : AppTheme.borderColor(ctx),
-            width: 0.9,
-          ),
+          color: selected ? color.withOpacity(0.15) : AppTheme.subtleBg(ctx),
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
           label,
@@ -540,9 +517,7 @@ class FacilityMaintenanceCompleteDialog {
     final existingUrlsVN = ValueNotifier<List<String>>(const []);
     final pickedFilesVN = ValueNotifier<List<XFile>>(const []);
     final costCtrl = TextEditingController(
-      text: ticket.estimatedCost > 0
-          ? ticket.estimatedCost.toInt().toString()
-          : '0',
+      text: ticket.estimatedCost > 0 ? ticket.estimatedCost.toInt().toString() : '0',
     );
     final notesCtrl = TextEditingController();
 
@@ -550,7 +525,7 @@ class FacilityMaintenanceCompleteDialog {
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
           child: Padding(
@@ -623,6 +598,8 @@ class FacilityMaintenanceCompleteDialog {
                   ),
                   const SizedBox(height: 10),
                   TextField(
+                    style: facilityModalInputStyle(ctx),
+
                     controller: costCtrl,
                     keyboardType: TextInputType.number,
                     decoration: facilityModalInputDeco(
@@ -632,6 +609,8 @@ class FacilityMaintenanceCompleteDialog {
                   ),
                   const SizedBox(height: 10),
                   TextField(
+                    style: facilityModalInputStyle(ctx),
+
                     controller: notesCtrl,
                     maxLines: 2,
                     decoration: facilityModalInputDeco(
@@ -660,8 +639,9 @@ class FacilityMaintenanceCompleteDialog {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF23C16B),
                             foregroundColor: Colors.white,
+                            elevation: 0,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(11),
                             ),
                           ),
                           onPressed: controller.isSaving.value
@@ -675,15 +655,14 @@ class FacilityMaintenanceCompleteDialog {
                                         ),
                                       ) ??
                                       0;
-                                  final done = await controller
-                                      .completeMaintenanceTicket(
-                                        context: ctx,
-                                        ticket: ticket,
-                                        resultCondition: resultCondVN.value,
-                                        actualCost: cost,
-                                        resolutionNotes: notesCtrl.text,
-                                        afterPhotos: pickedFilesVN.value,
-                                      );
+                                  final done = await controller.completeMaintenanceTicket(
+                                    context: ctx,
+                                    ticket: ticket,
+                                    resultCondition: resultCondVN.value,
+                                    actualCost: cost,
+                                    resolutionNotes: notesCtrl.text,
+                                    afterPhotos: pickedFilesVN.value,
+                                  );
                                   if (done && ctx.mounted) {
                                     Navigator.pop(ctx, true);
                                   }
@@ -763,7 +742,7 @@ class FacilityStockOpnameFormDialog {
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620, maxHeight: 740),
           child: Column(
@@ -812,10 +791,9 @@ class FacilityStockOpnameFormDialog {
                   ],
                 ),
               ),
-              const Divider(height: 1),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -833,13 +811,13 @@ class FacilityStockOpnameFormDialog {
                             child: ValueListenableBuilder<String>(
                               valueListenable: scopeVN,
                               builder: (_, scope, __) {
-                                final locs = controller.uniqueLocations
-                                    .toList();
-                                final safe =
-                                    scope == 'all' || locs.contains(scope)
-                                    ? scope
-                                    : 'all';
+                                final locs = controller.uniqueLocations.toList();
+                                final safe = scope == 'all' || locs.contains(scope) ? scope : 'all';
                                 return DropdownButtonFormField<String>(
+                                  isDense: true,
+                                  iconSize: 20,
+                                  style: facilityModalInputStyle(ctx),
+
                                   value: safe,
                                   isExpanded: true,
                                   decoration: facilityModalInputDeco(
@@ -855,7 +833,7 @@ class FacilityStockOpnameFormDialog {
                                         AppHelper.translate(
                                           'facility_all_locations',
                                         ),
-                                        style: const TextStyle(fontSize: 12.2),
+                                        style: const TextStyle(fontSize: 12),
                                       ),
                                     ),
                                     ...locs.map(
@@ -864,9 +842,7 @@ class FacilityStockOpnameFormDialog {
                                         child: Text(
                                           l,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 12.2,
-                                          ),
+                                          style: const TextStyle(fontSize: 12),
                                         ),
                                       ),
                                     ),
@@ -881,6 +857,8 @@ class FacilityStockOpnameFormDialog {
                           const SizedBox(width: 8),
                           Expanded(
                             child: TextField(
+                              style: facilityModalInputStyle(ctx),
+
                               controller: auditorCtrl,
                               decoration: facilityModalInputDeco(
                                 ctx,
@@ -936,31 +914,16 @@ class FacilityStockOpnameFormDialog {
                             return Column(
                               children: list.map((a) {
                                 final r = getRow(a);
-                                final isDiff =
-                                    r.good != a.goodQty ||
-                                    r.minor != a.damagedMinorQty ||
-                                    r.heavy != a.damagedHeavyQty ||
-                                    r.lost != a.lostQty;
+                                final isDiff = r.good != a.goodQty || r.minor != a.damagedMinorQty || r.heavy != a.damagedHeavyQty || r.lost != a.lostQty;
                                 return Container(
                                   margin: const EdgeInsets.only(bottom: 8),
-                                  padding: const EdgeInsets.all(10),
+                                  padding: const EdgeInsets.all(11),
                                   decoration: BoxDecoration(
-                                    color: isDiff
-                                        ? const Color(0xFFF59E0B)
-                                              .withOpacity(0.07)
-                                        : AppTheme.subtleBg(ctx),
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: isDiff
-                                          ? const Color(0xFFF59E0B)
-                                                .withOpacity(0.45)
-                                          : AppTheme.borderColor(ctx),
-                                      width: 0.85,
-                                    ),
+                                    color: isDiff ? const Color(0xFFF59E0B).withOpacity(0.10) : AppTheme.subtleBg(ctx),
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
@@ -968,7 +931,7 @@ class FacilityStockOpnameFormDialog {
                                             child: Text(
                                               '${a.name} (${a.assetCode})',
                                               style: TextStyle(
-                                                fontSize: 12.2,
+                                                fontSize: 12,
                                                 fontWeight: FontWeight.w700,
                                                 color: AppTheme.textMain(ctx),
                                               ),
@@ -1069,6 +1032,8 @@ class FacilityStockOpnameFormDialog {
                       ),
                       const SizedBox(height: 8),
                       TextField(
+                        style: facilityModalInputStyle(ctx),
+
                         controller: notesCtrl,
                         maxLines: 2,
                         decoration: facilityModalInputDeco(
@@ -1086,7 +1051,6 @@ class FacilityStockOpnameFormDialog {
                   ),
                 ),
               ),
-              const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
                 child: Row(
@@ -1102,8 +1066,9 @@ class FacilityStockOpnameFormDialog {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF5B8DEF),
                           foregroundColor: Colors.white,
+                          elevation: 0,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(11),
                           ),
                         ),
                         onPressed: controller.isSaving.value
@@ -1136,8 +1101,7 @@ class FacilityStockOpnameFormDialog {
                                   academicYear: ayVN.value,
                                   semester: semVN.value,
                                   scopeLocation: scopeVN.value,
-                                  opnameDateMs:
-                                      dateVN.value.millisecondsSinceEpoch,
+                                  opnameDateMs: dateVN.value.millisecondsSinceEpoch,
                                   autoAdjust: autoAdjustVN.value,
                                   items: items,
                                   auditorName: auditorCtrl.text,
@@ -1181,11 +1145,10 @@ class FacilityStockOpnameFormDialog {
     required ValueChanged<int> onChanged,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: AppTheme.cardBg(ctx),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.3), width: 0.8),
+        borderRadius: BorderRadius.circular(9),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1265,9 +1228,7 @@ class FacilityDisposalFormDialog {
 
     final now = DateTime.now();
     final assetVN = ValueNotifier<FacilityAssetModel>(
-      initialAsset != null && activeAssets.any((a) => a.id == initialAsset.id)
-          ? activeAssets.firstWhere((a) => a.id == initialAsset.id)
-          : activeAssets.first,
+      initialAsset != null && activeAssets.any((a) => a.id == initialAsset.id) ? activeAssets.firstWhere((a) => a.id == initialAsset.id) : activeAssets.first,
     );
     final dateVN = ValueNotifier<DateTime>(now);
     final ayVN = ValueNotifier<String>(
@@ -1290,7 +1251,7 @@ class FacilityDisposalFormDialog {
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520, maxHeight: 690),
           child: Column(
@@ -1327,10 +1288,9 @@ class FacilityDisposalFormDialog {
                   ],
                 ),
               ),
-              const Divider(height: 1),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1353,6 +1313,10 @@ class FacilityDisposalFormDialog {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               DropdownButtonFormField<FacilityAssetModel>(
+                                isDense: true,
+                                iconSize: 20,
+                                style: facilityModalInputStyle(ctx),
+
                                 value: sel,
                                 isExpanded: true,
                                 decoration: facilityModalInputDeco(
@@ -1366,9 +1330,7 @@ class FacilityDisposalFormDialog {
                                         child: Text(
                                           '${a.name} (${a.assetCode} • ${a.quantity - a.borrowedQty} ${a.effectiveUnit})',
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 12.2,
-                                          ),
+                                          style: const TextStyle(fontSize: 12),
                                         ),
                                       ),
                                     )
@@ -1383,6 +1345,8 @@ class FacilityDisposalFormDialog {
                                   SizedBox(
                                     width: 130,
                                     child: TextField(
+                                      style: facilityModalInputStyle(ctx),
+
                                       controller: qtyCtrl,
                                       keyboardType: TextInputType.number,
                                       decoration: facilityModalInputDeco(
@@ -1394,6 +1358,8 @@ class FacilityDisposalFormDialog {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: TextField(
+                                      style: facilityModalInputStyle(ctx),
+
                                       controller: skCtrl,
                                       decoration: facilityModalInputDeco(
                                         ctx,
@@ -1412,79 +1378,87 @@ class FacilityDisposalFormDialog {
                       const SizedBox(height: 10),
                       ValueListenableBuilder<String>(
                         valueListenable: reasonVN,
-                        builder: (_, val, __) =>
-                            DropdownButtonFormField<String>(
-                              value: val,
-                              isExpanded: true,
-                              decoration: facilityModalInputDeco(
-                                ctx,
-                                AppHelper.translate('facility_disposal_reason'),
-                              ),
-                              items:
-                                  const [
-                                        'heavy_damage',
-                                        'lost',
-                                        'donated',
-                                        'obsolete',
-                                        'other',
-                                      ]
-                                      .map(
-                                        (r) => DropdownMenuItem(
-                                          value: r,
-                                          child: Text(
-                                            controller.disposalReasonLabel(r),
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 12.2,
-                                            ),
-                                          ),
+                        builder: (_, val, __) => DropdownButtonFormField<String>(
+                          isDense: true,
+                          iconSize: 20,
+                          style: facilityModalInputStyle(ctx),
+
+                          value: val,
+                          isExpanded: true,
+                          decoration: facilityModalInputDeco(
+                            ctx,
+                            AppHelper.translate('facility_disposal_reason'),
+                          ),
+                          items:
+                              const [
+                                    'heavy_damage',
+                                    'lost',
+                                    'donated',
+                                    'obsolete',
+                                    'other',
+                                  ]
+                                  .map(
+                                    (r) => DropdownMenuItem(
+                                      value: r,
+                                      child: Text(
+                                        controller.disposalReasonLabel(r),
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12,
                                         ),
-                                      )
-                                      .toList(),
-                              onChanged: (v) {
-                                if (v != null) reasonVN.value = v;
-                              },
-                            ),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                          onChanged: (v) {
+                            if (v != null) reasonVN.value = v;
+                          },
+                        ),
                       ),
                       const SizedBox(height: 10),
                       ValueListenableBuilder<String>(
                         valueListenable: methodVN,
-                        builder: (_, val, __) =>
-                            DropdownButtonFormField<String>(
-                              value: val,
-                              isExpanded: true,
-                              decoration: facilityModalInputDeco(
-                                ctx,
-                                AppHelper.translate('facility_disposal_method'),
-                              ),
-                              items:
-                                  const [
-                                        'written_off',
-                                        'stored_warehouse',
-                                        'destroyed',
-                                        'donated',
-                                        'auctioned',
-                                      ]
-                                      .map(
-                                        (m) => DropdownMenuItem(
-                                          value: m,
-                                          child: Text(
-                                            controller.disposalMethodLabel(m),
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 12.2,
-                                            ),
-                                          ),
+                        builder: (_, val, __) => DropdownButtonFormField<String>(
+                          isDense: true,
+                          iconSize: 20,
+                          style: facilityModalInputStyle(ctx),
+
+                          value: val,
+                          isExpanded: true,
+                          decoration: facilityModalInputDeco(
+                            ctx,
+                            AppHelper.translate('facility_disposal_method'),
+                          ),
+                          items:
+                              const [
+                                    'written_off',
+                                    'stored_warehouse',
+                                    'destroyed',
+                                    'donated',
+                                    'auctioned',
+                                  ]
+                                  .map(
+                                    (m) => DropdownMenuItem(
+                                      value: m,
+                                      child: Text(
+                                        controller.disposalMethodLabel(m),
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12,
                                         ),
-                                      )
-                                      .toList(),
-                              onChanged: (v) {
-                                if (v != null) methodVN.value = v;
-                              },
-                            ),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                          onChanged: (v) {
+                            if (v != null) methodVN.value = v;
+                          },
+                        ),
                       ),
                       const SizedBox(height: 10),
                       TextField(
+                        style: facilityModalInputStyle(ctx),
+
                         controller: approvedCtrl,
                         decoration: facilityModalInputDeco(
                           ctx,
@@ -1493,6 +1467,8 @@ class FacilityDisposalFormDialog {
                       ),
                       const SizedBox(height: 10),
                       TextField(
+                        style: facilityModalInputStyle(ctx),
+
                         controller: notesCtrl,
                         maxLines: 2,
                         decoration: facilityModalInputDeco(
@@ -1511,7 +1487,6 @@ class FacilityDisposalFormDialog {
                   ),
                 ),
               ),
-              const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
                 child: Row(
@@ -1527,31 +1502,29 @@ class FacilityDisposalFormDialog {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFE56A63),
                           foregroundColor: Colors.white,
+                          elevation: 0,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(11),
                           ),
                         ),
                         onPressed: controller.isSaving.value
                             ? null
                             : () async {
-                                final qty =
-                                    int.tryParse(qtyCtrl.text.trim()) ?? 0;
-                                final saved = await controller
-                                    .recordAssetDisposal(
-                                      context: ctx,
-                                      asset: assetVN.value,
-                                      disposedQty: qty,
-                                      academicYear: ayVN.value,
-                                      semester: semVN.value,
-                                      disposedAtMs:
-                                          dateVN.value.millisecondsSinceEpoch,
-                                      skOrBaNumber: skCtrl.text,
-                                      reason: reasonVN.value,
-                                      method: methodVN.value,
-                                      approvedByName: approvedCtrl.text,
-                                      notes: notesCtrl.text,
-                                      evidencePhotos: pickedFilesVN.value,
-                                    );
+                                final qty = int.tryParse(qtyCtrl.text.trim()) ?? 0;
+                                final saved = await controller.recordAssetDisposal(
+                                  context: ctx,
+                                  asset: assetVN.value,
+                                  disposedQty: qty,
+                                  academicYear: ayVN.value,
+                                  semester: semVN.value,
+                                  disposedAtMs: dateVN.value.millisecondsSinceEpoch,
+                                  skOrBaNumber: skCtrl.text,
+                                  reason: reasonVN.value,
+                                  method: methodVN.value,
+                                  approvedByName: approvedCtrl.text,
+                                  notes: notesCtrl.text,
+                                  evidencePhotos: pickedFilesVN.value,
+                                );
                                 if (saved != null && ctx.mounted) {
                                   Navigator.pop(ctx, saved);
                                 }
@@ -1617,7 +1590,7 @@ class FacilityBulkImportDialog {
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600, maxHeight: 710),
           child: Column(
@@ -1666,23 +1639,19 @@ class FacilityBulkImportDialog {
                   ],
                 ),
               ),
-              const Divider(height: 1),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Step 1: Download Template
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(13),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF16A34A).withOpacity(0.07),
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(
-                            color: const Color(0xFF16A34A).withOpacity(0.28),
-                          ),
+                          color: const Color(0xFF16A34A).withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(13),
                         ),
                         child: Row(
                           children: [
@@ -1696,18 +1665,39 @@ class FacilityBulkImportDialog {
                               ),
                             ),
                             const SizedBox(width: 10),
-                            OutlinedButton.icon(
-                              onPressed: () =>
-                                  controller.downloadImportTemplateExcel(ctx),
-                              icon: const Icon(
-                                Remix.file_excel_2_line,
-                                size: 15,
-                              ),
-                              label: Text(
-                                AppHelper.translate(
-                                  'facility_download_template',
+                            InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => controller.downloadImportTemplateExcel(ctx),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
                                 ),
-                                style: const TextStyle(fontSize: 11.5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF16A34A).withOpacity(0.14),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Remix.file_excel_2_line,
+                                      size: 15,
+                                      color: Color(0xFF16A34A),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      AppHelper.translate(
+                                        'facility_download_template',
+                                      ),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF16A34A),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ],
@@ -1725,6 +1715,8 @@ class FacilityBulkImportDialog {
                       ),
                       const SizedBox(height: 11),
                       TextField(
+                        style: facilityModalInputStyle(ctx),
+
                         controller: pasteCtrl,
                         maxLines: 6,
                         decoration: facilityModalInputDeco(
@@ -1746,13 +1738,10 @@ class FacilityBulkImportDialog {
                           );
                           return Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.all(10),
+                            padding: const EdgeInsets.all(11),
                             decoration: BoxDecoration(
                               color: AppTheme.subtleBg(ctx),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: AppTheme.borderColor(ctx),
-                              ),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1793,7 +1782,6 @@ class FacilityBulkImportDialog {
                   ),
                 ),
               ),
-              const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
                 child: Row(
@@ -1811,18 +1799,18 @@ class FacilityBulkImportDialog {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF16A34A),
                             foregroundColor: Colors.white,
+                            elevation: 0,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(11),
                             ),
                           ),
                           onPressed: controller.isSaving.value || drafts.isEmpty
                               ? null
                               : () async {
-                                  final done = await controller
-                                      .bulkImportAssets(
-                                        context: ctx,
-                                        drafts: drafts,
-                                      );
+                                  final done = await controller.bulkImportAssets(
+                                    context: ctx,
+                                    drafts: drafts,
+                                  );
                                   if (done && ctx.mounted) {
                                     Navigator.pop(ctx, true);
                                   }

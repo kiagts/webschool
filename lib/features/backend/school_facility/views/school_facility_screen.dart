@@ -69,6 +69,14 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     super.dispose();
   }
 
+  List<BoxShadow> _softShadow() => [
+    BoxShadow(
+      color: Colors.black.withOpacity(0.035),
+      blurRadius: 12,
+      offset: const Offset(0, 3),
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
@@ -81,26 +89,19 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         child: Container(
           decoration: BoxDecoration(
             color: AppTheme.cardBg(context),
-            borderRadius: isMobile
-                ? BorderRadius.zero
-                : const BorderRadius.vertical(top: Radius.circular(24)),
-            border: isDesktop
-                ? Border.all(color: AppTheme.borderColor(context), width: 0.9)
-                : null,
+            borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
             boxShadow: isMobile
                 ? const []
                 : [
                     BoxShadow(
-                      color: theme.shadowColor.withOpacity(0.015),
-                      blurRadius: 15,
+                      color: theme.shadowColor.withOpacity(0.03),
+                      blurRadius: 18,
                       offset: const Offset(0, -2),
                     ),
                   ],
           ),
           child: ClipRRect(
-            borderRadius: isMobile
-                ? BorderRadius.zero
-                : const BorderRadius.vertical(top: Radius.circular(24)),
+            borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
             child: Obx(() {
               if (!controller.canAccessFacilities) {
                 return _buildRestrictedAccessView(context);
@@ -136,8 +137,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     pad,
                     pad,
                     pad,
-                    MediaQuery.of(context).padding.bottom +
-                        (isMobile ? 108 : 36),
+                    MediaQuery.of(context).padding.bottom + (isMobile ? 108 : 36),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,14 +170,10 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         padding: const EdgeInsets.all(24),
         child: Container(
           constraints: const BoxConstraints(maxWidth: 400),
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
             color: AppTheme.subtleBg(context),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: AppTheme.borderColor(context),
-              width: 0.9,
-            ),
+            borderRadius: BorderRadius.circular(18),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -234,8 +230,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       initialAssetForRestock: initialAssetForRestock,
       onQuickAddCategory: () => _showCategoryFormDialog(context),
       onQuickAddFunding: () => _showFundingSourceFormDialog(context),
-      onQuickAddRoom: () =>
-          FacilityRoomFormDialog.show(context: context, controller: controller),
+      onQuickAddRoom: () => FacilityRoomFormDialog.show(context: context, controller: controller),
     );
   }
 
@@ -246,8 +241,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         Text(
           AppHelper.translate('school_facilities'),
           style: TextStyle(
-            fontSize: isMobile ? 16 : 18.5,
-            fontWeight: FontWeight.w700,
+            fontSize: isMobile ? 16 : 18,
+            fontWeight: FontWeight.w600,
             color: AppTheme.textMain(context),
             letterSpacing: -0.3,
           ),
@@ -287,17 +282,9 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
             () => _buildCompactBtn(
               context,
               icon: Remix.printer_line,
-              label:
-                  (controller.isPrintingLabels.value ||
-                      controller.isExportingPdf.value)
-                  ? 'PDF...'
-                  : AppHelper.translate('facility_print_menu'),
+              label: (controller.isPrintingLabels.value || controller.isExportingPdf.value) ? 'PDF...' : AppHelper.translate('facility_print_menu'),
               accent: _blueAccent,
-              onTap:
-                  (controller.isPrintingLabels.value ||
-                      controller.isExportingPdf.value)
-                  ? null
-                  : () => _showModernPrintMenuSheet(context),
+              onTap: (controller.isPrintingLabels.value || controller.isExportingPdf.value) ? null : () => _showModernPrintMenuSheet(context),
             ),
           ),
           const SizedBox(width: 7),
@@ -350,32 +337,20 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     VoidCallback? onTap,
   }) {
     final bool isFilled = filledColor != null;
-    final Color fg = isFilled
-        ? Colors.white
-        : (accent ?? AppTheme.textMain(context));
-    final Color bg = isFilled
-        ? filledColor
-        : (accent != null
-              ? accent.withOpacity(0.1)
-              : AppTheme.subtleBg(context));
-    final Color bd = isFilled
-        ? filledColor
-        : (accent != null
-              ? accent.withOpacity(0.28)
-              : AppTheme.borderColor(context));
+    final Color fg = isFilled ? Colors.white : (accent ?? AppTheme.textMain(context));
+    final Color bg = isFilled ? filledColor : (accent != null ? accent.withOpacity(0.11) : AppTheme.subtleBg(context));
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(11),
         onTap: onTap,
         child: Container(
-          height: 36,
-          padding: EdgeInsets.symmetric(horizontal: label == null ? 10 : 12),
+          height: 38,
+          padding: EdgeInsets.symmetric(horizontal: label == null ? 10 : 13),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: bd, width: 0.9),
+            borderRadius: BorderRadius.circular(11),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -404,11 +379,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
   // ===========================================================================
   Widget _buildKpiGrid(BuildContext context, {required bool isMobile}) {
     final total = controller.kpiTotalAssets.value;
-    final issueTotal =
-        controller.kpiMinorDamageCount.value +
-        controller.kpiHeavyDamageCount.value +
-        controller.kpiMaintenanceCount.value +
-        controller.kpiLostCount.value;
+    final issueTotal = controller.kpiMinorDamageCount.value + controller.kpiHeavyDamageCount.value + controller.kpiMaintenanceCount.value + controller.kpiLostCount.value;
     final curSemShort = controller.formatSemesterLabel(
       FacilitySemesterHelper.currentAcademicYear(),
       FacilitySemesterHelper.currentSemester(),
@@ -420,8 +391,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         context,
         title: AppHelper.translate('facility_total_assets'),
         value: '$total',
-        subtitle:
-            '${controller.kpiAvailableCount.value} ${AppHelper.translate("facility_status_available")} • ${controller.formatRupiah(controller.kpiTotalAssetValue.value)}',
+        subtitle: '${controller.kpiAvailableCount.value} ${AppHelper.translate("facility_status_available")} • ${controller.formatRupiah(controller.kpiTotalAssetValue.value)}',
         icon: Remix.box_3_line,
         accent: _blueAccent,
         onTap: () {
@@ -436,8 +406,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         context,
         title: AppHelper.translate('facility_kpi_received_semester'),
         value: '+${controller.kpiCurrentSemReceivedUnits.value}',
-        subtitle:
-            '$curSemShort • ${controller.formatRupiah(controller.kpiCurrentSemReceivedValue.value)}',
+        subtitle: '$curSemShort • ${controller.formatRupiah(controller.kpiCurrentSemReceivedValue.value)}',
         icon: Remix.archive_drawer_line,
         accent: _tealAccent,
         onTap: () => controller.activeTab.value = 1,
@@ -446,13 +415,9 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         context,
         title: AppHelper.translate('facility_status_borrowed'),
         value: '${controller.kpiBorrowedCount.value}',
-        subtitle: controller.kpiOverdueLoansCount.value > 0
-            ? '${controller.kpiOverdueLoansCount.value} ${AppHelper.translate("facility_overdue")}'
-            : '${controller.kpiReturnedLoansCount.value} ${AppHelper.translate("facility_tab_returns")}',
+        subtitle: controller.kpiOverdueLoansCount.value > 0 ? '${controller.kpiOverdueLoansCount.value} ${AppHelper.translate("facility_overdue")}' : '${controller.kpiReturnedLoansCount.value} ${AppHelper.translate("facility_tab_returns")}',
         icon: Remix.hand_coin_line,
-        accent: controller.kpiOverdueLoansCount.value > 0
-            ? _roseAccent
-            : _amberAccent,
+        accent: controller.kpiOverdueLoansCount.value > 0 ? _roseAccent : _amberAccent,
         onTap: () {
           controller.circulationSubTab.value = 0;
           controller.activeTab.value = 2;
@@ -462,8 +427,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         context,
         title: AppHelper.translate('facility_damaged_or_maintenance'),
         value: '$issueTotal',
-        subtitle:
-            '${controller.kpiActiveServiceTickets.value} ${AppHelper.translate("facility_status_maintenance")} • ${controller.kpiLostCount.value} ${AppHelper.translate("facility_cond_lost")}',
+        subtitle: '${controller.kpiActiveServiceTickets.value} ${AppHelper.translate("facility_status_maintenance")} • ${controller.kpiLostCount.value} ${AppHelper.translate("facility_cond_lost")}',
         icon: Remix.tools_line,
         accent: issueTotal > 0 ? _roseAccent : _emeraldAccent,
         onTap: () {
@@ -516,13 +480,13 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(13),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         decoration: BoxDecoration(
           color: AppTheme.cardBg(context),
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: _softShadow(),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -533,7 +497,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: accent.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(9),
                   ),
                   child: Icon(icon, size: 15, color: accent),
                 ),
@@ -557,7 +521,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
               value,
               style: TextStyle(
                 fontSize: 20,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: AppTheme.textMain(context),
                 letterSpacing: -0.3,
               ),
@@ -582,32 +546,24 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
   // 3. NAVIGASI RINGKAS 6 TAB BAHASA SEHARI-HARI (MUDAH DIPAHAMI SIAPA SAJA)
   // ===========================================================================
   Widget _buildTabStrip(BuildContext context) {
-    final activeAssetCount = controller.assets
-        .where((a) => a.status != 'disposed')
-        .length;
-    final masterCount =
-        controller.categories.length +
-        controller.fundingSources.length +
-        controller.rooms.length;
+    final activeAssetCount = controller.assets.where((a) => a.status != 'disposed').length;
+    final masterCount = controller.categories.length + controller.fundingSources.length + controller.rooms.length;
 
     final tabs = [
       (
         idx: 0,
         icon: Remix.box_3_line,
-        label:
-            '${AppHelper.translate("facility_tab_inventory")} ($activeAssetCount)',
+        label: '${AppHelper.translate("facility_tab_inventory")} ($activeAssetCount)',
       ),
       (
         idx: 1,
         icon: Remix.archive_drawer_line,
-        label:
-            '${AppHelper.translate("facility_tab_receipts")} (${controller.kpiActiveReceiptsCount.value})',
+        label: '${AppHelper.translate("facility_tab_receipts")} (${controller.kpiActiveReceiptsCount.value})',
       ),
       (
         idx: 2,
         icon: Remix.hand_coin_line,
-        label:
-            '${AppHelper.translate("facility_tab_circulation")} (${controller.kpiBorrowedCount.value})',
+        label: '${AppHelper.translate("facility_tab_circulation")} (${controller.kpiBorrowedCount.value})',
       ),
       (
         idx: 3,
@@ -634,22 +590,14 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
           for (int i = 0; i < tabs.length; i++) ...[
             if (i > 0) const SizedBox(width: 7),
             InkWell(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(11),
               onTap: () => controller.activeTab.value = tabs[i].idx,
               child: Container(
                 height: 36,
                 padding: const EdgeInsets.symmetric(horizontal: 13),
                 decoration: BoxDecoration(
-                  color: controller.activeTab.value == tabs[i].idx
-                      ? _blueAccent
-                      : AppTheme.subtleBg(context),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: controller.activeTab.value == tabs[i].idx
-                        ? _blueAccent
-                        : AppTheme.borderColor(context),
-                    width: 0.9,
-                  ),
+                  color: controller.activeTab.value == tabs[i].idx ? _blueAccent : AppTheme.subtleBg(context),
+                  borderRadius: BorderRadius.circular(11),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -657,9 +605,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     Icon(
                       tabs[i].icon,
                       size: 14.5,
-                      color: controller.activeTab.value == tabs[i].idx
-                          ? Colors.white
-                          : AppTheme.textSub(context),
+                      color: controller.activeTab.value == tabs[i].idx ? Colors.white : AppTheme.textSub(context),
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -667,9 +613,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: controller.activeTab.value == tabs[i].idx
-                            ? Colors.white
-                            : AppTheme.textMain(context),
+                        color: controller.activeTab.value == tabs[i].idx ? Colors.white : AppTheme.textMain(context),
                       ),
                     ),
                   ],
@@ -702,20 +646,18 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       case 3:
         return FacilityManageTabView(
           controller: controller,
-          transferSectionBuilder: () =>
-              _buildTransfersTab(context, isMobile: isMobile),
+          transferSectionBuilder: () => _buildTransfersTab(context, isMobile: isMobile),
           logsSectionBuilder: () => _buildLogsTab(context),
           onAddMaintenance: () => FacilityMaintenanceCreateDialog.show(
             context: context,
             controller: controller,
             onQuickAddFunding: () => _showFundingSourceFormDialog(context),
           ),
-          onCompleteMaintenance: (ticket) =>
-              FacilityMaintenanceCompleteDialog.show(
-                context: context,
-                controller: controller,
-                ticket: ticket,
-              ),
+          onCompleteMaintenance: (ticket) => FacilityMaintenanceCompleteDialog.show(
+            context: context,
+            controller: controller,
+            ticket: ticket,
+          ),
           onStartOpname: () => FacilityStockOpnameFormDialog.show(
             context: context,
             controller: controller,
@@ -732,8 +674,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
           onEditCategory: (c) => _showCategoryFormDialog(context, existing: c),
           onDeleteCategory: (c) => controller.deleteCategory(c, context),
           onAddFunding: () => _showFundingSourceFormDialog(context),
-          onEditFunding: (f) =>
-              _showFundingSourceFormDialog(context, existing: f),
+          onEditFunding: (f) => _showFundingSourceFormDialog(context, existing: f),
           onDeleteFunding: (f) => controller.deleteFundingSource(f, context),
           onAddRoom: () => FacilityRoomFormDialog.show(
             context: context,
@@ -763,26 +704,21 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
           children: [
             _buildSelectablePill(
               context,
-              label:
-                  '${AppHelper.translate("facility_tab_loans")} (${controller.activeLoansList.length})',
+              label: '${AppHelper.translate("facility_tab_loans")} (${controller.activeLoansList.length})',
               selected: sub == 0,
               onTap: () => controller.circulationSubTab.value = 0,
             ),
             const SizedBox(width: 8),
             _buildSelectablePill(
               context,
-              label:
-                  '${AppHelper.translate("facility_tab_returns")} (${controller.kpiReturnedLoansCount.value})',
+              label: '${AppHelper.translate("facility_tab_returns")} (${controller.kpiReturnedLoansCount.value})',
               selected: sub == 1,
               onTap: () => controller.circulationSubTab.value = 1,
             ),
           ],
         ),
         const SizedBox(height: 12),
-        if (sub == 0)
-          _buildLoansTab(context, isMobile: isMobile)
-        else
-          _buildReturnsTab(context, isMobile: isMobile),
+        if (sub == 0) _buildLoansTab(context, isMobile: isMobile) else _buildReturnsTab(context, isMobile: isMobile),
       ],
     );
   }
@@ -810,12 +746,11 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
           children: [
             SizedBox(
               width: isMobile ? double.infinity : 360,
-              height: 38,
               child: TextField(
                 controller: _searchTX,
                 onChanged: controller.setSearchQuery,
                 style: TextStyle(
-                  fontSize: 12.2,
+                  fontSize: 12,
                   fontWeight: FontWeight.w400,
                   color: AppTheme.textMain(context),
                 ),
@@ -874,9 +809,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         ? AppHelper.translate('facility_all_categories')
                         : (controller.categories
                                   .firstWhereOrNull(
-                                    (c) =>
-                                        c.id ==
-                                        controller.selectedCategoryId.value,
+                                    (c) => c.id == controller.selectedCategoryId.value,
                                   )
                                   ?.name ??
                               AppHelper.translate('facility_all_categories')),
@@ -989,11 +922,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     _buildFilterSheetPill(
                       context,
                       icon: Remix.map_pin_2_line,
-                      label: controller.selectedLocationFilter.value == 'all'
-                          ? AppHelper.translate('facility_all_locations')
-                          : controller.selectedLocationFilter.value,
-                      isActive:
-                          controller.selectedLocationFilter.value != 'all',
+                      label: controller.selectedLocationFilter.value == 'all' ? AppHelper.translate('facility_all_locations') : controller.selectedLocationFilter.value,
+                      isActive: controller.selectedLocationFilter.value != 'all',
                       onTap: () => _showFilterPickerSheet(
                         context,
                         title: AppHelper.translate('facility_location'),
@@ -1016,11 +946,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       ),
                     ),
                   ],
-                  if (controller.selectedSemesterFilter.value != 'all' ||
-                      controller.selectedCategoryId.value != 'all' ||
-                      controller.selectedConditionFilter.value != 'all' ||
-                      controller.selectedStatusFilter.value != 'all' ||
-                      controller.selectedLocationFilter.value != 'all') ...[
+                  if (controller.selectedSemesterFilter.value != 'all' || controller.selectedCategoryId.value != 'all' || controller.selectedConditionFilter.value != 'all' || controller.selectedStatusFilter.value != 'all' || controller.selectedLocationFilter.value != 'all') ...[
                     const SizedBox(width: 6),
                     InkWell(
                       borderRadius: BorderRadius.circular(8),
@@ -1036,12 +962,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: _roseAccent.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: _roseAccent.withOpacity(0.28),
-                            width: 0.8,
-                          ),
+                          color: _roseAccent.withOpacity(0.11),
+                          borderRadius: BorderRadius.circular(10),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1094,8 +1016,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       context: context,
       controller: controller,
       asset: a,
-      onRestock: () =>
-          _openReceiveGoodsModal(context, initialAssetForRestock: a),
+      onRestock: () => _openReceiveGoodsModal(context, initialAssetForRestock: a),
       onBorrow: () => _showBorrowAssetDialog(context, a),
       onTransfer: () => _showTransferAssetDialog(context, a),
       onMaintenance: () => FacilityMaintenanceCreateDialog.show(
@@ -1125,11 +1046,11 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     );
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: AppTheme.cardBg(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: _softShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1157,7 +1078,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         a.name,
                         style: TextStyle(
                           fontSize: 14,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: AppTheme.textMain(context),
                         ),
                       ),
@@ -1185,14 +1106,12 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                               '${AppHelper.translate("facility_status_borrowed")}: ${a.borrowedQty}',
                               _amberAccent,
                             ),
-                          if (a.totalDamagedOrLostQty > 0 ||
-                              a.maintenanceQty > 0)
+                          if (a.totalDamagedOrLostQty > 0 || a.maintenanceQty > 0)
                             _buildBadge(
                               '${AppHelper.translate("facility_damaged_short")}: ${a.totalDamagedOrLostQty + a.maintenanceQty}',
                               _roseAccent,
                             ),
-                          if (a.categoryName.isNotEmpty)
-                            _buildBadge(a.categoryName, _slateAccent),
+                          if (a.categoryName.isNotEmpty) _buildBadge(a.categoryName, _slateAccent),
                         ],
                       ),
                     ],
@@ -1202,7 +1121,10 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          Divider(height: 1, color: AppTheme.borderColor(context)),
+          Divider(
+            height: 1,
+            color: AppTheme.borderColor(context).withOpacity(0.16),
+          ),
           const SizedBox(height: 9),
           Row(
             children: [
@@ -1249,14 +1171,10 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         // Quick Scan QR for Official Transfer (Fakultas A -> Fakultas B)
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             color: AppTheme.subtleBg(context),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: AppTheme.borderColor(context),
-              width: 0.85,
-            ),
+            borderRadius: BorderRadius.circular(15),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1291,9 +1209,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   _buildCompactBtn(
                     context,
                     icon: Remix.camera_line,
-                    label: isMobile
-                        ? null
-                        : AppHelper.translate('facility_open_camera'),
+                    label: isMobile ? null : AppHelper.translate('facility_open_camera'),
                     accent: _blueAccent,
                     onTap: () => _showQrScannerModal(context, mode: 'transfer'),
                   ),
@@ -1303,25 +1219,20 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: SizedBox(
-                      height: 35,
-                      child: TextField(
-                        controller: _transferScanTX,
-                        onChanged: (v) => _transferQueryVN.value = v,
-                        onSubmitted: (v) =>
-                            _handleQrCode(context, v, mode: 'transfer'),
-                        style: TextStyle(
-                          fontSize: 11.8,
-                          fontWeight: FontWeight.w400,
-                          color: AppTheme.textMain(context),
-                        ),
-                        decoration: _compactSearchDeco(
-                          context,
-                          AppHelper.translate(
-                            'facility_smart_search_asset_hint',
-                          ),
-                          icon: Remix.qr_scan_2_line,
-                        ),
+                    child: TextField(
+                      controller: _transferScanTX,
+                      onChanged: (v) => _transferQueryVN.value = v,
+                      onSubmitted: (v) => _handleQrCode(context, v, mode: 'transfer'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                        color: AppTheme.textMain(context),
+                      ),
+                      decoration: _compactSearchDeco(
+                        context,
+                        AppHelper.translate('facility_smart_search_asset_hint'),
+                        icon: Remix.qr_scan_2_line,
+                        onSubtle: true,
                       ),
                     ),
                   ),
@@ -1348,18 +1259,17 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     margin: const EdgeInsets.only(top: 8),
                     decoration: BoxDecoration(
                       color: AppTheme.cardBg(ctx),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppTheme.borderColor(ctx),
-                        width: 0.85,
-                      ),
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: _softShadow(),
                     ),
                     child: ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: matches.length,
-                      separatorBuilder: (_, __) =>
-                          Divider(height: 1, color: AppTheme.borderColor(ctx)),
+                      separatorBuilder: (_, __) => Divider(
+                        height: 1,
+                        color: AppTheme.borderColor(ctx).withOpacity(0.16),
+                      ),
                       itemBuilder: (_, i) {
                         final a = matches[i];
                         return ListTile(
@@ -1415,14 +1325,11 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     )
                   : '-';
               return Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppTheme.cardBg(context),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: AppTheme.borderColor(context),
-                    width: 0.85,
-                  ),
+                  borderRadius: BorderRadius.circular(15),
+                  boxShadow: _softShadow(),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1494,8 +1401,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         imageUrls: tr.evidenceImageUrls,
                         label: AppHelper.translate('facility_evidence_photos'),
                         lightboxTitle: '${tr.assetName} (${tr.assetCode})',
-                        lightboxSubtitle:
-                            '${tr.fromLocation} → ${tr.toLocation} • $dt',
+                        lightboxSubtitle: '${tr.fromLocation} → ${tr.toLocation} • $dt',
                         accentColor: _blueAccent,
                       ),
                   ],
@@ -1518,14 +1424,10 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         // Loket Peminjaman Cepat (Scan QR Barang / Smart Search Barang Tersedia)
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             color: AppTheme.subtleBg(context),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: AppTheme.borderColor(context),
-              width: 0.85,
-            ),
+            borderRadius: BorderRadius.circular(15),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1560,9 +1462,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   _buildCompactBtn(
                     context,
                     icon: Remix.camera_line,
-                    label: isMobile
-                        ? null
-                        : AppHelper.translate('facility_open_camera'),
+                    label: isMobile ? null : AppHelper.translate('facility_open_camera'),
                     accent: _blueAccent,
                     onTap: () => _showQrScannerModal(context, mode: 'loan'),
                   ),
@@ -1572,25 +1472,20 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: SizedBox(
-                      height: 35,
-                      child: TextField(
-                        controller: _loanScanTX,
-                        onChanged: (v) => _loanQueryVN.value = v,
-                        onSubmitted: (v) =>
-                            _handleQrCode(context, v, mode: 'loan'),
-                        style: TextStyle(
-                          fontSize: 11.8,
-                          fontWeight: FontWeight.w400,
-                          color: AppTheme.textMain(context),
-                        ),
-                        decoration: _compactSearchDeco(
-                          context,
-                          AppHelper.translate(
-                            'facility_smart_search_asset_hint',
-                          ),
-                          icon: Remix.qr_scan_2_line,
-                        ),
+                    child: TextField(
+                      controller: _loanScanTX,
+                      onChanged: (v) => _loanQueryVN.value = v,
+                      onSubmitted: (v) => _handleQrCode(context, v, mode: 'loan'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                        color: AppTheme.textMain(context),
+                      ),
+                      decoration: _compactSearchDeco(
+                        context,
+                        AppHelper.translate('facility_smart_search_asset_hint'),
+                        icon: Remix.qr_scan_2_line,
+                        onSubtle: true,
                       ),
                     ),
                   ),
@@ -1600,8 +1495,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     icon: Remix.arrow_right_line,
                     label: AppHelper.translate('facility_borrow_btn'),
                     filledColor: _blueAccent,
-                    onTap: () =>
-                        _handleQrCode(context, _loanScanTX.text, mode: 'loan'),
+                    onTap: () => _handleQrCode(context, _loanScanTX.text, mode: 'loan'),
                   ),
                 ],
               ),
@@ -1614,11 +1508,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     margin: const EdgeInsets.only(top: 8),
                     decoration: BoxDecoration(
                       color: AppTheme.cardBg(ctx),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppTheme.borderColor(ctx),
-                        width: 0.85,
-                      ),
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: _softShadow(),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -1671,14 +1562,11 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         const SizedBox(height: 10),
         // Filter Peminjaman (Aktif / Terlambat / Semua + Bulan + Tipe Peminjam)
         Container(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: AppTheme.cardBg(context),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: AppTheme.borderColor(context),
-              width: 0.85,
-            ),
+            borderRadius: BorderRadius.circular(15),
+            boxShadow: _softShadow(),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1703,8 +1591,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   children: [
                     _buildSelectablePill(
                       context,
-                      label:
-                          '${AppHelper.translate("facility_status_borrowed")} (${controller.activeLoansList.length})',
+                      label: '${AppHelper.translate("facility_status_borrowed")} (${controller.activeLoansList.length})',
                       selected: controller.loanFilter.value == 'borrowed',
                       onTap: () {
                         controller.loanFilter.value = 'borrowed';
@@ -1714,8 +1601,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     const SizedBox(width: 6),
                     _buildSelectablePill(
                       context,
-                      label:
-                          '${AppHelper.translate("facility_overdue")} (${controller.kpiOverdueLoansCount.value})',
+                      label: '${AppHelper.translate("facility_overdue")} (${controller.kpiOverdueLoansCount.value})',
                       selected: controller.loanFilter.value == 'overdue',
                       onTap: () {
                         controller.loanFilter.value = 'overdue';
@@ -1781,8 +1667,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                                   : AppHelper.translate(
                                       'facility_borrower_manual',
                                     )),
-                        isActive:
-                            controller.loanBorrowerTypeFilter.value != 'all',
+                        isActive: controller.loanBorrowerTypeFilter.value != 'all',
                         onTap: () => _showFilterPickerSheet(
                           context,
                           title: AppHelper.translate('facility_borrower_label'),
@@ -1814,9 +1699,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         ),
                       ),
                     ),
-                    if (controller.loanMonthFilter.value != 'all' ||
-                        controller.loanBorrowerTypeFilter.value != 'all' ||
-                        controller.loanSearchQuery.value.isNotEmpty) ...[
+                    if (controller.loanMonthFilter.value != 'all' || controller.loanBorrowerTypeFilter.value != 'all' || controller.loanSearchQuery.value.isNotEmpty) ...[
                       const SizedBox(width: 6),
                       _buildSmallChipAction(
                         context,
@@ -1848,8 +1731,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
             physics: const NeverScrollableScrollPhysics(),
             itemCount: loansList.length,
             separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (context, idx) =>
-                _buildLoanCard(context, loansList[idx], isReturnView: false),
+            itemBuilder: (context, idx) => _buildLoanCard(context, loansList[idx], isReturnView: false),
           ),
       ],
     );
@@ -1868,14 +1750,10 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         // Loket Pengembalian Cepat (Scan QR Kode Pinjam LOAN-... atau Pilih Pinjaman Aktif)
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
-            color: AppTheme.subtleBg(context),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: _emeraldAccent.withOpacity(0.3),
-              width: 0.9,
-            ),
+            color: _emeraldAccent.withOpacity(0.065),
+            borderRadius: BorderRadius.circular(15),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1910,9 +1788,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   _buildCompactBtn(
                     context,
                     icon: Remix.camera_line,
-                    label: isMobile
-                        ? null
-                        : AppHelper.translate('facility_open_camera'),
+                    label: isMobile ? null : AppHelper.translate('facility_open_camera'),
                     accent: _emeraldAccent,
                     onTap: () => _showQrScannerModal(context, mode: 'return'),
                   ),
@@ -1922,23 +1798,20 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: SizedBox(
-                      height: 35,
-                      child: TextField(
-                        controller: _returnScanTX,
-                        onChanged: (v) => _returnQueryVN.value = v,
-                        onSubmitted: (v) =>
-                            _handleQrCode(context, v, mode: 'return'),
-                        style: TextStyle(
-                          fontSize: 11.8,
-                          fontWeight: FontWeight.w400,
-                          color: AppTheme.textMain(context),
-                        ),
-                        decoration: _compactSearchDeco(
-                          context,
-                          AppHelper.translate('facility_return_scan_hint'),
-                          icon: Remix.qr_scan_2_line,
-                        ),
+                    child: TextField(
+                      controller: _returnScanTX,
+                      onChanged: (v) => _returnQueryVN.value = v,
+                      onSubmitted: (v) => _handleQrCode(context, v, mode: 'return'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                        color: AppTheme.textMain(context),
+                      ),
+                      decoration: _compactSearchDeco(
+                        context,
+                        AppHelper.translate('facility_return_scan_hint'),
+                        icon: Remix.qr_scan_2_line,
+                        onSubtle: true,
                       ),
                     ),
                   ),
@@ -1965,11 +1838,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     margin: const EdgeInsets.only(top: 8),
                     decoration: BoxDecoration(
                       color: AppTheme.cardBg(ctx),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppTheme.borderColor(ctx),
-                        width: 0.85,
-                      ),
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: _softShadow(),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -2039,14 +1909,9 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: AppTheme.cardBg(ctx),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: l.isOverdue
-                                  ? _roseAccent.withOpacity(0.5)
-                                  : AppTheme.borderColor(ctx),
-                              width: 0.85,
-                            ),
+                            color: l.isOverdue ? _roseAccent.withOpacity(0.09) : AppTheme.cardBg(ctx),
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: _softShadow(),
                           ),
                           child: Row(
                             children: [
@@ -2072,9 +1937,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 10,
-                                        color: l.isOverdue
-                                            ? _roseAccent
-                                            : AppTheme.textSub(ctx),
+                                        color: l.isOverdue ? _roseAccent : AppTheme.textSub(ctx),
                                       ),
                                     ),
                                   ],
@@ -2107,14 +1970,11 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         const SizedBox(height: 10),
         // Filter Arsip Pengembalian
         Container(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: AppTheme.cardBg(context),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: AppTheme.borderColor(context),
-              width: 0.85,
-            ),
+            borderRadius: BorderRadius.circular(15),
+            boxShadow: _softShadow(),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2150,8 +2010,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     _buildSelectablePill(
                       context,
                       label: AppHelper.translate('facility_return_all_good'),
-                      selected:
-                          controller.returnConditionFilter.value == 'good',
+                      selected: controller.returnConditionFilter.value == 'good',
                       onTap: () {
                         controller.returnConditionFilter.value = 'good';
                         controller.applyReturnFilters();
@@ -2161,8 +2020,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     _buildSelectablePill(
                       context,
                       label: AppHelper.translate('facility_return_with_issue'),
-                      selected:
-                          controller.returnConditionFilter.value == 'issue',
+                      selected: controller.returnConditionFilter.value == 'issue',
                       onTap: () {
                         controller.returnConditionFilter.value = 'issue';
                         controller.applyReturnFilters();
@@ -2202,9 +2060,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         ),
                       ),
                     ),
-                    if (controller.returnMonthFilter.value != 'all' ||
-                        controller.returnConditionFilter.value != 'all' ||
-                        controller.returnSearchQuery.value.isNotEmpty) ...[
+                    if (controller.returnMonthFilter.value != 'all' || controller.returnConditionFilter.value != 'all' || controller.returnSearchQuery.value.isNotEmpty) ...[
                       const SizedBox(width: 6),
                       _buildSmallChipAction(
                         context,
@@ -2236,8 +2092,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
             physics: const NeverScrollableScrollPhysics(),
             itemCount: returnsList.length,
             separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (context, idx) =>
-                _buildLoanCard(context, returnsList[idx], isReturnView: true),
+            itemBuilder: (context, idx) => _buildLoanCard(context, returnsList[idx], isReturnView: true),
           ),
       ],
     );
@@ -2250,36 +2105,20 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     required bool isReturnView,
   }) {
     final isReturned = l.status == 'returned';
-    final bDate = l.borrowedAtMs > 0
-        ? DateFormat('dd MMM yyyy, HH:mm')
-              .format(DateTime.fromMillisecondsSinceEpoch(l.borrowedAtMs))
-        : '-';
-    final dueStr = l.dueAtMs > 0
-        ? DateFormat('dd MMM yyyy')
-              .format(DateTime.fromMillisecondsSinceEpoch(l.dueAtMs))
-        : '-';
-    final rDate = l.returnedAtMs > 0
-        ? DateFormat('dd MMM yyyy, HH:mm')
-              .format(DateTime.fromMillisecondsSinceEpoch(l.returnedAtMs))
-        : '-';
+    final bDate = l.borrowedAtMs > 0 ? DateFormat('dd MMM yyyy, HH:mm').format(DateTime.fromMillisecondsSinceEpoch(l.borrowedAtMs)) : '-';
+    final dueStr = l.dueAtMs > 0 ? DateFormat('dd MMM yyyy').format(DateTime.fromMillisecondsSinceEpoch(l.dueAtMs)) : '-';
+    final rDate = l.returnedAtMs > 0 ? DateFormat('dd MMM yyyy, HH:mm').format(DateTime.fromMillisecondsSinceEpoch(l.returnedAtMs)) : '-';
     final assetRef = controller.assets.firstWhereOrNull(
       (a) => a.id == l.assetId,
     );
-    final thumbUrls = l.assetImageUrl.isNotEmpty
-        ? [l.assetImageUrl]
-        : (assetRef?.allImageUrls ?? const <String>[]);
+    final thumbUrls = l.assetImageUrl.isNotEmpty ? [l.assetImageUrl] : (assetRef?.allImageUrls ?? const <String>[]);
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.cardBg(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: l.isOverdue
-              ? _roseAccent.withOpacity(0.45)
-              : AppTheme.borderColor(context),
-          width: 0.85,
-        ),
+        color: l.isOverdue ? _roseAccent.withOpacity(0.05) : AppTheme.cardBg(context),
+        borderRadius: BorderRadius.circular(15),
+        boxShadow: _softShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2304,11 +2143,9 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       spacing: 5,
                       runSpacing: 5,
                       children: [
-                        if (isReturned && l.returnCode.isNotEmpty)
-                          _buildBadge(l.returnCode, _tealAccent),
+                        if (isReturned && l.returnCode.isNotEmpty) _buildBadge(l.returnCode, _tealAccent),
                         _buildBadge(l.loanCode, _violetAccent),
-                        if (l.itemCode.isNotEmpty)
-                          _buildBadge(l.itemCode, _slateAccent),
+                        if (l.itemCode.isNotEmpty) _buildBadge(l.itemCode, _slateAccent),
                         _buildBadge(
                           '${l.borrowedQty} ${AppHelper.translate("facility_unit_short")}',
                           _blueAccent,
@@ -2321,9 +2158,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                                     : AppHelper.translate(
                                         'facility_status_borrowed',
                                       )),
-                          isReturned
-                              ? _emeraldAccent
-                              : (l.isOverdue ? _roseAccent : _amberAccent),
+                          isReturned ? _emeraldAccent : (l.isOverdue ? _roseAccent : _amberAccent),
                         ),
                       ],
                     ),
@@ -2380,9 +2215,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
           ],
           const SizedBox(height: 5),
           Text(
-            isReturned
-                ? 'Pinjam: $bDate • Dikembalikan: $rDate • ${l.returnOfficerName.isNotEmpty ? l.returnOfficerName : l.officerName}'
-                : 'Pinjam: $bDate • Batas Kembali: $dueStr • ${l.officerName}',
+            isReturned ? 'Pinjam: $bDate • Dikembalikan: $rDate • ${l.returnOfficerName.isNotEmpty ? l.returnOfficerName : l.officerName}' : 'Pinjam: $bDate • Batas Kembali: $dueStr • ${l.officerName}',
             style: TextStyle(fontSize: 10.5, color: AppTheme.textSub(context)),
           ),
           if (l.borrowImageUrls.isNotEmpty)
@@ -2397,8 +2230,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
             FacilityEvidencePhotoStrip(
               imageUrls: l.returnImageUrls,
               label: AppHelper.translate('facility_return_photos'),
-              lightboxTitle:
-                  '${l.returnCode.isNotEmpty ? l.returnCode : l.loanCode} • ${l.assetName}',
+              lightboxTitle: '${l.returnCode.isNotEmpty ? l.returnCode : l.loanCode} • ${l.assetName}',
               lightboxSubtitle: '${l.borrowerName} • $rDate',
               accentColor: _emeraldAccent,
             ),
@@ -2470,8 +2302,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                 _buildSelectablePill(
                   context,
                   label: filterOpts[i].label,
-                  selected:
-                      controller.logActionFilter.value == filterOpts[i].key,
+                  selected: controller.logActionFilter.value == filterOpts[i].key,
                   onTap: () {
                     controller.logActionFilter.value = filterOpts[i].key;
                     controller.applyLogFilters();
@@ -2502,14 +2333,11 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     )
                   : '-';
               return Container(
-                padding: const EdgeInsets.all(11),
+                padding: const EdgeInsets.all(13),
                 decoration: BoxDecoration(
                   color: AppTheme.cardBg(context),
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(
-                    color: AppTheme.borderColor(context),
-                    width: 0.85,
-                  ),
+                  borderRadius: BorderRadius.circular(15),
+                  boxShadow: _softShadow(),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2545,8 +2373,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         color: AppTheme.textMain(context),
                       ),
                     ),
-                    if (lg.fromLocation.isNotEmpty ||
-                        lg.toLocation.isNotEmpty) ...[
+                    if (lg.fromLocation.isNotEmpty || lg.toLocation.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
                         '${lg.fromLocation.isNotEmpty ? lg.fromLocation : "-"}  →  ${lg.toLocation.isNotEmpty ? lg.toLocation : "-"}',
@@ -2571,10 +2398,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       FacilityEvidencePhotoStrip(
                         imageUrls: lg.evidenceImageUrls,
                         label: AppHelper.translate('facility_evidence_photos'),
-                        lightboxTitle:
-                            '${controller.actionTypeLabel(lg.actionType)} • ${lg.assetName}',
-                        lightboxSubtitle:
-                            '${lg.assetCode} • $dt • ${lg.actorName}',
+                        lightboxTitle: '${controller.actionTypeLabel(lg.actionType)} • ${lg.assetName}',
+                        lightboxSubtitle: '${lg.assetCode} • $dt • ${lg.actorName}',
                         accentColor: _logActionColor(lg.actionType),
                       ),
                     const SizedBox(height: 6),
@@ -2582,9 +2407,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            lg.isReverted
-                                ? '${AppHelper.translate('recorded_by')}: ${lg.actorName} • ${AppHelper.translate('facility_reverted_badge')}${lg.revertedByName.isNotEmpty ? " (${lg.revertedByName})" : ""}'
-                                : '${AppHelper.translate('recorded_by')}: ${lg.actorName}',
+                            lg.isReverted ? '${AppHelper.translate('recorded_by')}: ${lg.actorName} • ${AppHelper.translate('facility_reverted_badge')}${lg.revertedByName.isNotEmpty ? " (${lg.revertedByName})" : ""}' : '${AppHelper.translate('recorded_by')}: ${lg.actorName}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -2623,14 +2446,11 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
   Widget _buildReportsTab(BuildContext context, {required bool isDesktop}) {
     final total = controller.kpiTotalAssets.value;
     final bool allTime = controller.reportAllTime.value;
-    final String monthLabel = DateFormat('MMMM yyyy')
-        .format(controller.reportSelectedMonth.value);
+    final String monthLabel = DateFormat('MMMM yyyy').format(controller.reportSelectedMonth.value);
 
     final int bUnits = controller.reportBorrowedUnits.value;
     final int rUnits = controller.reportReturnedUnits.value;
-    final String returnRate = bUnits > 0
-        ? '${((rUnits / bUnits) * 100).clamp(0, 100).toStringAsFixed(0)}%'
-        : '0%';
+    final String returnRate = bUnits > 0 ? '${((rUnits / bUnits) * 100).clamp(0, 100).toStringAsFixed(0)}%' : '0%';
 
     final condItems = [
       (
@@ -2657,11 +2477,11 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
 
     // 1. Period Filter + Export Toolbar
     final toolbarCard = Container(
-      padding: const EdgeInsets.all(11),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: AppTheme.cardBg(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: _softShadow(),
       ),
       child: Wrap(
         spacing: 8,
@@ -2678,16 +2498,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
               Container(
                 height: 32,
                 decoration: BoxDecoration(
-                  color: !allTime
-                      ? _blueAccent.withOpacity(0.08)
-                      : AppTheme.subtleBg(context),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: !allTime
-                        ? _blueAccent.withOpacity(0.35)
-                        : AppTheme.borderColor(context),
-                    width: 0.85,
-                  ),
+                  color: !allTime ? _blueAccent.withOpacity(0.11) : AppTheme.subtleBg(context),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -2701,9 +2513,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       icon: Icon(
                         Remix.arrow_left_s_line,
                         size: 16,
-                        color: !allTime
-                            ? _blueAccent
-                            : AppTheme.textSub(context),
+                        color: !allTime ? _blueAccent : AppTheme.textSub(context),
                       ),
                       onPressed: controller.previousReportMonth,
                     ),
@@ -2717,21 +2527,15 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                             Icon(
                               Remix.calendar_2_line,
                               size: 13,
-                              color: !allTime
-                                  ? _blueAccent
-                                  : AppTheme.textSub(context),
+                              color: !allTime ? _blueAccent : AppTheme.textSub(context),
                             ),
                             const SizedBox(width: 5),
                             Text(
                               monthLabel,
                               style: TextStyle(
                                 fontSize: 11.5,
-                                fontWeight: !allTime
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                                color: !allTime
-                                    ? _blueAccent
-                                    : AppTheme.textMain(context),
+                                fontWeight: !allTime ? FontWeight.w600 : FontWeight.w400,
+                                color: !allTime ? _blueAccent : AppTheme.textMain(context),
                               ),
                             ),
                           ],
@@ -2747,9 +2551,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       icon: Icon(
                         Remix.arrow_right_s_line,
                         size: 16,
-                        color: !allTime
-                            ? _blueAccent
-                            : AppTheme.textSub(context),
+                        color: !allTime ? _blueAccent : AppTheme.textSub(context),
                       ),
                       onPressed: controller.nextReportMonth,
                     ),
@@ -2792,8 +2594,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         ),
                       ),
                     ],
-                    onSelected: (v) =>
-                        controller.reportSemesterFilter.value = v,
+                    onSelected: (v) => controller.reportSemesterFilter.value = v,
                   ),
                 ),
               ),
@@ -2807,9 +2608,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                 () => _buildCompactBtn(
                   context,
                   icon: Remix.archive_drawer_line,
-                  label: controller.isExportingPdf.value
-                      ? 'PDF...'
-                      : AppHelper.translate('facility_print_semester_pdf'),
+                  label: controller.isExportingPdf.value ? 'PDF...' : AppHelper.translate('facility_print_semester_pdf'),
                   accent: _tealAccent,
                   onTap: controller.isExportingPdf.value
                       ? null
@@ -2823,9 +2622,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                 () => _buildCompactBtn(
                   context,
                   icon: Remix.ri_file_pdf_2_line,
-                  label: controller.isExportingPdf.value
-                      ? 'PDF...'
-                      : AppHelper.translate('facility_export_pdf'),
+                  label: controller.isExportingPdf.value ? 'PDF...' : AppHelper.translate('facility_export_pdf'),
                   accent: _roseAccent,
                   onTap: controller.isExportingPdf.value
                       ? null
@@ -2839,43 +2636,31 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                 () => _buildCompactBtn(
                   context,
                   icon: Remix.building_2_line,
-                  label: controller.isExportingPdf.value
-                      ? 'PDF...'
-                      : AppHelper.translate('facility_print_kir_pdf'),
+                  label: controller.isExportingPdf.value ? 'PDF...' : AppHelper.translate('facility_print_kir_pdf'),
                   accent: _tealAccent,
-                  onTap: controller.isExportingPdf.value
-                      ? null
-                      : () => controller.printRoomInventoryPdf(context),
+                  onTap: controller.isExportingPdf.value ? null : () => controller.printRoomInventoryPdf(context),
                 ),
               ),
               Obx(
                 () => _buildCompactBtn(
                   context,
                   icon: Remix.file_excel_2_line,
-                  label: controller.isExportingExcel.value
-                      ? 'Excel...'
-                      : AppHelper.translate('facility_export_excel'),
+                  label: controller.isExportingExcel.value ? 'Excel...' : AppHelper.translate('facility_export_excel'),
                   accent: _emeraldAccent,
-                  onTap: controller.isExportingExcel.value
-                      ? null
-                      : () => controller.exportReportExcel(context),
+                  onTap: controller.isExportingExcel.value ? null : () => controller.exportReportExcel(context),
                 ),
               ),
               Obx(
                 () => _buildCompactBtn(
                   context,
                   icon: Remix.printer_line,
-                  label: controller.isPrintingLabels.value
-                      ? 'PDF...'
-                      : AppHelper.translate('facility_print_all_qr_labels'),
+                  label: controller.isPrintingLabels.value ? 'PDF...' : AppHelper.translate('facility_print_all_qr_labels'),
                   accent: _violetAccent,
                   onTap: controller.isPrintingLabels.value
                       ? null
                       : () => controller.printAssetQrLabelsPdf(
                           context,
-                          controller.assets
-                              .where((a) => a.status != 'disposed')
-                              .toList(),
+                          controller.assets.where((a) => a.status != 'disposed').toList(),
                         ),
                 ),
               ),
@@ -2891,8 +2676,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         context,
         title: AppHelper.translate('facility_report_borrowed_units'),
         value: '$bUnits',
-        subtitle:
-            '${controller.reportBorrowedTxCount.value} ${AppHelper.translate("facility_report_transactions")}',
+        subtitle: '${controller.reportBorrowedTxCount.value} ${AppHelper.translate("facility_report_transactions")}',
         icon: Remix.hand_coin_line,
         accent: _blueAccent,
       ),
@@ -2900,8 +2684,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         context,
         title: AppHelper.translate('facility_report_returned_units'),
         value: '$rUnits',
-        subtitle:
-            '$returnRate • ${controller.reportReturnedTxCount.value} ${AppHelper.translate("facility_report_transactions")}',
+        subtitle: '$returnRate • ${controller.reportReturnedTxCount.value} ${AppHelper.translate("facility_report_transactions")}',
         icon: Remix.checkbox_circle_line,
         accent: _emeraldAccent,
       ),
@@ -2909,20 +2692,15 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         context,
         title: AppHelper.translate('facility_report_active_overdue'),
         value: '${controller.reportActiveLoanUnits.value}',
-        subtitle:
-            '${controller.reportOverdueUnits.value} ${AppHelper.translate("facility_overdue")}',
+        subtitle: '${controller.reportOverdueUnits.value} ${AppHelper.translate("facility_overdue")}',
         icon: Remix.time_line,
-        accent: controller.reportOverdueUnits.value > 0
-            ? _roseAccent
-            : _amberAccent,
+        accent: controller.reportOverdueUnits.value > 0 ? _roseAccent : _amberAccent,
       ),
       _buildKpiCard(
         context,
         title: AppHelper.translate('facility_report_transfers_period'),
         value: '${controller.reportTransfersInPeriod.value}',
-        subtitle: allTime
-            ? AppHelper.translate('facility_report_6m_all')
-            : monthLabel,
+        subtitle: allTime ? AppHelper.translate('facility_report_6m_all') : monthLabel,
         icon: Remix.arrow_left_right_line,
         accent: _violetAccent,
       ),
@@ -2938,11 +2716,11 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     maxY = ((maxY * 1.25).ceilToDouble()).clamp(4.0, 999999.0);
 
     final loanChartCard = Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: AppTheme.cardBg(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: _softShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2962,9 +2740,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       ),
                     ),
                     Text(
-                      allTime
-                          ? AppHelper.translate('facility_report_last_6_months')
-                          : '${AppHelper.translate("facility_report_weekly_breakdown")} • $monthLabel',
+                      allTime ? AppHelper.translate('facility_report_last_6_months') : '${AppHelper.translate("facility_report_weekly_breakdown")} • $monthLabel',
                       style: TextStyle(
                         fontSize: 10.5,
                         color: AppTheme.textSub(context),
@@ -3036,8 +2812,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       reservedSize: 24,
                       getTitlesWidget: (val, _) {
                         final idx = val.toInt();
-                        if (idx < 0 || idx >= series.length)
-                          return const SizedBox.shrink();
+                        if (idx < 0 || idx >= series.length) return const SizedBox.shrink();
                         return Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
@@ -3065,9 +2840,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     ),
                     getTooltipItem: (group, groupIndex, rod, rodIndex) {
                       final pt = series[group.x.toInt()];
-                      final lbl = rodIndex == 0
-                          ? AppHelper.translate('facility_status_borrowed')
-                          : AppHelper.translate('facility_loan_returned');
+                      final lbl = rodIndex == 0 ? AppHelper.translate('facility_status_borrowed') : AppHelper.translate('facility_loan_returned');
                       return BarTooltipItem(
                         '${pt.label}\n$lbl: ${rod.toY.toInt()} ${AppHelper.translate("facility_unit_short")}',
                         const TextStyle(
@@ -3113,16 +2886,14 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
 
     // 4. Catchy Donut Chart: Asset Condition Distribution
     final int condTotal = condItems.fold(0, (a, b) => a + b.count);
-    final String goodPct = condTotal > 0
-        ? '${((controller.kpiGoodCount.value / condTotal) * 100).toStringAsFixed(0)}%'
-        : '0%';
+    final String goodPct = condTotal > 0 ? '${((controller.kpiGoodCount.value / condTotal) * 100).toStringAsFixed(0)}%' : '0%';
 
     final condDonutCard = Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: AppTheme.cardBg(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: _softShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3180,7 +2951,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                           goodPct,
                           style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             color: AppTheme.textMain(context),
                           ),
                         ),
@@ -3249,15 +3020,13 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
 
     // 5. Top 5 Most Borrowed Items Card
     final topBorrowed = controller.reportTopBorrowedAssets;
-    final int maxTopUnits = topBorrowed.isNotEmpty
-        ? topBorrowed.first.totalUnits
-        : 1;
+    final int maxTopUnits = topBorrowed.isNotEmpty ? topBorrowed.first.totalUnits : 1;
     final topBorrowedCard = Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: AppTheme.cardBg(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: _softShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3283,8 +3052,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
             for (int i = 0; i < topBorrowed.length; i++) ...[
               _buildStatBar(
                 context,
-                label:
-                    '${i + 1}. ${topBorrowed[i].assetName} (${topBorrowed[i].assetCode}) • ${topBorrowed[i].borrowCount}x',
+                label: '${i + 1}. ${topBorrowed[i].assetName} (${topBorrowed[i].assetCode}) • ${topBorrowed[i].borrowCount}x',
                 count: topBorrowed[i].totalUnits,
                 total: maxTopUnits,
                 color: _violetAccent,
@@ -3297,11 +3065,11 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
 
     // 6. Category Recap Card
     final catCard = Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: AppTheme.cardBg(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: _softShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3327,8 +3095,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
             for (final cs in controller.categorySummaries) ...[
               _buildStatBar(
                 context,
-                label:
-                    '${cs.categoryName} (${controller.formatRupiah(cs.totalValue)})',
+                label: '${cs.categoryName} (${controller.formatRupiah(cs.totalValue)})',
                 count: cs.count,
                 total: total,
                 color: _blueAccent,
@@ -3340,15 +3107,13 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     );
 
     final semSums = controller.semesterReceiptSummaries;
-    final int maxSemUnits = semSums.isNotEmpty
-        ? semSums.map((e) => e.totalUnits).reduce((a, b) => a > b ? a : b)
-        : 1;
+    final int maxSemUnits = semSums.isNotEmpty ? semSums.map((e) => e.totalUnits).reduce((a, b) => a > b ? a : b) : 1;
     final semesterRecapCard = Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: AppTheme.cardBg(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: _softShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3402,8 +3167,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
             for (final ss in semSums) ...[
               _buildStatBar(
                 context,
-                label:
-                    '${controller.formatSemesterLabel(ss.academicYear, ss.semester, shortLabel: true)} • ${ss.txCount} ${AppHelper.translate("facility_receipt_tx_short")} (${controller.formatRupiah(ss.totalValue)})',
+                label: '${controller.formatSemesterLabel(ss.academicYear, ss.semester, shortLabel: true)} • ${ss.txCount} ${AppHelper.translate("facility_receipt_tx_short")} (${controller.formatRupiah(ss.totalValue)})',
                 count: ss.totalUnits,
                 total: maxSemUnits,
                 color: _tealAccent,
@@ -3657,7 +3421,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           asset.name,
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
@@ -3740,13 +3504,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     showDialog(
       context: context,
       builder: (ctx) => _FacilityQrScannerDialog(
-        title: mode == 'transfer'
-            ? AppHelper.translate('facility_transfer_scan_title')
-            : (mode == 'return'
-                  ? AppHelper.translate('facility_return_desk_title')
-                  : (mode == 'loan'
-                        ? AppHelper.translate('facility_borrow_desk_title')
-                        : AppHelper.translate('facility_scan_qr'))),
+        title: mode == 'transfer' ? AppHelper.translate('facility_transfer_scan_title') : (mode == 'return' ? AppHelper.translate('facility_return_desk_title') : (mode == 'loan' ? AppHelper.translate('facility_borrow_desk_title') : AppHelper.translate('facility_scan_qr'))),
         onCodeDetected: (code) {
           Navigator.pop(ctx);
           _handleQrCode(context, code, mode: mode);
@@ -3822,8 +3580,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         title: AppHelper.translate(
                           'facility_print_modern_list',
                         ),
-                        subtitle:
-                            '${controller.filteredAssets.length} ${AppHelper.translate("facility_items_unit")} • ${AppHelper.translate("facility_print_modern_list_sub")}',
+                        subtitle: '${controller.filteredAssets.length} ${AppHelper.translate("facility_items_unit")} • ${AppHelper.translate("facility_print_modern_list_sub")}',
                         onTap: () {
                           Navigator.pop(ctx);
                           controller.exportReportPdf(
@@ -3840,14 +3597,12 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         title: AppHelper.translate(
                           'facility_print_semester_pdf',
                         ),
-                        subtitle:
-                            '${controller.kpiActiveReceiptsCount.value} ${AppHelper.translate("facility_receipt_tx_short")} • ${AppHelper.translate("facility_print_semester_pdf_sub")}',
+                        subtitle: '${controller.kpiActiveReceiptsCount.value} ${AppHelper.translate("facility_receipt_tx_short")} • ${AppHelper.translate("facility_print_semester_pdf_sub")}',
                         onTap: () {
                           Navigator.pop(ctx);
                           controller.printSemesterReceiptReportPdf(
                             context,
-                            semesterKey:
-                                controller.selectedSemesterFilter.value,
+                            semesterKey: controller.selectedSemesterFilter.value,
                           );
                         },
                       ),
@@ -3857,16 +3612,12 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         icon: Remix.building_2_line,
                         accent: _tealAccent,
                         title: AppHelper.translate('facility_print_kir_pdf'),
-                        subtitle:
-                            '${controller.uniqueLocations.length} ${AppHelper.translate("facility_rooms_unit")} • ${AppHelper.translate("facility_print_kir_pdf_sub")}',
+                        subtitle: '${controller.uniqueLocations.length} ${AppHelper.translate("facility_rooms_unit")} • ${AppHelper.translate("facility_print_kir_pdf_sub")}',
                         onTap: () {
                           Navigator.pop(ctx);
                           controller.printRoomInventoryPdf(
                             context,
-                            specificRoom:
-                                controller.selectedLocationFilter.value != 'all'
-                                ? controller.selectedLocationFilter.value
-                                : null,
+                            specificRoom: controller.selectedLocationFilter.value != 'all' ? controller.selectedLocationFilter.value : null,
                           );
                         },
                       ),
@@ -3876,8 +3627,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         icon: Remix.qr_code_line,
                         accent: _violetAccent,
                         title: AppHelper.translate('facility_print_qr_labels'),
-                        subtitle:
-                            '${controller.filteredAssets.length} ${AppHelper.translate("facility_items_unit")} • ${AppHelper.translate("facility_print_qr_labels_sub")}',
+                        subtitle: '${controller.filteredAssets.length} ${AppHelper.translate("facility_items_unit")} • ${AppHelper.translate("facility_print_qr_labels_sub")}',
                         onTap: () {
                           Navigator.pop(ctx);
                           controller.printAssetQrLabelsPdf(
@@ -3939,14 +3689,13 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     required VoidCallback onTap,
   }) {
     return InkWell(
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(13),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
           color: AppTheme.subtleBg(context),
-          borderRadius: BorderRadius.circular(11),
-          border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+          borderRadius: BorderRadius.circular(13),
         ),
         child: Row(
           children: [
@@ -4000,7 +3749,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: Container(
           width: 330,
           padding: const EdgeInsets.all(16),
@@ -4021,8 +3770,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: _softShadow(),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -4044,7 +3793,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: Colors.black,
                             ),
                           ),
@@ -4061,12 +3810,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            controller
-                                    .settingController
-                                    .schoolSetting
-                                    .value
-                                    ?.name ??
-                                'SkulHub',
+                            controller.settingController.schoolSetting.value?.name ?? 'SkulHub',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -4135,7 +3879,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -4169,11 +3913,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.subtleBg(ctx),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: AppTheme.borderColor(ctx),
-                      width: 0.85,
-                    ),
+                    borderRadius: BorderRadius.circular(11),
                   ),
                   child: Text(
                     '${AppHelper.translate("facility_from_location")}: ${asset.locationName.isNotEmpty ? asset.locationName : "-"} • ${AppHelper.translate("facility_status_available")}: ${asset.availableQty}/${asset.quantity}',
@@ -4272,96 +4012,96 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                     Expanded(
                       child: ValueListenableBuilder<String>(
                         valueListenable: condVN,
-                        builder: (_, val, __) =>
-                            DropdownButtonFormField<String>(
-                              value: val,
-                              isDense: true,
-                              style: TextStyle(
-                                fontSize: 11.8,
-                                color: AppTheme.textMain(ctx),
+                        builder: (_, val, __) => DropdownButtonFormField<String>(
+                          iconSize: 20,
+                          value: val,
+                          isDense: true,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.textMain(ctx),
+                          ),
+                          decoration: _fieldDeco(
+                            ctx,
+                            AppHelper.translate('facility_condition'),
+                          ),
+                          items: [
+                            DropdownMenuItem(
+                              value: 'good',
+                              child: Text(
+                                AppHelper.translate('facility_cond_good'),
                               ),
-                              decoration: _fieldDeco(
-                                ctx,
-                                AppHelper.translate('facility_condition'),
-                              ),
-                              items: [
-                                DropdownMenuItem(
-                                  value: 'good',
-                                  child: Text(
-                                    AppHelper.translate('facility_cond_good'),
-                                  ),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'minor_damage',
-                                  child: Text(
-                                    AppHelper.translate('facility_cond_minor'),
-                                  ),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'heavy_damage',
-                                  child: Text(
-                                    AppHelper.translate('facility_cond_heavy'),
-                                  ),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'lost',
-                                  child: Text(
-                                    AppHelper.translate('facility_cond_lost'),
-                                  ),
-                                ),
-                              ],
-                              onChanged: (v) {
-                                if (v != null) condVN.value = v;
-                              },
                             ),
+                            DropdownMenuItem(
+                              value: 'minor_damage',
+                              child: Text(
+                                AppHelper.translate('facility_cond_minor'),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 'heavy_damage',
+                              child: Text(
+                                AppHelper.translate('facility_cond_heavy'),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 'lost',
+                              child: Text(
+                                AppHelper.translate('facility_cond_lost'),
+                              ),
+                            ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) condVN.value = v;
+                          },
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: ValueListenableBuilder<String>(
                         valueListenable: statusVN,
-                        builder: (_, val, __) =>
-                            DropdownButtonFormField<String>(
-                              value: val,
-                              isDense: true,
-                              style: TextStyle(
-                                fontSize: 11.8,
-                                color: AppTheme.textMain(ctx),
+                        builder: (_, val, __) => DropdownButtonFormField<String>(
+                          iconSize: 20,
+                          value: val,
+                          isDense: true,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.textMain(ctx),
+                          ),
+                          decoration: _fieldDeco(
+                            ctx,
+                            AppHelper.translate('status'),
+                          ),
+                          items: [
+                            DropdownMenuItem(
+                              value: 'available',
+                              child: Text(
+                                AppHelper.translate(
+                                  'facility_status_available',
+                                ),
                               ),
-                              decoration: _fieldDeco(
-                                ctx,
-                                AppHelper.translate('status'),
-                              ),
-                              items: [
-                                DropdownMenuItem(
-                                  value: 'available',
-                                  child: Text(
-                                    AppHelper.translate(
-                                      'facility_status_available',
-                                    ),
-                                  ),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'maintenance',
-                                  child: Text(
-                                    AppHelper.translate(
-                                      'facility_status_maintenance',
-                                    ),
-                                  ),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'disposed',
-                                  child: Text(
-                                    AppHelper.translate(
-                                      'facility_status_disposed',
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              onChanged: (v) {
-                                if (v != null) statusVN.value = v;
-                              },
                             ),
+                            DropdownMenuItem(
+                              value: 'maintenance',
+                              child: Text(
+                                AppHelper.translate(
+                                  'facility_status_maintenance',
+                                ),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 'disposed',
+                              child: Text(
+                                AppHelper.translate(
+                                  'facility_status_disposed',
+                                ),
+                              ),
+                            ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) statusVN.value = v;
+                          },
+                        ),
                       ),
                     ),
                   ],
@@ -4440,44 +4180,29 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         ? controller.categories.firstWhereOrNull(
             (c) => c.id == existing.categoryId,
           )
-        : (controller.categories.isNotEmpty
-              ? controller.categories.first
-              : null);
-    final initDt = existing != null && existing.receivedAtMs > 0
-        ? DateTime.fromMillisecondsSinceEpoch(existing.receivedAtMs)
-        : DateTime.now();
+        : (controller.categories.isNotEmpty ? controller.categories.first : null);
+    final initDt = existing != null && existing.receivedAtMs > 0 ? DateTime.fromMillisecondsSinceEpoch(existing.receivedAtMs) : DateTime.now();
 
     final selectedCatVN = ValueNotifier<FacilityCategoryModel?>(defaultCat);
     final fundingVN = ValueNotifier<String>(
-      existing?.fundingSource ??
-          (controller.fundingSources.isNotEmpty
-              ? controller.fundingSources.first.code
-              : ''),
+      existing?.fundingSource ?? (controller.fundingSources.isNotEmpty ? controller.fundingSources.first.code : ''),
     );
     final conditionVN = ValueNotifier<String>(existing?.condition ?? 'good');
     final statusVN = ValueNotifier<String>(existing?.status ?? 'available');
     final receivedDateVN = ValueNotifier<DateTime>(initDt);
     final academicYearVN = ValueNotifier<String>(
-      existing != null
-          ? existing.effectiveAcademicYear
-          : FacilitySemesterHelper.academicYearFromDate(initDt),
+      existing != null ? existing.effectiveAcademicYear : FacilitySemesterHelper.academicYearFromDate(initDt),
     );
     final semesterVN = ValueNotifier<int>(
-      existing != null
-          ? existing.effectiveSemester
-          : FacilitySemesterHelper.semesterFromDate(initDt),
+      existing != null ? existing.effectiveSemester : FacilitySemesterHelper.semesterFromDate(initDt),
     );
     final unitVN = ValueNotifier<String>(existing?.effectiveUnit ?? 'Unit');
 
     final codeTX = TextEditingController(
-      text:
-          existing?.assetCode ??
-          controller.generateNextAssetCode(defaultCat?.code ?? 'GEN'),
+      text: existing?.assetCode ?? controller.generateNextAssetCode(defaultCat?.code ?? 'GEN'),
     );
     final itemCodeTX = TextEditingController(
-      text:
-          existing?.itemCode ??
-          controller.generateNextItemCode(defaultCat?.code ?? 'GEN'),
+      text: existing?.itemCode ?? controller.generateNextItemCode(defaultCat?.code ?? 'GEN'),
     );
     final nupTX = TextEditingController(text: existing?.nup ?? '');
     final existingPhotosVN = ValueNotifier<List<String>>(
@@ -4488,9 +4213,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     final brandTX = TextEditingController(text: existing?.brandModel ?? '');
     final serialTX = TextEditingController(text: existing?.serialNumber ?? '');
     final locTX = TextEditingController(
-      text:
-          existing?.locationName ??
-          (controller.rooms.isNotEmpty ? controller.rooms.first.name : ''),
+      text: existing?.locationName ?? (controller.rooms.isNotEmpty ? controller.rooms.first.name : ''),
     );
     final yearTX = TextEditingController(
       text: '${existing?.acquisitionYear ?? initDt.year}',
@@ -4509,7 +4232,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 540, maxHeight: 680),
           child: Column(
@@ -4521,9 +4244,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        existing == null
-                            ? AppHelper.translate('facility_add_asset')
-                            : AppHelper.translate('facility_edit_asset'),
+                        existing == null ? AppHelper.translate('facility_add_asset') : AppHelper.translate('facility_edit_asset'),
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -4538,10 +4259,9 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   ],
                 ),
               ),
-              Divider(height: 1, color: AppTheme.borderColor(ctx)),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
                   child: Column(
                     children: [
                       FacilityMultiPhotoPicker(
@@ -4561,9 +4281,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                           Expanded(
                             child: Obx(() {
                               final cats = controller.categories.toList();
-                              return ValueListenableBuilder<
-                                FacilityCategoryModel?
-                              >(
+                              return ValueListenableBuilder<FacilityCategoryModel?>(
                                 valueListenable: selectedCatVN,
                                 builder: (_, selCat, __) {
                                   final matched = selCat != null
@@ -4571,9 +4289,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                                           (c) => c.id == selCat.id,
                                         )
                                       : null;
-                                  return DropdownButtonFormField<
-                                    FacilityCategoryModel?
-                                  >(
+                                  return DropdownButtonFormField<FacilityCategoryModel?>(
+                                    iconSize: 20,
                                     value: matched,
                                     isExpanded: true,
                                     isDense: true,
@@ -4600,25 +4317,20 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                                         ),
                                       ),
                                       ...cats.map(
-                                        (c) =>
-                                            DropdownMenuItem<
-                                              FacilityCategoryModel?
-                                            >(
-                                              value: c,
-                                              child: Text(
-                                                '${c.code} - ${c.name}',
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
+                                        (c) => DropdownMenuItem<FacilityCategoryModel?>(
+                                          value: c,
+                                          child: Text(
+                                            '${c.code} - ${c.name}',
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
                                       ),
                                     ],
                                     onChanged: (c) {
                                       selectedCatVN.value = c;
                                       if (existing == null && c != null) {
-                                        codeTX.text = controller
-                                            .generateNextAssetCode(c.code);
-                                        itemCodeTX.text = controller
-                                            .generateNextItemCode(c.code);
+                                        codeTX.text = controller.generateNextAssetCode(c.code);
+                                        itemCodeTX.text = controller.generateNextItemCode(c.code);
                                       }
                                     },
                                   );
@@ -4642,15 +4354,11 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                                 }
                               },
                               child: Container(
-                                width: 36,
-                                height: 36,
+                                width: 40,
+                                height: 40,
                                 decoration: BoxDecoration(
-                                  color: _blueAccent.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(9),
-                                  border: Border.all(
-                                    color: _blueAccent.withOpacity(0.3),
-                                    width: 0.85,
-                                  ),
+                                  color: _blueAccent.withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(11),
                                 ),
                                 child: const Icon(
                                   Remix.add_line,
@@ -4829,52 +4537,48 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                               children: [
                                 Expanded(
                                   child: Obx(() {
-                                    final sources = controller.fundingSources
-                                        .toList();
+                                    final sources = controller.fundingSources.toList();
                                     return ValueListenableBuilder<String>(
                                       valueListenable: fundingVN,
                                       builder: (_, val, __) {
                                         final hasMatch = sources.any(
                                           (s) => s.code == val,
                                         );
-                                        final dropdownItems =
-                                            <DropdownMenuItem<String>>[
-                                              DropdownMenuItem<String>(
-                                                value: '',
-                                                child: Text(
-                                                  AppHelper.translate(
-                                                    'facility_funding_none',
-                                                  ),
-                                                  style: TextStyle(
-                                                    color: AppTheme.textSub(
-                                                      ctx,
-                                                    ),
-                                                  ),
+                                        final dropdownItems = <DropdownMenuItem<String>>[
+                                          DropdownMenuItem<String>(
+                                            value: '',
+                                            child: Text(
+                                              AppHelper.translate(
+                                                'facility_funding_none',
+                                              ),
+                                              style: TextStyle(
+                                                color: AppTheme.textSub(
+                                                  ctx,
                                                 ),
                                               ),
-                                              for (final s in sources)
-                                                DropdownMenuItem<String>(
-                                                  value: s.code,
-                                                  child: Text(
-                                                    s.name,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
+                                            ),
+                                          ),
+                                          for (final s in sources)
+                                            DropdownMenuItem<String>(
+                                              value: s.code,
+                                              child: Text(
+                                                s.name,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          if (!hasMatch && val.trim().isNotEmpty)
+                                            DropdownMenuItem<String>(
+                                              value: val,
+                                              child: Text(
+                                                controller.fundingLabel(
+                                                  val,
                                                 ),
-                                              if (!hasMatch &&
-                                                  val.trim().isNotEmpty)
-                                                DropdownMenuItem<String>(
-                                                  value: val,
-                                                  child: Text(
-                                                    controller.fundingLabel(
-                                                      val,
-                                                    ),
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                ),
-                                            ];
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                        ];
                                         return DropdownButtonFormField<String>(
+                                          iconSize: 20,
                                           value:
                                               dropdownItems.any(
                                                 (e) => e.value == val,
@@ -4911,19 +4615,14 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                                     borderRadius: BorderRadius.circular(9),
                                     onTap: () => _showFundingSourceFormDialog(
                                       ctx,
-                                      onSaved: (created) =>
-                                          fundingVN.value = created.code,
+                                      onSaved: (created) => fundingVN.value = created.code,
                                     ),
                                     child: Container(
-                                      width: 36,
-                                      height: 36,
+                                      width: 40,
+                                      height: 40,
                                       decoration: BoxDecoration(
-                                        color: _blueAccent.withOpacity(0.1),
-                                        borderRadius: BorderRadius.circular(9),
-                                        border: Border.all(
-                                          color: _blueAccent.withOpacity(0.3),
-                                          width: 0.85,
-                                        ),
+                                        color: _blueAccent.withOpacity(0.12),
+                                        borderRadius: BorderRadius.circular(11),
                                       ),
                                       child: const Icon(
                                         Remix.add_line,
@@ -4996,6 +4695,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                                   u,
                                 }.toList();
                                 return DropdownButtonFormField<String>(
+                                  iconSize: 20,
                                   value: units.contains(u) ? u : 'Unit',
                                   isDense: true,
                                   style: TextStyle(
@@ -5029,100 +4729,100 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                           Expanded(
                             child: ValueListenableBuilder<String>(
                               valueListenable: conditionVN,
-                              builder: (_, val, __) =>
-                                  DropdownButtonFormField<String>(
-                                    value: val,
-                                    isDense: true,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppTheme.textMain(ctx),
+                              builder: (_, val, __) => DropdownButtonFormField<String>(
+                                iconSize: 20,
+                                value: val,
+                                isDense: true,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.textMain(ctx),
+                                ),
+                                decoration: _fieldDeco(
+                                  ctx,
+                                  AppHelper.translate('facility_condition'),
+                                ),
+                                items: [
+                                  DropdownMenuItem(
+                                    value: 'good',
+                                    child: Text(
+                                      controller.conditionLabel('good'),
                                     ),
-                                    decoration: _fieldDeco(
-                                      ctx,
-                                      AppHelper.translate('facility_condition'),
-                                    ),
-                                    items: [
-                                      DropdownMenuItem(
-                                        value: 'good',
-                                        child: Text(
-                                          controller.conditionLabel('good'),
-                                        ),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 'minor_damage',
-                                        child: Text(
-                                          controller.conditionLabel(
-                                            'minor_damage',
-                                          ),
-                                        ),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 'heavy_damage',
-                                        child: Text(
-                                          controller.conditionLabel(
-                                            'heavy_damage',
-                                          ),
-                                        ),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 'lost',
-                                        child: Text(
-                                          controller.conditionLabel('lost'),
-                                        ),
-                                      ),
-                                    ],
-                                    onChanged: (v) {
-                                      if (v != null) conditionVN.value = v;
-                                    },
                                   ),
+                                  DropdownMenuItem(
+                                    value: 'minor_damage',
+                                    child: Text(
+                                      controller.conditionLabel(
+                                        'minor_damage',
+                                      ),
+                                    ),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'heavy_damage',
+                                    child: Text(
+                                      controller.conditionLabel(
+                                        'heavy_damage',
+                                      ),
+                                    ),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'lost',
+                                    child: Text(
+                                      controller.conditionLabel('lost'),
+                                    ),
+                                  ),
+                                ],
+                                onChanged: (v) {
+                                  if (v != null) conditionVN.value = v;
+                                },
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: ValueListenableBuilder<String>(
                               valueListenable: statusVN,
-                              builder: (_, val, __) =>
-                                  DropdownButtonFormField<String>(
-                                    value: val,
-                                    isDense: true,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppTheme.textMain(ctx),
+                              builder: (_, val, __) => DropdownButtonFormField<String>(
+                                iconSize: 20,
+                                value: val,
+                                isDense: true,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.textMain(ctx),
+                                ),
+                                decoration: _fieldDeco(
+                                  ctx,
+                                  AppHelper.translate('status'),
+                                ),
+                                items: [
+                                  DropdownMenuItem(
+                                    value: 'available',
+                                    child: Text(
+                                      controller.statusLabel('available'),
                                     ),
-                                    decoration: _fieldDeco(
-                                      ctx,
-                                      AppHelper.translate('status'),
-                                    ),
-                                    items: [
-                                      DropdownMenuItem(
-                                        value: 'available',
-                                        child: Text(
-                                          controller.statusLabel('available'),
-                                        ),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 'borrowed',
-                                        child: Text(
-                                          controller.statusLabel('borrowed'),
-                                        ),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 'maintenance',
-                                        child: Text(
-                                          controller.statusLabel('maintenance'),
-                                        ),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 'disposed',
-                                        child: Text(
-                                          controller.statusLabel('disposed'),
-                                        ),
-                                      ),
-                                    ],
-                                    onChanged: (v) {
-                                      if (v != null) statusVN.value = v;
-                                    },
                                   ),
+                                  DropdownMenuItem(
+                                    value: 'borrowed',
+                                    child: Text(
+                                      controller.statusLabel('borrowed'),
+                                    ),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'maintenance',
+                                    child: Text(
+                                      controller.statusLabel('maintenance'),
+                                    ),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'disposed',
+                                    child: Text(
+                                      controller.statusLabel('disposed'),
+                                    ),
+                                  ),
+                                ],
+                                onChanged: (v) {
+                                  if (v != null) statusVN.value = v;
+                                },
+                              ),
                             ),
                           ),
                         ],
@@ -5144,9 +4844,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   ),
                 ),
               ),
-              Divider(height: 1, color: AppTheme.borderColor(ctx)),
               Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
@@ -5164,9 +4863,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       label: AppHelper.translate('save'),
                       filledColor: _blueAccent,
                       onTap: () async {
-                        if (codeTX.text.trim().isEmpty ||
-                            nameTX.text.trim().isEmpty ||
-                            locTX.text.trim().isEmpty) {
+                        if (codeTX.text.trim().isEmpty || nameTX.text.trim().isEmpty || locTX.text.trim().isEmpty) {
                           AppSnackbar.error(
                             ctx,
                             AppHelper.translate('fill_required_field'),
@@ -5183,24 +4880,18 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                           brandModel: brandTX.text,
                           serialNumber: serialTX.text,
                           categoryId: selectedCatVN.value?.id ?? '',
-                          categoryName:
-                              selectedCatVN.value?.name ??
-                              AppHelper.translate('facility_uncategorized'),
+                          categoryName: selectedCatVN.value?.name ?? AppHelper.translate('facility_uncategorized'),
                           locationName: locTX.text,
                           fundingSource: fundingVN.value,
-                          acquisitionYear:
-                              int.tryParse(yearTX.text.trim()) ??
-                              receivedDateVN.value.year,
-                          acquisitionPrice:
-                              double.tryParse(priceTX.text.trim()) ?? 0,
+                          acquisitionYear: int.tryParse(yearTX.text.trim()) ?? receivedDateVN.value.year,
+                          acquisitionPrice: double.tryParse(priceTX.text.trim()) ?? 0,
                           quantity: int.tryParse(qtyTX.text.trim()) ?? 1,
                           condition: conditionVN.value,
                           status: statusVN.value,
                           notes: notesTX.text,
                           academicYear: academicYearVN.value,
                           acquisitionSemester: semesterVN.value,
-                          receivedAtMs:
-                              receivedDateVN.value.millisecondsSinceEpoch,
+                          receivedAtMs: receivedDateVN.value.millisecondsSinceEpoch,
                           unit: unitVN.value,
                           supplierName: supplierTX.text,
                           bastNumber: bastTX.text,
@@ -5243,7 +4934,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460, maxHeight: 620),
           child: Column(
@@ -5282,10 +4973,9 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   ],
                 ),
               ),
-              Divider(height: 1, color: AppTheme.borderColor(ctx)),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -5382,9 +5072,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                             return Column(
                               children: [
                                 TextField(
-                                  onChanged: (v) => userSearchVN.value = v
-                                      .trim()
-                                      .toLowerCase(),
+                                  onChanged: (v) => userSearchVN.value = v.trim().toLowerCase(),
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: AppTheme.textMain(ctx),
@@ -5403,9 +5091,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                                     final matches = controller.schoolUsers
                                         .where((u) {
                                           if (q.isEmpty) return true;
-                                          return '${u.name ?? ""} ${u.role ?? ""} ${u.regId ?? ""}'
-                                              .toLowerCase()
-                                              .contains(q);
+                                          return '${u.name ?? ""} ${u.role ?? ""} ${u.regId ?? ""}'.toLowerCase().contains(q);
                                         })
                                         .take(25)
                                         .toList();
@@ -5418,11 +5104,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                                         decoration: BoxDecoration(
                                           color: AppTheme.subtleBg(ctx),
                                           borderRadius: BorderRadius.circular(
-                                            9,
-                                          ),
-                                          border: Border.all(
-                                            color: AppTheme.borderColor(ctx),
-                                            width: 0.85,
+                                            12,
                                           ),
                                         ),
                                         child: ListView.separated(
@@ -5430,17 +5112,16 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                                           itemCount: matches.length,
                                           separatorBuilder: (_, __) => Divider(
                                             height: 1,
-                                            color: AppTheme.borderColor(ctx),
+                                            color: AppTheme.borderColor(ctx).withOpacity(0.16),
                                           ),
                                           itemBuilder: (_, i) {
                                             final u = matches[i];
                                             final isSel = selUser?.id == u.id;
                                             return ListTile(
                                               dense: true,
-                                              visualDensity:
-                                                  const VisualDensity(
-                                                    vertical: -3,
-                                                  ),
+                                              visualDensity: const VisualDensity(
+                                                vertical: -3,
+                                              ),
                                               selected: isSel,
                                               title: Text(
                                                 u.name ?? '-',
@@ -5462,8 +5143,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                                                       color: _blueAccent,
                                                     )
                                                   : null,
-                                              onTap: () =>
-                                                  selectedUserVN.value = u,
+                                              onTap: () => selectedUserVN.value = u,
                                             );
                                           },
                                         ),
@@ -5497,9 +5177,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                           onTap: () async {
                             final picked = await showDatePicker(
                               context: ctx,
-                              initialDate:
-                                  dt ??
-                                  DateTime.now().add(const Duration(days: 3)),
+                              initialDate: dt ?? DateTime.now().add(const Duration(days: 3)),
                               firstDate: DateTime.now(),
                               lastDate: DateTime.now().add(
                                 const Duration(days: 365),
@@ -5515,11 +5193,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: AppTheme.subtleBg(ctx),
-                              borderRadius: BorderRadius.circular(9),
-                              border: Border.all(
-                                color: AppTheme.borderColor(ctx),
-                                width: 0.85,
-                              ),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
                               children: [
@@ -5557,9 +5231,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   ),
                 ),
               ),
-              Divider(height: 1, color: AppTheme.borderColor(ctx)),
               Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
@@ -5587,9 +5260,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         }
                         final isManual = modeVN.value == 'manual';
                         final u = selectedUserVN.value;
-                        final bName = isManual
-                            ? manualNameTX.text.trim()
-                            : (u?.name ?? '').trim();
+                        final bName = isManual ? manualNameTX.text.trim() : (u?.name ?? '').trim();
                         if (bName.isEmpty) {
                           AppSnackbar.error(
                             ctx,
@@ -5605,9 +5276,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                           borrowerUserId: isManual ? '' : (u?.id ?? ''),
                           borrowerName: bName,
                           borrowerRole: isManual ? 'manual' : (u?.role ?? ''),
-                          borrowerContact: isManual
-                              ? manualContactTX.text.trim()
-                              : (u?.phone ?? u?.regId ?? ''),
+                          borrowerContact: isManual ? manualContactTX.text.trim() : (u?.phone ?? u?.regId ?? ''),
                           purpose: purposeTX.text,
                           dueAtMs: dueDateVN.value?.millisecondsSinceEpoch,
                           evidencePhotos: pickedPhotosVN.value,
@@ -5634,7 +5303,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: Container(
           width: 330,
           padding: const EdgeInsets.all(16),
@@ -5655,8 +5324,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(13),
+                  boxShadow: _softShadow(),
                 ),
                 child: Column(
                   children: [
@@ -5664,7 +5333,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                       loan.loanCode,
                       style: const TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: Color(0xFF5B8DEF),
                       ),
                     ),
@@ -5760,7 +5429,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -5931,7 +5600,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -5962,11 +5631,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                   padding: const EdgeInsets.all(9),
                   decoration: BoxDecoration(
                     color: AppTheme.subtleBg(ctx),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: AppTheme.borderColor(ctx),
-                      width: 0.85,
-                    ),
+                    borderRadius: BorderRadius.circular(11),
                   ),
                   child: Text(
                     'Total: ${asset.quantity} • ${AppHelper.translate("facility_cond_good")}: ${asset.goodQty} • ${AppHelper.translate("facility_cond_minor")}: ${asset.damagedMinorQty} • ${AppHelper.translate("facility_cond_heavy")}: ${asset.damagedHeavyQty} • ${AppHelper.translate("facility_cond_lost")}: ${asset.lostQty}',
@@ -5980,6 +5645,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                 ValueListenableBuilder<String>(
                   valueListenable: typeVN,
                   builder: (_, val, __) => DropdownButtonFormField<String>(
+                    iconSize: 20,
                     value: val,
                     isDense: true,
                     style: TextStyle(
@@ -6103,11 +5769,9 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          existing == null
-              ? AppHelper.translate('facility_add_category')
-              : AppHelper.translate('facility_edit_category'),
+          existing == null ? AppHelper.translate('facility_add_category') : AppHelper.translate('facility_edit_category'),
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
         content: SizedBox(
@@ -6196,11 +5860,9 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          existing == null
-              ? AppHelper.translate('facility_add_funding_source')
-              : AppHelper.translate('facility_edit_funding_source'),
+          existing == null ? AppHelper.translate('facility_add_funding_source') : AppHelper.translate('facility_edit_funding_source'),
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
         content: SizedBox(
@@ -6283,7 +5945,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           AppHelper.translate('facility_dispose_or_delete_title'),
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
@@ -6352,7 +6014,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.cardBg(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           AppHelper.translate('facility_revert_confirm_title'),
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
@@ -6413,31 +6075,34 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
     BuildContext context,
     String hint, {
     IconData icon = Remix.search_line,
+    bool onSubtle = false,
   }) {
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(
-        fontSize: 11.5,
+        fontSize: 12,
         fontWeight: FontWeight.w400,
         color: AppTheme.textSub(context),
       ),
-      prefixIcon: Icon(icon, size: 14.5, color: AppTheme.textSub(context)),
+      prefixIcon: Icon(icon, size: 15, color: AppTheme.textSub(context)),
+      prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: 38),
       isDense: true,
       filled: true,
-      fillColor: AppTheme.cardBg(context),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      fillColor: onSubtle ? AppTheme.cardBg(context) : AppTheme.subtleBg(context),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(9),
-        borderSide: BorderSide(
-          color: AppTheme.borderColor(context),
-          width: 0.85,
-        ),
+        borderRadius: BorderRadius.circular(11),
+        borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(11),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(11),
         borderSide: BorderSide(
-          color: AppTheme.borderColor(context),
-          width: 0.85,
+          color: _blueAccent.withOpacity(0.45),
+          width: 1.0,
         ),
       ),
     );
@@ -6451,22 +6116,33 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         fontWeight: FontWeight.w400,
         color: AppTheme.textSub(context),
       ),
+      floatingLabelStyle: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w500,
+        color: AppTheme.textSub(context),
+      ),
+      hintStyle: TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w400,
+        color: AppTheme.textSub(context).withOpacity(0.62),
+      ),
       isDense: true,
       filled: true,
       fillColor: AppTheme.subtleBg(context),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(9),
-        borderSide: BorderSide(
-          color: AppTheme.borderColor(context),
-          width: 0.85,
-        ),
+        borderRadius: BorderRadius.circular(11),
+        borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(11),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(11),
         borderSide: BorderSide(
-          color: AppTheme.borderColor(context),
-          width: 0.85,
+          color: _blueAccent.withOpacity(0.45),
+          width: 1.0,
         ),
       ),
     );
@@ -6486,16 +6162,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 10),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isActive
-              ? _blueAccent.withOpacity(0.11)
-              : AppTheme.subtleBg(context),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isActive
-                ? _blueAccent.withOpacity(0.45)
-                : AppTheme.borderColor(context),
-            width: 0.85,
-          ),
+          color: isActive ? _blueAccent.withOpacity(0.12) : AppTheme.subtleBg(context),
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -6571,8 +6239,10 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: options.length,
-                  separatorBuilder: (_, __) =>
-                      Divider(height: 1, color: AppTheme.borderColor(ctx)),
+                  separatorBuilder: (_, __) => Divider(
+                    height: 1,
+                    color: AppTheme.borderColor(ctx).withOpacity(0.16),
+                  ),
                   itemBuilder: (_, i) {
                     final opt = options[i];
                     final selected = opt.value == currentValue;
@@ -6583,12 +6253,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
                         opt.label,
                         style: TextStyle(
                           fontSize: 12.5,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: selected
-                              ? _blueAccent
-                              : AppTheme.textMain(ctx),
+                          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                          color: selected ? _blueAccent : AppTheme.textMain(ctx),
                         ),
                       ),
                       trailing: selected
@@ -6646,16 +6312,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 11),
         alignment: expand ? Alignment.center : null,
         decoration: BoxDecoration(
-          color: selected
-              ? _blueAccent.withOpacity(0.12)
-              : AppTheme.subtleBg(context),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: selected
-                ? _blueAccent.withOpacity(0.45)
-                : AppTheme.borderColor(context),
-            width: 0.85,
-          ),
+          color: selected ? _blueAccent.withOpacity(0.14) : AppTheme.subtleBg(context),
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
           mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
@@ -6688,9 +6346,8 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.09),
-          borderRadius: BorderRadius.circular(7),
-          border: Border.all(color: color.withOpacity(0.22), width: 0.75),
+          color: color.withOpacity(0.11),
+          borderRadius: BorderRadius.circular(9),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -6721,8 +6378,7 @@ class _SchoolFacilityScreenState extends State<SchoolFacilityScreen> {
       padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 16),
       decoration: BoxDecoration(
         color: AppTheme.subtleBg(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -6794,8 +6450,7 @@ class _FacilityQrScannerDialog extends StatefulWidget {
   });
 
   @override
-  State<_FacilityQrScannerDialog> createState() =>
-      _FacilityQrScannerDialogState();
+  State<_FacilityQrScannerDialog> createState() => _FacilityQrScannerDialogState();
 }
 
 class _FacilityQrScannerDialogState extends State<_FacilityQrScannerDialog> {
@@ -6834,7 +6489,7 @@ class _FacilityQrScannerDialogState extends State<_FacilityQrScannerDialog> {
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: AppTheme.cardBg(context),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Padding(
@@ -6903,9 +6558,7 @@ class _FacilityQrScannerDialogState extends State<_FacilityQrScannerDialog> {
                           height: 32,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: isCam
-                                ? const Color(0xFF5B8DEF)
-                                : AppTheme.subtleBg(context),
+                            color: isCam ? const Color(0xFF5B8DEF) : AppTheme.subtleBg(context),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Row(
@@ -6914,9 +6567,7 @@ class _FacilityQrScannerDialogState extends State<_FacilityQrScannerDialog> {
                               Icon(
                                 Remix.camera_lens_line,
                                 size: 14,
-                                color: isCam
-                                    ? Colors.white
-                                    : AppTheme.textSub(context),
+                                color: isCam ? Colors.white : AppTheme.textSub(context),
                               ),
                               const SizedBox(width: 5),
                               Text(
@@ -6924,9 +6575,7 @@ class _FacilityQrScannerDialogState extends State<_FacilityQrScannerDialog> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
-                                  color: isCam
-                                      ? Colors.white
-                                      : AppTheme.textMain(context),
+                                  color: isCam ? Colors.white : AppTheme.textMain(context),
                                 ),
                               ),
                             ],
@@ -6949,9 +6598,7 @@ class _FacilityQrScannerDialogState extends State<_FacilityQrScannerDialog> {
                           height: 32,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: !isCam
-                                ? const Color(0xFF5B8DEF)
-                                : AppTheme.subtleBg(context),
+                            color: !isCam ? const Color(0xFF5B8DEF) : AppTheme.subtleBg(context),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Row(
@@ -6960,9 +6607,7 @@ class _FacilityQrScannerDialogState extends State<_FacilityQrScannerDialog> {
                               Icon(
                                 Remix.qr_scan_2_line,
                                 size: 14,
-                                color: !isCam
-                                    ? Colors.white
-                                    : AppTheme.textSub(context),
+                                color: !isCam ? Colors.white : AppTheme.textSub(context),
                               ),
                               const SizedBox(width: 5),
                               Text(
@@ -6972,9 +6617,7 @@ class _FacilityQrScannerDialogState extends State<_FacilityQrScannerDialog> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
-                                  color: !isCam
-                                      ? Colors.white
-                                      : AppTheme.textMain(context),
+                                  color: !isCam ? Colors.white : AppTheme.textMain(context),
                                 ),
                               ),
                             ],
@@ -7002,8 +6645,7 @@ class _FacilityQrScannerDialogState extends State<_FacilityQrScannerDialog> {
                               controller: _cameraController,
                               onDetect: (capture) {
                                 final barcodes = capture.barcodes;
-                                if (barcodes.isNotEmpty &&
-                                    barcodes.first.rawValue != null) {
+                                if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
                                   _emit(barcodes.first.rawValue!);
                                 }
                               },
@@ -7013,8 +6655,7 @@ class _FacilityQrScannerDialogState extends State<_FacilityQrScannerDialog> {
                               height: 175,
                               decoration: BoxDecoration(
                                 border: Border.all(
-                                  color: const Color(0xFF23C16B)
-                                      .withOpacity(0.85),
+                                  color: const Color(0xFF23C16B).withOpacity(0.85),
                                   width: 2,
                                 ),
                                 borderRadius: BorderRadius.circular(16),
@@ -7061,18 +6702,38 @@ class _FacilityQrScannerDialogState extends State<_FacilityQrScannerDialog> {
                           decoration: InputDecoration(
                             hintText: 'INV-ELK-2026-0001',
                             hintStyle: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12,
                               color: AppTheme.textSub(context),
                             ),
                             prefixIcon: const Icon(
                               Remix.qr_code_line,
-                              size: 16,
+                              size: 15.5,
+                            ),
+                            prefixIconConstraints: const BoxConstraints(
+                              minWidth: 38,
+                              minHeight: 38,
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 12,
                             ),
                             isDense: true,
                             filled: true,
                             fillColor: AppTheme.subtleBg(context),
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(9),
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide.none,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(
+                                color: const Color(0xFF5B8DEF).withOpacity(0.45),
+                                width: 1.0,
+                              ),
                             ),
                           ),
                         ),
@@ -7147,6 +6808,5 @@ class _QrCodePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _QrCodePainter oldDelegate) =>
-      oldDelegate.matrix != matrix;
+  bool shouldRepaint(covariant _QrCodePainter oldDelegate) => oldDelegate.matrix != matrix;
 }

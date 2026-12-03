@@ -1773,6 +1773,9 @@ class SchoolFacilityController extends GetxController {
               ? bastNumber.trim()
               : src.bastNumber,
           lastReceiptCode: rcvCode,
+          imageUrl: src.imageUrl.isNotEmpty
+              ? src.imageUrl
+              : (uploadedPhotos.isNotEmpty ? uploadedPhotos.first : ''),
           imageUrls: uploadedPhotos.isNotEmpty
               ? [...src.allImageUrls, ...uploadedPhotos].take(5).toList()
               : src.allImageUrls,

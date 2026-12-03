@@ -36,6 +36,48 @@ Widget _softBadge(String text, Color color) {
   );
 }
 
+List<BoxShadow> _softCardShadow() => [
+  BoxShadow(
+    color: Colors.black.withOpacity(0.035),
+    blurRadius: 12,
+    offset: const Offset(0, 3),
+  ),
+];
+
+Widget _softActionBtn({
+  required IconData icon,
+  required String label,
+  required Color color,
+  required VoidCallback onTap,
+}) {
+  return InkWell(
+    borderRadius: BorderRadius.circular(10),
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.11),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14.5, color: color),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.8,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 Widget _emptyBox(
   BuildContext context, {
   required IconData icon,
@@ -47,8 +89,8 @@ Widget _emptyBox(
     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
     decoration: BoxDecoration(
       color: AppTheme.cardBg(context),
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+      borderRadius: BorderRadius.circular(16),
+      boxShadow: _softCardShadow(),
     ),
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -104,12 +146,8 @@ class FacilitySetupGuideBanner extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFF5B8DEF).withOpacity(0.07),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: const Color(0xFF5B8DEF).withOpacity(0.28),
-            width: 0.9,
-          ),
+          color: const Color(0xFF5B8DEF).withOpacity(0.08),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -120,7 +158,7 @@ class FacilitySetupGuideBanner extends StatelessWidget {
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
                     color: const Color(0xFF5B8DEF).withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(
                     Remix.magic_line,
@@ -192,14 +230,14 @@ class FacilitySetupGuideBanner extends StatelessWidget {
   }) {
     final color = done ? const Color(0xFF23C16B) : const Color(0xFF5B8DEF);
     return InkWell(
-      borderRadius: BorderRadius.circular(9),
+      borderRadius: BorderRadius.circular(10),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: done ? color.withOpacity(0.12) : AppTheme.cardBg(context),
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: color.withOpacity(0.4), width: 0.9),
+          color: done ? color.withOpacity(0.14) : AppTheme.cardBg(context),
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: done ? null : _softCardShadow(),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -256,14 +294,11 @@ class FacilityReceiptsTabView extends StatelessWidget {
           // Action Header Bar
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
               color: AppTheme.cardBg(context),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: AppTheme.borderColor(context),
-                width: 0.85,
-              ),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: _softCardShadow(),
             ),
             child: Wrap(
               spacing: 8,
@@ -297,6 +332,7 @@ class FacilityReceiptsTabView extends StatelessWidget {
                   children: [
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
+                        elevation: 0,
                         backgroundColor: const Color(0xFF0D9488),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
@@ -317,40 +353,17 @@ class FacilityReceiptsTabView extends StatelessWidget {
                         ),
                       ),
                     ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      onPressed: onBulkImport,
-                      icon: const Icon(Remix.file_excel_2_line, size: 15),
-                      label: Text(
-                        AppHelper.translate('facility_bulk_import_btn'),
-                        style: const TextStyle(fontSize: 12),
-                      ),
+                    _softActionBtn(
+                      icon: Remix.file_excel_2_line,
+                      label: AppHelper.translate('facility_bulk_import_btn'),
+                      color: const Color(0xFF16A34A),
+                      onTap: onBulkImport,
                     ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      onPressed: () =>
-                          controller.printSemesterReceiptReportPdf(context),
-                      icon: const Icon(Remix.ri_file_pdf_2_line, size: 15),
-                      label: Text(
-                        AppHelper.translate('facility_print_semester_pdf'),
-                        style: const TextStyle(fontSize: 12),
-                      ),
+                    _softActionBtn(
+                      icon: Remix.ri_file_pdf_2_line,
+                      label: AppHelper.translate('facility_print_semester_pdf'),
+                      color: const Color(0xFF5B8DEF),
+                      onTap: () => controller.printSemesterReceiptReportPdf(context),
                     ),
                   ],
                 ),
@@ -371,27 +384,26 @@ class FacilityReceiptsTabView extends StatelessWidget {
                   final s = summaries[i];
                   final isSel = selSem == s.semesterKey;
                   return InkWell(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     onTap: () {
-                      controller.receiptSemesterFilter.value = isSel
-                          ? 'all'
-                          : s.semesterKey;
+                      controller.receiptSemesterFilter.value = isSel ? 'all' : s.semesterKey;
                       controller.applyReceiptFilters();
                     },
                     child: Container(
                       width: 215,
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(13),
                       decoration: BoxDecoration(
-                        color: isSel
-                            ? const Color(0xFF0D9488).withOpacity(0.1)
-                            : AppTheme.cardBg(ctx),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isSel
-                              ? const Color(0xFF0D9488)
-                              : AppTheme.borderColor(ctx),
-                          width: isSel ? 1.4 : 0.85,
-                        ),
+                        color: isSel ? const Color(0xFF0D9488).withOpacity(0.13) : AppTheme.cardBg(ctx),
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: isSel
+                            ? [
+                                BoxShadow(
+                                  color: const Color(0xFF0D9488).withOpacity(0.12),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
+                            : _softCardShadow(),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -408,9 +420,7 @@ class FacilityReceiptsTabView extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11.8,
                               fontWeight: FontWeight.w700,
-                              color: isSel
-                                  ? const Color(0xFF0D9488)
-                                  : AppTheme.textMain(ctx),
+                              color: isSel ? const Color(0xFF0D9488) : AppTheme.textMain(ctx),
                             ),
                           ),
                           Text(
@@ -445,13 +455,10 @@ class FacilityReceiptsTabView extends StatelessWidget {
             Container(
               width: double.infinity,
               margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
               decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B).withOpacity(0.08),
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(
-                  color: const Color(0xFFF59E0B).withOpacity(0.32),
-                ),
+                color: const Color(0xFFF59E0B).withOpacity(0.1),
+                borderRadius: BorderRadius.circular(13),
               ),
               child: Row(
                 children: [
@@ -472,8 +479,7 @@ class FacilityReceiptsTabView extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   TextButton(
-                    onPressed: () =>
-                        controller.syncLegacyAssetsToReceipts(context),
+                    onPressed: () => controller.syncLegacyAssetsToReceipts(context),
                     child: Text(
                       AppHelper.translate('facility_sync_legacy_btn'),
                       style: const TextStyle(
@@ -494,23 +500,32 @@ class FacilityReceiptsTabView extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               SizedBox(
-                width: 230,
+                width: 225,
                 child: DropdownButtonFormField<String>(
                   value: semKeys.contains(selSem) ? selSem : 'all',
                   isExpanded: true,
+                  isDense: true,
+                  iconSize: 20,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.textMain(context),
+                  ),
                   decoration: InputDecoration(
                     isDense: true,
                     filled: true,
-                    fillColor: AppTheme.cardBg(context),
+                    fillColor: AppTheme.subtleBg(context),
                     contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 9,
+                      horizontal: 12,
+                      vertical: 10,
                     ),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(
-                        color: AppTheme.borderColor(context),
-                      ),
+                      borderRadius: BorderRadius.circular(11),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(11),
+                      borderSide: BorderSide.none,
                     ),
                   ),
                   items: [
@@ -601,24 +616,17 @@ class FacilityReceiptsTabView extends StatelessWidget {
   }
 
   Widget _buildReceiptCard(BuildContext context, FacilityReceiptModel r) {
-    final dtStr = r.receivedAtMs > 0
-        ? DateFormat('dd MMM yyyy')
-              .format(DateTime.fromMillisecondsSinceEpoch(r.receivedAtMs))
-        : '-';
-    final modeColor = r.receiptMode == 'restock'
-        ? const Color(0xFF5B8DEF)
-        : const Color(0xFF0D9488);
-    final modeLabel = r.receiptMode == 'restock'
-        ? AppHelper.translate('facility_receipt_mode_restock')
-        : AppHelper.translate('facility_receipt_mode_new');
+    final dtStr = r.receivedAtMs > 0 ? DateFormat('dd MMM yyyy').format(DateTime.fromMillisecondsSinceEpoch(r.receivedAtMs)) : '-';
+    final modeColor = r.receiptMode == 'restock' ? const Color(0xFF5B8DEF) : const Color(0xFF0D9488);
+    final modeLabel = r.receiptMode == 'restock' ? AppHelper.translate('facility_receipt_mode_restock') : AppHelper.translate('facility_receipt_mode_new');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: AppTheme.cardBg(context),
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: _softCardShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -729,26 +737,15 @@ class FacilityReceiptsTabView extends StatelessWidget {
               label: AppHelper.translate('facility_receipt_photos'),
               lightboxTitle: '${r.receiptCode} • ${r.assetName}',
             ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 7,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                ),
-                onPressed: () => controller.printReceiptBastPdf(context, r),
-                icon: const Icon(Remix.ri_file_pdf_2_line, size: 14),
-                label: Text(
-                  AppHelper.translate('facility_print_bast_pdf'),
-                  style: const TextStyle(fontSize: 11.5),
-                ),
+              _softActionBtn(
+                icon: Remix.ri_file_pdf_2_line,
+                label: AppHelper.translate('facility_print_bast_pdf'),
+                color: const Color(0xFF0D9488),
+                onTap: () => controller.printReceiptBastPdf(context, r),
               ),
             ],
           ),
@@ -842,16 +839,7 @@ class FacilityManageTabView extends StatelessWidget {
           ),
           const SizedBox(height: 12),
 
-          if (sub == 0)
-            transferSectionBuilder()
-          else if (sub == 1)
-            _buildMaintenanceSection(context)
-          else if (sub == 2)
-            _buildOpnameSection(context)
-          else if (sub == 3)
-            _buildDisposalSection(context)
-          else
-            logsSectionBuilder(),
+          if (sub == 0) transferSectionBuilder() else if (sub == 1) _buildMaintenanceSection(context) else if (sub == 2) _buildOpnameSection(context) else if (sub == 3) _buildDisposalSection(context) else logsSectionBuilder(),
         ],
       );
     });
@@ -866,19 +854,13 @@ class FacilityManageTabView extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(11),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF5B8DEF) : AppTheme.cardBg(context),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: selected
-                ? const Color(0xFF5B8DEF)
-                : AppTheme.borderColor(context),
-            width: 0.9,
-          ),
+          color: selected ? const Color(0xFF5B8DEF) : AppTheme.subtleBg(context),
+          borderRadius: BorderRadius.circular(11),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -902,9 +884,7 @@ class FacilityManageTabView extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 decoration: BoxDecoration(
-                  color: selected
-                      ? Colors.white.withOpacity(0.22)
-                      : AppTheme.subtleBg(context),
+                  color: selected ? Colors.white.withOpacity(0.22) : AppTheme.subtleBg(context),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Text(
@@ -998,19 +978,20 @@ class FacilityManageTabView extends StatelessWidget {
           Column(
             children: list.map((m) {
               final done = m.status == 'completed';
-              final cost = done && m.actualCost > 0
-                  ? m.actualCost
-                  : m.estimatedCost;
+              final cost = done && m.actualCost > 0 ? m.actualCost : m.estimatedCost;
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppTheme.cardBg(context),
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(
-                    color: AppTheme.borderColor(context),
-                    width: 0.85,
-                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.035),
+                      blurRadius: 12,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1019,9 +1000,7 @@ class FacilityManageTabView extends StatelessWidget {
                       children: [
                         _softBadge(
                           m.maintenanceCode,
-                          done
-                              ? const Color(0xFF23C16B)
-                              : const Color(0xFFF59E0B),
+                          done ? const Color(0xFF23C16B) : const Color(0xFFF59E0B),
                         ),
                         const SizedBox(width: 6),
                         _softBadge(
@@ -1032,9 +1011,7 @@ class FacilityManageTabView extends StatelessWidget {
                               : AppHelper.translate(
                                   'facility_service_in_progress',
                                 ),
-                          done
-                              ? const Color(0xFF23C16B)
-                              : const Color(0xFFF59E0B),
+                          done ? const Color(0xFF23C16B) : const Color(0xFFF59E0B),
                         ),
                         const Spacer(),
                         Text(
@@ -1076,12 +1053,29 @@ class FacilityManageTabView extends StatelessWidget {
                         ),
                       ),
                     ],
+                    if (m.beforeImageUrls.isNotEmpty)
+                      FacilityEvidencePhotoStrip(
+                        imageUrls: m.beforeImageUrls,
+                        label: AppHelper.translate('facility_evidence_photos'),
+                        lightboxTitle: '${m.maintenanceCode} • ${m.assetName}',
+                        accentColor: const Color(0xFFF59E0B),
+                      ),
+                    if (m.afterImageUrls.isNotEmpty)
+                      FacilityEvidencePhotoStrip(
+                        imageUrls: m.afterImageUrls,
+                        label: AppHelper.translate(
+                          'facility_service_completed',
+                        ),
+                        lightboxTitle: '${m.maintenanceCode} • ${m.assetName}',
+                        accentColor: const Color(0xFF23C16B),
+                      ),
                     if (!done) ...[
                       const SizedBox(height: 10),
                       Align(
                         alignment: Alignment.centerRight,
                         child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
+                            elevation: 0,
                             backgroundColor: const Color(0xFF23C16B),
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(
@@ -1089,7 +1083,7 @@ class FacilityManageTabView extends StatelessWidget {
                               vertical: 8,
                             ),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(9),
+                              borderRadius: BorderRadius.circular(10),
                             ),
                           ),
                           onPressed: () => onCompleteMaintenance(m),
@@ -1135,6 +1129,7 @@ class FacilityManageTabView extends StatelessWidget {
             const SizedBox(width: 8),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
+                elevation: 0,
                 backgroundColor: const Color(0xFF5B8DEF),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
@@ -1173,11 +1168,14 @@ class FacilityManageTabView extends StatelessWidget {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppTheme.cardBg(context),
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(
-                    color: AppTheme.borderColor(context),
-                    width: 0.85,
-                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.035),
+                      blurRadius: 12,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1206,9 +1204,7 @@ class FacilityManageTabView extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      o.scopeLocation == 'all'
-                          ? AppHelper.translate('facility_all_locations')
-                          : o.scopeLocation,
+                      o.scopeLocation == 'all' ? AppHelper.translate('facility_all_locations') : o.scopeLocation,
                       style: TextStyle(
                         fontSize: 13.8,
                         fontWeight: FontWeight.w700,
@@ -1223,17 +1219,20 @@ class FacilityManageTabView extends StatelessWidget {
                         color: AppTheme.textSub(context),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    if (o.evidenceImageUrls.isNotEmpty)
+                      FacilityEvidencePhotoStrip(
+                        imageUrls: o.evidenceImageUrls,
+                        label: AppHelper.translate('facility_evidence_photos'),
+                        lightboxTitle: o.opnameCode,
+                      ),
+                    const SizedBox(height: 9),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: OutlinedButton.icon(
-                        onPressed: () =>
-                            controller.printStockOpnamePdf(context, o),
-                        icon: const Icon(Remix.ri_file_pdf_2_line, size: 14),
-                        label: Text(
-                          AppHelper.translate('facility_print_opname_pdf'),
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
+                      child: _softActionBtn(
+                        icon: Remix.ri_file_pdf_2_line,
+                        label: AppHelper.translate('facility_print_opname_pdf'),
+                        color: const Color(0xFF5B8DEF),
+                        onTap: () => controller.printStockOpnamePdf(context, o),
                       ),
                     ),
                   ],
@@ -1265,6 +1264,7 @@ class FacilityManageTabView extends StatelessWidget {
             const SizedBox(width: 8),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
+                elevation: 0,
                 backgroundColor: const Color(0xFFE56A63),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
@@ -1303,11 +1303,14 @@ class FacilityManageTabView extends StatelessWidget {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppTheme.cardBg(context),
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(
-                    color: AppTheme.borderColor(context),
-                    width: 0.85,
-                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.035),
+                      blurRadius: 12,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1351,17 +1354,23 @@ class FacilityManageTabView extends StatelessWidget {
                         color: AppTheme.textSub(context),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    if (d.evidenceImageUrls.isNotEmpty)
+                      FacilityEvidencePhotoStrip(
+                        imageUrls: d.evidenceImageUrls,
+                        label: AppHelper.translate('facility_evidence_photos'),
+                        lightboxTitle: '${d.disposalCode} • ${d.assetName}',
+                        accentColor: const Color(0xFFE56A63),
+                      ),
+                    const SizedBox(height: 9),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: OutlinedButton.icon(
-                        onPressed: () =>
-                            controller.printDisposalBastPdf(context, d),
-                        icon: const Icon(Remix.ri_file_pdf_2_line, size: 14),
-                        label: Text(
-                          AppHelper.translate('facility_print_disposal_pdf'),
-                          style: const TextStyle(fontSize: 11.5),
+                      child: _softActionBtn(
+                        icon: Remix.ri_file_pdf_2_line,
+                        label: AppHelper.translate(
+                          'facility_print_disposal_pdf',
                         ),
+                        color: const Color(0xFFE56A63),
+                        onTap: () => controller.printDisposalBastPdf(context, d),
                       ),
                     ),
                   ],
@@ -1418,8 +1427,7 @@ class FacilityMasterDataTabView extends StatelessWidget {
             context: context,
             icon: Remix.price_tag_3_line,
             accent: const Color(0xFF5B8DEF),
-            title:
-                '${AppHelper.translate("facility_category_label")} (${cats.length})',
+            title: '${AppHelper.translate("facility_category_label")} (${cats.length})',
             subtitle: AppHelper.translate('facility_master_cat_sub'),
             addLabel: AppHelper.translate('facility_add_category'),
             onAdd: onAddCategory,
@@ -1433,8 +1441,7 @@ class FacilityMasterDataTabView extends StatelessWidget {
                       final color = _parseHexColor(c.colorHex);
                       final count = controller.assets
                           .where(
-                            (a) =>
-                                a.status != 'disposed' && a.categoryId == c.id,
+                            (a) => a.status != 'disposed' && a.categoryId == c.id,
                           )
                           .fold<int>(0, (s, a) => s + a.quantity);
                       return _masterRow(
@@ -1457,8 +1464,7 @@ class FacilityMasterDataTabView extends StatelessWidget {
                           ),
                         ),
                         title: c.name,
-                        subtitle:
-                            '${c.description.isNotEmpty ? "${c.description}  •  " : ""}$count ${AppHelper.translate("facility_unit_short")}',
+                        subtitle: '${c.description.isNotEmpty ? "${c.description}  •  " : ""}$count ${AppHelper.translate("facility_unit_short")}',
                         onEdit: () => onEditCategory(c),
                         onDelete: () => onDeleteCategory(c),
                       );
@@ -1472,8 +1478,7 @@ class FacilityMasterDataTabView extends StatelessWidget {
             context: context,
             icon: Remix.hand_coin_line,
             accent: const Color(0xFF0D9488),
-            title:
-                '${AppHelper.translate("facility_funding_sources_section")} (${funds.length})',
+            title: '${AppHelper.translate("facility_funding_sources_section")} (${funds.length})',
             subtitle: AppHelper.translate('facility_master_funding_sub'),
             addLabel: AppHelper.translate('facility_add_funding_source'),
             onAdd: onAddFunding,
@@ -1505,9 +1510,7 @@ class FacilityMasterDataTabView extends StatelessWidget {
                           ),
                         ),
                         title: f.name,
-                        subtitle: f.description.isNotEmpty
-                            ? f.description
-                            : f.code,
+                        subtitle: f.description.isNotEmpty ? f.description : f.code,
                         onEdit: () => onEditFunding(f),
                         onDelete: () => onDeleteFunding(f),
                       );
@@ -1521,8 +1524,7 @@ class FacilityMasterDataTabView extends StatelessWidget {
             context: context,
             icon: Remix.building_2_line,
             accent: const Color(0xFF8B5CF6),
-            title:
-                '${AppHelper.translate("facility_rooms_section")} (${rooms.length})',
+            title: '${AppHelper.translate("facility_rooms_section")} (${rooms.length})',
             subtitle: AppHelper.translate('facility_master_rooms_sub'),
             addLabel: AppHelper.translate('facility_add_room'),
             onAdd: onAddRoom,
@@ -1535,10 +1537,7 @@ class FacilityMasterDataTabView extends StatelessWidget {
                     children: rooms.map((rm) {
                       final count = controller.assets
                           .where(
-                            (a) =>
-                                a.status != 'disposed' &&
-                                a.locationName.trim().toLowerCase() ==
-                                    rm.name.trim().toLowerCase(),
+                            (a) => a.status != 'disposed' && a.locationName.trim().toLowerCase() == rm.name.trim().toLowerCase(),
                           )
                           .fold<int>(0, (s, a) => s + a.quantity);
                       return _masterRow(
@@ -1562,8 +1561,7 @@ class FacilityMasterDataTabView extends StatelessWidget {
                           ),
                         ),
                         title: rm.name,
-                        subtitle:
-                            '${controller.roomTypeLabel(rm.roomType)}${rm.buildingName.isNotEmpty ? " • ${rm.buildingName}" : ""}${rm.picName.isNotEmpty ? " • ${AppHelper.translate("facility_pic_label")}: ${rm.picName}" : ""} • $count ${AppHelper.translate("facility_unit_short")}',
+                        subtitle: '${controller.roomTypeLabel(rm.roomType)}${rm.buildingName.isNotEmpty ? " • ${rm.buildingName}" : ""}${rm.picName.isNotEmpty ? " • ${AppHelper.translate("facility_pic_label")}: ${rm.picName}" : ""} • $count ${AppHelper.translate("facility_unit_short")}',
                         extraAction: Tooltip(
                           message: AppHelper.translate(
                             'facility_print_kir_pdf',
@@ -1603,11 +1601,11 @@ class FacilityMasterDataTabView extends StatelessWidget {
   }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.cardBg(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.borderColor(context), width: 0.85),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: _softCardShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1656,12 +1654,13 @@ class FacilityMasterDataTabView extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: accent,
                   foregroundColor: Colors.white,
+                  elevation: 0,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 9,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(11),
                   ),
                 ),
                 onPressed: onAdd,
@@ -1689,7 +1688,7 @@ class FacilityMasterDataTabView extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
       decoration: BoxDecoration(
         color: AppTheme.subtleBg(context),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
         msg,
@@ -1710,14 +1709,10 @@ class FacilityMasterDataTabView extends StatelessWidget {
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 7),
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: AppTheme.subtleBg(context),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: AppTheme.borderColor(context).withOpacity(0.8),
-          width: 0.75,
-        ),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
@@ -1784,19 +1779,13 @@ Widget _filterPill(
   required VoidCallback onTap,
 }) {
   return InkWell(
-    borderRadius: BorderRadius.circular(9),
+    borderRadius: BorderRadius.circular(10),
     onTap: onTap,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: selected ? const Color(0xFF0D9488) : AppTheme.cardBg(context),
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(
-          color: selected
-              ? const Color(0xFF0D9488)
-              : AppTheme.borderColor(context),
-          width: 0.85,
-        ),
+        color: selected ? const Color(0xFF0D9488) : AppTheme.subtleBg(context),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         label,

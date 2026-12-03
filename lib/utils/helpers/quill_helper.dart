@@ -64,7 +64,7 @@ class QuillHelper {
     if (!isValid) {
       return text.replaceAll(_htmlTagRegex, '');
     }
-    final deltaOps = List<Map<String, dynamic>>.from(decoded);
+    final deltaOps = (decoded as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     final converter = QuillDeltaToHtmlConverter(deltaOps);
     return converter.convert();
   }
@@ -202,16 +202,31 @@ class QuillHelper {
       s = stripLeadingOptionPrefix(s);
     }
 
-    // 3. Repair collapsed single-line Markdown tables into multi-line tables
-    if (!s.contains('|') || !s.contains('---')) {
+    // 3. Repair Markdown tables (escaped pipes/dashes, collapsed rows, & Quill double-newlines)
+    if (!s.contains('|')) {
       return s.trim();
     }
 
-    final List<String> lines = s.split('\n');
+    final List<String> lines = s.split('\n').map((line) {
+      final String t = line.trim();
+      if (t.startsWith('|') || t.startsWith(r'\|')) {
+        return line.replaceAll(r'\|', '|').replaceAll(r'\-', '-');
+      }
+      return line;
+    }).toList();
+
+    if (!lines.any((l) => _tableSeparatorRegex.hasMatch(l))) {
+      return s.trim();
+    }
+
     final List<String> outLines = [];
 
-    for (final line in lines) {
-      if (_tableSeparatorRegex.hasMatch(line)) {
+    for (int i = 0; i < lines.length; i++) {
+      final String line = lines[i];
+      final bool isSepLine = _tableSeparatorRegex.hasMatch(line);
+      final bool isCollapsedDataLine = line.trim().startsWith('|') && _collapsedRowPipesRegex.hasMatch(line);
+
+      if (isSepLine || isCollapsedDataLine) {
         String fixed = line.replaceAll(_beforeTableSepPipesRegex, '|\n|').replaceAllMapped(_afterTableSepPipesRegex, (m) => '${m.group(1)}\n|').replaceAll(_collapsedRowPipesRegex, '|\n|');
 
         final List<String> sublines = fixed.split('\n');
@@ -250,13 +265,38 @@ class QuillHelper {
           outLines.add('');
         }
         outLines.addAll(cleanedSub);
-        outLines.add('');
       } else {
         outLines.add(line);
       }
     }
 
-    return outLines.join('\n').trim();
+    // 4. Remove blank lines sandwiched between consecutive table rows (caused by DeltaToMarkdown)
+    final List<String> finalLines = [];
+    for (int i = 0; i < outLines.length; i++) {
+      final String curr = outLines[i];
+      if (curr.trim().isEmpty) {
+        String prevNonEmpty = '';
+        for (int p = finalLines.length - 1; p >= 0; p--) {
+          if (finalLines[p].trim().isNotEmpty) {
+            prevNonEmpty = finalLines[p].trim();
+            break;
+          }
+        }
+        String nextNonEmpty = '';
+        for (int n = i + 1; n < outLines.length; n++) {
+          if (outLines[n].trim().isNotEmpty) {
+            nextNonEmpty = outLines[n].trim();
+            break;
+          }
+        }
+        if (prevNonEmpty.startsWith('|') && nextNonEmpty.startsWith('|')) {
+          continue;
+        }
+      }
+      finalLines.add(curr);
+    }
+
+    return finalLines.join('\n').trim();
   }
 
   static bool isQuillDeltaValid(dynamic delta) {

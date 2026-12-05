@@ -49,6 +49,16 @@ class StrukturSelExp extends PhysExperiment {
 
   String selected = 'Nukleus';
   final List<MapEntry<Path, String>> _regions = <MapEntry<Path, String>>[];
+  Size _sz = Size.zero;
+
+  /// Kilap lembut + tepi gelap agar organel tampak bervolume.
+  void _shade(Canvas c, Path p) {
+    final Rect b = p.getBounds();
+    c.save();
+    c.clipPath(p);
+    c.drawRect(b, Paint()..shader = ui.Gradient.radial(b.topLeft + Offset(b.width * 0.32, b.height * 0.28), b.longestSide * 0.75, [Colors.white.withOpacity(0.28), Colors.white.withOpacity(0.0), Colors.black.withOpacity(0.22)], const [0, 0.55, 1]));
+    c.restore();
+  }
 
   StrukturSelExp() {
     addParam(PhysParam('type', 'Jenis sel', value: 0, choices: const ['Sel hewan', 'Sel tumbuhan', 'Sel bakteri']));
@@ -113,8 +123,14 @@ class StrukturSelExp extends PhysExperiment {
 
   Paint _fill(String n, Color c0) => Paint()..color = n == selected ? Color.lerp(c0, Colors.white, 0.4)! : c0;
 
-  void _label(Canvas c, String n, Offset at, Offset txt) {
+  void _label(Canvas c, String n, Offset at, Offset txt0) {
     if (choice('labels') == 1 && n != selected) return;
+    // jaga agar label tetap di dalam layar & tidak tertutup penunjuk waktu
+    final double half = (choice('labels') == 1 ? 1 : n.length) * 3.1 + 9;
+    double tx = txt0.dx.clamp(half + 4, math.max(half + 4, _sz.width - half - 4)).toDouble();
+    double ty = txt0.dy.clamp(14.0, math.max(14.0, _sz.height - 14)).toDouble();
+    if (ty < PD.safeTop && tx > _sz.width - 140 - half) ty = PD.safeTop + 2;
+    final Offset txt = Offset(tx, ty);
     c.drawLine(
       at,
       txt,
@@ -129,6 +145,7 @@ class StrukturSelExp extends PhysExperiment {
   @override
   void paint(Canvas c, Size s) {
     _regions.clear();
+    _sz = s;
     c.drawRect(Offset.zero & s, Paint()..shader = ui.Gradient.radial(s.center(Offset.zero), s.longestSide * 0.6, const [Color(0xFF0F2A2E), Color(0xFF06121A)]));
     if (type == 2) {
       _bacteria(c, s);
@@ -158,6 +175,7 @@ class StrukturSelExp extends PhysExperiment {
     }
     _reg(outline, 'Sitoplasma');
     c.drawPath(outline, _fill('Sitoplasma', plant ? const Color(0xFFD9F99D).withOpacity(0.35) : const Color(0xFFFBCFE8).withOpacity(0.3)));
+    _shade(c, outline);
     final Path mem = Path.from(outline);
     c.drawPath(
       mem,
@@ -180,6 +198,7 @@ class StrukturSelExp extends PhysExperiment {
       final Path vac = Path()..addRRect(RRect.fromRectAndRadius(vr, Radius.circular(h * 0.2)));
       _reg(vac, 'Vakuola');
       c.drawPath(vac, _fill('Vakuola', const Color(0xFF7DD3FC).withOpacity(0.45)));
+    _shade(c, vac);
       _label(c, 'Vakuola', vr.center, Offset(r.right + 90, vr.center.dy - 20));
     }
     // nukleus
@@ -188,6 +207,7 @@ class StrukturSelExp extends PhysExperiment {
     final Path nuc = Path()..addOval(Rect.fromCircle(center: nc, radius: nr));
     _reg(nuc, 'Nukleus');
     c.drawPath(nuc, _fill('Nukleus', const Color(0xFF8B5CF6)));
+    _shade(c, nuc);
     for (int i = 0; i < 10; i++) {
       final double a = i * 0.63;
       c.drawCircle(nc + Offset(math.cos(a), math.sin(a)) * nr * 0.55, 2, Paint()..color = const Color(0xFFDDD6FE));
@@ -195,6 +215,7 @@ class StrukturSelExp extends PhysExperiment {
     final Path nucl = Path()..addOval(Rect.fromCircle(center: nc + Offset(nr * 0.25, -nr * 0.15), radius: nr * 0.32));
     _reg(nucl, 'Nukleolus');
     c.drawPath(nucl, _fill('Nukleolus', const Color(0xFF4C1D95)));
+    _shade(c, nucl);
     _label(c, 'Nukleus', nc + Offset(-nr * 0.7, nr * 0.5), Offset(r.left - 70, nc.dy + 30));
     _label(c, 'Nukleolus', nc + Offset(nr * 0.25, -nr * 0.15), Offset(nc.dx, r.top - 26));
     // RE kasar & halus
@@ -357,6 +378,7 @@ class StrukturSelExp extends PhysExperiment {
     final Path cell = Path()..addRRect(RRect.fromRectAndRadius(r, Radius.circular(h / 2)));
     _reg(cell, 'Sitoplasma');
     c.drawPath(cell, _fill('Sitoplasma', const Color(0xFF134E4A)));
+    _shade(c, cell);
     c.drawPath(
       cell,
       Paint()
@@ -520,7 +542,11 @@ class OsmosisExp extends PhysExperiment {
     final double bw = math.min(s.width * 0.5, 420.0), bh = math.min(by - 60, 330.0);
     final Rect beaker = Rect.fromLTWH(cx - bw / 2, by - bh - 4, bw, bh);
     final Rect liq = Rect.fromLTRB(beaker.left + 3, beaker.top + bh * 0.08, beaker.right - 3, beaker.bottom - 3);
-    c.drawRect(liq, Paint()..color = Color.lerp(const Color(0x553B82F6), const Color(0x66E2E8F0), (conc / 5).clamp(0.0, 1.0))!);
+    final Color lq = Color.alphaBlend(const Color(0x66E2E8F0).withOpacity((conc / 5).clamp(0.0, 1.0) * 0.6), const Color(0x553B82F6));
+    c.drawRect(liq, Paint()..shader = ui.Gradient.linear(liq.topCenter, liq.bottomCenter, [lq.withOpacity(lq.opacity * 0.7), lq]));
+    c.drawLine(liq.topLeft, liq.topRight, Paint()
+      ..color = Colors.white.withOpacity(0.45)
+      ..strokeWidth = 1.2);
     // partikel garam
     final math.Random rnd = math.Random(2);
     final int nSalt = (conc * 30).round();
@@ -528,13 +554,22 @@ class OsmosisExp extends PhysExperiment {
       final Offset q = Offset(liq.left + rnd.nextDouble() * liq.width, liq.top + rnd.nextDouble() * liq.height);
       c.drawCircle(q + Offset(math.sin(t * 3 + i) * 2, math.cos(t * 2 + i) * 2), 2.2, Paint()..color = const Color(0xFFF8FAFC));
     }
-    c.drawRect(
-      beaker,
+    c.drawPath(
+      Path()
+        ..moveTo(beaker.left - 5, beaker.top)
+        ..lineTo(beaker.left, beaker.top + 5)
+        ..lineTo(beaker.left, beaker.bottom - 8)
+        ..quadraticBezierTo(beaker.left, beaker.bottom, beaker.left + 8, beaker.bottom)
+        ..lineTo(beaker.right - 8, beaker.bottom)
+        ..quadraticBezierTo(beaker.right, beaker.bottom, beaker.right, beaker.bottom - 8)
+        ..lineTo(beaker.right, beaker.top),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..color = Colors.white60,
+        ..strokeWidth = 2
+        ..strokeJoin = StrokeJoin.round
+        ..color = Colors.white.withOpacity(0.55),
     );
+    c.drawRect(Rect.fromLTWH(beaker.left + 6, beaker.top + 12, 4, bh * 0.72), Paint()..color = Colors.white.withOpacity(0.1));
     final Offset o = liq.center;
     final double base = math.min(liq.width, liq.height) * 0.24;
     if (cell == 0) {
@@ -543,12 +578,15 @@ class OsmosisExp extends PhysExperiment {
       _onion(c, o, base * 1.5, vol);
     } else {
       final double sz = base * 1.3 * math.pow(vol, 1 / 3).toDouble();
-      c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: o, width: sz * 1.6, height: sz), const Radius.circular(6)), Paint()..color = Color.lerp(const Color(0xFFFDE68A), const Color(0xFFFEF9C3), (1 - vol).clamp(0.0, 1.0) * 2)!);
-      // timbangan
-      final Rect sc = Rect.fromLTWH(beaker.right + 30, by - 50, 120, 46);
-      c.drawRRect(RRect.fromRectAndRadius(sc, const Radius.circular(8)), Paint()..color = const Color(0xFF334155));
-      PD.text(c, '${fmt(mass * vol, 2)} g', sc.center - const Offset(0, 8), size: 15, bold: true, color: PD.green, center: true);
-      PD.text(c, 'massa awal 10,00 g', Offset(sc.center.dx, sc.top - 18), size: 10, color: PD.dim, center: true);
+      PD.block(c, Rect.fromCenter(center: o, width: sz * 1.6, height: sz), Color.alphaBlend(const Color(0xFFFEF9C3).withOpacity(((1 - vol) * 2).clamp(0.0, 1.0)), const Color(0xFFEAD08A)), radius: 6);
+      // timbangan digital
+      final double scw = 96;
+      final Rect sc = Rect.fromLTWH(math.min(beaker.right + 14, s.width - scw - 8), by - 40, scw, 34);
+      PD.block(c, sc, const Color(0xFF334155), radius: 8);
+      final Rect lcd = sc.deflate(5);
+      c.drawRRect(RRect.fromRectAndRadius(lcd, const Radius.circular(4)), Paint()..color = const Color(0xFF0F2A1C));
+      PD.text(c, '${fmt(mass * vol, 2)} g', lcd.center, size: 12, color: const Color(0xFF86EFAC), center: true);
+      PD.text(c, 'awal 10,00 g', Offset(sc.center.dx, sc.top - 10), size: 9, color: PD.dim, center: true);
     }
     // panah air
     final double d = diff;
@@ -568,7 +606,7 @@ class OsmosisExp extends PhysExperiment {
       }
     }
     PD.pill(c, '${fmt(conc, 1)} % NaCl · $tonicity', Offset(o.dx, liq.bottom - 18), color: PD.cyan);
-    PD.pill(c, outcome, Offset(s.width / 2, 22), color: PD.amber, border: Colors.white24);
+    PD.pillLeft(c, outcome, const Offset(12, 12), color: PD.amber, maxWidth: s.width * 0.6);
   }
 
   void _rbc(Canvas c, Offset o, double base, double v0) {
@@ -605,18 +643,23 @@ class OsmosisExp extends PhysExperiment {
           p.lineTo(q.dx, q.dy);
         }
       }
-      c.drawPath(p, Paint()..color = const Color(0xFFB91C1C));
+      c.drawPath(p, Paint()..shader = ui.Gradient.radial(o - Offset(r * 0.3, r * 0.3), r * 1.4, const [Color(0xFFE0605C), Color(0xFF9A2424)]));
     } else {
-      c.drawCircle(o, r, Paint()..color = const Color(0xFFDC2626));
-      // cekungan bikonkaf memudar saat menggembung
+      // bikonkaf: tepi tebal terang, tengah cekung gelap (memudar saat menggembung)
       final double dimple = (1.25 - v0).clamp(0.0, 0.4) / 0.4;
-      c.drawCircle(o, r * 0.45, Paint()..color = const Color(0xFF7F1D1D).withOpacity(0.6 * dimple));
+      c.drawCircle(o + Offset(r * 0.08, r * 0.12), r, Paint()..color = Colors.black.withOpacity(0.3));
+      c.drawCircle(o, r, Paint()..shader = ui.Gradient.radial(o, r, [Color.alphaBlend(const Color(0xFF8E1F22).withOpacity(dimple), const Color(0xFFD94A47)), const Color(0xFFD94A47), const Color(0xFFEF7B74), const Color(0xFFB02E2E)], const [0, 0.45, 0.78, 1]));
+      c.drawArc(Rect.fromCircle(center: o, radius: r * 0.8), math.pi * 1.1, math.pi * 0.5, false, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * 0.08
+        ..strokeCap = StrokeCap.round
+        ..color = Colors.white.withOpacity(0.25));
     }
   }
 
   void _onion(Canvas c, Offset o, double base, double v0) {
     final Rect wall = Rect.fromCenter(center: o, width: base * 2.2, height: base * 1.3);
-    c.drawRect(wall, Paint()..color = const Color(0x2216A34A));
+    c.drawRect(wall, Paint()..shader = ui.Gradient.linear(wall.topLeft, wall.bottomRight, const [Color(0x3316A34A), Color(0x1116A34A)]));
     c.drawRect(
       wall,
       Paint()
@@ -626,7 +669,7 @@ class OsmosisExp extends PhysExperiment {
     );
     final double f = math.sqrt(v0.clamp(0.3, 1.0));
     final Rect proto = Rect.fromCenter(center: o, width: (wall.width - 10) * f, height: (wall.height - 10) * f);
-    c.drawRRect(RRect.fromRectAndRadius(proto, Radius.circular(v0 < 0.92 ? proto.shortestSide * 0.4 : 4)), Paint()..color = const Color(0xFFC026D3).withOpacity(0.75));
+    c.drawRRect(RRect.fromRectAndRadius(proto, Radius.circular(v0 < 0.92 ? proto.shortestSide * 0.4 : 4)), Paint()..shader = ui.Gradient.radial(proto.center - Offset(proto.width * 0.2, proto.height * 0.2), proto.longestSide * 0.7, const [Color(0xDDE58BEA), Color(0xCCA21CAF)]));
     c.drawCircle(proto.centerLeft + Offset(proto.width * 0.2, 0), 8, Paint()..color = const Color(0xFF581C87));
     if (v0 < 0.92) PD.text(c, 'ruang antara dinding & membran (berisi larutan luar)', Offset(o.dx, wall.bottom + 10), size: 10, color: PD.dim, center: true);
   }
@@ -760,13 +803,25 @@ class EnzimExp extends PhysExperiment {
     final double tw = 90, th = math.min(by - 60, 300.0);
     final Rect tube = Rect.fromLTWH(cx - tw / 2, by - th - 30, tw, th);
     final Rect liq = Rect.fromLTRB(tube.left + 4, tube.bottom - th * 0.45, tube.right - 4, tube.bottom - 4);
-    c.drawRRect(RRect.fromRectAndCorners(liq, bottomLeft: const Radius.circular(40), bottomRight: const Radius.circular(40)), Paint()..color = Color.lerp(const Color(0x5593C5FD), const Color(0x66FCA5A5), (7 - v('pH')).abs() / 6)!);
-    // busa
+    final Color lqc = Color.alphaBlend(const Color(0x66FCA5A5).withOpacity(((7 - v('pH')).abs() / 6).clamp(0.0, 1.0)), const Color(0x5593C5FD));
+    c.drawRRect(RRect.fromRectAndCorners(liq, bottomLeft: const Radius.circular(40), bottomRight: const Radius.circular(40)), Paint()..shader = ui.Gradient.linear(liq.topCenter, liq.bottomCenter, [lqc.withOpacity(lqc.opacity * 0.7), lqc]));
+    // busa (kumpulan gelembung kecil)
     final double foam = (o2 / 8).clamp(0.0, 1.0) * th * 0.4;
-    c.drawRect(Rect.fromLTRB(liq.left, liq.top - foam, liq.right, liq.top), Paint()..color = Colors.white.withOpacity(0.7));
+    if (foam > 1) {
+      final math.Random fr = math.Random(5);
+      for (int i = 0; i < (foam * 1.6).round().clamp(0, 160); i++) {
+        final Offset q = Offset(liq.left + 4 + fr.nextDouble() * (liq.width - 8), liq.top - fr.nextDouble() * foam);
+        final double rr = 2.5 + fr.nextDouble() * 4;
+        c.drawCircle(q, rr, Paint()..color = Colors.white.withOpacity(0.55));
+        c.drawCircle(q, rr, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8
+          ..color = Colors.white);
+      }
+    }
     // potongan hati/kentang
-    final Color piece = [const Color(0xFF7F1D1D), const Color(0xFFFDE68A), const Color(0xFF78716C)][choice('src')];
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, liq.bottom - 22), width: 46, height: 26), const Radius.circular(8)), Paint()..color = piece);
+    final Color piece = [const Color(0xFF8E2A2E), const Color(0xFFEAD08A), const Color(0xFF8A847E)][choice('src')];
+    PD.block(c, Rect.fromCenter(center: Offset(cx, liq.bottom - 22), width: 46, height: 26), piece, radius: 9);
     for (final List<double> b in bubbles) {
       final Offset q = Offset(liq.left + 8 + b[0] * (liq.width - 16), ui.lerpDouble(liq.bottom - 30, liq.top - foam, b[1])!);
       c.drawCircle(
@@ -782,9 +837,11 @@ class EnzimExp extends PhysExperiment {
       RRect.fromRectAndCorners(tube, bottomLeft: const Radius.circular(44), bottomRight: const Radius.circular(44)),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..color = Colors.white70,
+        ..strokeWidth = 2
+        ..color = Colors.white.withOpacity(0.6),
     );
+    c.drawRect(Rect.fromLTWH(tube.left + 8, tube.top + 10, 4, th * 0.68), Paint()..color = Colors.white.withOpacity(0.12));
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: tube.topCenter, width: tw + 10, height: 6), const Radius.circular(3)), Paint()..color = Colors.white.withOpacity(0.3));
     // bara lidi
     if (o2 > 3) {
       final Offset tip = Offset(cx + 10, tube.top - 6);
@@ -799,7 +856,8 @@ class EnzimExp extends PhysExperiment {
       c.drawCircle(tip, 14, Paint()..shader = ui.Gradient.radial(tip, 14, const [Color(0xAAFDE047), Color(0x00FDE047)]));
     }
     // termometer + pH
-    PD.dial(c, Offset(s.width * 0.72, by - 160), 42, v('T'), 0, 80, label: 'suhu', unit: '°C', color: v('T') > 45 ? PD.red : PD.cyan);
+    final double dr = 26 * PD.k(s) + 10;
+    PD.dial(c, Offset(s.width * 0.72, by - 96 - dr), dr, v('T'), 0, 80, label: 'suhu', unit: '°C', color: v('T') > 45 ? PD.red : PD.cyan);
     // skala pH
     final double px = s.width * 0.62, py = by - 70, pw = s.width * 0.26;
     for (int i = 0; i < 14; i++) {
@@ -817,7 +875,7 @@ class EnzimExp extends PhysExperiment {
     );
     PD.text(c, 'pH ${fmt(v('pH'), 1)}', Offset(px, py + 18), size: 11, color: PD.ink);
     // diagram enzim–substrat
-    final Offset e0 = Offset(s.width * 0.72, s.height * 0.22);
+    final Offset e0 = Offset(s.width * 0.72, math.max(PD.safeTop + 46, s.height * 0.22));
     final double wob = denat * 12;
     final Path enz = Path()
       ..moveTo(e0.dx - 40, e0.dy + 20)
@@ -829,10 +887,11 @@ class EnzimExp extends PhysExperiment {
       ..lineTo(e0.dx + 40, e0.dy - 20 - wob)
       ..lineTo(e0.dx + 40, e0.dy + 20)
       ..close();
-    c.drawPath(enz, Paint()..color = denat > 0.6 || srcF == 0 ? const Color(0xFF6B7280) : const Color(0xFF8B5CF6));
+    final Color ec = denat > 0.6 || srcF == 0 ? const Color(0xFF7B8290) : const Color(0xFF8E74E0);
+    c.drawPath(enz, Paint()..shader = ui.Gradient.linear(e0 - const Offset(0, 22), e0 + const Offset(0, 22), [Color.alphaBlend(Colors.white.withOpacity(0.3), ec), ec, Color.alphaBlend(Colors.black.withOpacity(0.25), ec)], const [0, 0.5, 1]));
     final double fit = (rate / 10).clamp(0.0, 1.0);
     final double sy = e0.dy - 40 + 26 * ((t * (0.5 + fit)) % 1.0) * fit;
-    c.drawRect(Rect.fromCenter(center: Offset(e0.dx, sy), width: 18, height: 16), Paint()..color = PD.amber);
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(e0.dx, sy), width: 18, height: 16), const Radius.circular(3)), Paint()..color = const Color(0xFFF2B84B));
     PD.text(c, 'enzim + substrat (sisi aktif)', e0 + const Offset(0, 30), size: 10, color: PD.dim, center: true);
     PD.pill(c, state, Offset(s.width / 2, s.height - 18), color: PD.amber, border: Colors.white24);
   }
@@ -967,7 +1026,8 @@ class PembelahanSelExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size s) {
-    c.drawRect(Offset.zero & s, Paint()..color = const Color(0xFF0B1120));
+    final Rect bg = Offset.zero & s;
+    c.drawRect(bg, Paint()..shader = ui.Gradient.radial(s.center(Offset.zero), s.longestSide * 0.6, const [Color(0xFF14202A), Color(0xFF0A1018)]));
     final double l = local;
     if (meiosis) {
       _meiosis(c, s, l);
@@ -981,7 +1041,7 @@ class PembelahanSelExp extends PhysExperiment {
       final Rect r = Rect.fromLTWH(20 + w * i / phases.length + 2, y, w / phases.length - 4, 8);
       c.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(4)), Paint()..color = i < phase ? PD.green : (i == phase ? PD.amber : Colors.white12));
     }
-    PD.pill(c, phases[phase], Offset(s.width / 2, 24), color: PD.amber, border: PD.amber);
+    PD.pillLeft(c, phases[phase], const Offset(12, 12), color: PD.amber, maxWidth: s.width * 0.6);
   }
 
   void _cellOutline(Canvas c, Offset o, double rx, double ry, double pinch, {bool nucleus = false, double nucA = 1}) {
@@ -997,13 +1057,13 @@ class PembelahanSelExp extends PhysExperiment {
       }
     }
     p.close();
-    c.drawPath(p, Paint()..color = const Color(0x2214B8A6));
+    c.drawPath(p, Paint()..shader = ui.Gradient.radial(o - Offset(rx * 0.3, ry * 0.3), math.max(rx, ry) * 1.3, const [Color(0x3359E3CF), Color(0x1814B8A6)]));
     c.drawPath(
       p,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = const Color(0xFF2DD4BF),
+        ..strokeWidth = 2.5
+        ..color = const Color(0xFF5EDBC8),
     );
     if (nucleus) {
       c.drawCircle(
@@ -1394,12 +1454,14 @@ class SintesisProteinExp extends PhysExperiment {
     final Color col = baseCol[b] ?? Colors.grey;
     final Rect r = Rect.fromLTWH(at.dx - w / 2 + 1, up ? at.dy - 22 : at.dy, w - 2, 22);
     c.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(4)), Paint()..color = col);
-    PD.text(c, b, r.center - const Offset(0, 7), size: 11, bold: true, color: Colors.black, center: true);
+    c.drawRRect(RRect.fromRectAndCorners(Rect.fromLTWH(r.left, r.top, r.width, r.height * 0.4), topLeft: const Radius.circular(4), topRight: const Radius.circular(4)), Paint()..color = Colors.white.withOpacity(0.22));
+    PD.text(c, b, r.center, size: 10.5, color: const Color(0xFF111827), center: true);
   }
 
   @override
   void paint(Canvas c, Size s) {
-    c.drawRect(Offset.zero & s, Paint()..color = const Color(0xFF0B1120));
+    final Rect bg = Offset.zero & s;
+    c.drawRect(bg, Paint()..shader = ui.Gradient.radial(s.center(Offset.zero), s.longestSide * 0.6, const [Color(0xFF161A2A), Color(0xFF0A0D16)]));
     final String d = dna, m = mrna;
     final double bw = math.min(26.0, (s.width - 60) / (d.length + 1));
     final double x0 = 30;
@@ -1414,7 +1476,7 @@ class SintesisProteinExp extends PhysExperiment {
         ..strokeWidth = 2
         ..color = const Color(0xFFA78BFA),
     );
-    PD.text(c, 'NUKLEUS', Offset(nuc.left + 18, nuc.top + 8), size: 10, color: const Color(0xFFC4B5FD), bold: true);
+    PD.text(c, 'Nukleus', Offset(nuc.right - 70, nuc.top + 8), size: 10, color: const Color(0xFFC4B5FD));
     // DNA templat
     final double dy = nuc.top + 60;
     PD.text(c, "DNA templat 3'", Offset(x0, dy - 42), size: 10, color: PD.dim);
@@ -1457,8 +1519,10 @@ class SintesisProteinExp extends PhysExperiment {
       final int done = (tl * nCodon).floor().clamp(0, nCodon);
       final double rx = x0 + (math.min(done, nCodon - 1) * 3 + 1.5) * bw;
       // ribosom
-      c.drawOval(Rect.fromCenter(center: Offset(rx, my + 34), width: bw * 4.2, height: 46), Paint()..color = const Color(0xAA64748B));
-      c.drawOval(Rect.fromCenter(center: Offset(rx, my - 18), width: bw * 3.6, height: 40), Paint()..color = const Color(0xAA94A3B8));
+      final Rect big = Rect.fromCenter(center: Offset(rx, my + 34), width: bw * 4.2, height: 46);
+      final Rect small = Rect.fromCenter(center: Offset(rx, my - 18), width: bw * 3.6, height: 40);
+      c.drawOval(big, Paint()..shader = ui.Gradient.radial(big.center - Offset(big.width * 0.2, big.height * 0.25), big.width * 0.7, const [Color(0xCC9AA6B8), Color(0xAA4B5565)]));
+      c.drawOval(small, Paint()..shader = ui.Gradient.radial(small.center - Offset(small.width * 0.2, small.height * 0.25), small.width * 0.7, const [Color(0xCCC5CEDB), Color(0xAA6B7688)]));
       // tRNA masuk
       if (done < nCodon) {
         final String cod = m.substring(done * 3, math.min(m.length, done * 3 + 3));
@@ -1480,13 +1544,14 @@ class SintesisProteinExp extends PhysExperiment {
       // rantai polipeptida
       double px = x0 + 10;
       final double py = s.height - 60;
-      PD.text(c, 'Polipeptida:', Offset(px, py - 26), size: 11, color: PD.dim, bold: true);
+      PD.text(c, 'Polipeptida', Offset(px, py - 26), size: 10.5, color: PD.dim);
       for (int i = 0; i < done; i++) {
         final String aa = protein[i];
         final bool diff = i >= normalProtein.length || normalProtein[i] != aa;
         final Color col = aa == 'STOP' ? PD.red : (diff ? PD.pink : PD.green);
-        c.drawCircle(Offset(px + 22, py + 6), 20, Paint()..color = col.withOpacity(0.85));
-        PD.text(c, aa, Offset(px + 22, py - 1), size: 10, bold: true, color: Colors.black, center: true);
+        final Offset ac = Offset(px + 22, py + 6);
+        c.drawCircle(ac, 20, Paint()..shader = ui.Gradient.radial(ac - const Offset(6, 6), 26, [Color.alphaBlend(Colors.white.withOpacity(0.4), col), col.withOpacity(0.9)]));
+        PD.text(c, aa, ac, size: 10, color: const Color(0xFF111827), center: true);
         if (i > 0) {
           c.drawLine(
             Offset(px - 6, py + 6),
@@ -1511,6 +1576,6 @@ class SintesisProteinExp extends PhysExperiment {
         );
       }
     }
-    PD.pill(c, st < 1 ? '1. Transkripsi' : (st < 2 ? '2. mRNA keluar lewat pori inti' : '3. Translasi di ribosom'), Offset(s.width / 2, 20), color: PD.amber, border: PD.amber);
+    PD.pillLeft(c, st < 1 ? '1. Transkripsi' : (st < 2 ? '2. mRNA keluar lewat pori inti' : '3. Translasi di ribosom'), const Offset(12, 10), color: PD.amber);
   }
 }

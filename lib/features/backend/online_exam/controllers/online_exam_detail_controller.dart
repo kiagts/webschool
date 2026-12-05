@@ -1,11 +1,8 @@
-import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -203,11 +200,13 @@ class OnlineExamDetailController extends GetxController {
     }
 
     if (earliestStart != null && latestEnd != null) {
-      final sameDay = earliestStart.year == latestEnd.year && earliestStart.month == latestEnd.month && earliestStart.day == latestEnd.day;
+      final startSchool = AppService.toSchoolTime(earliestStart);
+      final endSchool = AppService.toSchoolTime(latestEnd);
+      final sameDay = startSchool.year == endSchool.year && startSchool.month == endSchool.month && startSchool.day == endSchool.day;
       if (sameDay) {
-        return '${DateFormat('dd MMM yyyy').format(earliestStart)} • ${DateFormat('HH:mm').format(earliestStart)} - ${DateFormat('HH:mm').format(latestEnd)}';
+        return '${DateFormat('dd MMM yyyy').format(startSchool)} • ${DateFormat('HH:mm').format(startSchool)} - ${DateFormat('HH:mm').format(endSchool)}';
       }
-      return '${DateFormat('dd MMM HH:mm').format(earliestStart)} - ${DateFormat('dd MMM HH:mm').format(latestEnd)}';
+      return '${DateFormat('dd MMM HH:mm').format(startSchool)} - ${DateFormat('dd MMM HH:mm').format(endSchool)}';
     }
     return AppHelper.translate("not_set");
   }
@@ -419,21 +418,9 @@ class OnlineExamDetailController extends GetxController {
   }
 
   Future<void> _initDeviceData() async {
-    DeviceInfoPlugin deviceInfoPlugin = DeviceInfoPlugin();
     try {
-      if (kIsWeb) {
-        WebBrowserInfo webInfo = await deviceInfoPlugin.webBrowserInfo;
-        currentDeviceId = webInfo.vendor ?? webInfo.userAgent ?? 'web_browser';
-        currentDeviceInfo = webInfo.browserName.toString();
-      } else if (Platform.isAndroid) {
-        AndroidDeviceInfo androidInfo = await deviceInfoPlugin.androidInfo;
-        currentDeviceId = androidInfo.id;
-        currentDeviceInfo = "${androidInfo.brand} ${androidInfo.model}";
-      } else if (Platform.isIOS) {
-        IosDeviceInfo iosInfo = await deviceInfoPlugin.iosInfo;
-        currentDeviceId = iosInfo.identifierForVendor ?? 'ios_device';
-        currentDeviceInfo = iosInfo.name;
-      }
+      currentDeviceId = await userController.ensureDeviceId();
+      currentDeviceInfo = await userController.ensureDeviceInfo();
     } catch (e) {
       debugPrint("Failed to fetch device info: $e");
     }
@@ -442,7 +429,9 @@ class OnlineExamDetailController extends GetxController {
   Future<void> _calibrateTime() async {
     if (_isTimeCalibrated) return;
     try {
-      final internetTime = await AppService.getInternetTime(returnUtc: false).timeout(const Duration(seconds: 3), onTimeout: () => null);
+      // PENTING: Wajib pakai UTC (instant absolut). Mode returnUtc:false menghasilkan "jam sekolah"
+      // yang ditandai sebagai jam lokal HP, sehingga offset ikut menyerap selisih timezone HP vs sekolah.
+      final internetTime = await AppService.getInternetTime(returnUtc: true).timeout(const Duration(seconds: 3), onTimeout: () => null);
       if (internetTime != null) {
         _timeOffset = internetTime.difference(DateTime.now());
         _isTimeCalibrated = true;
@@ -616,6 +605,15 @@ class OnlineExamDetailController extends GetxController {
     final currentExam = exam.value;
     if (currentExam == null) return false;
 
+    // FAIL-CLOSED PROCTORING: jika ujian mewajibkan AI Proctoring, tolak masuk dari Web/Desktop
+    if (currentExam.enableAiProctoring && !UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) {
+      AppSnackbar.error(
+        context,
+        'Ujian ini mewajibkan AI Proctoring dan hanya dapat dikerjakan melalui aplikasi Android atau iOS.',
+      );
+      return false;
+    }
+
     if (activeResult != null) {
       if (isLockedToAnotherDevice(activeResult!)) {
         AppSnackbar.error(
@@ -788,7 +786,7 @@ class OnlineExamDetailController extends GetxController {
     if (!_isTimeCalibrated) {
       isLoading.value = true;
       try {
-        final internetTime = await AppService.getInternetTime(returnUtc: false).timeout(const Duration(seconds: 3), onTimeout: () => null);
+        final internetTime = await AppService.getInternetTime(returnUtc: true).timeout(const Duration(seconds: 3), onTimeout: () => null);
         if (internetTime != null) {
           _timeOffset = internetTime.difference(DateTime.now());
           _isTimeCalibrated = true;
@@ -806,7 +804,7 @@ class OnlineExamDetailController extends GetxController {
         context,
         AppHelper.translate(
           "statistics_available_after_schedule_end",
-          args: [DateFormat('dd MMM HH:mm').format(schedule.end)],
+          args: [DateFormat('dd MMM HH:mm').format(AppService.toSchoolTime(schedule.end))],
         ),
       );
       return;
@@ -837,7 +835,7 @@ class OnlineExamDetailController extends GetxController {
     try {
       final currentExam = exam.value;
       final doc = pw.Document();
-      final timestamp = DateFormat('dd MMM yyyy, HH:mm').format(DateTime.now());
+      final timestamp = DateFormat('dd MMM yyyy, HH:mm').format(AppService.toSchoolTime(trueTimeNow));
 
       final topParticipants = currentLeaderboard.take(3).toList();
       LeaderboardItem? rank1 = topParticipants.isNotEmpty ? topParticipants[0] : null;
@@ -859,7 +857,7 @@ class OnlineExamDetailController extends GetxController {
           }
         }
       }
-      String dateStr = earliestStart != null ? DateFormat('dd MMMM yyyy, HH:mm').format(earliestStart) : '-';
+      String dateStr = earliestStart != null ? DateFormat('dd MMMM yyyy, HH:mm').format(AppService.toSchoolTime(earliestStart)) : '-';
 
       List<String> assignedClassNames = [];
       if (currentExam != null) {
@@ -1015,8 +1013,8 @@ class OnlineExamDetailController extends GetxController {
                   final item = currentLeaderboard[index];
                   final result = item.result;
 
-                  String startTime = result.startAt != null ? DateFormat('HH:mm').format(result.startAt!.toDate()) : '-';
-                  String finishTime = result.finishAt != null ? DateFormat('HH:mm').format(result.finishAt!.toDate()) : '-';
+                  String startTime = result.startAt != null ? DateFormat('HH:mm').format(AppService.toSchoolTime(result.startAt!.toDate())) : '-';
+                  String finishTime = result.finishAt != null ? DateFormat('HH:mm').format(AppService.toSchoolTime(result.finishAt!.toDate())) : '-';
                   String duration = "${(result.timeSpentSeconds / 60).toStringAsFixed(0)}m ${result.timeSpentSeconds % 60}s";
                   int suspicious = result.suspiciousAttempts + (result.aiSuspiciousAttempts);
 

@@ -8,10 +8,10 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../../../utils/english/english_morph.dart';
 import '../../../utils/english/english_voice.dart';
+import '../../../theme/lab_controls.dart';
 import 'english_emoji.dart';
 import 'english_fx.dart';
 import 'english_fx_quiz.dart';
@@ -413,18 +413,16 @@ class _EnPluralPaneState extends State<EnPluralPane> {
                           children: [
                             EnFxIconBtn(Icons.remove_rounded, tooltip: 'Kurangi', size: 38, onTap: k > 0 ? () => _count.value = k - 1 : null),
                             Expanded(
-                              child: SliderTheme(
-                                data: SliderTheme.of(context).copyWith(trackHeight: 3, activeTrackColor: EnFx.cyan, inactiveTrackColor: EnFx.line, thumbColor: EnFx.cyan, overlayShape: SliderComponentShape.noOverlay),
-                                child: Slider(
-                                  value: k.toDouble(),
-                                  min: 0,
-                                  max: 12,
-                                  divisions: 12,
-                                  onChanged: (v) {
-                                    if (v.round() != k) HapticFeedback.selectionClick();
-                                    _count.value = v.round();
-                                  },
-                                ),
+                              child: LabTrack(
+                                value: k.toDouble(),
+                                min: 0,
+                                max: 12,
+                                step: 1,
+                                color: EnFx.cyan,
+                                onDark: true,
+                                label: 'Jumlah',
+                                valueText: '$k',
+                                onChanged: (v) => _count.value = v.round(),
                               ),
                             ),
                             EnFxIconBtn(Icons.add_rounded, tooltip: 'Tambah', size: 38, onTap: k < 12 ? () => _count.value = k + 1 : null),
@@ -433,7 +431,7 @@ class _EnPluralPaneState extends State<EnPluralPane> {
                               shaderCallback: (r) => EnFx.grad.createShader(r),
                               child: Text(
                                 '$k',
-                                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: Colors.white),
+                                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white),
                               ),
                             ),
                           ],

@@ -344,12 +344,23 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   // --- STATE SINKRONISASI ANTI-LAG (LOCAL-FIRST) ---
   final isSyncingAnswer = RxBool(false);
   final hasPendingSync = RxBool(false);
+  final pendingSyncCount = 0.obs;
   bool _isSavingInFlight = false;
   bool _needsAnotherSave = false;
+
+  // --- SPLIT-SCREEN & FLOATING WINDOW DETECTION ---
+  double _baselineShortSide = 0.0;
+  double _baselineLongSide = 0.0;
+  bool _isSplitScreenActive = false;
+  DateTime? _lastSplitScreenViolationAt;
   bool _isTimerInitialized = false;
   Duration _timeOffset = Duration.zero;
 
   DateTime get trueTimeNow => DateTime.now().add(_timeOffset);
+
+  // --- SINGLE WORKING (KUNCI 1 PERANGKAT AKTIF) ---
+  String _myDeviceId = '';
+  String _myDeviceInfo = '';
 
   // =======================================================================
   // --- STATE KAMERA, AI PROCTORING, & FOKUS WAJAH (ML KIT) ---
@@ -581,7 +592,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       }
     }
 
-    if (!(exam.value?.enableSuspiciousProtection ?? false) || warningDialogOpen.value) return;
+    if (!(exam.value?.enableSuspiciousProtection ?? false)) return;
 
     bool lostFocus = false;
     if (kIsWeb) {
@@ -600,6 +611,18 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         return;
       }
       _lastControllerViolationTime = now;
+
+      // Tutup celah: jika dialog peringatan sengaja dibiarkan terbuka lalu siswa tetap pindah aplikasi,
+      // pelanggaran APP_SWITCH tetap dicatat dan langsung force-submit bila toleransi terlampaui.
+      if (warningDialogOpen.value) {
+        final shouldForceSubmit = await _recordSuspiciousAttemptAndCheckForceSubmit();
+        if (shouldForceSubmit) {
+          warningDialogOpen.value = false;
+          await submitExam(force: true);
+        }
+        return;
+      }
+
       showWarningDialog(
         'APP_SWITCH',
         AppHelper.translate("suspicious_activity"),
@@ -650,7 +673,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     try {
       final cameras = await availableCameras();
       frontCamera = cameras.firstWhere(
-            (c) => c.lensDirection == CameraLensDirection.front,
+        (c) => c.lensDirection == CameraLensDirection.front,
         orElse: () => cameras.first,
       );
 
@@ -664,6 +687,9 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       await cameraController!.initialize();
     } catch (e) {
       debugPrint("Failed to initialize camera: $e");
+      _handleProctoringInitFailed(
+        'Kamera gagal diaktifkan sehingga AI Proctoring tidak dapat berjalan. Pastikan tidak ada aplikasi lain yang memakai kamera lalu coba lagi.',
+      );
       return;
     }
 
@@ -705,13 +731,14 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
             dbRefs.examResultsRef
                 .doc(resultId)
                 .update({
-              'faceVerificationUrls': firestore.FieldValue.arrayUnion([uploadedUrl]),
-            })
+                  'faceVerificationUrls': firestore.FieldValue.arrayUnion([uploadedUrl]),
+                })
                 .catchError((_) {});
           }
         });
       },
       onFocusStateChanged: (isFocused, reason) {
+        if (_isSplitScreenActive && isFocused) return;
         if (focusWarningReasonNotifier.value != reason) {
           focusWarningReasonNotifier.value = reason;
         }
@@ -757,9 +784,130 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
     await proctoringHelper!.initialize();
 
+    // FAIL-CLOSED PROCTORING: jika model AI gagal dimuat, blokir pengerjaan ujian
+    if (!proctoringHelper!.isInitialized) {
+      _disposeProctoringAndCamera();
+      _handleProctoringInitFailed(
+        'Sistem AI Proctoring gagal dimuat di perangkat ini. Ujian tidak dapat dilanjutkan tanpa pengawasan kamera aktif.',
+      );
+      return;
+    }
+
     if (!isClosed && !isSubmitting.value && context.mounted) {
       isProctoringActive.value = true;
+      if (!_isSplitScreenActive) {
+        isUserFocusedNotifier.value = true;
+        focusWarningReasonNotifier.value = '';
+      }
       _startAiStream();
+    }
+  }
+
+  /// FAIL-CLOSED: buramkan layar soal & tampilkan dialog wajib saat kamera/AI Proctoring gagal aktif.
+  void _handleProctoringInitFailed(String reason) {
+    isProctoringActive.value = false;
+    isUserFocusedNotifier.value = false;
+    focusWarningReasonNotifier.value = reason;
+
+    if (!context.mounted || isSubmitting.value || isClosed) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => WillPopScope(
+        onWillPop: () async => false,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              Icon(EvaIcons.shieldOffOutline, color: AppTheme.red, size: 26),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'AI Proctoring Wajib Aktif',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            reason,
+            style: const TextStyle(height: 1.5, fontSize: 13),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogCtx).pop();
+                _safePopExamScreen();
+              },
+              child: const Text('Keluar Ujian'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.deepBlue,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () {
+                Navigator.of(dialogCtx).pop();
+                _initProctoringIfNeeded();
+              },
+              child: const Text('Coba Lagi'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// DETEKSI SPLIT-SCREEN & FLOATING WINDOW (Android/iOS):
+  /// Memantau penyusutan ukuran jendela > 25% dibanding layar normal (mengabaikan keyboard & aman rotasi).
+  void reportScreenSize(Size size, {required bool isKeyboardOpen}) {
+    if (isClosed || loading.value || isSubmitting.value || _isScanningToken) return;
+    if (!(exam.value?.enableSuspiciousProtection ?? false)) return;
+    if (size.width <= 0 || size.height <= 0) return;
+
+    final double shortSide = math.min(size.width, size.height);
+    final double longSide = math.max(size.width, size.height);
+
+    // Rekam ukuran layar normal terbesar (hanya saat keyboard tertutup)
+    if (!isKeyboardOpen) {
+      if (shortSide > _baselineShortSide) _baselineShortSide = shortSide;
+      if (longSide > _baselineLongSide) _baselineLongSide = longSide;
+    }
+
+    if (_baselineShortSide <= 0 || _baselineLongSide <= 0 || isKeyboardOpen) return;
+
+    final bool shrunkSignificantly = shortSide < (_baselineShortSide * 0.75) || longSide < (_baselineLongSide * 0.75);
+
+    if (shrunkSignificantly) {
+      _isSplitScreenActive = true;
+      isUserFocusedNotifier.value = false;
+      focusWarningReasonNotifier.value = 'Mode layar terbagi (Split-Screen / Floating App) tidak diperbolehkan saat ujian. Kembalikan ke layar penuh.';
+
+      final now = DateTime.now();
+      if (_lastSplitScreenViolationAt == null || now.difference(_lastSplitScreenViolationAt!).inSeconds >= 4) {
+        _lastSplitScreenViolationAt = now;
+        if (warningDialogOpen.value) {
+          unawaited(
+            _recordSuspiciousAttemptAndCheckForceSubmit().then((shouldForce) {
+              if (shouldForce) {
+                warningDialogOpen.value = false;
+                submitExam(force: true);
+              }
+            }),
+          );
+        } else {
+          showWarningDialog(
+            'SPLIT_SCREEN',
+            AppHelper.translate("suspicious_activity"),
+            'Terdeteksi mode Split-Screen atau Floating Window. Kembalikan aplikasi ujian ke layar penuh.',
+          );
+        }
+      }
+    } else if (_isSplitScreenActive && shortSide >= (_baselineShortSide * 0.85) && longSide >= (_baselineLongSide * 0.85)) {
+      _isSplitScreenActive = false;
+      isUserFocusedNotifier.value = true;
+      focusWarningReasonNotifier.value = '';
     }
   }
 
@@ -772,7 +920,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       }
 
       final now = DateTime.now();
-      if (_lastFrameProcessedAt != null && now.difference(_lastFrameProcessedAt!).inMilliseconds < 450) {
+      final int minIntervalMs = (proctoringHelper?.isElevatedWatchActive == true) ? 250 : 450;
+      if (_lastFrameProcessedAt != null && now.difference(_lastFrameProcessedAt!).inMilliseconds < minIntervalMs) {
         return;
       }
       _lastFrameProcessedAt = now;
@@ -872,8 +1021,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       await dbRefs.examResultsRef
           .doc(activeExamResult.value!.id)
           .update({
-        'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
-      })
+            'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
+          })
           .timeout(const Duration(seconds: 4));
     } catch (e) {
       debugPrint("Deferred violation log sync: $e");
@@ -922,10 +1071,14 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         return;
       }
 
-      // Parallelize exam document fetch, internet time calibration, and examResultDoc (if known)
+      // Parallelize exam document fetch, internet time calibration, device identity, and examResultDoc (if known)
+      final userCtrl = Get.find<UserController>();
       final List<Future<dynamic>> initialTasks = [
         dbRefs.onlineExamRef.doc(examId).get(),
-        AppService.getInternetTime().timeout(const Duration(seconds: 2), onTimeout: () => null),
+        // Wajib UTC agar offset tidak terpengaruh timezone HP siswa.
+        AppService.getInternetTime(returnUtc: true).timeout(const Duration(seconds: 2), onTimeout: () => null),
+        userCtrl.ensureDeviceId(),
+        userCtrl.ensureDeviceInfo(),
         if (examResultId != null) dbRefs.examResultsRef.doc(examResultId).get(),
       ];
 
@@ -933,7 +1086,9 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
       final examDoc = initFutures[0] as firestore.DocumentSnapshot<Map<String, dynamic>>;
       final DateTime? fetchedInternetTime = initFutures[1] as DateTime?;
-      final firestore.DocumentSnapshot<Map<String, dynamic>>? preFetchedResultDoc = examResultId != null ? initFutures[2] as firestore.DocumentSnapshot<Map<String, dynamic>> : null;
+      _myDeviceId = (initFutures[2] as String).trim();
+      _myDeviceInfo = (initFutures[3] as String).trim();
+      final firestore.DocumentSnapshot<Map<String, dynamic>>? preFetchedResultDoc = examResultId != null ? initFutures[4] as firestore.DocumentSnapshot<Map<String, dynamic>> : null;
 
       if (fetchedInternetTime != null) {
         _timeOffset = fetchedInternetTime.difference(DateTime.now());
@@ -948,6 +1103,18 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       }
 
       exam.value = OnlineExamModel.fromFirestore(examDoc);
+
+      // FAIL-CLOSED PROCTORING: jika ujian mewajibkan AI Proctoring, tolak masuk dari Web/Desktop
+      if (exam.value?.enableAiProctoring == true && !UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) {
+        loading.value = false;
+        AppSnackbar.error(
+          context,
+          'Ujian ini mewajibkan AI Proctoring dan hanya dapat dikerjakan melalui aplikasi Android atau iOS.',
+        );
+        await Future.delayed(const Duration(seconds: 2));
+        if (context.mounted) context.pop();
+        return;
+      }
 
       if (UniversalPlatform.isAndroid || UniversalPlatform.isIOS) {
         if (exam.value?.kioskMode == true) {
@@ -964,6 +1131,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         if (context.mounted) context.pop();
         return;
       }
+
+      bool isNewlyCreatedSession = false;
 
       if (examResultId != null) {
         final examResultDoc = preFetchedResultDoc ?? await dbRefs.examResultsRef.doc(examResultId).get();
@@ -1004,30 +1173,31 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
             dbRefs.examResultsRef
                 .doc(activeExamResult.value!.id)
                 .update({
-              'status': examResultStatusRequest(ExamResultStatus.working),
-              'startAt': resetStart,
-              'endAt': resetEnd,
-              'remainingSeconds': durationMinutes * 60,
-              'timeSpentSeconds': 0,
-              'isPaused': false,
-              'answers': [],
-              'currentQuestionId': firstQuestionId.isNotEmpty ? firstQuestionId : firestore.FieldValue.delete(),
-              'faceVerificationUrls': currentFaceUrls,
-            })
+                  'status': examResultStatusRequest(ExamResultStatus.working),
+                  'startAt': resetStart,
+                  'endAt': resetEnd,
+                  'remainingSeconds': durationMinutes * 60,
+                  'timeSpentSeconds': 0,
+                  'isPaused': false,
+                  'answers': [],
+                  'currentQuestionId': firstQuestionId.isNotEmpty ? firstQuestionId : firestore.FieldValue.delete(),
+                  'faceVerificationUrls': currentFaceUrls,
+                  'deviceId': _myDeviceId,
+                  'deviceInfo': _myDeviceInfo,
+                  'isLogin': true,
+                })
                 .timeout(const Duration(seconds: 3), onTimeout: () {})
                 .catchError((_) {}),
           );
-        } else if (initialFaceProofUrl != null &&
-            activeExamResult.value != null &&
-            !activeExamResult.value!.faceVerificationUrls.contains(initialFaceProofUrl!)) {
+        } else if (initialFaceProofUrl != null && activeExamResult.value != null && !activeExamResult.value!.faceVerificationUrls.contains(initialFaceProofUrl!)) {
           activeExamResult.value!.faceVerificationUrls.add(initialFaceProofUrl!);
           _hasUploadedSessionFaceProof = true;
           unawaited(
             dbRefs.examResultsRef
                 .doc(activeExamResult.value!.id)
                 .update({
-              'faceVerificationUrls': firestore.FieldValue.arrayUnion([initialFaceProofUrl!]),
-            })
+                  'faceVerificationUrls': firestore.FieldValue.arrayUnion([initialFaceProofUrl!]),
+                })
                 .timeout(const Duration(seconds: 3), onTimeout: () {})
                 .catchError((_) {}),
           );
@@ -1037,21 +1207,20 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         final querySnapshot = await dbRefs.examResultsRef.where('studentId', isEqualTo: user.value!.id).where('classroomId', isEqualTo: classroomId).where('examId', isEqualTo: examId).where('examEventId', isEqualTo: examEventId).get();
         final existingResults = querySnapshot.docs.map((doc) => ExamResultModel.fromFirestore(doc)).toList();
         final activeResult = existingResults.firstWhereOrNull(
-              (r) => r.status == ExamResultStatus.working || r.status == ExamResultStatus.paused || r.status == ExamResultStatus.pending,
+          (r) => r.status == ExamResultStatus.working || r.status == ExamResultStatus.paused || r.status == ExamResultStatus.pending,
         );
 
         if (activeResult != null) {
           activeExamResult.value = activeResult;
-          if (initialFaceProofUrl != null &&
-              !activeExamResult.value!.faceVerificationUrls.contains(initialFaceProofUrl!)) {
+          if (initialFaceProofUrl != null && !activeExamResult.value!.faceVerificationUrls.contains(initialFaceProofUrl!)) {
             activeExamResult.value!.faceVerificationUrls.add(initialFaceProofUrl!);
             _hasUploadedSessionFaceProof = true;
             unawaited(
               dbRefs.examResultsRef
                   .doc(activeExamResult.value!.id)
                   .update({
-                'faceVerificationUrls': firestore.FieldValue.arrayUnion([initialFaceProofUrl!]),
-              })
+                    'faceVerificationUrls': firestore.FieldValue.arrayUnion([initialFaceProofUrl!]),
+                  })
                   .timeout(const Duration(seconds: 3), onTimeout: () {})
                   .catchError((_) {}),
             );
@@ -1106,8 +1275,12 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
             suspiciousAttempts: 0,
             aiSuspiciousAttempts: 0,
             violationLogs: [],
+            deviceId: _myDeviceId,
+            deviceInfo: _myDeviceInfo,
+            isLogin: true,
             faceVerificationUrls: initialFaceProofUrl != null ? [initialFaceProofUrl!] : [],
           );
+          isNewlyCreatedSession = true;
 
           unawaited(
             dbRefs.examResultsRef.doc(activeExamResult.value!.id).set(activeExamResult.value!.toFirestore()).timeout(const Duration(seconds: 3), onTimeout: () {}).catchError((_) {}),
@@ -1115,13 +1288,31 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         }
       }
 
-      if (activeExamResult.value?.status == ExamResultStatus.submitted || activeExamResult.value?.status == ExamResultStatus.auto_submitted) {
+      if (activeExamResult.value?.status == ExamResultStatus.submitted || activeExamResult.value?.status == ExamResultStatus.auto_submitted || activeExamResult.value?.status == ExamResultStatus.suspended) {
         timer?.cancel();
         loading.value = false;
         AppSnackbar.error(context, AppHelper.translate("exam_already_finished_cannot_access"));
         await Future.delayed(const Duration(seconds: 2));
         if (context.mounted) context.pop();
         return;
+      }
+
+      // SINGLE WORKING LOCK: untuk sesi yang sudah ada, verifikasi & kunci 1 perangkat via transaction
+      if (!isNewlyCreatedSession && activeExamResult.value != null && _myDeviceId.isNotEmpty) {
+        final lockCheck = await _acquireSingleDeviceLock(activeExamResult.value!.id);
+        if (!lockCheck.allowed) {
+          loading.value = false;
+          AppSnackbar.error(
+            context,
+            AppHelper.translate(
+              "session_locked_on_other_device",
+              args: [lockCheck.lockedDeviceInfo ?? AppHelper.translate("unknown_label")],
+            ),
+          );
+          await Future.delayed(const Duration(seconds: 2));
+          if (context.mounted) context.pop();
+          return;
+        }
       }
 
       final List<String> rawQuestionIds = activeExamResult.value?.questions.map((e) => e.toString()).where((id) => id.isNotEmpty).toList() ?? [];
@@ -1135,8 +1326,15 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         return;
       }
 
+      final String sessionSeedBase = activeExamResult.value?.id ?? '${user.value?.id ?? ''}_$examId';
       final Map<String, QuestionModel> tempMap = {};
       for (final q in listQuestion) {
+        // Acak urutan opsi pilihan ganda (A/B/C/D) secara deterministik per sesi siswa
+        // (seed = examResultId + questionId) agar konsisten saat resume tapi berbeda antar siswa.
+        if ((q.questionType == QuestionType.mcqSingleAnswer || q.questionType == QuestionType.mcqMultipleAnswer) && q.mcqOptions != null && q.mcqOptions!.length > 1) {
+          final int seed = _stableSeed('$sessionSeedBase::${q.id}');
+          q.mcqOptions!.shuffle(math.Random(seed));
+        }
         tempMap[q.id] = q;
       }
       questionMap.assignAll(tempMap);
@@ -1176,38 +1374,38 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
     Navigator.of(context)
         .push<String>(
-      MaterialPageRoute(
-        builder: (scannerCtx) => Scaffold(
-          appBar: AppBar(title: Text(AppHelper.translate("scan_end_token"))),
-          body: MobileScanner(
-            onDetect: (capture) {
-              if (hasPoppedScanner) return;
-              for (final barcode in capture.barcodes) {
-                if (barcode.rawValue != null) {
-                  hasPoppedScanner = true;
-                  Navigator.of(scannerCtx).pop(barcode.rawValue);
-                  break;
-                }
-              }
-            },
+          MaterialPageRoute(
+            builder: (scannerCtx) => Scaffold(
+              appBar: AppBar(title: Text(AppHelper.translate("scan_end_token"))),
+              body: MobileScanner(
+                onDetect: (capture) {
+                  if (hasPoppedScanner) return;
+                  for (final barcode in capture.barcodes) {
+                    if (barcode.rawValue != null) {
+                      hasPoppedScanner = true;
+                      Navigator.of(scannerCtx).pop(barcode.rawValue);
+                      break;
+                    }
+                  }
+                },
+              ),
+            ),
           ),
-        ),
-      ),
-    )
+        )
         .then((scannedValue) {
-      _isScanningToken = false;
-      if (scannedValue != null) {
-        if (scannedValue.trim() == (exam.value?.endToken ?? '').trim()) {
-          submitExam();
-        } else {
-          proctoringHelper?.resume();
-          if (context.mounted) AppSnackbar.error(context, AppHelper.translate("invalid_end_token"));
-          onInvalidToken();
-        }
-      } else {
-        proctoringHelper?.resume();
-      }
-    });
+          _isScanningToken = false;
+          if (scannedValue != null) {
+            if (scannedValue.trim() == (exam.value?.endToken ?? '').trim()) {
+              submitExam();
+            } else {
+              proctoringHelper?.resume();
+              if (context.mounted) AppSnackbar.error(context, AppHelper.translate("invalid_end_token"));
+              onInvalidToken();
+            }
+          } else {
+            proctoringHelper?.resume();
+          }
+        });
   }
 
   void confirmSubmitWithToken(String inputToken, BuildContext dialogContext) {
@@ -1241,8 +1439,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       dbRefs.examResultsRef
           .doc(activeExamResult.value!.id)
           .update({
-        'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
-      })
+            'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
+          })
           .catchError((e) => debugPrint("Failed to save violation log: $e"));
       return false;
     }
@@ -1253,19 +1451,19 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     dbRefs.examResultsRef
         .doc(activeExamResult.value!.id)
         .update({
-      'suspiciousAttempts': nextAttempts,
-      'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
-    })
+          'suspiciousAttempts': nextAttempts,
+          'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
+        })
         .catchError((e) => debugPrint("Failed to save APP_SWITCH violation log: $e"));
 
     return nextAttempts > quizTolerance;
   }
 
   Future<bool> _recordAiSuspiciousAttemptAndCheckForceSubmit(
-      String type,
-      String message, {
-        String? photoUrl,
-      }) async {
+    String type,
+    String message, {
+    String? photoUrl,
+  }) async {
     final aiTolerance = exam.value?.aiProctoringTolerance ?? 0;
     final userAiAttempted = activeExamResult.value?.aiSuspiciousAttempts ?? 0;
     final int nextAttempts = userAiAttempted + 1;
@@ -1282,22 +1480,22 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     dbRefs.examResultsRef
         .doc(activeExamResult.value!.id)
         .update({
-      'aiSuspiciousAttempts': nextAttempts,
-      'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
-    })
+          'aiSuspiciousAttempts': nextAttempts,
+          'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
+        })
         .catchError((e) => debugPrint("Failed to save AI violation log: $e"));
 
     return nextAttempts > aiTolerance;
   }
 
   Future<void> showWarningDialog(
-      String type,
-      String title,
-      String message, {
-        bool isAiViolation = false,
-        String? photoUrl,
-        VoidCallback? onDialogClosed,
-      }) async {
+    String type,
+    String title,
+    String message, {
+    bool isAiViolation = false,
+    String? photoUrl,
+    VoidCallback? onDialogClosed,
+  }) async {
     if (warningDialogOpen.value || isSubmitting.value || !context.mounted) {
       if (onDialogClosed != null) {
         Future.delayed(const Duration(seconds: 3), onDialogClosed);
@@ -1436,7 +1634,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         final currentStatus = activeExamResult.value?.status;
 
         if ((updated.status == ExamResultStatus.submitted || updated.status == ExamResultStatus.auto_submitted || updated.status == ExamResultStatus.suspended) && currentStatus != updated.status) {
-          activeExamResult.value = updated;
           timer?.cancel();
           _saveDebounceTimer?.cancel();
           _retrySyncTimer?.cancel();
@@ -1444,15 +1641,29 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
           _disposeProctoringAndCamera();
           loading.value = true;
 
-          String kickMessage = updated.status == ExamResultStatus.suspended ? AppHelper.translate("exam_suspended_by_proctor") : AppHelper.translate("exam_finished_by_proctor");
+          final ExamResultModel finalResult = updated;
+          final bool hasUnsyncedLocalAnswers = _hasLocalAnswersMissingOnServer(updated.answers);
 
-          AppSnackbar.error(
-            context,
-            updated.proctorMessage.isNotEmpty ? updated.proctorMessage : kickMessage,
-          );
+          Future<void> finishAndExit() async {
+            if (hasUnsyncedLocalAnswers) {
+              await _flushLocalAnswersAfterForceStop(finalResult);
+            }
+            activeExamResult.value = finalResult;
 
-          if (onExamSubmitted != null) onExamSubmitted!(updated);
-          Future.delayed(const Duration(seconds: 1), _safePopExamScreen);
+            String kickMessage = finalResult.status == ExamResultStatus.suspended ? AppHelper.translate("exam_suspended_by_proctor") : AppHelper.translate("exam_finished_by_proctor");
+
+            if (context.mounted) {
+              AppSnackbar.error(
+                context,
+                finalResult.proctorMessage.isNotEmpty ? finalResult.proctorMessage : kickMessage,
+              );
+            }
+
+            if (onExamSubmitted != null) onExamSubmitted!(finalResult);
+            Future.delayed(const Duration(seconds: 1), _safePopExamScreen);
+          }
+
+          unawaited(finishAndExit());
           return;
         }
 
@@ -1469,6 +1680,36 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
           );
           Future.delayed(const Duration(seconds: 1), _safePopExamScreen);
           return;
+        }
+
+        // SINGLE WORKING ENFORCEMENT: jika pengawas mereset sesi perangkat (isLogin=false / deviceId kosong)
+        // atau perangkat lain mengambil alih, keluarkan sesi lokal ini secara aman.
+        if (updated.status == ExamResultStatus.working && _myDeviceId.isNotEmpty) {
+          final String serverDeviceId = (updated.deviceId ?? '').trim();
+          final bool deviceWasReset = !updated.isLogin || serverDeviceId.isEmpty;
+          final bool takenByOtherDevice = serverDeviceId.isNotEmpty && serverDeviceId != _myDeviceId;
+
+          if (deviceWasReset || takenByOtherDevice) {
+            timer?.cancel();
+            _saveDebounceTimer?.cancel();
+            _retrySyncTimer?.cancel();
+            examResultSubscription?.cancel();
+            _disposeProctoringAndCamera();
+            loading.value = true;
+
+            final String msg = takenByOtherDevice
+                ? AppHelper.translate(
+                    "session_locked_on_other_device",
+                    args: [updated.deviceInfo ?? AppHelper.translate("unknown_label")],
+                  )
+                : AppHelper.translate("device_session_reset_success");
+
+            if (context.mounted) {
+              AppSnackbar.error(context, msg);
+            }
+            Future.delayed(const Duration(seconds: 1), _safePopExamScreen);
+            return;
+          }
         }
 
         bool wasPaused = isExamPaused.value;
@@ -1723,8 +1964,19 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     _scheduleSaveAnswer();
   }
 
+  /// FNV-1a 32-bit hash deterministik lintas sesi/perangkat untuk seed acak opsi jawaban.
+  int _stableSeed(String input) {
+    int hash = 0x811c9dc5;
+    for (int i = 0; i < input.length; i++) {
+      hash ^= input.codeUnitAt(i);
+      hash = (hash * 0x01000193) & 0x7fffffff;
+    }
+    return hash;
+  }
+
   void _scheduleSaveAnswer() {
     hasPendingSync.value = true;
+    pendingSyncCount.value = pendingSyncCount.value + 1;
     _saveDebounceTimer?.cancel();
     _saveDebounceTimer = Timer(const Duration(milliseconds: 500), () {
       saveAnswer();
@@ -1743,6 +1995,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
     _isSavingInFlight = true;
     isSyncingAnswer.value = true;
+    final int pendingAtStart = pendingSyncCount.value;
 
     try {
       final currentAnswersSnapshot = listAnswer.toList();
@@ -1755,14 +2008,18 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       await dbRefs.examResultsRef
           .doc(activeExamResult.value!.id)
           .update({
-        'answers': currentAnswersSnapshot.map((e) => e.toMap()).toList(),
-        'currentQuestionId': currentQId,
-        'remainingSeconds': currentRemaining,
-      })
+            'answers': currentAnswersSnapshot.map((e) => e.toMap()).toList(),
+            'currentQuestionId': currentQId,
+            'remainingSeconds': currentRemaining,
+          })
           .timeout(const Duration(seconds: 5));
 
-      hasPendingSync.value = false;
-      _retrySyncTimer?.cancel();
+      final int remainingPending = pendingSyncCount.value - pendingAtStart;
+      pendingSyncCount.value = remainingPending > 0 ? remainingPending : 0;
+      hasPendingSync.value = pendingSyncCount.value > 0;
+      if (!hasPendingSync.value) {
+        _retrySyncTimer?.cancel();
+      }
     } catch (e) {
       debugPrint('Background answer sync delayed (queued in local cache): $e');
       hasPendingSync.value = true;
@@ -1802,6 +2059,254 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     }
   }
 
+  bool _hasLocalAnswersMissingOnServer(List<ExamResultAnswerModel> serverAnswers) {
+    final Map<String, ExamResultAnswerModel> serverMap = {
+      for (final a in serverAnswers) a.questionId: a,
+    };
+    for (final localAns in listAnswer) {
+      if (!isQuestionAnswered(localAns)) continue;
+      final serverAns = serverMap[localAns.questionId];
+      if (serverAns == null || !isQuestionAnswered(serverAns)) {
+        return true;
+      }
+    }
+    return hasPendingSync.value && listAnswer.any(isQuestionAnswered);
+  }
+
+  List<ExamResultAnswerModel> _mergeAnswers(
+    List<ExamResultAnswerModel> serverAnswers,
+    List<ExamResultAnswerModel> localAnswers,
+  ) {
+    final Map<String, ExamResultAnswerModel> merged = {
+      for (final a in serverAnswers) a.questionId: a,
+    };
+    for (final localAns in localAnswers) {
+      final existing = merged[localAns.questionId];
+      if (existing == null || isQuestionAnswered(localAns)) {
+        merged[localAns.questionId] = localAns;
+      }
+    }
+    return merged.values.toList();
+  }
+
+  ({
+    List<ExamResultAnswerModel> answers,
+    double totalMark,
+    double maxTotalMark,
+    double markPercentage,
+    ExamPassingStatus passingStatus,
+    bool isValidated,
+  })
+  _gradeMergedAnswers(List<ExamResultAnswerModel> inputAnswers, {int? passingGradeOverride}) {
+    double maxTotalMark = 0;
+    double totalMark = 0;
+    bool isValidated = true;
+
+    final List<ExamResultAnswerModel> workingAnswers = List<ExamResultAnswerModel>.from(inputAnswers);
+    final Map<String, ExamResultAnswerModel> answerByQuestionId = {
+      for (final a in workingAnswers) a.questionId: a,
+    };
+
+    for (final questionId in questionIds) {
+      final answer = answerByQuestionId[questionId];
+      final question = questionMap[questionId];
+      if (question == null || question.mark == null) continue;
+
+      maxTotalMark += question.mark!;
+
+      if (answer != null) {
+        answer.maxMark = question.mark!;
+
+        if (question.questionType == QuestionType.mcqSingleAnswer) {
+          final questionAnswerList = [...(question.mcqAnswers ?? [])];
+          final userAnswerList = [...(answer.mcqAnswer)];
+          if (userAnswerList.length != 1 || questionAnswerList.length != 1) {
+            answer.mark = 0;
+            answer.isCorrect = false;
+          } else if (questionAnswerList.first == userAnswerList.first) {
+            totalMark += question.mark!;
+            answer.mark = question.mark!;
+            answer.isCorrect = true;
+          } else {
+            answer.mark = 0;
+            answer.isCorrect = false;
+          }
+        } else if (question.questionType == QuestionType.mcqMultipleAnswer) {
+          if ((question.mcqAnswers ?? []).isEmpty || (question.mcqOptions ?? []).isEmpty) {
+            answer.mark = 0;
+            answer.isCorrect = false;
+          } else {
+            final correctAnswers = [...(question.mcqAnswers ?? [])];
+            final userAnswers = [...(answer.mcqAnswer)];
+            int correctCount = 0;
+            for (var ua in userAnswers) {
+              if (correctAnswers.contains(ua)) correctCount++;
+            }
+            double percentage = correctCount / correctAnswers.length;
+            if (percentage > 1.0) percentage = 1.0;
+            answer.mark = (percentage * question.mark!).clamp(0.0, question.mark!);
+            totalMark += answer.mark;
+            answer.isCorrect = (answer.mark == question.mark!);
+          }
+        } else if (question.questionType == QuestionType.crossWord) {
+          final questionAnswerList = (question.crosswordAnswers ?? []).map((e) => e.toString().trim().toLowerCase()).toList();
+          final userAnswerList = (answer.crosswordAnswer).map((e) => e.toString().trim().toLowerCase()).toList();
+          if (questionAnswerList.isEmpty) {
+            answer.mark = 0;
+            answer.isCorrect = false;
+          } else {
+            int correctCount = 0;
+            int totalCrosswordAnswers = questionAnswerList.length;
+            for (var ua in userAnswerList) {
+              if (ua.isNotEmpty && questionAnswerList.contains(ua)) correctCount++;
+            }
+            double percentage = correctCount / totalCrosswordAnswers;
+            if (percentage > 1.0) percentage = 1.0;
+            answer.mark = percentage * question.mark!;
+            totalMark += answer.mark;
+            answer.isCorrect = (answer.mark == question.mark!);
+          }
+        } else if (question.questionType == QuestionType.subjective) {
+          if (question.subjectiveAutoValidate ?? false) {
+            if ((question.subjectivePossibleAnswers ?? []).isEmpty) {
+              answer.mark = 0;
+              answer.isCorrect = false;
+            } else {
+              final userAnswerText = answer.subjectiveAnswer.trim().toLowerCase();
+              final possibleAnswers = question.subjectivePossibleAnswers!.map((e) => e.trim().toLowerCase()).toList();
+              final isCorrect = possibleAnswers.contains(userAnswerText);
+              answer.mark = isCorrect ? question.mark! : 0;
+              answer.isCorrect = isCorrect;
+              totalMark += answer.mark;
+            }
+          } else {
+            isValidated = false;
+            answer.mark = 0;
+            answer.isCorrect = false;
+          }
+        }
+      } else {
+        workingAnswers.add(
+          ExamResultAnswerModel(
+            questionId: questionId,
+            mcqAnswer: [],
+            mark: 0,
+            maxMark: question.mark!,
+          ),
+        );
+      }
+    }
+
+    final double rawPct = (maxTotalMark == 0) ? 0.0 : (totalMark / maxTotalMark) * 100.0;
+    final double markPercentage = double.tryParse('$rawPct') ?? 0.0;
+    final int passingGrade = passingGradeOverride ?? activeExamResult.value?.passingGrade ?? 0;
+    final ExamPassingStatus passingStatus = markPercentage >= passingGrade ? ExamPassingStatus.passed : ExamPassingStatus.failed;
+
+    return (
+      answers: workingAnswers,
+      totalMark: totalMark,
+      maxTotalMark: maxTotalMark,
+      markPercentage: markPercentage,
+      passingStatus: passingStatus,
+      isValidated: isValidated,
+    );
+  }
+
+  Future<void> _flushLocalAnswersAfterForceStop(ExamResultModel targetResult) async {
+    final String resultId = targetResult.id;
+    if (resultId.isEmpty) return;
+
+    try {
+      final docRef = dbRefs.examResultsRef.doc(resultId);
+      final localSnapshot = listAnswer.toList();
+
+      final committed = await dbRefs.examResultsRef.firestore
+          .runTransaction((tx) async {
+            // 1. READ dulu
+            final freshDoc = await tx.get(docRef);
+            if (!freshDoc.exists) return null;
+
+            final serverResult = ExamResultModel.fromFirestore(freshDoc);
+            final merged = _mergeAnswers(serverResult.answers, localSnapshot);
+            final graded = _gradeMergedAnswers(merged, passingGradeOverride: serverResult.passingGrade);
+
+            // 2. WRITE setelah semua read selesai
+            tx.update(docRef, {
+              'answers': graded.answers.map((e) => e.toMap()).toList(),
+              'totalMark': graded.totalMark,
+              'maxMark': graded.maxTotalMark,
+              'markPercentage': graded.markPercentage,
+              'passingStatus': examPassingStatusRequest(graded.passingStatus),
+              'isValidated': graded.isValidated,
+              'isGraded': graded.isValidated,
+            });
+
+            return graded;
+          })
+          .timeout(const Duration(seconds: 10));
+
+      // Mutasi state lokal hanya setelah transaksi benar-benar commit
+      if (committed != null) {
+        targetResult.answers = committed.answers;
+        targetResult.totalMark = committed.totalMark;
+        targetResult.maxMark = committed.maxTotalMark;
+        targetResult.markPercentage = committed.markPercentage;
+        targetResult.passingStatus = committed.passingStatus;
+        targetResult.isValidated = committed.isValidated;
+        targetResult.isGraded = committed.isValidated;
+      }
+
+      hasPendingSync.value = false;
+      pendingSyncCount.value = 0;
+    } catch (e) {
+      debugPrint('Failed to flush unsynced local answers after force stop: $e');
+    }
+  }
+
+  void _showSubmitRetryDialog({required bool force, required String errorDetail}) {
+    if (!context.mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => WillPopScope(
+        onWillPop: () async => false,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              Icon(EvaIcons.wifiOffOutline, color: AppTheme.red, size: 26),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  AppHelper.translate("failed_to_submit_exam"),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'Jawaban Anda masih aman di perangkat ini, tetapi belum berhasil terkirim ke server karena koneksi internet lambat/terputus.\n\nPastikan sinyal stabil lalu tekan "Coba Kirim Ulang".',
+            style: const TextStyle(height: 1.5, fontSize: 13),
+          ),
+          actions: [
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.deepBlue,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () {
+                Navigator.of(dialogCtx).pop();
+                submitExam(force: force);
+              },
+              child: const Text('Coba Kirim Ulang'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> submitExam({bool force = false}) async {
     if (isSubmitting.value) return;
     if ((loading.value || activeExamResult.value?.status == ExamResultStatus.pending) && force == false) {
@@ -1822,127 +2327,84 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     }
 
     try {
-      double maxTotalMark = 0;
-      double totalMark = 0;
-      ExamPassingStatus passingStatus;
-      bool isValidated = true;
-
-      final Map<String, ExamResultAnswerModel> answerByQuestionId = {
-        for (final a in listAnswer) a.questionId: a,
-      };
-
-      for (final questionId in questionIds) {
-        final answer = answerByQuestionId[questionId];
-        final question = questionMap[questionId];
-        if (question == null || question.mark == null) continue;
-
-        maxTotalMark += question.mark!;
-
-        if (answer != null) {
-          answer.maxMark = question.mark!;
-
-          if (question.questionType == QuestionType.mcqSingleAnswer) {
-            final questionAnswerList = [...(question.mcqAnswers ?? [])];
-            final userAnswerList = [...(answer.mcqAnswer)];
-            if (userAnswerList.length != 1 || questionAnswerList.length != 1) {
-              answer.mark = 0;
-              answer.isCorrect = false;
-            } else if (questionAnswerList.first == userAnswerList.first) {
-              totalMark += question.mark!;
-              answer.mark = question.mark!;
-              answer.isCorrect = true;
-            } else {
-              answer.mark = 0;
-              answer.isCorrect = false;
-            }
-          } else if (question.questionType == QuestionType.mcqMultipleAnswer) {
-            if ((question.mcqAnswers ?? []).isEmpty || (question.mcqOptions ?? []).isEmpty) {
-              answer.mark = 0;
-              answer.isCorrect = false;
-            } else {
-              final correctAnswers = [...(question.mcqAnswers ?? [])];
-              final userAnswers = [...(answer.mcqAnswer)];
-              int correctCount = 0;
-              for (var ua in userAnswers) {
-                if (correctAnswers.contains(ua)) correctCount++;
-              }
-              double percentage = correctCount / correctAnswers.length;
-              if (percentage > 1.0) percentage = 1.0;
-              answer.mark = (percentage * question.mark!).clamp(0.0, question.mark!);
-              totalMark += answer.mark;
-              answer.isCorrect = (answer.mark == question.mark!);
-            }
-          } else if (question.questionType == QuestionType.crossWord) {
-            final questionAnswerList = (question.crosswordAnswers ?? []).map((e) => e.toString().trim().toLowerCase()).toList();
-            final userAnswerList = (answer.crosswordAnswer).map((e) => e.toString().trim().toLowerCase()).toList();
-            if (questionAnswerList.isEmpty) {
-              answer.mark = 0;
-              answer.isCorrect = false;
-            } else {
-              int correctCount = 0;
-              int totalCrosswordAnswers = questionAnswerList.length;
-              for (var ua in userAnswerList) {
-                if (ua.isNotEmpty && questionAnswerList.contains(ua)) correctCount++;
-              }
-              double percentage = correctCount / totalCrosswordAnswers;
-              if (percentage > 1.0) percentage = 1.0;
-              answer.mark = percentage * question.mark!;
-              totalMark += answer.mark;
-              answer.isCorrect = (answer.mark == question.mark!);
-            }
-          } else if (question.questionType == QuestionType.subjective) {
-            if (question.subjectiveAutoValidate ?? false) {
-              if ((question.subjectivePossibleAnswers ?? []).isEmpty) {
-                answer.mark = 0;
-                answer.isCorrect = false;
-              } else {
-                final userAnswerText = answer.subjectiveAnswer.trim().toLowerCase();
-                final possibleAnswers = question.subjectivePossibleAnswers!.map((e) => e.trim().toLowerCase()).toList();
-                final isCorrect = possibleAnswers.contains(userAnswerText);
-                answer.mark = isCorrect ? question.mark! : 0;
-                answer.isCorrect = isCorrect;
-                totalMark += answer.mark;
-              }
-            } else {
-              isValidated = false;
-              answer.mark = 0;
-              answer.isCorrect = false;
-            }
-          }
-        } else {
-          listAnswer.add(
-            ExamResultAnswerModel(
-              questionId: questionId,
-              mcqAnswer: [],
-              mark: 0,
-              maxMark: question.mark!,
-            ),
-          );
-        }
+      final resultModel = activeExamResult.value;
+      if (resultModel == null || resultModel.id.isEmpty) {
+        throw Exception(AppHelper.translate("exam_result_not_found"));
       }
 
-      final markPercentage = (maxTotalMark == 0) ? 0 : (totalMark / maxTotalMark) * 100;
-      passingStatus = markPercentage >= (activeExamResult.value?.passingGrade ?? 0) ? ExamPassingStatus.passed : ExamPassingStatus.failed;
+      final internetTime = await AppService.getInternetTime(returnUtc: true).timeout(const Duration(seconds: 3), onTimeout: () => null) ?? trueTimeNow;
+      final docRef = dbRefs.examResultsRef.doc(resultModel.id);
+      final localAnswersSnapshot = listAnswer.toList();
 
-      final internetTime = await AppService.getInternetTime().timeout(const Duration(seconds: 2), onTimeout: () => null) ?? trueTimeNow;
+      final committed = await dbRefs.examResultsRef.firestore
+          .runTransaction((tx) async {
+            // 1. READ dulu
+            final snap = await tx.get(docRef);
+            final ExamResultModel? serverResult = snap.exists ? ExamResultModel.fromFirestore(snap) : null;
 
-      final difference = internetTime.difference(
-        (activeExamResult.value?.startAt ?? firestore.Timestamp.now()).toDate(),
-      );
-      final spentTime = difference.inSeconds > 0 ? difference.inSeconds : 0;
+            final mergedAnswers = _mergeAnswers(serverResult?.answers ?? const [], localAnswersSnapshot);
+            final graded = _gradeMergedAnswers(
+              mergedAnswers,
+              passingGradeOverride: serverResult?.passingGrade ?? resultModel.passingGrade,
+            );
 
-      activeExamResult.value?.answers = listAnswer.toList();
-      activeExamResult.value?.totalMark = totalMark;
-      activeExamResult.value?.maxMark = maxTotalMark;
-      activeExamResult.value?.markPercentage = double.tryParse('$markPercentage') ?? 0;
-      activeExamResult.value?.passingStatus = passingStatus;
-      activeExamResult.value?.finishAt = firestore.Timestamp.fromDate(internetTime);
-      activeExamResult.value?.timeSpentSeconds = spentTime;
-      activeExamResult.value?.status = force ? ExamResultStatus.auto_submitted : ExamResultStatus.submitted;
-      activeExamResult.value?.isValidated = isValidated;
-      activeExamResult.value?.isGraded = isValidated;
+            final startAtDate = (serverResult?.startAt ?? resultModel.startAt ?? firestore.Timestamp.now()).toDate();
+            final difference = internetTime.difference(startAtDate);
+            final spentTime = difference.inSeconds > 0 ? difference.inSeconds : 0;
 
-      await dbRefs.examResultsRef.doc(activeExamResult.value!.id).set(activeExamResult.value!.toFirestore(), firestore.SetOptions(merge: true)).timeout(const Duration(seconds: 6), onTimeout: () {});
+            final ExamResultStatus finalStatus = (serverResult?.status == ExamResultStatus.suspended) ? ExamResultStatus.suspended : (force ? ExamResultStatus.auto_submitted : ExamResultStatus.submitted);
+
+            final firestore.Timestamp finishTimestamp = firestore.Timestamp.fromDate(internetTime);
+            final Map<String, dynamic> updatePayload = {
+              'answers': graded.answers.map((e) => e.toMap()).toList(),
+              'totalMark': graded.totalMark,
+              'maxMark': graded.maxTotalMark,
+              'markPercentage': graded.markPercentage,
+              'passingStatus': examPassingStatusRequest(graded.passingStatus),
+              'finishAt': finishTimestamp,
+              'timeSpentSeconds': spentTime,
+              'status': examResultStatusRequest(finalStatus),
+              'isValidated': graded.isValidated,
+              'isGraded': graded.isValidated,
+              'isPaused': false,
+              'isLogin': false,
+              'remainingSeconds': 0,
+            };
+
+            // 2. WRITE setelah semua read selesai
+            if (!snap.exists) {
+              final Map<String, dynamic> fullPayload = Map<String, dynamic>.from(resultModel.toFirestore())..addAll(updatePayload);
+              tx.set(docRef, fullPayload);
+            } else {
+              tx.update(docRef, updatePayload);
+            }
+
+            return (
+              graded: graded,
+              finishTimestamp: finishTimestamp,
+              spentTime: spentTime,
+              finalStatus: finalStatus,
+            );
+          })
+          .timeout(const Duration(seconds: 15));
+
+      // Mutasi state lokal hanya setelah transaksi benar-benar commit ke server
+      resultModel.answers = committed.graded.answers;
+      resultModel.totalMark = committed.graded.totalMark;
+      resultModel.maxMark = committed.graded.maxTotalMark;
+      resultModel.markPercentage = committed.graded.markPercentage;
+      resultModel.passingStatus = committed.graded.passingStatus;
+      resultModel.finishAt = committed.finishTimestamp;
+      resultModel.timeSpentSeconds = committed.spentTime;
+      resultModel.status = committed.finalStatus;
+      resultModel.isValidated = committed.graded.isValidated;
+      resultModel.isGraded = committed.graded.isValidated;
+      resultModel.isPaused = false;
+      resultModel.isLogin = false;
+      resultModel.remainingSeconds = 0;
+
+      hasPendingSync.value = false;
+      pendingSyncCount.value = 0;
 
       if (onExamSubmitted != null && activeExamResult.value != null) {
         onExamSubmitted!(activeExamResult.value!);
@@ -1956,7 +2418,53 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       loading.value = false;
       if (context.mounted) {
         AppSnackbar.error(context, '${AppHelper.translate("failed_to_submit_exam")}: $e');
+        _showSubmitRetryDialog(force: force, errorDetail: e.toString());
       }
+    }
+  }
+
+  /// SINGLE WORKING LOCK: verifikasi & kunci 1 perangkat aktif secara atomik lewat Firestore transaction
+  /// (read dulu -> cek apakah sedang terkunci di perangkat lain -> write jika kosong/perangkat sama).
+  Future<({bool allowed, String? lockedDeviceInfo})> _acquireSingleDeviceLock(String resultId) async {
+    if (resultId.isEmpty || _myDeviceId.isEmpty) {
+      return (allowed: true, lockedDeviceInfo: null);
+    }
+    try {
+      final docRef = dbRefs.examResultsRef.doc(resultId);
+      return await dbRefs.examResultsRef.firestore
+          .runTransaction<({bool allowed, String? lockedDeviceInfo})>((tx) async {
+            // 1. READ dulu
+            final snap = await tx.get(docRef);
+            if (!snap.exists) {
+              return (allowed: true, lockedDeviceInfo: null);
+            }
+
+            final serverResult = ExamResultModel.fromFirestore(snap);
+            final String savedDevice = (serverResult.deviceId ?? '').trim();
+
+            if (serverResult.isLogin && savedDevice.isNotEmpty && savedDevice != _myDeviceId) {
+              return (allowed: false, lockedDeviceInfo: serverResult.deviceInfo);
+            }
+
+            // 2. WRITE setelah read selesai
+            tx.update(docRef, {
+              'deviceId': _myDeviceId,
+              'deviceInfo': _myDeviceInfo,
+              'isLogin': true,
+            });
+
+            return (allowed: true, lockedDeviceInfo: null);
+          })
+          .timeout(const Duration(seconds: 8));
+    } catch (e) {
+      debugPrint('Single device lock check fallback (slow/offline): $e');
+      // Jika offline total saat resume, cek berdasarkan snapshot lokal yang sudah dimuat
+      final current = activeExamResult.value;
+      final savedDevice = (current?.deviceId ?? '').trim();
+      if (current != null && current.isLogin && savedDevice.isNotEmpty && savedDevice != _myDeviceId) {
+        return (allowed: false, lockedDeviceInfo: current.deviceInfo);
+      }
+      return (allowed: true, lockedDeviceInfo: null);
     }
   }
 }

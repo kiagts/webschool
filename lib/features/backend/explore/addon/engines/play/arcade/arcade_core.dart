@@ -93,7 +93,7 @@ class ArcadeData {
       case 'balloon_pop':
         out = _fromWords(d, rules, rnd);
       default:
-        final int maxOpt = template == 'runner' ? 3 : 4;
+        final int maxOpt = template.startsWith('runner') ? 3 : 4;
         out = _fromQuestions(d, maxOpt, rnd);
     }
     if (template != 'catcher') out.shuffle(rnd);
@@ -256,6 +256,9 @@ abstract class ArcadeGame with Game {
   double _acc = 0;
   double _flash = 0;
   bool _flashGood = true;
+
+  /// Sisa langkah logika (0..1) untuk interpolasi gambar 60 fps (game 3D).
+  double get lerpT => (_acc / step).clamp(0.0, 1.0);
 
   /// Waktu berjalan untuk animasi kecil (goyang, kedip).
   double get t => elapsed;

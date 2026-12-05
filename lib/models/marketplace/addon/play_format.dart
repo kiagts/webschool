@@ -127,6 +127,7 @@ class PlayFormat {
     //      difficulty 0–1, mode (balon: read/listen/picture), items (keranjang);
     //      "sprites": { "player": "assets/…", "item": "assets/…", "background": "assets/…" }
     PlayTemplate('runner', 'Lari & Jawab', catArcade, PlayKind.flame, bank: 'questions', field: 'questions', minItems: 1, blurb: 'Geser ke jalur gerbang berisi jawaban yang benar.'),
+    PlayTemplate('runner3d', 'Lari 3D', catArcade, PlayKind.flame, bank: 'questions', field: 'questions', minItems: 1, blurb: 'Versi 3D: lari di 3 jalur, lewati gerbang jawaban benar, kumpulkan koin.'),
     PlayTemplate('shooter', 'Tembak Jawaban', catArcade, PlayKind.flame, bank: 'questions', field: 'questions', minItems: 1, blurb: 'Ketuk jawaban benar yang berjatuhan untuk menembaknya.'),
     PlayTemplate('catcher', 'Keranjang Jawaban', catArcade, PlayKind.flame, bank: 'catch', field: 'rounds', minItems: 1, blurb: 'Geser keranjang, tangkap yang sesuai perintah.'),
     PlayTemplate('maze', 'Labirin Soal', catArcade, PlayKind.flame, bank: 'questions', field: 'questions', minItems: 1, blurb: 'Jalan di labirin menuju pintu jawaban yang benar.'),
@@ -226,6 +227,14 @@ class PlayFormat {
         final bool plat = g.template == 'platformer';
         final Set<String> names = plat ? const {'player', 'enemy', 'coin', 'background'} : const {'player', 'item', 'background'};
         if (!names.contains('$k')) out.add(AddonIssue('$p.sprites.$k', 'nama sprite yang dipakai: ${names.join(', ')}', error: false));
+      }
+    }
+    // model 3D opsional untuk template *3d: { "player": "assets/…/karakter.glb" }
+    final dynamic md = d['models'];
+    if (md != null && md is! Map) out.add(AddonIssue('$p.models', 'harus berupa objek { "player": "assets/…glb" }'));
+    if (md is Map) {
+      for (final MapEntry<dynamic, dynamic> e in md.entries) {
+        if (!'${e.value}'.toLowerCase().endsWith('.glb')) out.add(AddonIssue('$p.models.${e.key}', 'isi path file .glb (glTF biner)', error: false));
       }
     }
     final dynamic speed = d['speed'];

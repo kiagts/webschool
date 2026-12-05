@@ -13,6 +13,7 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:universal_platform/universal_platform.dart';
 
@@ -1144,8 +1145,10 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
 
                 String dateWindow = AppHelper.translate("not_set");
                 if (sched != null) {
-                  final sameDay = sched.start.year == sched.end.year && sched.start.month == sched.end.month && sched.start.day == sched.end.day;
-                  dateWindow = sameDay ? '${DateFormat('dd MMM yyyy').format(sched.start)} • ${DateFormat('HH:mm').format(sched.start)} - ${DateFormat('HH:mm').format(sched.end)}' : '${DateFormat('dd MMM HH:mm').format(sched.start)} - ${DateFormat('dd MMM HH:mm').format(sched.end)}';
+                  final startSchool = AppService.toSchoolTime(sched.start);
+                  final endSchool = AppService.toSchoolTime(sched.end);
+                  final sameDay = startSchool.year == endSchool.year && startSchool.month == endSchool.month && startSchool.day == endSchool.day;
+                  dateWindow = sameDay ? '${DateFormat('dd MMM yyyy').format(startSchool)} • ${DateFormat('HH:mm').format(startSchool)} - ${DateFormat('HH:mm').format(endSchool)}' : '${DateFormat('dd MMM HH:mm').format(startSchool)} - ${DateFormat('dd MMM HH:mm').format(endSchool)}';
                 }
 
                 return Container(
@@ -1745,7 +1748,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    result.startAt != null ? '${DateFormat('dd MMM yyyy, HH:mm').format(result.startAt!.toDate())} • $durationText' : durationText,
+                    result.startAt != null ? '${DateFormat('dd MMM yyyy, HH:mm').format(AppService.toSchoolTime(result.startAt!.toDate()))} • $durationText' : durationText,
                     style: TextStyle(
                       fontSize: 10.5,
                       color: _textSub,
@@ -2039,7 +2042,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> with Si
           EvaIcons.clockOutline,
           AppHelper.translate(
             "available_at_date",
-            args: [DateFormat('dd MMM HH:mm').format(earliestStart)],
+            args: [DateFormat('dd MMM HH:mm').format(AppService.toSchoolTime(earliestStart))],
           ),
         );
       }

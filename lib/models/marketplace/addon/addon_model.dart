@@ -25,20 +25,22 @@ class AddonSubject {
         informatics: 'Informatika',
         general: 'Umum',
       }[s] ??
-      'Lainnya';
+      ((s ?? '').trim().isEmpty ? 'Lainnya' : s!.trim()); // mapel bebas (diketik superadmin)
 }
 
 /// Jenis addon (sama dengan teraschool `AddonType`).
 class AddonKind {
+  static const String chapter = 'chapter'; // Paket Materi: banyak bab, engine per materi
+  static const String arena = 'arena'; // Arena: ajang bertanding + papan peringkat
   static const String lab = 'lab';
   static const String game = 'game';
   static const String ecourse = 'ecourse';
   static const String tutorial = 'tutorial';
   static const String quiz = 'quiz';
   static const String flashcard = 'flashcard';
-  static const List<String> all = [lab, game, ecourse, tutorial, quiz, flashcard];
-  static String label(String? t) => const {lab: 'Lab Interaktif', game: 'Game Edukasi', ecourse: 'E-Course', tutorial: 'Tutorial', quiz: 'Kuis & Latihan', flashcard: 'Flashcard'}[t] ?? 'Addon';
-  static String short(String? t) => const {lab: 'Lab', game: 'Game', ecourse: 'E-Course', tutorial: 'Tutorial', quiz: 'Kuis', flashcard: 'Flashcard'}[t] ?? 'Addon';
+  static const List<String> all = [chapter, arena, lab, game, ecourse, tutorial, quiz, flashcard];
+  static String label(String? t) => const {chapter: 'Paket Materi', arena: 'Arena', lab: 'Lab Interaktif', game: 'Game Edukasi', ecourse: 'E-Course', tutorial: 'Tutorial', quiz: 'Kuis & Latihan', flashcard: 'Flashcard'}[t] ?? 'Addon';
+  static String short(String? t) => const {chapter: 'Paket', arena: 'Arena', lab: 'Lab', game: 'Game', ecourse: 'E-Course', tutorial: 'Tutorial', quiz: 'Kuis', flashcard: 'Flashcard'}[t] ?? 'Addon';
 }
 
 /// Akses addon yang diatur superadmin di teraschool.
@@ -78,6 +80,8 @@ class AddonModel {
   final String contentSource; // 'builtin' (cukup diaktifkan) | 'package' (unduh materi)
   final List<String> disabledBuiltin; // materi bawaan yang disembunyikan superadmin
   final List<String> packageIds; // materi tambahan (paket) pada lab bawaan
+  final int chapterCount; // Paket Materi: jumlah bab terbit
+  final List<String> chapterTitles; // Paket Materi: judul bab (untuk halaman detail)
 
   // --- Akses ---
   final String? access; // 'free' | 'premium' | 'free_until' (teraschool); null = pakai is_free/is_premium
@@ -116,6 +120,8 @@ class AddonModel {
     this.contentCategories = const [],
     this.contentSource = 'package',
     this.disabledBuiltin = const [],
+    this.chapterCount = 0,
+    this.chapterTitles = const [],
     this.packageIds = const [],
     this.access,
     this.freeUntil,
@@ -131,6 +137,7 @@ class AddonModel {
   });
 
   bool get isGame => type == 'game';
+  bool get isChapterPack => engine == 'roadmap';
   bool get isBuiltin => contentSource == 'builtin';
   bool get hasPackage => (packagePath ?? '').isNotEmpty;
   String get typeLabel => AddonKind.label(type);
@@ -183,6 +190,8 @@ class AddonModel {
       contentSource: data['content_source'] as String? ?? 'package',
       disabledBuiltin: strList(data['disabled_builtin']),
       packageIds: strList(data['package_ids']),
+      chapterCount: (data['chapter_count'] as num?)?.toInt() ?? 0,
+      chapterTitles: strList(data['chapter_titles']),
       access: data['access'] as String?,
       freeUntil: ts(data['free_until']),
       isPremium: data['is_premium'] as bool? ?? true,
@@ -221,6 +230,8 @@ class AddonModel {
       'content_source': contentSource,
       'disabled_builtin': disabledBuiltin,
       'package_ids': packageIds,
+      'chapter_count': chapterCount,
+      'chapter_titles': chapterTitles,
       'access': access,
       'free_until': freeUntil,
       'is_premium': isPremium,

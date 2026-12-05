@@ -187,26 +187,43 @@ class PD {
   static const Color violet = Color(0xFFA78BFA);
   static const Color pink = Color(0xFFF472B6);
 
+  /// Skala elemen berukuran tetap (balok, panah, panel) menurut ukuran panggung:
+  /// 1 di layar lebar, mengecil sampai 0,62 di HP agar tidak saling menumpuk.
+  static double k(Size s) => (math.min(s.width / 640, s.height / 400)).clamp(0.62, 1.0).toDouble();
+
+  /// Batas atas yang aman (di bawah penunjuk waktu di pojok kanan atas).
+  static const double safeTop = 46;
+
+  static Paint _soft(Color c, double blur) => Paint()
+    ..color = c
+    ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
+
+  static Color _mix(Color a, Color b, double t) => Color.alphaBlend(b.withOpacity(t.clamp(0.0, 1.0)), a);
+
   /// Latar laboratorium (dinding + meja). Mengembalikan y permukaan meja.
   static double lab(Canvas c, Size s, {double bench = 0.84}) {
     final double by = s.height * bench;
     final Rect wall = Rect.fromLTWH(0, 0, s.width, by);
-    c.drawRect(wall, Paint()..shader = ui.Gradient.linear(wall.topCenter, wall.bottomCenter, const [Color(0xFF1E293B), Color(0xFF0F172A)]));
-    final Paint grid = Paint()
-      ..color = Colors.white.withOpacity(0.03)
+    c.drawRect(wall, Paint()..shader = ui.Gradient.linear(wall.topCenter, wall.bottomCenter, const [Color(0xFF1C2433), Color(0xFF151B27)]));
+    // cahaya lampu lembut dari atas
+    final Offset spot = Offset(s.width * 0.45, -s.height * 0.1);
+    c.drawCircle(spot, s.width * 0.75, Paint()..shader = ui.Gradient.radial(spot, s.width * 0.75, const [Color(0x1AFFFFFF), Color(0x00FFFFFF)]));
+    // panel dinding samar
+    final Paint seam = Paint()
+      ..color = Colors.white.withOpacity(0.025)
       ..strokeWidth = 1;
-    final double g = math.max(32.0, s.width / 24);
-    for (double x = 0; x < s.width; x += g) {
-      c.drawLine(Offset(x, 0), Offset(x, by), grid);
+    final double g = math.max(90.0, s.width / 7);
+    for (double x = g; x < s.width; x += g) {
+      c.drawLine(Offset(x, 0), Offset(x, by), seam);
     }
-    for (double y = 0; y < by; y += g) {
-      c.drawLine(Offset(0, y), Offset(s.width, y), grid);
+    if (bench < 0.995) {
+      // meja: tepi terang + permukaan + bayangan ke dinding
+      c.drawRect(Rect.fromLTWH(0, by - 10, s.width, 10), Paint()..shader = ui.Gradient.linear(Offset(0, by - 10), Offset(0, by), const [Color(0x00000000), Color(0x33000000)]));
+      final Rect top = Rect.fromLTWH(0, by, s.width, s.height - by);
+      c.drawRect(top, Paint()..shader = ui.Gradient.linear(top.topCenter, top.bottomCenter, const [Color(0xFF3A4152), Color(0xFF232836)]));
+      c.drawRect(Rect.fromLTWH(0, by, s.width, 2), Paint()..color = Colors.white.withOpacity(0.18));
+      c.drawRect(Rect.fromLTWH(0, by + 2, s.width, 1), Paint()..color = Colors.black.withOpacity(0.25));
     }
-    final Offset spot = Offset(s.width / 2, by * 0.4);
-    c.drawCircle(spot, s.width * 0.55, Paint()..shader = ui.Gradient.radial(spot, s.width * 0.55, const [Color(0x1FFFFFFF), Color(0x00FFFFFF)]));
-    final Rect bench2 = Rect.fromLTWH(0, by, s.width, s.height - by);
-    c.drawRect(bench2, Paint()..shader = ui.Gradient.linear(bench2.topCenter, bench2.bottomCenter, const [Color(0xFF334155), Color(0xFF111827)]));
-    c.drawRect(Rect.fromLTWH(0, by, s.width, 3), Paint()..color = Colors.white.withOpacity(0.15));
     return by;
   }
 
@@ -214,10 +231,27 @@ class PD {
   static double outdoor(Canvas c, Size s, {double ground = 0.86}) {
     final double gy = s.height * ground;
     final Rect sky = Rect.fromLTWH(0, 0, s.width, gy);
-    c.drawRect(sky, Paint()..shader = ui.Gradient.linear(sky.topCenter, sky.bottomCenter, const [Color(0xFF0B1E3B), Color(0xFF1E3A5F), Color(0xFF3B5B7A)], const [0, 0.6, 1]));
+    c.drawRect(sky, Paint()..shader = ui.Gradient.linear(sky.topCenter, sky.bottomCenter, const [Color(0xFF14233A), Color(0xFF26405E), Color(0xFF4A6A86)], const [0, 0.6, 1]));
+    // matahari redup
+    final Offset sun = Offset(s.width * 0.82, gy * 0.28);
+    c.drawCircle(sun, gy * 0.5, Paint()..shader = ui.Gradient.radial(sun, gy * 0.5, const [Color(0x33FDE68A), Color(0x00FDE68A)]));
+    // bukit jauh (dua lapis)
+    for (int layer = 0; layer < 2; layer++) {
+      final double base = gy - (layer == 0 ? gy * 0.16 : gy * 0.08);
+      final double amp = gy * (layer == 0 ? 0.08 : 0.05);
+      final Path hill = Path()..moveTo(0, gy);
+      for (double x = 0; x <= s.width + 8; x += 8) {
+        final double y = base - amp * (0.6 + 0.4 * math.sin(x / s.width * math.pi * (layer == 0 ? 2.2 : 3.4) + layer * 1.3)) * (0.7 + 0.3 * math.sin(x * 0.013 + layer));
+        hill.lineTo(x, y);
+      }
+      hill
+        ..lineTo(s.width, gy)
+        ..close();
+      c.drawPath(hill, Paint()..color = layer == 0 ? const Color(0xFF2E4A57) : const Color(0xFF2F5245));
+    }
     final Rect gr = Rect.fromLTWH(0, gy, s.width, s.height - gy);
-    c.drawRect(gr, Paint()..shader = ui.Gradient.linear(gr.topCenter, gr.bottomCenter, const [Color(0xFF3F6212), Color(0xFF1A2E05)]));
-    c.drawRect(Rect.fromLTWH(0, gy, s.width, 2), Paint()..color = const Color(0xFF84CC16).withOpacity(0.6));
+    c.drawRect(gr, Paint()..shader = ui.Gradient.linear(gr.topCenter, gr.bottomCenter, const [Color(0xFF4D7A3A), Color(0xFF223A1C)]));
+    c.drawRect(Rect.fromLTWH(0, gy, s.width, 2), Paint()..color = const Color(0xFF9BC27A).withOpacity(0.55));
     return gy;
   }
 
@@ -239,26 +273,27 @@ class PD {
   }
 
   /// Label berlatar (pill).
-  static void pill(Canvas c, String s, Offset center, {Color color = ink, Color? border, double size = 11.5, double alpha = 1}) {
-    final TextPainter tp = TextPainter(
-      text: TextSpan(
-        text: s,
-        style: TextStyle(fontSize: size, color: color.withOpacity(color.opacity * alpha), fontWeight: FontWeight.w700),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final Rect r = Rect.fromCenter(center: center, width: tp.width + 14, height: tp.height + 6);
-    c.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(20)), Paint()..color = const Color(0xFF0B1120).withOpacity(0.8 * alpha));
+  static void pill(Canvas c, String s, Offset center, {Color color = ink, Color? border, double size = 11, double alpha = 1}) {
+    final TextPainter tp = TextPainter(text: TextSpan(text: s, style: TextStyle(fontSize: size, color: color.withOpacity(color.opacity * alpha), fontWeight: FontWeight.w600)), textDirection: TextDirection.ltr)..layout();
+    final Rect r = Rect.fromCenter(center: center, width: tp.width + 14, height: tp.height + 7);
+    c.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(20)), Paint()..color = const Color(0xFF0B1120).withOpacity(0.72 * alpha));
     if (border != null) {
       c.drawRRect(
-        RRect.fromRectAndRadius(r, const Radius.circular(20)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2
-          ..color = border.withOpacity(alpha),
-      );
+          RRect.fromRectAndRadius(r, const Radius.circular(20)),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1
+            ..color = border.withOpacity(0.6 * alpha));
     }
-    tp.paint(c, Offset(r.left + 7, r.top + 3));
+    tp.paint(c, Offset(r.left + 7, r.top + 3.5));
+  }
+
+  /// Label berlatar yang ditambatkan di kiri (tidak keluar layar).
+  static void pillLeft(Canvas c, String s, Offset topLeft, {Color color = ink, double size = 11, double? maxWidth}) {
+    final TextPainter tp = TextPainter(text: TextSpan(text: s, style: TextStyle(fontSize: size, color: color, fontWeight: FontWeight.w600)), textDirection: TextDirection.ltr, maxLines: 2, ellipsis: '…')..layout(maxWidth: maxWidth ?? double.infinity);
+    final Rect r = Rect.fromLTWH(topLeft.dx, topLeft.dy, tp.width + 16, tp.height + 9);
+    c.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(12)), Paint()..color = const Color(0xFF0B1120).withOpacity(0.72));
+    tp.paint(c, Offset(r.left + 8, r.top + 4.5));
   }
 
   /// Panah vektor dengan label opsional.
@@ -268,8 +303,19 @@ class PD {
     if (len < 2) return;
     final Offset u = d / len;
     final Offset n = Offset(-u.dy, u.dx);
-    final double head = math.min(12.0, len * 0.45) + width;
-    final Offset base = to - u * head;
+    final double head = math.min(11.0, len * 0.45) + width;
+    final Offset base = to - u * head * 0.85;
+    final Path h = Path()
+      ..moveTo(to.dx, to.dy)
+      ..lineTo(base.dx + n.dx * head * 0.5 - u.dx * head * 0.15, base.dy + n.dy * head * 0.5 - u.dy * head * 0.15)
+      ..lineTo(base.dx, base.dy)
+      ..lineTo(base.dx - n.dx * head * 0.5 - u.dx * head * 0.15, base.dy - n.dy * head * 0.5 - u.dy * head * 0.15)
+      ..close();
+    // garis tepi gelap tipis supaya terbaca di latar apa pun
+    final Paint edge = Paint()
+      ..color = Colors.black.withOpacity(0.35)
+      ..strokeWidth = width + 2
+      ..strokeCap = StrokeCap.round;
     final Paint p = Paint()
       ..color = color
       ..strokeWidth = width
@@ -277,16 +323,19 @@ class PD {
     if (dashed) {
       dashLine(c, from, base, p, dash: 7, gap: 5);
     } else {
+      c.drawLine(from, base, edge);
       c.drawLine(from, base, p);
     }
-    final Path h = Path()
-      ..moveTo(to.dx, to.dy)
-      ..lineTo(base.dx + n.dx * head * 0.5, base.dy + n.dy * head * 0.5)
-      ..lineTo(base.dx - n.dx * head * 0.5, base.dy - n.dy * head * 0.5)
-      ..close();
+    c.drawPath(
+        h,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..strokeJoin = StrokeJoin.round
+          ..color = Colors.black.withOpacity(0.3));
     c.drawPath(h, Paint()..color = color);
     if (label != null) {
-      pill(c, label, to + u * 16 + n * 4, color: color, size: 11);
+      pill(c, label, to + u * 14 + n * 4, color: color, size: 10.5);
     }
   }
 
@@ -302,122 +351,180 @@ class PD {
     }
   }
 
-  /// Bola mengilap.
+  /// Bola mengilap dengan bayangan lembut.
   static void ball(Canvas c, Offset o, double r, Color col) {
-    c.drawCircle(o + Offset(r * 0.15, r * 0.2), r, Paint()..color = Colors.black.withOpacity(0.3));
-    c.drawCircle(o, r, Paint()..shader = ui.Gradient.radial(o + Offset(-r * 0.35, -r * 0.4), r * 1.5, [Color.lerp(col, Colors.white, 0.65)!, col, Color.lerp(col, Colors.black, 0.55)!], const [0, 0.45, 1]));
+    c.drawCircle(o + Offset(r * 0.18, r * 0.28), r * 0.98, _soft(Colors.black.withOpacity(0.35), r * 0.25));
+    c.drawCircle(o, r, Paint()..shader = ui.Gradient.radial(o + Offset(-r * 0.35, -r * 0.4), r * 1.55, [_mix(col, Colors.white, 0.55), col, _mix(col, Colors.black, 0.6)], const [0, 0.42, 1]));
+    // pantulan tepi bawah + titik kilap
+    c.drawArc(
+        Rect.fromCircle(center: o, radius: r * 0.86),
+        0.35,
+        2.2,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = r * 0.1
+          ..color = Colors.white.withOpacity(0.12));
+    c.drawCircle(o + Offset(-r * 0.38, -r * 0.42), r * 0.2, _soft(Colors.white.withOpacity(0.75), r * 0.08));
   }
 
   /// Balok logam / kayu.
   static void block(Canvas c, Rect r, Color col, {String? label, double radius = 4}) {
     final RRect rr = RRect.fromRectAndRadius(r, Radius.circular(radius));
-    c.drawRRect(rr.shift(const Offset(3, 4)), Paint()..color = Colors.black.withOpacity(0.3));
-    c.drawRRect(rr, Paint()..shader = ui.Gradient.linear(r.topLeft, r.bottomRight, [Color.lerp(col, Colors.white, 0.3)!, col, Color.lerp(col, Colors.black, 0.35)!], const [0, 0.5, 1]));
+    c.drawRRect(rr.shift(const Offset(2, 4)), _soft(Colors.black.withOpacity(0.35), 4));
+    c.drawRRect(rr, Paint()..shader = ui.Gradient.linear(r.topLeft, r.bottomRight, [_mix(col, Colors.white, 0.28), col, _mix(col, Colors.black, 0.32)], const [0, 0.55, 1]));
+    // sisi atas memantulkan cahaya
+    c.drawRRect(RRect.fromRectAndCorners(Rect.fromLTWH(r.left + 2, r.top + 2, r.width - 4, math.min(5.0, r.height * 0.18)), topLeft: Radius.circular(radius), topRight: Radius.circular(radius)), Paint()..color = Colors.white.withOpacity(0.16));
     c.drawRRect(
       rr,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2
-        ..color = Colors.white.withOpacity(0.25),
+        ..strokeWidth = 1
+        ..color = Colors.black.withOpacity(0.25),
     );
-    if (label != null) text(c, label, r.center, size: math.min(14.0, r.height * 0.4), bold: true, color: Colors.white, center: true);
+    if (label != null) text(c, label, r.center, size: math.min(12.5, math.max(8.5, r.height * 0.3)), color: Colors.white, center: true, align: TextAlign.center);
   }
 
-  /// Pegas spiral dari a ke b.
+  /// Pegas heliks (lilitan depan terang, belakang gelap) dari a ke b.
   static void spring(Canvas c, Offset a, Offset b, {int coils = 12, double width = 14, Color color = const Color(0xFFCBD5E1), double stroke = 2.2}) {
     final Offset d = b - a;
     final double len = d.distance;
     if (len < 1) return;
     final Offset u = d / len;
     final Offset n = Offset(-u.dy, u.dx);
-    final Path path = Path()..moveTo(a.dx, a.dy);
     final double lead = math.min(10.0, len * 0.1);
-    path.lineTo(a.dx + u.dx * lead, a.dy + u.dy * lead);
-    final int segs = coils * 2;
-    for (int i = 1; i < segs; i++) {
-      final double f = lead + (len - 2 * lead) * i / segs;
-      final double side = i.isOdd ? 1 : -1;
-      final Offset q = a + u * f + n * (width / 2 * side);
-      path.lineTo(q.dx, q.dy);
+    final int segs = coils * 18;
+    final List<Offset> pts = <Offset>[];
+    final List<double> depth = <double>[];
+    for (int i = 0; i <= segs; i++) {
+      final double f = i / segs;
+      final double ph = f * coils * 2 * math.pi;
+      pts.add(a + u * (lead + (len - 2 * lead) * f) + n * (width / 2 * math.sin(ph)));
+      depth.add(math.cos(ph));
     }
-    path
-      ..lineTo(b.dx - u.dx * lead, b.dy - u.dy * lead)
-      ..lineTo(b.dx, b.dy);
-    c.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..strokeJoin = StrokeJoin.round
-        ..color = color,
-    );
+    final Paint back = Paint()
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round
+      ..color = _mix(color, Colors.black, 0.45);
+    final Paint front = Paint()
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    c.drawLine(a, pts.first, front..color = color);
+    c.drawLine(pts.last, b, front..color = color);
+    for (int i = 0; i < segs; i++) {
+      if (depth[i] < 0) c.drawLine(pts[i], pts[i + 1], back);
+    }
+    for (int i = 0; i < segs; i++) {
+      if (depth[i] >= 0) {
+        front.color = _mix(color, Colors.white, 0.35 * depth[i]);
+        c.drawLine(pts[i], pts[i + 1], front);
+      }
+    }
   }
 
   /// Penggaris horizontal (skala meter).
   static void ruler(Canvas c, double x0, double y, double pxPerUnit, double maxUnit, {double every = 1, String unit = 'm', int labelEvery = 1}) {
     final Paint p = Paint()
-      ..color = Colors.white.withOpacity(0.55)
+      ..color = Colors.white.withOpacity(0.45)
       ..strokeWidth = 1;
     c.drawLine(Offset(x0, y), Offset(x0 + maxUnit * pxPerUnit, y), p);
     int i = 0;
     for (double u = 0; u <= maxUnit + 1e-9; u += every) {
       final double x = x0 + u * pxPerUnit;
       final bool major = i % labelEvery == 0;
-      c.drawLine(Offset(x, y), Offset(x, y + (major ? 7 : 4)), p);
-      if (major) text(c, '${fmt(u, every < 1 ? 1 : 0)}${u == 0 ? ' $unit' : ''}', Offset(x, y + 14), size: 9.5, color: dim, center: true);
+      c.drawLine(Offset(x, y), Offset(x, y + (major ? 6 : 3)), p);
+      if (major) text(c, '${fmt(u, every < 1 ? 1 : 0)}${u == 0 ? ' $unit' : ''}', Offset(x, y + 13), size: 9, color: dim, center: true);
       i++;
     }
   }
 
-  /// Batang energi (Ep, Ek, total).
+  /// Batang energi (Ep, Ek, total) — panel kecil berlatar gelap.
   static void energyBars(Canvas c, Rect area, List<MapEntry<String, double>> items, List<Color> colors, double maxValue) {
-    c.drawRRect(RRect.fromRectAndRadius(area, const Radius.circular(10)), Paint()..color = const Color(0xFF0B1120).withOpacity(0.75));
+    c.drawRRect(RRect.fromRectAndRadius(area, const Radius.circular(12)), Paint()..color = const Color(0xFF0B1120).withOpacity(0.62));
+    final double small = (area.height / 170).clamp(0.6, 1.0);
+    text(c, 'Energi', Offset(area.left + 10, area.top + 7), size: 10 * small + 0.5, color: dim);
+    final double top = area.top + 26 * small, bottom = area.bottom - 20 * small;
     final double bw = (area.width - 16) / items.length;
     for (int i = 0; i < items.length; i++) {
       final double v = items[i].value.isFinite ? items[i].value : 0;
-      final double h = maxValue <= 0 ? 0 : (v / maxValue).clamp(0.0, 1.0) * (area.height - 40);
-      final Rect r = Rect.fromLTWH(area.left + 8 + i * bw + 4, area.bottom - 22 - h, bw - 8, h);
-      c.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(3)), Paint()..color = colors[i]);
-      text(c, items[i].key, Offset(area.left + 8 + i * bw + bw / 2, area.bottom - 11), size: 10, color: dim, center: true, bold: true);
+      final double full = bottom - top;
+      final double h = maxValue <= 0 ? 0 : (v / maxValue).clamp(0.0, 1.0) * full;
+      final double x = area.left + 8 + i * bw + bw * 0.2;
+      final double w = bw * 0.6;
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, top, w, full), const Radius.circular(4)), Paint()..color = Colors.white.withOpacity(0.05));
+      if (h > 0.5) {
+        final Rect r = Rect.fromLTWH(x, bottom - h, w, h);
+        c.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(4)), Paint()..shader = ui.Gradient.linear(r.topCenter, r.bottomCenter, [_mix(colors[i], Colors.white, 0.25), colors[i]]));
+      }
+      text(c, items[i].key, Offset(x + w / 2, area.bottom - 10 * small), size: 9.5 * small + 0.5, color: dim, center: true);
     }
-    text(c, 'Energi', Offset(area.left + 8, area.top + 6), size: 10, color: dim, bold: true);
   }
 
   /// Jam ukur bundar (dial) dengan jarum.
   static void dial(Canvas c, Offset o, double r, double value, double minV, double maxV, {String label = '', String unit = '', Color color = const Color(0xFF22D3EE), bool centerZero = false}) {
-    c.drawCircle(o, r, Paint()..color = const Color(0xFF0F172A));
+    c.drawCircle(o + const Offset(0, 3), r, _soft(Colors.black.withOpacity(0.4), 5));
+    c.drawCircle(o, r, Paint()..shader = ui.Gradient.radial(o + Offset(0, -r * 0.3), r * 1.3, const [Color(0xFF1E293B), Color(0xFF0B1120)]));
     c.drawCircle(
       o,
       r,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = const Color(0xFF64748B),
+        ..strokeWidth = math.max(2.0, r * 0.06)
+        ..shader = ui.Gradient.linear(o - Offset(0, r), o + Offset(0, r), const [Color(0xFF94A3B8), Color(0xFF475569)]),
     );
     const double a0 = math.pi * 0.8, sweep = math.pi * 1.4;
+    final double f = ((value - minV) / (maxV - minV)).clamp(0.0, 1.0);
+    // pita nilai
+    c.drawArc(
+        Rect.fromCircle(center: o, radius: r * 0.8),
+        a0,
+        sweep,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = r * 0.07
+          ..color = Colors.white.withOpacity(0.07));
+    c.drawArc(
+        Rect.fromCircle(center: o, radius: r * 0.8),
+        a0,
+        sweep * f,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = r * 0.07
+          ..strokeCap = StrokeCap.round
+          ..color = color.withOpacity(0.55));
     for (int i = 0; i <= 10; i++) {
       final double a = a0 + sweep * i / 10;
-      final Offset u = Offset(math.cos(a), math.sin(a));
+      final Offset uu = Offset(math.cos(a), math.sin(a));
       c.drawLine(
-        o + u * r * 0.78,
-        o + u * r * (i % 5 == 0 ? 0.62 : 0.7),
+        o + uu * r * 0.7,
+        o + uu * r * (i % 5 == 0 ? 0.56 : 0.63),
         Paint()
-          ..color = Colors.white54
-          ..strokeWidth = 1.2,
+          ..color = Colors.white.withOpacity(i % 5 == 0 ? 0.6 : 0.35)
+          ..strokeWidth = 1.1,
       );
     }
-    final double f = ((value - minV) / (maxV - minV)).clamp(0.0, 1.0);
     final double a = a0 + sweep * f;
+    final Offset tip = o + Offset(math.cos(a), math.sin(a)) * r * 0.74;
     c.drawLine(
-      o,
-      o + Offset(math.cos(a), math.sin(a)) * r * 0.8,
+      o + const Offset(1, 2),
+      tip + const Offset(1, 2),
       Paint()
-        ..color = color
-        ..strokeWidth = 2.5
+        ..color = Colors.black.withOpacity(0.35)
+        ..strokeWidth = 2.4
         ..strokeCap = StrokeCap.round,
     );
-    c.drawCircle(o, 4, Paint()..color = color);
-    if (label.isNotEmpty) text(c, label, o + Offset(0, r * 0.38), size: math.max(8.0, r * 0.2), color: dim, center: true, bold: true);
+    c.drawLine(
+      o,
+      tip,
+      Paint()
+        ..color = color
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round,
+    );
+    c.drawCircle(o, math.max(3.0, r * 0.08), Paint()..color = const Color(0xFFE2E8F0));
+    if (label.isNotEmpty) text(c, label, o + Offset(0, r * 0.4), size: math.max(8.0, r * 0.19), color: dim, center: true);
     text(c, '${fmtA(value)} $unit', o + Offset(0, r + 10), size: math.max(9.0, r * 0.22), color: color, center: true, bold: true);
   }
 

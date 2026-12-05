@@ -20,52 +20,84 @@ import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:universal_platform/universal_platform.dart';
 
 // =======================================================================
-// PILIHAN MODEL EFFICIENTDET-LITE (TANPA YOLO)
+// PILIHAN MODEL AI PROCTORING (YOLO26n INT8 & EFFICIENTDET-LITE FALLBACK)
 // =======================================================================
 enum EfficientDetModelVariant {
-  /// EfficientDet-Lite0 (Input 320x320 - Sangat Cepat ~30-37ms di CPU)
+  /// Custom YOLO26n Phone INT8 (w8a32, Input [1,3,320,320] NCHW, Output [1,300,6] NMS-free, ~2.6MB)
+  /// Classes hasil training Roboflow: {0: '6', 1: 'phone', 2: 'undefined'} -> hanya kelas 1 yang dihitung HP.
+  yolo26nPhone(
+    assetPath: 'assets/models/yolo26n_phone_int8.tflite',
+    inputSize: 320,
+    displayName: 'YOLO26n Custom Phone INT8 (320x320)',
+    isYolo: true,
+    customPhoneClassId: 1,
+  ),
+
+  /// YOLO26n COCO INT8 (Input 320x320, 80 kelas COCO: 0=person, 67=cell phone)
+  yolo26nCoco(
+    assetPath: 'assets/models/yolo26n_int8.tflite',
+    inputSize: 320,
+    displayName: 'YOLO26n COCO INT8 (320x320)',
+    isYolo: true,
+    customPhoneClassId: null,
+  ),
+
+  /// EfficientDet-Lite0 (Input 320x320 - Fallback)
   lite0(
     assetPath: 'assets/models/efficientdet_lite0.tflite',
     inputSize: 320,
     displayName: 'EfficientDet-Lite0 (320x320)',
+    isYolo: false,
+    customPhoneClassId: null,
   ),
 
-  /// EfficientDet-Lite2 (Input 448x448 - Akurasi Lebih Tinggi ~60-69ms di CPU)
+  /// EfficientDet-Lite2 (Input 448x448 - Fallback)
   lite2(
     assetPath: 'assets/models/efficientdet_lite2.tflite',
     inputSize: 448,
     displayName: 'EfficientDet-Lite2 (448x448)',
+    isYolo: false,
+    customPhoneClassId: null,
   );
 
   final String assetPath;
   final int inputSize;
   final String displayName;
+  final bool isYolo;
+  final int? customPhoneClassId;
 
   const EfficientDetModelVariant({
     required this.assetPath,
     required this.inputSize,
     required this.displayName,
+    required this.isYolo,
+    required this.customPhoneClassId,
   });
 }
 
 // UBAH KONSTANTA INI UNTUK MENGGANTI DEFAULT MODEL DENGAN MUDAH:
-// Pilihan: EfficientDetModelVariant.lite0 (Default) atau EfficientDetModelVariant.lite2
-const EfficientDetModelVariant kDefaultEfficientDetModel = EfficientDetModelVariant.lite0;
+// Jika file assets/models/yolo26n_phone_int8.tflite belum ada, otomatis fallback ke yolo26nCoco / lite0.
+const EfficientDetModelVariant kDefaultEfficientDetModel = EfficientDetModelVariant.yolo26nPhone;
 
 const List<String> kForbiddenDeviceLabels = [
   'cell phone',
 ];
 
-// Kalibrasi lapangan anti false-positive:
-// - Confidence diperketat agar benda jauh/persegi tidak dikira HP
-// - Ukuran kotak diperbesar agar HP & teman di bangku belakang diabaikan
+// Kalibrasi lapangan anti false-positive (Two-Tier, 320x320 INT8 agar HP tetap dingin):
+// - Tier 1 (Soft Blur Instan): confidence >= 0.35 cukup 1 frame -> langsung buramkan layar (anti-jepret), TANPA catat pelanggaran.
+// - Tier 2 (Pelanggaran Resmi): confidence >= 0.55 (sliding window 2 dari 4 frame) atau >= 0.72 (2 frame) -> catat DEVICE_DETECTED.
+const double kSoftDeviceBlurConfidence = 0.35;
+const double kSoftDeviceMinBoxArea = 0.015; // Min ~1.5% luas layar untuk pemicu blur instan (lebih peka HP pinggir/samping)
+const double kSoftDeviceMinDimension = 0.09; // Min 9% sisi terpanjang frame untuk pemicu blur instan
+
 const double kMinDeviceConfidence = 0.55;
 const double kHighDeviceConfidence = 0.72;
-const int kDeviceConsecutiveFramesRequired = 3;
+const int kDeviceSlidingWindowSize = 4; // Jendela 4 frame terakhir
+const int kDeviceHitsRequiredInWindow = 2; // Cukup 2 deteksi dalam 4 frame (tangkap jepret cepat 0.6s!)
 const double kMinPersonConfidence = 0.55;
 
-const double kMinDeviceBoxArea = 0.045; // Min ~4.5% luas layar (HP dekat kamera/meja ujian)
-const double kMinDeviceDimension = 0.18; // Min 18% sisi terpanjang frame
+const double kMinDeviceBoxArea = 0.025; // Min ~2.5% luas layar (HP dekat/samping kamera)
+const double kMinDeviceDimension = 0.12; // Min 12% sisi terpanjang frame
 const double kMinPersonBoxArea = 0.22; // Min 22% luas layar (abaikan teman di belakang)
 
 // Filter jarak wajah ML Kit agar wajah teman yang jauh di belakang tidak dianggap joki
@@ -121,6 +153,9 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
   int inputSize = kDefaultEfficientDetModel.inputSize;
   bool useUint8Input = true;
   bool isSignedInt8Input = false;
+  bool isNchwInput = false;
+  bool isYoloModel = kDefaultEfficientDetModel.isYolo;
+  int? customPhoneClassId = kDefaultEfficientDetModel.customPhoneClassId;
 
   // Pre-computed FPN anchors untuk EfficientDet 2-output-tensor ([1, 19206, 4] untuk 320x320 atau [1, 37638, 4] untuk 448x448)
   List<List<double>>? efficientDetAnchors;
@@ -177,8 +212,9 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
     final double maxSide = math.max(width, height);
 
     if (kForbiddenDeviceLabels.contains(label)) {
-      // Wajib memenuhi luas DAN ukuran sisi agar objek jauh/tipis di latar belakang tidak lolos
-      return boxArea >= kMinDeviceBoxArea && maxSide >= kMinDeviceDimension;
+      // Gunakan batas Tier-1 (soft blur) di worker agar kandidat HP cepat memicu blur layar;
+      // batas ketat Tier-2 (pelanggaran resmi) tetap diverifikasi di _evaluateViolations.
+      return boxArea >= kSoftDeviceMinBoxArea && maxSide >= kSoftDeviceMinDimension;
     } else if (label == 'person') {
       return boxArea >= kMinPersonBoxArea;
     }
@@ -235,7 +271,12 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
   void configureEfficientDetInputAndAnchors(Interpreter interp) {
     final Tensor inTensor = interp.getInputTensor(0);
     final List<int> inShape = inTensor.shape;
-    if (inShape.length >= 3 && inShape[1] > 0) {
+    // Deteksi otomatis NCHW [1, 3, H, W] (LiteRT YOLO26) vs NHWC [1, H, W, 3]
+    if (inShape.length == 4 && inShape[1] == 3 && inShape[2] > 3) {
+      isNchwInput = true;
+      inputSize = inShape[2];
+    } else if (inShape.length >= 3 && inShape[1] > 0) {
+      isNchwInput = false;
       inputSize = inShape[1];
     }
     reusableFloatInputBuffer = Float32List(1 * inputSize * inputSize * 3);
@@ -247,18 +288,24 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
     isSignedInt8Input = useUint8Input && inTypeStr.contains('int8') && !inTypeStr.contains('uint8');
 
     final List<Tensor> outTensors = interp.getOutputTensors();
-    if (outTensors.length == 2) {
+    if (!isYoloModel && outTensors.length == 2) {
       efficientDetAnchors = generateEfficientDetAnchors(inputSize);
     }
   }
 
   port.listen((message) async {
-    // Inisialisasi Model: [RootIsolateToken, modelBytes, modelInputSize]
+    // Inisialisasi Model: [RootIsolateToken, modelBytes, modelInputSize, isYolo, customPhoneClassId]
     if (message is List && message.length >= 2 && message[0] is RootIsolateToken) {
       BackgroundIsolateBinaryMessenger.ensureInitialized(message[0] as RootIsolateToken);
       final Uint8List modelBytes = message[1] as Uint8List;
       if (message.length >= 3 && message[2] is int) {
         inputSize = message[2] as int;
+      }
+      if (message.length >= 4 && message[3] is bool) {
+        isYoloModel = message[3] as bool;
+      }
+      if (message.length >= 5) {
+        customPhoneClassId = message[4] is int ? message[4] as int : null;
       }
 
       try {
@@ -274,7 +321,7 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
           configureEfficientDetInputAndAnchors(interpreter!);
           mainSendPort.send(true);
         } catch (err) {
-          debugPrint("Failed to load EfficientDet model in Isolate: $err");
+          debugPrint("Failed to load Proctoring model in Isolate: $err");
           mainSendPort.send(false);
         }
       }
@@ -301,8 +348,65 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
         final bool isAndroid = params['isAndroid'];
         final int sensorOrientation = params['sensorOrientation'] ?? 270;
 
+        // Hitung dimensi frame tegak (setelah rotasi sensor) untuk letterbox YOLO agar rasio HP tidak gepeng
+        final bool swapsAxes = (format == 'yuv420' && isAndroid && (sensorOrientation == 90 || sensorOrientation == 270)) || (format == 'bgra8888' && !isAndroid && width >= height);
+        final int rotW = swapsAxes ? height : width;
+        final int rotH = swapsAxes ? width : height;
+
+        // Parameter Letterbox (hanya aktif untuk YOLO; EfficientDet tetap stretch seperti bawaannya)
+        final double lbScale = isYoloModel ? math.min(inputSize / rotW, inputSize / rotH) : 1.0;
+        final int lbNewW = isYoloModel ? (rotW * lbScale).round().clamp(1, inputSize) : inputSize;
+        final int lbNewH = isYoloModel ? (rotH * lbScale).round().clamp(1, inputSize) : inputSize;
+        final int lbPadX = isYoloModel ? ((inputSize - lbNewW) >> 1) : 0;
+        final int lbPadY = isYoloModel ? ((inputSize - lbNewH) >> 1) : 0;
+
+        final int planeSize = inputSize * inputSize;
         int outIdx = 0;
         const double inv127_5 = 1.0 / 127.5;
+        const double inv255 = 1.0 / 255.0;
+        const int padGray = 114;
+
+        void writePixel(int ty, int tx, int r, int g, int b) {
+          if (useUint8Input) {
+            if (isNchwInput) {
+              final int pIdx = ty * inputSize + tx;
+              if (isSignedInt8Input) {
+                reusableUint8InputBuffer[pIdx] = (r - 128) & 0xFF;
+                reusableUint8InputBuffer[planeSize + pIdx] = (g - 128) & 0xFF;
+                reusableUint8InputBuffer[(planeSize << 1) + pIdx] = (b - 128) & 0xFF;
+              } else {
+                reusableUint8InputBuffer[pIdx] = r;
+                reusableUint8InputBuffer[planeSize + pIdx] = g;
+                reusableUint8InputBuffer[(planeSize << 1) + pIdx] = b;
+              }
+            } else {
+              if (isSignedInt8Input) {
+                reusableUint8InputBuffer[outIdx] = (r - 128) & 0xFF;
+                reusableUint8InputBuffer[outIdx + 1] = (g - 128) & 0xFF;
+                reusableUint8InputBuffer[outIdx + 2] = (b - 128) & 0xFF;
+              } else {
+                reusableUint8InputBuffer[outIdx] = r;
+                reusableUint8InputBuffer[outIdx + 1] = g;
+                reusableUint8InputBuffer[outIdx + 2] = b;
+              }
+            }
+          } else {
+            final double rf = isYoloModel ? (r * inv255) : ((r - 127.5) * inv127_5);
+            final double gf = isYoloModel ? (g * inv255) : ((g - 127.5) * inv127_5);
+            final double bf = isYoloModel ? (b * inv255) : ((b - 127.5) * inv127_5);
+            if (isNchwInput) {
+              final int pIdx = ty * inputSize + tx;
+              reusableFloatInputBuffer[pIdx] = rf;
+              reusableFloatInputBuffer[planeSize + pIdx] = gf;
+              reusableFloatInputBuffer[(planeSize << 1) + pIdx] = bf;
+            } else {
+              reusableFloatInputBuffer[outIdx] = rf;
+              reusableFloatInputBuffer[outIdx + 1] = gf;
+              reusableFloatInputBuffer[outIdx + 2] = bf;
+            }
+          }
+          outIdx += 3;
+        }
 
         if (format == 'yuv420') {
           final Uint8List yPlane = planes[0];
@@ -313,26 +417,34 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
           final int vLen = vPlane.length;
 
           for (int ty = 0; ty < inputSize; ty++) {
+            final int ry = ty - lbPadY;
+            final bool yInBox = ry >= 0 && ry < lbNewH;
             for (int tx = 0; tx < inputSize; tx++) {
+              final int rx = tx - lbPadX;
+              if (!yInBox || rx < 0 || rx >= lbNewW) {
+                writePixel(ty, tx, padGray, padGray, padGray);
+                continue;
+              }
+
               final int srcX;
               final int srcY;
               if (isAndroid) {
                 if (sensorOrientation == 90) {
-                  srcX = (ty * width) ~/ inputSize;
-                  srcY = ((inputSize - 1 - tx) * height) ~/ inputSize;
+                  srcX = (ry * width) ~/ lbNewH;
+                  srcY = ((lbNewW - 1 - rx) * height) ~/ lbNewW;
                 } else if (sensorOrientation == 180) {
-                  srcX = ((inputSize - 1 - tx) * width) ~/ inputSize;
-                  srcY = ((inputSize - 1 - ty) * height) ~/ inputSize;
+                  srcX = ((lbNewW - 1 - rx) * width) ~/ lbNewW;
+                  srcY = ((lbNewH - 1 - ry) * height) ~/ lbNewH;
                 } else if (sensorOrientation == 0) {
-                  srcX = (tx * width) ~/ inputSize;
-                  srcY = (ty * height) ~/ inputSize;
+                  srcX = (rx * width) ~/ lbNewW;
+                  srcY = (ry * height) ~/ lbNewH;
                 } else {
-                  srcX = ((inputSize - 1 - ty) * width) ~/ inputSize;
-                  srcY = (tx * height) ~/ inputSize;
+                  srcX = ((lbNewH - 1 - ry) * width) ~/ lbNewH;
+                  srcY = (rx * height) ~/ lbNewW;
                 }
               } else {
-                srcX = (tx * width) ~/ inputSize;
-                srcY = (ty * height) ~/ inputSize;
+                srcX = (rx * width) ~/ lbNewW;
+                srcY = (ry * height) ~/ lbNewH;
               }
 
               final int yIdx = (srcY * yRowStride + srcX).clamp(0, yLen - 1);
@@ -346,22 +458,7 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
               final int g = (yVal - ((88 * uVal + 183 * vVal) >> 8)).clamp(0, 255);
               final int b = (yVal + ((454 * uVal) >> 8)).clamp(0, 255);
 
-              if (useUint8Input) {
-                if (isSignedInt8Input) {
-                  reusableUint8InputBuffer[outIdx] = (r - 128) & 0xFF;
-                  reusableUint8InputBuffer[outIdx + 1] = (g - 128) & 0xFF;
-                  reusableUint8InputBuffer[outIdx + 2] = (b - 128) & 0xFF;
-                } else {
-                  reusableUint8InputBuffer[outIdx] = r;
-                  reusableUint8InputBuffer[outIdx + 1] = g;
-                  reusableUint8InputBuffer[outIdx + 2] = b;
-                }
-              } else {
-                reusableFloatInputBuffer[outIdx] = (r - 127.5) * inv127_5;
-                reusableFloatInputBuffer[outIdx + 1] = (g - 127.5) * inv127_5;
-                reusableFloatInputBuffer[outIdx + 2] = (b - 127.5) * inv127_5;
-              }
-              outIdx += 3;
+              writePixel(ty, tx, r, g, b);
             }
           }
         } else if (format == 'bgra8888') {
@@ -371,15 +468,23 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
           final bool isAlreadyPortrait = width < height;
 
           for (int ty = 0; ty < inputSize; ty++) {
+            final int ry = ty - lbPadY;
+            final bool yInBox = ry >= 0 && ry < lbNewH;
             for (int tx = 0; tx < inputSize; tx++) {
+              final int rx = tx - lbPadX;
+              if (!yInBox || rx < 0 || rx >= lbNewW) {
+                writePixel(ty, tx, padGray, padGray, padGray);
+                continue;
+              }
+
               final int srcX;
               final int srcY;
               if (!isAndroid && !isAlreadyPortrait) {
-                srcX = (ty * width) ~/ inputSize;
-                srcY = ((inputSize - 1 - tx) * height) ~/ inputSize;
+                srcX = (ry * width) ~/ lbNewH;
+                srcY = ((lbNewW - 1 - rx) * height) ~/ lbNewW;
               } else {
-                srcX = (tx * width) ~/ inputSize;
-                srcY = (ty * height) ~/ inputSize;
+                srcX = (rx * width) ~/ lbNewW;
+                srcY = (ry * height) ~/ lbNewH;
               }
 
               final int pOffset = (srcY * rowStride + (srcX << 2)).clamp(0, bgraLen - 4);
@@ -387,22 +492,7 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
               final int g = bgra[pOffset + 1];
               final int r = bgra[pOffset + 2];
 
-              if (useUint8Input) {
-                if (isSignedInt8Input) {
-                  reusableUint8InputBuffer[outIdx] = (r - 128) & 0xFF;
-                  reusableUint8InputBuffer[outIdx + 1] = (g - 128) & 0xFF;
-                  reusableUint8InputBuffer[outIdx + 2] = (b - 128) & 0xFF;
-                } else {
-                  reusableUint8InputBuffer[outIdx] = r;
-                  reusableUint8InputBuffer[outIdx + 1] = g;
-                  reusableUint8InputBuffer[outIdx + 2] = b;
-                }
-              } else {
-                reusableFloatInputBuffer[outIdx] = (r - 127.5) * inv127_5;
-                reusableFloatInputBuffer[outIdx + 1] = (g - 127.5) * inv127_5;
-                reusableFloatInputBuffer[outIdx + 2] = (b - 127.5) * inv127_5;
-              }
-              outIdx += 3;
+              writePixel(ty, tx, r, g, b);
             }
           }
         } else {
@@ -419,12 +509,81 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
 
         final List<Tensor> outTensors = interpreter!.getOutputTensors();
         final List<DetectionResult> rawDetections = [];
-        final double lowestThreshold = math.min(kMinDeviceConfidence, kMinPersonConfidence);
+        final double lowestThreshold = math.min(kSoftDeviceBlurConfidence, kMinPersonConfidence);
 
+        // ===================================================================
+        // CABANG 0: YOLO26 NMS-Free End-to-End ([1, 300, 6]: x1, y1, x2, y2, score, class_id)
+        // ===================================================================
+        if (outTensors.length == 1 && outTensors[0].shape.length == 3 && outTensors[0].shape[2] == 6) {
+          final Float32List outBuf = readTensorAsFloat32(outTensors[0]);
+          final int numRows = math.min(outTensors[0].shape[1], outBuf.length ~/ 6);
+
+          for (int i = 0; i < numRows; i++) {
+            final int base = i * 6;
+            final double score = outBuf[base + 4];
+            if (score.isNaN || score < lowestThreshold) continue;
+
+            final int classIdx = outBuf[base + 5].round();
+            String? label;
+            if (customPhoneClassId != null) {
+              // Model custom Roboflow {0: '6', 1: 'phone', 2: 'undefined'} -> hanya kelas 1
+              if (classIdx == customPhoneClassId) label = 'cell phone';
+            } else {
+              // Model COCO 80-kelas: 0 = person, 67 = cell phone
+              if (classIdx == 0) {
+                label = 'person';
+              } else if (classIdx == 67) {
+                label = 'cell phone';
+              }
+            }
+            if (label == null) continue;
+
+            final bool isDevice = kForbiddenDeviceLabels.contains(label);
+            final double minConfidence = isDevice ? kSoftDeviceBlurConfidence : kMinPersonConfidence;
+            if (score < minConfidence) continue;
+
+            double x1 = outBuf[base + 0];
+            double y1 = outBuf[base + 1];
+            double x2 = outBuf[base + 2];
+            double y2 = outBuf[base + 3];
+
+            // Auto-handle koordinat ternormalisasi [0..1] vs pixel [0..inputSize]
+            if (x2 <= 1.5 && y2 <= 1.5 && x1 >= -0.5 && y1 >= -0.5) {
+              x1 *= inputSize;
+              y1 *= inputSize;
+              x2 *= inputSize;
+              y2 *= inputSize;
+            }
+
+            // Kembalikan dari koordinat letterbox ke koordinat frame kamera [0..1]
+            final double rawLeft = ((x1 - lbPadX) / lbNewW).clamp(0.0, 1.0);
+            final double top = ((y1 - lbPadY) / lbNewH).clamp(0.0, 1.0);
+            final double rawRight = ((x2 - lbPadX) / lbNewW).clamp(0.0, 1.0);
+            final double bottom = ((y2 - lbPadY) / lbNewH).clamp(0.0, 1.0);
+
+            final double nWidth = (rawRight - rawLeft).abs();
+            final double nHeight = (bottom - top).abs();
+            if (nWidth < 1e-3 || nHeight < 1e-3) continue;
+
+            if (!isCloseEnoughToScreen(label, nWidth, nHeight)) continue;
+
+            final double nXCenter = rawLeft + (nWidth / 2);
+            final double mirroredXCenter = 1.0 - nXCenter;
+            final double left = (mirroredXCenter - (nWidth / 2)).clamp(0.0, 1.0);
+
+            rawDetections.add(
+              DetectionResult(
+                rect: Rect.fromLTWH(left, top, nWidth, nHeight),
+                label: label,
+                confidence: score,
+              ),
+            );
+          }
+        }
         // ===================================================================
         // CABANG A: EfficientDet 2-Output-Tensor ([1, N, 4] & [1, N, 90])
         // ===================================================================
-        if (outTensors.length == 2) {
+        else if (outTensors.length == 2) {
           int boxesIdx = 0;
           int classesIdx = 1;
           int numClasses = 90;
@@ -495,7 +654,7 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
             if (bestLabel == null || bestRaw < minRawScore) continue;
 
             final double score = scoresAreLogits ? (1.0 / (1.0 + math.exp(-bestRaw))) : bestRaw;
-            final double minConfidence = bestIsDevice ? kMinDeviceConfidence : kMinPersonConfidence;
+            final double minConfidence = bestIsDevice ? kSoftDeviceBlurConfidence : kMinPersonConfidence;
             if (score < minConfidence) continue;
 
             final List<double> a = anchors[i];
@@ -555,7 +714,7 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
             if (label == null) continue;
 
             final bool isDevice = kForbiddenDeviceLabels.contains(label);
-            final double minConfidence = isDevice ? kMinDeviceConfidence : kMinPersonConfidence;
+            final double minConfidence = isDevice ? kSoftDeviceBlurConfidence : kMinPersonConfidence;
             if (score < minConfidence) continue;
 
             final int bIdx = i * 4;
@@ -626,11 +785,28 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
   });
 }
 
+class _StaticBgRegion {
+  Rect rect;
+  final DateTime firstSeen;
+  DateTime lastSeen;
+  int stationaryHits;
+  bool isSuppressed;
+
+  _StaticBgRegion({
+    required this.rect,
+    required this.firstSeen,
+    required this.lastSeen,
+    this.stationaryHits = 1,
+    this.isSuppressed = false,
+  });
+}
+
 // =======================================================================
-// 2. KELAS UTAMA PROCTORING (EFFICIENTDET-LITE + ML KIT FACE + HYBRID VERIF)
+// 2. KELAS UTAMA PROCTORING (YOLO26n / EFFICIENTDET + ML KIT FACE + HYBRID VERIF)
 // =======================================================================
 class ProctoringHelper {
   bool _isInitialized = false;
+  bool get isInitialized => _isInitialized;
   bool isPaused = false;
 
   final String schoolId;
@@ -654,10 +830,20 @@ class ProctoringHelper {
 
   DateTime? _noFaceSince;
   DateTime? _multipleFaceSince;
-  int _deviceDetectedConsecutiveFrames = 0;
+  final List<bool> _recentStrictDeviceWindow = <bool>[];
+  Uint8List? _pendingDeviceEvidenceBytes;
+  bool _isDeviceBlurActive = false;
+  int _cleanDeviceFrames = 0;
+
+  // Filter objek latar statis (bingkai foto, papan, poster, saklar di dinding) agar tidak false-positive sebagai HP
+  final List<_StaticBgRegion> _staticBgRegions = <_StaticBgRegion>[];
+  DateTime? _proctoringStartedAt;
 
   int _unfocusedFrameCount = 0;
   bool _currentlyFocused = true;
+
+  /// True saat kandidat HP / tidak fokus sedang aktif -> ExamPlayerController mempercepat interval frame (450ms -> 250ms).
+  bool get isElevatedWatchActive => _isDeviceBlurActive || _unfocusedFrameCount > 0 || _recentStrictDeviceWindow.contains(true);
 
   final Function(String type, String title, String message, String? photoUrl) onViolationDetected;
   final Future<Uint8List?> Function() capturePhotoCallback;
@@ -689,19 +875,29 @@ class ProctoringHelper {
     this.hasInitialSessionProof = false,
   }) : _hasUploadedSessionFaceProof = hasInitialSessionProof;
 
-  /// Memuat model EfficientDet sesuai pilihan `modelVariant` (default: `kDefaultEfficientDetModel` = Lite2).
-  /// Jika file model pilihan utama belum ada di folder assets/models/, otomatis fallback ke varian EfficientDet lainnya.
-  Future<(Uint8List bytes, int inputSize)> _loadEfficientDetModel() async {
-    try {
-      final ByteData data = await rootBundle.load(modelVariant.assetPath);
-      debugPrint("✅ ProctoringHelper: Menggunakan ${modelVariant.displayName}");
-      return (data.buffer.asUint8List(), modelVariant.inputSize);
-    } catch (_) {
-      final EfficientDetModelVariant fallback = modelVariant == EfficientDetModelVariant.lite2 ? EfficientDetModelVariant.lite0 : EfficientDetModelVariant.lite2;
-      final ByteData data = await rootBundle.load(fallback.assetPath);
-      debugPrint("ℹ️ ProctoringHelper: File ${modelVariant.assetPath} tidak ditemukan, beralih ke ${fallback.displayName}");
-      return (data.buffer.asUint8List(), fallback.inputSize);
+  /// Memuat model AI sesuai pilihan `modelVariant` (default: `yolo26nPhone`).
+  /// Jika file model pilihan utama belum ada di folder assets/models/, otomatis fallback berurutan ke varian yang tersedia.
+  Future<(Uint8List bytes, int inputSize, bool isYolo, int? customPhoneClassId)> _loadEfficientDetModel() async {
+    final List<EfficientDetModelVariant> candidates = <EfficientDetModelVariant>[
+      modelVariant,
+      ...EfficientDetModelVariant.values.where((v) => v != modelVariant),
+    ];
+
+    Object? lastError;
+    for (final variant in candidates) {
+      try {
+        final ByteData data = await rootBundle.load(variant.assetPath);
+        if (variant == modelVariant) {
+          debugPrint("✅ ProctoringHelper: Menggunakan ${variant.displayName}");
+        } else {
+          debugPrint("ℹ️ ProctoringHelper: File ${modelVariant.assetPath} tidak ditemukan, beralih ke ${variant.displayName}");
+        }
+        return (data.buffer.asUint8List(), variant.inputSize, variant.isYolo, variant.customPhoneClassId);
+      } catch (e) {
+        lastError = e;
+      }
     }
+    throw Exception('Tidak ada file model proctoring yang ditemukan di assets/models/ ($lastError)');
   }
 
   Future<void> initialize() async {
@@ -724,7 +920,7 @@ class ProctoringHelper {
         await _initFaceVerificationIsolate();
       }
 
-      final (Uint8List modelBytes, int modelInputSize) = await _loadEfficientDetModel();
+      final (Uint8List modelBytes, int modelInputSize, bool isYolo, int? customPhoneClassId) = await _loadEfficientDetModel();
 
       _receivePort = ReceivePort();
       _isolate = await Isolate.spawn(efficientDetProctoringWorkerEntry, _receivePort!.sendPort);
@@ -738,6 +934,8 @@ class ProctoringHelper {
             RootIsolateToken.instance!,
             modelBytes,
             modelInputSize,
+            isYolo,
+            customPhoneClassId,
           ]);
         } else if (message is bool) {
           if (!initCompleter.isCompleted) {
@@ -857,7 +1055,7 @@ class ProctoringHelper {
         },
       );
 
-      final List<DetectionResult> finalDetections = rawResults.map((e) {
+      final List<DetectionResult> rawParsedDetections = rawResults.map((e) {
         final Map<String, dynamic> data = e as Map<String, dynamic>;
         return DetectionResult(
           label: data['label'],
@@ -866,9 +1064,16 @@ class ProctoringHelper {
         );
       }).toList();
 
+      final Rect? studentBodyZone = _computeStudentBodyZone(faces, cameraImage);
+      final ({List<DetectionResult> activeDetections, bool inWarmupHold}) bgFilter = _filterStaticBackgroundDevices(rawParsedDetections, studentBodyZone);
+
       _evaluateFaceFocus(faces);
-      onDetectionsUpdated?.call(finalDetections);
-      await _evaluateViolations(finalDetections, faces);
+      onDetectionsUpdated?.call(bgFilter.activeDetections);
+      await _evaluateViolations(
+        bgFilter.activeDetections,
+        faces,
+        suppressStrictDuringWarmup: bgFilter.inWarmupHold,
+      );
     } catch (e) {
       debugPrint("Camera processing error: $e");
     }
@@ -1121,6 +1326,12 @@ class ProctoringHelper {
           AppHelper.translate("unfocused_head_turn_desc"),
         );
       }
+    } else if (_isDeviceBlurActive) {
+      // Pertahankan blur instan selama kandidat perangkat terlarang (Tier 1) masih terdeteksi
+      _updateFocusState(
+        false,
+        AppHelper.translate("forbidden_device_detected_desc"),
+      );
     } else {
       _unfocusedFrameCount = 0;
       _updateFocusState(true, '');
@@ -1136,35 +1347,200 @@ class ProctoringHelper {
     }
   }
 
-  Future<void> _evaluateViolations(List<DetectionResult> finalDetections, List<Face> faces) async {
-    bool isDeviceDetectedInThisFrame = false;
-    double maxDeviceConfidence = 0.0;
+  double _rectIoU(Rect a, Rect b) {
+    final Rect inter = a.intersect(b);
+    if (inter.width <= 0 || inter.height <= 0) return 0.0;
+    final double interArea = inter.width * inter.height;
+    final double unionArea = (a.width * a.height) + (b.width * b.height) - interArea;
+    return unionArea > 0 ? interArea / unionArea : 0.0;
+  }
+
+  /// Menghitung zona wajah + dada/tangan siswa (ternormalisasi [0..1] dan ter-mirror untuk kamera depan).
+  /// Deteksi HP yang menyentuh zona ini TIDAK PERNAH diabaikan sebagai benda latar statis.
+  Rect? _computeStudentBodyZone(List<Face> faces, CameraImage image) {
+    if (faces.isEmpty || image.width <= 0 || image.height <= 0) return null;
+    Face primaryFace = faces.first;
+    if (faces.length > 1) {
+      primaryFace = faces.reduce(
+        (a, b) => (a.boundingBox.width * a.boundingBox.height) >= (b.boundingBox.width * b.boundingBox.height) ? a : b,
+      );
+    }
+
+    final bool swapsAxes = UniversalPlatform.isAndroid && (sensorOrientation == 90 || sensorOrientation == 270);
+    final double rotW = (swapsAxes ? image.height : image.width).toDouble();
+    final double rotH = (swapsAxes ? image.width : image.height).toDouble();
+    if (rotW <= 0 || rotH <= 0) return null;
+
+    final Rect box = primaryFace.boundingBox;
+    final double rawLeft = (box.left / rotW).clamp(0.0, 1.0);
+    final double rawRight = (box.right / rotW).clamp(0.0, 1.0);
+    final double faceTop = (box.top / rotH).clamp(0.0, 1.0);
+    final double faceWidth = (rawRight - rawLeft).abs();
+
+    final double mirroredLeft = (1.0 - rawRight).clamp(0.0, 1.0);
+    final double mirroredRight = (1.0 - rawLeft).clamp(0.0, 1.0);
+    final double padX = faceWidth * 0.40;
+
+    return Rect.fromLTRB(
+      (mirroredLeft - padX).clamp(0.0, 1.0),
+      (faceTop - 0.05).clamp(0.0, 1.0),
+      (mirroredRight + padX).clamp(0.0, 1.0),
+      1.0,
+    );
+  }
+
+  /// Menyaring benda persegi statis di latar belakang (bingkai foto, papan, poster, saklar)
+  /// yang posisinya diam di luar zona tubuh siswa, agar tidak memicu false-positive HP.
+  ({List<DetectionResult> activeDetections, bool inWarmupHold}) _filterStaticBackgroundDevices(
+    List<DetectionResult> detections,
+    Rect? studentBodyZone,
+  ) {
+    final DateTime now = DateTime.now();
+    _proctoringStartedAt ??= now;
+    final bool inWarmup = now.difference(_proctoringStartedAt!).inMilliseconds < 3500;
+
+    // Bersihkan region latar lama yang sudah tidak terlihat > 20 detik (misal siswa pindah posisi HP)
+    _staticBgRegions.removeWhere((r) => now.difference(r.lastSeen).inSeconds > 20);
+
+    final List<DetectionResult> active = <DetectionResult>[];
+    bool hasWarmupBackgroundCandidate = false;
+
+    for (final d in detections) {
+      if (!kForbiddenDeviceLabels.contains(d.label)) {
+        active.add(d);
+        continue;
+      }
+
+      // Jika kotak HP tumpang tindih dengan area wajah/dada/tangan siswa, JANGAN pernah dianggap bingkai dinding!
+      final bool overlapsStudent = studentBodyZone != null && d.rect.overlaps(studentBodyZone);
+      if (overlapsStudent) {
+        active.add(d);
+        continue;
+      }
+
+      // Cari region latar statis yang cocok (IoU >= 0.68)
+      _StaticBgRegion? matched;
+      for (final region in _staticBgRegions) {
+        if (_rectIoU(d.rect, region.rect) >= 0.68) {
+          matched = region;
+          break;
+        }
+      }
+
+      if (matched == null) {
+        _staticBgRegions.add(_StaticBgRegion(rect: d.rect, firstSeen: now, lastSeen: now));
+        if (inWarmup) {
+          hasWarmupBackgroundCandidate = true;
+        } else {
+          active.add(d);
+        }
+      } else {
+        matched.lastSeen = now;
+        matched.stationaryHits++;
+        // Perbarui koordinat rata-rata ringan agar stabil terhadap getaran kecil tangan
+        matched.rect = Rect.fromLTRB(
+          (matched.rect.left * 0.8) + (d.rect.left * 0.2),
+          (matched.rect.top * 0.8) + (d.rect.top * 0.2),
+          (matched.rect.right * 0.8) + (d.rect.right * 0.2),
+          (matched.rect.bottom * 0.8) + (d.rect.bottom * 0.2),
+        );
+
+        final int aliveMs = now.difference(matched.firstSeen).inMilliseconds;
+        // Selama warmup: cukup 3 hit dalam >= 1.5s; setelah warmup: diam >= 4.5s (>= 8 hit)
+        if (!matched.isSuppressed && ((inWarmup && matched.stationaryHits >= 3 && aliveMs >= 1500) || (matched.stationaryHits >= 8 && aliveMs >= 4500))) {
+          matched.isSuppressed = true;
+          debugPrint('ℹ️ ProctoringHelper: Mengabaikan benda latar statis (bingkai/dinding) di ${matched.rect}');
+        }
+
+        if (matched.isSuppressed) {
+          continue; // Abaikan bingkai dinding!
+        }
+
+        if (inWarmup) {
+          hasWarmupBackgroundCandidate = true;
+        } else {
+          active.add(d);
+        }
+      }
+    }
+
+    return (activeDetections: active, inWarmupHold: inWarmup && hasWarmupBackgroundCandidate);
+  }
+
+  Future<void> _evaluateViolations(
+    List<DetectionResult> finalDetections,
+    List<Face> faces, {
+    bool suppressStrictDuringWarmup = false,
+  }) async {
+    bool isSoftDeviceInThisFrame = false;
+    bool isStrictDeviceInThisFrame = false;
+    double maxStrictDeviceConfidence = 0.0;
     int personCount = 0;
 
     for (var detection in finalDetections) {
-      if (kForbiddenDeviceLabels.contains(detection.label) && detection.confidence >= kMinDeviceConfidence) {
-        isDeviceDetectedInThisFrame = true;
-        if (detection.confidence > maxDeviceConfidence) {
-          maxDeviceConfidence = detection.confidence;
+      if (kForbiddenDeviceLabels.contains(detection.label)) {
+        final double boxArea = detection.rect.width * detection.rect.height;
+        final double maxSide = math.max(detection.rect.width, detection.rect.height);
+
+        // Tier 1 (Soft Blur Instan): cukup 1 frame & confidence rendah (>= 0.35) -> buramkan layar tanpa penalti
+        if (detection.confidence >= kSoftDeviceBlurConfidence && boxArea >= kSoftDeviceMinBoxArea && maxSide >= kSoftDeviceMinDimension) {
+          isSoftDeviceInThisFrame = true;
+        }
+
+        // Tier 2 (Pelanggaran Resmi): tetap ketat (>= 0.55 & kotak dekat kamera) agar anti false-positive
+        if (!suppressStrictDuringWarmup && detection.confidence >= kMinDeviceConfidence && boxArea >= kMinDeviceBoxArea && maxSide >= kMinDeviceDimension) {
+          isStrictDeviceInThisFrame = true;
+          if (detection.confidence > maxStrictDeviceConfidence) {
+            maxStrictDeviceConfidence = detection.confidence;
+          }
         }
       } else if (detection.label == 'person') {
         personCount++;
       }
     }
 
-    if (isDeviceDetectedInThisFrame) {
-      _deviceDetectedConsecutiveFrames++;
-      if ((maxDeviceConfidence >= kHighDeviceConfidence && _deviceDetectedConsecutiveFrames >= 2) || _deviceDetectedConsecutiveFrames >= kDeviceConsecutiveFramesRequired) {
-        _deviceDetectedConsecutiveFrames = 0;
+    // Aktifkan / lepas Blur Instan Tier 1
+    if (isSoftDeviceInThisFrame) {
+      _cleanDeviceFrames = 0;
+      _isDeviceBlurActive = true;
+      _updateFocusState(
+        false,
+        AppHelper.translate("forbidden_device_detected_desc"),
+      );
+    } else if (_isDeviceBlurActive) {
+      _cleanDeviceFrames++;
+      if (_cleanDeviceFrames >= 2) {
+        _isDeviceBlurActive = false;
+        _cleanDeviceFrames = 0;
+      }
+    }
+
+    // Tier 2 (Sliding Window 2 dari 4 frame): menangkap aksi jepret cepat dari samping (~0.5–0.8 detik)
+    // sekaligus menyimpan foto bukti TEPAT pada momen HP pertama kali terlihat (bukan telat 1.5 detik).
+    _recentStrictDeviceWindow.add(isStrictDeviceInThisFrame);
+    if (_recentStrictDeviceWindow.length > kDeviceSlidingWindowSize) {
+      _recentStrictDeviceWindow.removeAt(0);
+    }
+
+    if (isStrictDeviceInThisFrame) {
+      // Tangkap snapshot bukti segera saat HP terlihat di frame (selama belum ada)
+      _pendingDeviceEvidenceBytes ??= await capturePhotoCallback();
+
+      final int hitsInWindow = _recentStrictDeviceWindow.where((hit) => hit).length;
+      if (hitsInWindow >= kDeviceHitsRequiredInWindow || maxStrictDeviceConfidence >= kHighDeviceConfidence) {
+        final Uint8List? capturedAtMoment = _pendingDeviceEvidenceBytes;
+        _recentStrictDeviceWindow.clear();
+        _pendingDeviceEvidenceBytes = null;
         await _triggerViolation(
           "DEVICE_DETECTED",
           AppHelper.translate("forbidden_device_detected"),
           AppHelper.translate("forbidden_device_detected_desc"),
+          preferredEvidenceBytes: capturedAtMoment,
         );
         return;
       }
-    } else {
-      _deviceDetectedConsecutiveFrames = 0;
+    } else if (!_recentStrictDeviceWindow.contains(true)) {
+      _pendingDeviceEvidenceBytes = null;
     }
 
     final now = DateTime.now();
@@ -1208,13 +1584,14 @@ class ProctoringHelper {
     String type,
     String title,
     String message, {
+    Uint8List? preferredEvidenceBytes,
     Uint8List? fallbackEvidenceBytes,
   }) async {
     isPaused = true;
     _resetCounters();
     _updateFocusState(true, '');
 
-    final Uint8List? rawScreenshotBytes = await capturePhotoCallback() ?? fallbackEvidenceBytes;
+    final Uint8List? rawScreenshotBytes = preferredEvidenceBytes ?? await capturePhotoCallback() ?? fallbackEvidenceBytes;
     final String? photoUrl = await _uploadEvidenceBytes(rawScreenshotBytes).timeout(
       const Duration(seconds: 6),
       onTimeout: () => null,
@@ -1269,7 +1646,10 @@ class ProctoringHelper {
   void _resetCounters() {
     _noFaceSince = null;
     _multipleFaceSince = null;
-    _deviceDetectedConsecutiveFrames = 0;
+    _recentStrictDeviceWindow.clear();
+    _pendingDeviceEvidenceBytes = null;
+    _isDeviceBlurActive = false;
+    _cleanDeviceFrames = 0;
     _unfocusedFrameCount = 0;
     _failedMatchCount = 0;
     _verifiedTrackingId = null;
@@ -1279,6 +1659,8 @@ class ProctoringHelper {
   void dispose() {
     _isInitialized = false;
     isPaused = true;
+    _staticBgRegions.clear();
+    _proctoringStartedAt = null;
     if (_frameCompleter != null && !_frameCompleter!.isCompleted) {
       _frameCompleter!.complete(<dynamic>[]);
     }

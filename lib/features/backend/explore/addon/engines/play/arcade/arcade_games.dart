@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../labs/wb/modules/whiteboard/widgets/english_fx.dart';
 import 'arcade_core.dart';
 import 'platformer_game.dart';
+import 'runner3d_game.dart';
 
 typedef ArcadeFactory = ArcadeGame Function({required List<ArcadeRound> allRounds, required ArcadeRules rules, required ArcadeState state, required Color accent, Map<String, ui.Image> sprites, Map<String, dynamic> data});
 
@@ -28,10 +29,12 @@ class ArcadeTemplates {
     'maze': MazeGame.new,
     'balloon_pop': BalloonGame.new,
     'platformer': PlatformerGame.new,
+    'runner3d': Runner3DGame.new,
   };
 
   /// Petunjuk singkat di layar "Siap?".
   static const Map<String, String> howTo = {
+    'runner3d': 'Geser kiri–kanan (atau ketuk sisi layar) untuk pindah jalur, geser ke atas atau ketuk tengah untuk melompat. Lewati gerbang berisi jawaban yang benar, kumpulkan koin, hindari rintangan.',
     'runner': 'Baca soal, lalu geser (atau ketuk jalur) ke gerbang berisi jawaban yang benar sebelum gerbang sampai.',
     'shooter': 'Jawaban berjatuhan. Ketuk jawaban yang benar untuk menembaknya. Jangan biarkan jawaban benar lolos!',
     'catcher': 'Geser keranjang ke kiri–kanan. Tangkap hanya benda yang sesuai perintah.',

@@ -21,6 +21,7 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -1571,14 +1572,16 @@ class _ClassMonitorTabState extends State<_ClassMonitorTab> with AutomaticKeepAl
     String scheduleWindow = AppHelper.translate("not_set");
     String scheduleState = 'ONGOING';
     if (sched != null) {
-      final now = DateTime.now();
+      final now = controller.trueTimeNowUtc;
       if (now.isBefore(sched.start)) {
         scheduleState = 'UPCOMING';
       } else if (now.isAfter(sched.end)) {
         scheduleState = 'FINISHED';
       }
-      final sameDay = sched.start.year == sched.end.year && sched.start.month == sched.end.month && sched.start.day == sched.end.day;
-      scheduleWindow = sameDay ? '${DateFormat('dd MMM yyyy').format(sched.start)} • ${DateFormat('HH:mm').format(sched.start)} - ${DateFormat('HH:mm').format(sched.end)}' : '${DateFormat('dd MMM HH:mm').format(sched.start)} - ${DateFormat('dd MMM HH:mm').format(sched.end)}';
+      final startSchool = AppService.toSchoolTime(sched.start);
+      final endSchool = AppService.toSchoolTime(sched.end);
+      final sameDay = startSchool.year == endSchool.year && startSchool.month == endSchool.month && startSchool.day == endSchool.day;
+      scheduleWindow = sameDay ? '${DateFormat('dd MMM yyyy').format(startSchool)} • ${DateFormat('HH:mm').format(startSchool)} - ${DateFormat('HH:mm').format(endSchool)}' : '${DateFormat('dd MMM HH:mm').format(startSchool)} - ${DateFormat('dd MMM HH:mm').format(endSchool)}';
     }
 
     return FutureBuilder<List<UserModel>>(
@@ -2799,7 +2802,7 @@ class _ExamMonitorReportExporter {
       final wIds = (exam.classPengawas[cid]?.isNotEmpty ?? false) ? exam.classPengawas[cid]! : exam.pengawasIds;
 
       final sched = exam.classSchedules[cid];
-      final String schedStr = sched != null ? '${DateFormat('dd MMM yyyy, HH:mm').format(sched.start)} - ${DateFormat('HH:mm').format(sched.end)}' : '-';
+      final String schedStr = sched != null ? '${DateFormat('dd MMM yyyy, HH:mm').format(AppService.toSchoolTime(sched.start))} - ${DateFormat('HH:mm').format(AppService.toSchoolTime(sched.end))}' : '-';
 
       int sub = 0, pass = 0, fail = 0, work = 0, issue = 0, pend = 0, flags = 0;
       double sumScore = 0.0;
@@ -2859,7 +2862,7 @@ class _ExamMonitorReportExporter {
 
     final String scopeSlug = exportAll ? 'Semua_Kelas' : bundles.first.className.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
     final String examSlug = exam.title.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
-    final String dateSlug = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+    final String dateSlug = DateFormat('yyyyMMdd_HHmm').format(AppService.toSchoolTime(DateTime.now()));
 
     if (isPdf) {
       onProgress(AppHelper.translate('rendering_vector_pages_to_pdf'));
@@ -3913,7 +3916,7 @@ class _PureDartExamMonitorPdfBuilder {
     _drawLine(b, margin, y - 3, pageW - margin, y - 3, '0.84 0.87 0.92', 0.5);
     _drawText(
       b,
-      '${exam.title} (${exam.category}) • ${AppHelper.translate('printed_at_label')}: ${DateFormat('dd MMM yyyy HH:mm').format(DateTime.now())}',
+      '${exam.title} (${exam.category}) • ${AppHelper.translate('printed_at_label')}: ${DateFormat('dd MMM yyyy HH:mm').format(AppService.toSchoolTime(DateTime.now()))}',
       margin,
       y,
       size: 6.5,

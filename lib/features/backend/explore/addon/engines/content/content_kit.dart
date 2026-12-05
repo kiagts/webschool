@@ -29,26 +29,11 @@ class MdText extends StatelessWidget {
       if (m.start > last) out.add(TextSpan(text: s.substring(last, m.start), style: base));
       final String t = m.group(0)!;
       if (t.startsWith('**') || t.startsWith('__')) {
-        out.add(
-          TextSpan(
-            text: t.substring(2, t.length - 2),
-            style: base.copyWith(fontWeight: FontWeight.w600),
-          ),
-        );
+        out.add(TextSpan(text: t.substring(2, t.length - 2), style: base.copyWith(fontWeight: FontWeight.w600)));
       } else if (t.startsWith('`')) {
-        out.add(
-          TextSpan(
-            text: t.substring(1, t.length - 1),
-            style: base.copyWith(fontFamily: 'monospace', backgroundColor: Colors.grey.withOpacity(0.18)),
-          ),
-        );
+        out.add(TextSpan(text: t.substring(1, t.length - 1), style: base.copyWith(fontFamily: 'monospace', backgroundColor: Colors.grey.withOpacity(0.18))));
       } else {
-        out.add(
-          TextSpan(
-            text: t.substring(1, t.length - 1),
-            style: base.copyWith(fontStyle: FontStyle.italic),
-          ),
-        );
+        out.add(TextSpan(text: t.substring(1, t.length - 1), style: base.copyWith(fontStyle: FontStyle.italic)));
       }
       last = m.end;
     }
@@ -71,32 +56,15 @@ class MdText extends StatelessWidget {
       final RegExpMatch? n = RegExp(r'^\s*(\d+)[.)]\s+(.*)$').firstMatch(line);
       if (h != null) {
         final double fs = size + (4 - h.group(1)!.length) * 3;
-        rows.add(
-          Padding(
-            padding: const EdgeInsets.only(top: 6, bottom: 2),
-            child: Text.rich(
-              TextSpan(
-                children: inline(h.group(2)!, base.copyWith(fontSize: fs, fontWeight: FontWeight.w700)),
-              ),
-            ),
-          ),
-        );
+        rows.add(Padding(padding: const EdgeInsets.only(top: 6, bottom: 2), child: Text.rich(TextSpan(children: inline(h.group(2)!, base.copyWith(fontSize: fs, fontWeight: FontWeight.w700))))));
       } else if (b != null || n != null) {
-        rows.add(
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 2),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 22,
-                  child: Text(n != null ? '${n.group(1)}.' : '•', style: base.copyWith(fontWeight: FontWeight.w600)),
-                ),
-                Expanded(child: Text.rich(TextSpan(children: inline(n != null ? n.group(2)! : b!.group(1)!, base)))),
-              ],
-            ),
-          ),
-        );
+        rows.add(Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 2),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 22, child: Text(n != null ? '${n.group(1)}.' : '•', style: base.copyWith(fontWeight: FontWeight.w600))),
+            Expanded(child: Text.rich(TextSpan(children: inline(n != null ? n.group(2)! : b!.group(1)!, base)))),
+          ]),
+        ));
       } else {
         rows.add(Text.rich(TextSpan(children: inline(line, base))));
       }
@@ -143,31 +111,18 @@ class Callout extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: c.withOpacity(0.09),
-        borderRadius: BorderRadius.circular(14),
-        border: Border(left: BorderSide(color: c, width: 4)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(ic, color: c),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t,
-                  style: TextStyle(fontWeight: FontWeight.w700, color: c),
-                ),
-                const SizedBox(height: 2),
-                MdText(md, size: 14),
-              ],
-            ),
-          ),
-        ],
-      ),
+      decoration: BoxDecoration(color: c.withOpacity(0.09), borderRadius: BorderRadius.circular(14), border: Border(left: BorderSide(color: c, width: 4))),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(ic, color: c),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(t, style: TextStyle(fontWeight: FontWeight.w700, color: c)),
+            const SizedBox(height: 2),
+            MdText(md, size: 14),
+          ]),
+        ),
+      ]),
     );
   }
 }
@@ -197,32 +152,22 @@ class MediaCard extends StatelessWidget {
         elevation: 0.5,
         child: InkWell(
           onTap: () => openLink(context, u),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (yt != null)
-                AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.network(
-                        'https://img.youtube.com/vi/$yt/hqdefault.jpg',
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(color: Colors.black12),
-                      ),
-                      const Center(child: Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 64)),
-                    ],
-                  ),
-                ),
-              ListTile(
-                leading: Icon(ic, color: c, size: 30),
-                title: Text(title.isEmpty ? label : title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(label),
-                trailing: const Icon(Icons.open_in_new_rounded),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (yt != null)
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Stack(fit: StackFit.expand, children: [
+                  Image.network('https://img.youtube.com/vi/$yt/hqdefault.jpg', fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: Colors.black12)),
+                  const Center(child: Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 64)),
+                ]),
               ),
-            ],
-          ),
+            ListTile(
+              leading: Icon(ic, color: c, size: 30),
+              title: Text(title.isEmpty ? label : title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(label),
+              trailing: const Icon(Icons.open_in_new_rounded),
+            ),
+          ]),
         ),
       ),
     );
@@ -249,56 +194,37 @@ class _InlineQuizState extends State<InlineQuiz> {
       margin: const EdgeInsets.symmetric(vertical: 8),
       padding: const EdgeInsets.all(14),
       decoration: gameBox(widget.color, alpha: 0.06),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.quiz_outlined, color: widget.color, size: 18),
-              const SizedBox(width: 6),
-              Text(
-                'Cek pemahaman',
-                style: TextStyle(fontWeight: FontWeight.w700, color: widget.color),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [Icon(Icons.quiz_outlined, color: widget.color, size: 18), const SizedBox(width: 6), Text('Cek pemahaman', style: TextStyle(fontWeight: FontWeight.w700, color: widget.color))]),
+        const SizedBox(height: 8),
+        if (q.image != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: GameMedia(q.image, widget.pack, height: 120, radius: BorderRadius.circular(10))),
+        MdText(q.q, size: 15.5),
+        const SizedBox(height: 8),
+        for (int i = 0; i < q.options.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.all(12),
+                backgroundColor: _pick == null ? null : (i == q.answer ? GameColors.good.withOpacity(0.15) : (i == _pick ? GameColors.bad.withOpacity(0.15) : null)),
+                side: _pick != null && (i == q.answer || i == _pick) ? BorderSide(color: i == q.answer ? GameColors.good : GameColors.bad, width: 1.5) : BorderSide.none,
               ),
-            ],
+              onPressed: _pick != null
+                  ? null
+                  : () {
+                      setState(() => _pick = i);
+                      i == q.answer ? GameFx.good() : GameFx.bad();
+                      widget.onAnswered?.call(i == q.answer);
+                    },
+              child: Text('${String.fromCharCode(65 + i)}.  ${q.options[i]}', style: const TextStyle(fontSize: 14.5)),
+            ),
           ),
-          const SizedBox(height: 8),
-          if (q.image != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: GameMedia(q.image, widget.pack, height: 120, radius: BorderRadius.circular(10)),
-            ),
-          MdText(q.q, size: 15.5),
-          const SizedBox(height: 8),
-          for (int i = 0; i < q.options.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.all(12),
-                  backgroundColor: _pick == null ? null : (i == q.answer ? GameColors.good.withOpacity(0.15) : (i == _pick ? GameColors.bad.withOpacity(0.15) : null)),
-                  side: _pick != null && (i == q.answer || i == _pick) ? BorderSide(color: i == q.answer ? GameColors.good : GameColors.bad, width: 1.5) : BorderSide.none,
-                ),
-                onPressed: _pick != null
-                    ? null
-                    : () {
-                        setState(() => _pick = i);
-                        i == q.answer ? GameFx.good() : GameFx.bad();
-                        widget.onAnswered?.call(i == q.answer);
-                      },
-                child: Text('${String.fromCharCode(65 + i)}.  ${q.options[i]}', style: const TextStyle(fontSize: 14.5)),
-              ),
-            ),
-          if (_pick != null) ...[
-            Text(
-              _pick == q.answer ? 'Benar! 🎉' : 'Kurang tepat. Jawaban: ${q.correctText}',
-              style: TextStyle(fontWeight: FontWeight.w700, color: _pick == q.answer ? GameColors.good : GameColors.bad),
-            ),
-            if (q.explanation.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: MdText(q.explanation, size: 13.5)),
-          ],
+        if (_pick != null) ...[
+          Text(_pick == q.answer ? 'Benar! 🎉' : 'Kurang tepat. Jawaban: ${q.correctText}', style: TextStyle(fontWeight: FontWeight.w700, color: _pick == q.answer ? GameColors.good : GameColors.bad)),
+          if (q.explanation.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: MdText(q.explanation, size: 13.5)),
         ],
-      ),
+      ]),
     );
   }
 }
@@ -319,10 +245,7 @@ class LabLinkCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: ListTile(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          leading: const CircleAvatar(
-            backgroundColor: GameColors.teal,
-            child: Icon(Icons.science_rounded, color: Colors.white),
-          ),
+          leading: const CircleAvatar(backgroundColor: GameColors.teal, child: Icon(Icons.science_rounded, color: Colors.white)),
           title: Text(gStr(block['label'], 'Buka lab'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(exp.isEmpty ? addon : '$addon · $exp'),
           trailing: const Icon(Icons.arrow_forward_rounded),
@@ -342,20 +265,10 @@ Widget buildBlock(BuildContext context, Map<String, dynamic> b, AddonEngineConte
     case 'image':
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          children: [
-            GameMedia(gStr(b['src'] ?? b['url']), pack, fit: BoxFit.contain, emojiSize: 80, radius: BorderRadius.circular(12)),
-            if (gStr(b['caption']).isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  gStr(b['caption']),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12.5, color: Colors.grey),
-                ),
-              ),
-          ],
-        ),
+        child: Column(children: [
+          GameMedia(gStr(b['src'] ?? b['url']), pack, fit: BoxFit.contain, emojiSize: 80, radius: BorderRadius.circular(12)),
+          if (gStr(b['caption']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(gStr(b['caption']), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: Colors.grey))),
+        ]),
       );
     case 'video':
       return MediaCard(kind: 'video', url: gStr(b['url'] ?? b['src']), title: gStr(b['title'] ?? b['caption']), pack: pack);
@@ -382,6 +295,21 @@ bool scoreDone(Map<String, dynamic> scores, String key) => scores.containsKey(ke
 int scoreStars(Map<String, dynamic> scores, String key) {
   final Map? s = scores[key] as Map?;
   return s == null ? -1 : GameOutcome.starsFor(gInt(s['best'], 0), gInt(s['total'], 1));
+}
+
+/// Buka langsung materi [AddonEngineContext.initialItem] (dipakai roadmap & blok "lab").
+/// [open] mengembalikan Future yang selesai saat halaman materi ditutup, atau null
+/// bila id tidak ditemukan. Setelah ditutup → [AddonEngineContext.onInitialItemClosed].
+void openInitialItem(State<StatefulWidget> s, AddonEngineContext ctx, Future<void>? Function(String id) open) {
+  final String? id = ctx.initialItem;
+  if (id == null || id.isEmpty) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    if (!s.mounted) return;
+    final Future<void>? f = open(id);
+    if (f == null) return;
+    await f;
+    if (s.mounted) ctx.onInitialItemClosed?.call();
+  });
 }
 
 void recordScore(Map<String, dynamic> scores, AddonEngineContext ctx, String key, int score, int total) {

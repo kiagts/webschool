@@ -419,93 +419,120 @@ class ExamMonitorController extends GetxController {
   }
 
   // --- ACTIONS: ACADEMIC (TEACHER/ADMIN) ---
-  Future<void> resyncStudentScore(BuildContext context, String resultId, {bool showSnack = true}) async {
-    try {
-      final resultDoc = await dbRefs.examResultsRef.doc(resultId).get();
-      if (!resultDoc.exists) return;
+  ({
+    List<ExamResultAnswerModel> answers,
+    double totalMark,
+    double maxTotalMark,
+    double markPercentage,
+    ExamPassingStatus passingStatus,
+  })
+  _gradeExamAnswers(
+    ExamResultModel examResult,
+    Map<String, QuestionModel> questionMap,
+  ) {
+    final listAnswer = examResult.answers.toList();
+    double maxTotalMark = 0;
+    double totalMark = 0;
 
-      final examResult = ExamResultModel.fromFirestore(resultDoc);
-      final listAnswer = examResult.answers.toList();
+    for (final questionId in examResult.questions) {
+      final answer = listAnswer.firstWhereOrNull((element) => element.questionId == questionId);
+      final question = questionMap[questionId];
 
-      final listQuestion = await FirebaseService.getItemsByListId<QuestionModel>(
-        collectionRef: dbRefs.questionRef,
-        listIds: examResult.questions.map((e) => e.toString()).toList(),
-        fromFirestore: (doc) => QuestionModel.fromFirestore(doc),
-      );
+      if (question == null || question.mark == null) continue;
+      maxTotalMark += question.mark!;
 
-      final questionMap = {for (var q in listQuestion) q.id: q};
-
-      double maxTotalMark = 0;
-      double totalMark = 0;
-
-      for (final questionId in examResult.questions) {
-        final answer = listAnswer.firstWhereOrNull((element) => element.questionId == questionId);
-        final question = questionMap[questionId];
-
-        if (question == null || question.mark == null) continue;
-        maxTotalMark += question.mark!;
-
-        if (answer != null) {
-          answer.maxMark = question.mark!;
-          if (question.questionType == QuestionType.mcqSingleAnswer) {
-            final questionAnswerList = [...(question.mcqAnswers ?? [])];
-            final userAnswerList = [...(answer.mcqAnswer)];
-            if (userAnswerList.length == 1 && questionAnswerList.length == 1 && questionAnswerList.first == userAnswerList.first) {
-              totalMark += question.mark!;
-              answer.mark = question.mark!;
-              answer.isCorrect = true;
-            } else {
-              answer.mark = 0;
-              answer.isCorrect = false;
-            }
-          } else if (question.questionType == QuestionType.mcqMultipleAnswer) {
-            final correctAnswers = [...(question.mcqAnswers ?? [])];
-            final userAnswers = [...(answer.mcqAnswer)];
+      if (answer != null) {
+        answer.maxMark = question.mark!;
+        if (question.questionType == QuestionType.mcqSingleAnswer) {
+          final questionAnswerList = [...(question.mcqAnswers ?? [])];
+          final userAnswerList = [...(answer.mcqAnswer)];
+          if (userAnswerList.length == 1 && questionAnswerList.length == 1 && questionAnswerList.first == userAnswerList.first) {
+            totalMark += question.mark!;
+            answer.mark = question.mark!;
+            answer.isCorrect = true;
+          } else {
+            answer.mark = 0;
+            answer.isCorrect = false;
+          }
+        } else if (question.questionType == QuestionType.mcqMultipleAnswer) {
+          final correctAnswers = [...(question.mcqAnswers ?? [])];
+          final userAnswers = [...(answer.mcqAnswer)];
+          int correctCount = 0;
+          for (var ua in userAnswers) {
+            if (correctAnswers.contains(ua)) correctCount++;
+          }
+          double percentage = correctAnswers.isNotEmpty ? correctCount / correctAnswers.length : 0.0;
+          answer.mark = (percentage * question.mark!).clamp(0.0, question.mark!);
+          totalMark += answer.mark;
+          answer.isCorrect = (answer.mark == question.mark!);
+        } else if (question.questionType == QuestionType.crossWord) {
+          final questionAnswerList = (question.crosswordAnswers ?? []).map((e) => e.toString().trim().toLowerCase()).toList();
+          final userAnswerList = (answer.crosswordAnswer).map((e) => e.toString().trim().toLowerCase()).toList();
+          if (questionAnswerList.isNotEmpty) {
             int correctCount = 0;
-            for (var ua in userAnswers) {
-              if (correctAnswers.contains(ua)) correctCount++;
+            for (var ua in userAnswerList) {
+              if (ua.isNotEmpty && questionAnswerList.contains(ua)) correctCount++;
             }
-            double percentage = correctAnswers.isNotEmpty ? correctCount / correctAnswers.length : 0.0;
-            answer.mark = (percentage * question.mark!).clamp(0.0, question.mark!);
+            double percentage = correctCount / questionAnswerList.length;
+            if (percentage > 1.0) percentage = 1.0;
+            answer.mark = percentage * question.mark!;
             totalMark += answer.mark;
             answer.isCorrect = (answer.mark == question.mark!);
-          } else if (question.questionType == QuestionType.crossWord) {
-            final questionAnswerList = (question.crosswordAnswers ?? []).map((e) => e.toString().trim().toLowerCase()).toList();
-            final userAnswerList = (answer.crosswordAnswer).map((e) => e.toString().trim().toLowerCase()).toList();
-            if (questionAnswerList.isNotEmpty) {
-              int correctCount = 0;
-              for (var ua in userAnswerList) {
-                if (ua.isNotEmpty && questionAnswerList.contains(ua)) correctCount++;
-              }
-              double percentage = correctCount / questionAnswerList.length;
-              if (percentage > 1.0) percentage = 1.0;
-              answer.mark = percentage * question.mark!;
-              totalMark += answer.mark;
-              answer.isCorrect = (answer.mark == question.mark!);
-            } else {
-              answer.mark = 0;
-              answer.isCorrect = false;
-            }
-          } else if (question.questionType == QuestionType.subjective && (question.subjectiveAutoValidate ?? false)) {
-            final userAnswerText = answer.subjectiveAnswer.trim().toLowerCase();
-            final possibleAnswers = (question.subjectivePossibleAnswers ?? []).map((e) => e.trim().toLowerCase()).toList();
-            final isCorrect = possibleAnswers.contains(userAnswerText);
-            answer.mark = isCorrect ? question.mark! : 0;
-            answer.isCorrect = isCorrect;
-            totalMark += answer.mark;
+          } else {
+            answer.mark = 0;
+            answer.isCorrect = false;
           }
+        } else if (question.questionType == QuestionType.subjective && (question.subjectiveAutoValidate ?? false)) {
+          final userAnswerText = answer.subjectiveAnswer.trim().toLowerCase();
+          final possibleAnswers = (question.subjectivePossibleAnswers ?? []).map((e) => e.trim().toLowerCase()).toList();
+          final isCorrect = possibleAnswers.contains(userAnswerText);
+          answer.mark = isCorrect ? question.mark! : 0;
+          answer.isCorrect = isCorrect;
+          totalMark += answer.mark;
         }
       }
+    }
 
-      final markPercentage = (maxTotalMark == 0) ? 0 : (totalMark / maxTotalMark) * 100;
-      final passingStatus = markPercentage >= (examResult.passingGrade) ? ExamPassingStatus.passed : ExamPassingStatus.failed;
+    final double markPercentage = (maxTotalMark == 0) ? 0.0 : (totalMark / maxTotalMark) * 100.0;
+    final passingStatus = markPercentage >= (examResult.passingGrade) ? ExamPassingStatus.passed : ExamPassingStatus.failed;
 
-      await dbRefs.examResultsRef.doc(resultId).update({
-        'answers': listAnswer.map((e) => e.toMap()).toList(),
-        'totalMark': totalMark,
-        'maxMark': maxTotalMark,
-        'markPercentage': double.tryParse('$markPercentage') ?? 0,
-        'passingStatus': examPassingStatusRequest(passingStatus),
+    return (
+      answers: listAnswer,
+      totalMark: totalMark,
+      maxTotalMark: maxTotalMark,
+      markPercentage: double.tryParse('$markPercentage') ?? 0.0,
+      passingStatus: passingStatus,
+    );
+  }
+
+  Future<void> resyncStudentScore(BuildContext context, String resultId, {bool showSnack = true}) async {
+    try {
+      final docRef = dbRefs.examResultsRef.doc(resultId);
+      final initialDoc = await docRef.get();
+      if (!initialDoc.exists) return;
+
+      final initialResult = ExamResultModel.fromFirestore(initialDoc);
+      final listQuestion = await FirebaseService.getItemsByListId<QuestionModel>(
+        collectionRef: dbRefs.questionRef,
+        listIds: initialResult.questions.map((e) => e.toString()).toList(),
+        fromFirestore: (doc) => QuestionModel.fromFirestore(doc),
+      );
+      final questionMap = {for (var q in listQuestion) q.id: q};
+
+      await dbRefs.examResultsRef.firestore.runTransaction((tx) async {
+        final freshDoc = await tx.get(docRef);
+        if (!freshDoc.exists) return;
+
+        final freshResult = ExamResultModel.fromFirestore(freshDoc);
+        final graded = _gradeExamAnswers(freshResult, questionMap);
+
+        tx.update(docRef, {
+          'answers': graded.answers.map((e) => e.toMap()).toList(),
+          'totalMark': graded.totalMark,
+          'maxMark': graded.maxTotalMark,
+          'markPercentage': graded.markPercentage,
+          'passingStatus': examPassingStatusRequest(graded.passingStatus),
+        });
       });
 
       if (showSnack) showSnackBar(context, AppHelper.translate("successfully_synced_scores"));
@@ -542,13 +569,17 @@ class ExamMonitorController extends GetxController {
 
   Future<void> _forceSubmitAndGradeExam(BuildContext context, String resultId, ExamResultStatus status, String proctorMessage) async {
     try {
-      final resultDoc = await dbRefs.examResultsRef.doc(resultId).get();
-      if (!resultDoc.exists) throw Exception(AppHelper.translate("exam_result_not_found"));
+      final docRef = dbRefs.examResultsRef.doc(resultId);
+      final initialDoc = await docRef.get();
+      if (!initialDoc.exists) throw Exception(AppHelper.translate("exam_result_not_found"));
 
-      final examResult = ExamResultModel.fromFirestore(resultDoc);
-
-      final now = trueTimeNowUtc;
-      final spentTime = now.difference((examResult.startAt ?? Timestamp.now()).toDate().toUtc()).inSeconds;
+      final initialResult = ExamResultModel.fromFirestore(initialDoc);
+      final listQuestion = await FirebaseService.getItemsByListId<QuestionModel>(
+        collectionRef: dbRefs.questionRef,
+        listIds: initialResult.questions.map((e) => e.toString()).toList(),
+        fromFirestore: (doc) => QuestionModel.fromFirestore(doc),
+      );
+      final questionMap = {for (var q in listQuestion) q.id: q};
 
       String finalMessage = '';
       if (proctorMessage.isNotEmpty) {
@@ -556,14 +587,29 @@ class ExamMonitorController extends GetxController {
         finalMessage = '[$senderName]: $proctorMessage';
       }
 
-      await dbRefs.examResultsRef.doc(resultId).update({
-        'finishAt': FieldValue.serverTimestamp(),
-        'timeSpentSeconds': spentTime,
-        'status': examResultStatusRequest(status),
-        'isPaused': false,
-        'proctorMessage': finalMessage,
+      final now = trueTimeNowUtc;
+
+      await dbRefs.examResultsRef.firestore.runTransaction((tx) async {
+        final freshDoc = await tx.get(docRef);
+        if (!freshDoc.exists) throw Exception(AppHelper.translate("exam_result_not_found"));
+
+        final freshResult = ExamResultModel.fromFirestore(freshDoc);
+        final spentTime = now.difference((freshResult.startAt ?? Timestamp.now()).toDate().toUtc()).inSeconds;
+        final graded = _gradeExamAnswers(freshResult, questionMap);
+
+        tx.update(docRef, {
+          'finishAt': FieldValue.serverTimestamp(),
+          'timeSpentSeconds': spentTime > 0 ? spentTime : 0,
+          'status': examResultStatusRequest(status),
+          'isPaused': false,
+          'proctorMessage': finalMessage,
+          'answers': graded.answers.map((e) => e.toMap()).toList(),
+          'totalMark': graded.totalMark,
+          'maxMark': graded.maxTotalMark,
+          'markPercentage': graded.markPercentage,
+          'passingStatus': examPassingStatusRequest(graded.passingStatus),
+        });
       });
-      await resyncStudentScore(context, resultId, showSnack: false);
     } catch (e) {
       throw Exception(AppHelper.translate('grade_submit_failed', args: [e.toString()]));
     }
@@ -823,7 +869,7 @@ class ExamMonitorController extends GetxController {
 
         sheet.merge(excel_package.CellIndex.indexByString("A3"), excel_package.CellIndex.indexByColumnRow(columnIndex: columns.length - 1, rowIndex: 2));
         var cellA3 = sheet.cell(excel_package.CellIndex.indexByString("A3"));
-        String timestamp = DateTime.now().toString().substring(0, 16);
+        String timestamp = AppService.toSchoolTime(trueTimeNowUtc).toString().substring(0, 16);
         cellA3.value = excel_package.TextCellValue(AppHelper.translate("printed_on_date", args: [timestamp]));
         cellA3.cellStyle = infoStyle.copyWith(fontSizeVal: 9, fontColorHexVal: excel_package.ExcelColor.fromHexString('FF757575'));
         sheet.setRowHeight(2, 20);
@@ -858,8 +904,8 @@ class ExamMonitorController extends GetxController {
             _setCell(sheet, 3, currentRow, AppHelper.translate("times_count", args: [((result.suspiciousAttempts) + (result.aiSuspiciousAttempts)).toString()]), baseStyle);
             _setCell(sheet, 4, currentRow, '${result.answeredCount}/${result.totalQuestionsCount}', baseStyle);
             _setCell(sheet, 5, currentRow, result.markPercentage.toStringAsFixed(1), baseStyle.copyWith(boldVal: true));
-            _setCell(sheet, 6, currentRow, result.startAt != null ? result.startAt!.toDate().toString().substring(11, 16) : '-', baseStyle);
-            _setCell(sheet, 7, currentRow, result.finishAt != null ? result.finishAt!.toDate().toString().substring(11, 16) : '-', baseStyle);
+            _setCell(sheet, 6, currentRow, result.startAt != null ? AppService.toSchoolTime(result.startAt!.toDate()).toString().substring(11, 16) : '-', baseStyle);
+            _setCell(sheet, 7, currentRow, result.finishAt != null ? AppService.toSchoolTime(result.finishAt!.toDate()).toString().substring(11, 16) : '-', baseStyle);
             _setCell(sheet, 8, currentRow, "${(result.timeSpentSeconds / 60).toStringAsFixed(0)} m", baseStyle);
             _setCell(sheet, 9, currentRow, result.isValidated ? AppHelper.translate("Validation_yes") : AppHelper.translate("Validation_no"), baseStyle);
             _setCell(sheet, 10, currentRow, result.proctorMessage.isNotEmpty ? result.proctorMessage : "-", baseStyle.copyWith(horizontalAlignVal: excel_package.HorizontalAlign.Left));

@@ -16,6 +16,7 @@ import '../games/game_kit.dart';
 import 'lab_home.dart';
 import 'math_guides.dart';
 import 'wb/theme/board_theme.dart';
+import 'wb/theme/lab_controls.dart';
 import 'wb/utils/math/graph_painter.dart';
 import 'wb/utils/math/math_engine.dart';
 
@@ -335,33 +336,21 @@ class _GraphStudioPageState extends State<GraphStudioPage> with ReactiveState<Gr
         ),
     ];
     final List<Widget> sliders = [
-      for (final GSlider s in widget.setup.sliders)
-        Row(
-          children: [
-            SizedBox(
-              width: 34,
-              child: Text(
-                s.name,
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, fontStyle: FontStyle.italic),
-              ),
-            ),
-            Expanded(
-              child: Slider(
+      if (widget.setup.sliders.isNotEmpty)
+        LabSliderGroup(
+          color: _kMath,
+          italic: true,
+          items: [
+            for (final GSlider s in widget.setup.sliders)
+              LabSliderSpec(
+                label: s.name,
+                valueText: _f(_vals[s.name] ?? s.value),
                 value: (_vals[s.name] ?? s.value).clamp(s.min, s.max).toDouble(),
                 min: s.min,
                 max: s.max,
-                divisions: s.step > 0 ? ((s.max - s.min) / s.step).round().clamp(1, 1000) : null,
+                step: s.step > 0 ? s.step : null,
                 onChanged: (v) => mutate(() => _vals[s.name] = v),
               ),
-            ),
-            SizedBox(
-              width: 46,
-              child: Text(
-                _f(_vals[s.name] ?? s.value),
-                textAlign: TextAlign.right,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
           ],
         ),
       if (mode == GraphMode.tangent)
@@ -426,9 +415,12 @@ class _GraphStudioPageState extends State<GraphStudioPage> with ReactiveState<Gr
                 SizedBox(width: 360, child: side),
               ],
             );
-          // HP: grafik mengecil saat penjelasan digulir; slider selalu menempel di bawahnya
           // HP: grafik menyusut halus saat penjelasan digulir; slider selalu menempel di bawahnya
-          const double rowH = 44;
+          final int n = widget.setup.sliders.length;
+          final bool chips = MediaQuery.of(context).size.width < 600 && n >= 3;
+          final double slidersH = n == 0 ? 0 : (chips ? 66 : n * 50.0);
+          final double rawSticky = sliders.isEmpty ? 0 : slidersH + (mode == GraphMode.tangent ? 40 : 0) + 12;
+          final double stickyH = math.min(rawSticky, c.maxHeight * 0.30);
           return LabScrollLayout(
             visual: graph,
             visualMax: c.maxHeight * 0.50,
@@ -436,13 +428,11 @@ class _GraphStudioPageState extends State<GraphStudioPage> with ReactiveState<Gr
             visualPadding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
             sticky: sliders.isEmpty
                 ? null
-                : Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
-                    child: Column(
-                      children: [for (final Widget w in sliders) SizedBox(height: rowH, child: w)],
-                    ),
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: sliders),
                   ),
-            stickyHeight: sliders.isEmpty ? 0 : sliders.length * rowH + 8,
+            stickyHeight: stickyH,
             padding: const EdgeInsets.all(14),
             children: [...exprs, const SizedBox(height: 6), ...rest],
           );
@@ -637,22 +627,22 @@ class _ShapesPageState extends State<ShapesPage> with ReactiveState<ShapesPage> 
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
             child: Column(
               children: [
-                for (final String p in params)
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 60,
-                        child: Text(
-                          p,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),
-                        ),
+                LabSliderGroup(
+                  color: _kMath,
+                  italic: true,
+                  items: [
+                    for (final String p in params)
+                      LabSliderSpec(
+                        label: p,
+                        valueText: _f(v[p]!),
+                        value: v[p]!,
+                        min: p == 'miring' ? -4 : 1,
+                        max: 12,
+                        step: 0.5,
+                        onChanged: (x) => mutate(() => v[p] = x),
                       ),
-                      Expanded(
-                        child: Slider(value: v[p]!, min: p == 'miring' ? -4 : 1, max: 12, divisions: p == 'miring' ? 16 : 22, onChanged: (x) => mutate(() => v[p] = x)),
-                      ),
-                      SizedBox(width: 40, child: Text(_f(v[p]!), textAlign: TextAlign.right)),
-                    ],
-                  ),
+                  ],
+                ),
                 for (final String f in formulas)
                   Align(
                     alignment: Alignment.centerLeft,
@@ -809,10 +799,27 @@ class _SolidsPageState extends State<SolidsPage> with SingleTickerProviderStateM
   double p = 4, l = 3, t = 3, r = 2;
   double _yaw = 0.7, _pitch = -0.45;
   bool _net = false, _auto = true;
-  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 14))..repeat();
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 1))..repeat();
+  // sudut putar otomatis (mengikuti kecepatan animasi pilihan siswa)
+  double _autoYaw = 0, _spinLast = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _spin.addListener(_onSpin);
+  }
+
+  void _onSpin() {
+    final double v = _spin.value;
+    double d = v - _spinLast;
+    if (d < 0) d += 1;
+    _spinLast = v;
+    if (_auto) _autoYaw = (_autoYaw + d * (2 * math.pi / 14) * LabSpeed.v) % (2 * math.pi);
+  }
 
   @override
   void dispose() {
+    _spin.removeListener(_onSpin);
     _spin.dispose();
     super.dispose();
   }
@@ -952,7 +959,7 @@ class _SolidsPageState extends State<SolidsPage> with SingleTickerProviderStateM
                 animation: _spin,
                 builder: (_, __) => CustomPaint(
                   size: Size.infinite,
-                  painter: _net ? _NetPainter(_i, p, l, t, r) : _SolidPainter(faces(), _yaw + (_auto ? _spin.value * 2 * math.pi : 0), _pitch),
+                  painter: _net ? _NetPainter(_i, p, l, t, r) : _SolidPainter(faces(), _yaw + _autoYaw, _pitch),
                 ),
               ),
             ),
@@ -965,25 +972,28 @@ class _SolidsPageState extends State<SolidsPage> with SingleTickerProviderStateM
                   children: [
                     FilterChip(label: const Text('Jaring-jaring'), selected: _net, onSelected: (v) => mutate(() => _net = v)),
                     const SizedBox(width: 8),
-                    FilterChip(label: const Text('Putar otomatis'), selected: _auto, onSelected: (v) => mutate(() => _auto = v)),
+                    FilterChip(label: const Text('Putar'), selected: _auto, onSelected: (v) => mutate(() => _auto = v)),
+                    const Spacer(),
+                    const LabSpeedPill(color: _kMath),
                   ],
                 ),
-                for (final List<Object> s in sliders)
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 30,
-                        child: Text(
-                          s[0] as String,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),
-                        ),
+                const SizedBox(height: 4),
+                LabSliderGroup(
+                  color: _kMath,
+                  italic: true,
+                  items: [
+                    for (final List<Object> s in sliders)
+                      LabSliderSpec(
+                        label: s[0] as String,
+                        valueText: _f(s[1] as double),
+                        value: (s[1] as double).clamp(1.0, 8.0).toDouble(),
+                        min: 1,
+                        max: 8,
+                        step: 0.5,
+                        onChanged: (x) => mutate(() => (s[2] as void Function(double))(x)),
                       ),
-                      Expanded(
-                        child: Slider(value: (s[1] as double).clamp(1.0, 8.0).toDouble(), min: 1, max: 8, divisions: 14, onChanged: (x) => mutate(() => (s[2] as void Function(double))(x))),
-                      ),
-                      SizedBox(width: 32, child: Text(_f(s[1] as double))),
-                    ],
-                  ),
+                  ],
+                ),
                 for (final String f in facts)
                   Align(
                     alignment: Alignment.centerLeft,
@@ -1271,18 +1281,16 @@ class _TransformPageState extends State<TransformPage> with ReactiveState<Transf
     );
   }
 
-  Widget _sl(String n, double v, double min, double max, void Function(double) on) => Row(
-    children: [
-      SizedBox(
-        width: 64,
-        child: Text(n, style: const TextStyle(fontWeight: FontWeight.w700)),
-      ),
-      Expanded(
-        child: Slider(value: v.clamp(min, max).toDouble(), min: min, max: max, onChanged: (x) => mutate(() => on(x))),
-      ),
-      SizedBox(width: 44, child: Text(_f(v, 1), textAlign: TextAlign.right)),
-    ],
-  );
+  Widget _sl(String n, double v, double min, double max, void Function(double) on) => LabSlider(
+        label: n,
+        valueText: _f(v, 1),
+        value: v.clamp(min, max).toDouble(),
+        min: min,
+        max: max,
+        color: _kMath,
+        italicLabel: n.length <= 2,
+        onChanged: (x) => mutate(() => on(x)),
+      );
 }
 
 class _GridPolyPainter extends CustomPainter {

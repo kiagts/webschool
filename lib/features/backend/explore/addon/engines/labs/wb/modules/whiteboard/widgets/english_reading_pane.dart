@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../utils/english/english_lab_data.dart';
 import '../../../utils/english/english_voice.dart';
+import '../../../theme/lab_controls.dart';
 import 'english_emoji.dart';
 import 'english_fx.dart';
 import 'english_reading_audio.dart';
@@ -303,10 +304,7 @@ class _EnReadingPaneState extends State<EnReadingPane> {
                 const SizedBox(height: 8),
                 ValueListenableBuilder<double>(
                   valueListenable: _audio.progress,
-                  builder: (_, p, __) => SliderTheme(
-                    data: SliderTheme.of(context).copyWith(trackHeight: 3, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6), overlayShape: SliderComponentShape.noOverlay, activeTrackColor: EnFx.cyan, inactiveTrackColor: EnFx.line, thumbColor: EnFx.cyan),
-                    child: Slider(value: p, onChanged: (v) => _audio.seekFraction(v)),
-                  ),
+                  builder: (_, p, __) => LabTrack(value: p.clamp(0.0, 1.0).toDouble(), min: 0, max: 1, color: EnFx.cyan, onDark: true, label: 'Posisi audio', onChanged: (v) => _audio.seekFraction(v)),
                 ),
               ],
             ],

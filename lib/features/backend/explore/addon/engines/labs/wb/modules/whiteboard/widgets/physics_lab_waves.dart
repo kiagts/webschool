@@ -113,46 +113,42 @@ class GelombangExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size s) {
+    final double kk = PD.k(s);
     PD.lab(c, s, bench: 0.9);
-    final double x0 = 70, x1 = s.width - 50;
+    final double x0 = 40 + 44 * kk, x1 = s.width - 24 - 16 * kk;
     final double ppm = (x1 - x0) / L;
     final double cy = s.height * 0.45;
     final double ppy = s.height * 0.32 / 0.4;
-    // penggetar
+    // penggetar (pembangkit getaran) dengan batang penggerak
     final double yDrive = y(0);
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x0 - 30, cy), width: 40, height: 70), const Radius.circular(6)), Paint()..color = const Color(0xFF334155));
-    c.drawRect(Rect.fromCenter(center: Offset(x0 - 6, cy - yDrive * ppy), width: 14, height: 8), Paint()..color = const Color(0xFFCBD5E1));
-    PD.text(c, 'Penggetar\n${fmt(v('f'), 2)} Hz', Offset(x0 - 30, cy + 54), size: 9.5, color: PD.dim, center: true);
+    final Rect box = Rect.fromCenter(center: Offset(x0 - 30 * kk - 6, cy), width: 40 * kk + 8, height: 66 * kk + 10);
+    PD.block(c, box, const Color(0xFF3A414D), radius: 8);
+    c.drawCircle(box.center + Offset(0, -box.height * 0.18), box.width * 0.3, Paint()..shader = ui.Gradient.radial(box.center + Offset(0, -box.height * 0.18), box.width * 0.3, const [Color(0xFF1F2937), Color(0xFF6B7280)]));
+    c.drawCircle(box.center + Offset(-box.width * 0.22, box.height * 0.3), 2.5, Paint()..color = (t * 2 * v('f')).floor().isEven ? const Color(0xFF4ADE80) : const Color(0xFF166534));
+    final Offset tip = Offset(x0, cy - yDrive * ppy);
+    c.drawLine(Offset(box.right, tip.dy), tip, Paint()
+      ..color = const Color(0xFFCBD5E1)
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round);
+    PD.text(c, '${fmt(v('f'), 2)} Hz', Offset(box.center.dx, box.bottom + 12), size: 9.5, color: PD.dim, center: true);
     // ujung kanan
     if (choice('mode') == 2) {
-      c.drawLine(
-        Offset(x1 + 6, cy - 0.45 * ppy),
-        Offset(x1 + 6, cy + 0.45 * ppy),
-        Paint()
-          ..color = const Color(0xFF94A3B8)
-          ..strokeWidth = 3,
-      );
-      c.drawCircle(
-        Offset(x1 + 6, cy - y(L) * ppy),
-        6,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = PD.amber,
-      );
+      final double ry = 0.45 * ppy;
+      c.drawLine(Offset(x1 + 6, cy - ry), Offset(x1 + 6, cy + ry), Paint()
+        ..shader = ui.Gradient.linear(Offset(x1 + 4, 0), Offset(x1 + 8, 0), const [Color(0xFFE2E8F0), Color(0xFF64748B)])
+        ..strokeWidth = 4);
+      c.drawCircle(Offset(x1 + 6, cy - y(L) * ppy), 6, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = PD.amber);
     } else {
-      c.drawRect(Rect.fromLTWH(x1, cy - 60, 12, 120), Paint()..color = const Color(0xFF64748B));
+      PD.block(c, Rect.fromLTWH(x1, cy - 56 * kk, 12, 112 * kk), const Color(0xFF64748B), radius: 3);
+      c.drawCircle(Offset(x1 + 6, cy), 3, Paint()..color = const Color(0xFF1E293B));
     }
-    // garis setimbang
-    PD.dashLine(
-      c,
-      Offset(x0, cy),
-      Offset(x1, cy),
-      Paint()
-        ..color = Colors.white24
-        ..strokeWidth = 1,
-    );
-    // amplop stasioner
+    PD.dashLine(c, Offset(x0, cy), Offset(x1, cy), Paint()
+      ..color = Colors.white24
+      ..strokeWidth = 1);
+    // amplop & simpul gelombang stasioner
     if (choice('mode') > 0) {
       final Path env = Path(), env2 = Path();
       for (int i = 0; i <= 160; i++) {
@@ -175,57 +171,50 @@ class GelombangExp extends PhysExperiment {
       c.drawPath(env2, ep);
       for (final double nx in _nodes) {
         final Offset o = Offset(x0 + nx * ppm, cy);
-        c.drawCircle(o, 5, Paint()..color = PD.violet);
-        PD.text(c, 'S', o + const Offset(0, 14), size: 9.5, color: PD.violet, center: true, bold: true);
+        c.drawCircle(o, 4.5, Paint()..color = PD.violet);
+        PD.text(c, 'S', o + const Offset(0, 13), size: 9.5, color: PD.violet, center: true);
       }
     }
-    // tali (manik-manik)
+    // tali: bayangan, tepi gelap, isi, kilap
     final Path rope = Path();
     const int n = 200;
     for (int i = 0; i <= n; i++) {
       final double x = L * i / n;
-      final Offset p = Offset(x0 + x * ppm, cy - y(x) * ppy);
+      final Offset q = Offset(x0 + x * ppm, cy - y(x) * ppy);
       if (i == 0) {
-        rope.moveTo(p.dx, p.dy);
+        rope.moveTo(q.dx, q.dy);
       } else {
-        rope.lineTo(p.dx, p.dy);
+        rope.lineTo(q.dx, q.dy);
       }
     }
-    c.drawPath(
-      rope,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFFFDE68A),
-    );
-    for (int i = 0; i <= 40; i++) {
-      final double x = L * i / 40;
-      c.drawCircle(Offset(x0 + x * ppm, cy - y(x) * ppy), 2.4, Paint()..color = const Color(0xFFF59E0B));
-    }
+    Paint st(double w, Color col) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = col;
+    c.drawPath(rope.shift(const Offset(0, 6)), st(3, Colors.black.withOpacity(0.18))..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    c.drawPath(rope, st(4.6, const Color(0xFF8A5A12)));
+    c.drawPath(rope, st(3.2, const Color(0xFFF2C46D)));
+    c.drawPath(rope.shift(const Offset(0, -0.8)), st(1, const Color(0xFFFFF1C2).withOpacity(0.7)));
     final Offset mk = Offset(x0 + markX * ppm, cy - y(markX) * ppy);
-    PD.ball(c, mk, 7, PD.red);
-    PD.dashLine(
-      c,
-      Offset(mk.dx, cy - 0.42 * ppy),
-      Offset(mk.dx, cy + 0.42 * ppy),
-      Paint()
-        ..color = PD.red.withOpacity(0.4)
-        ..strokeWidth = 1,
-    );
+    PD.dashLine(c, Offset(mk.dx, cy - 0.42 * ppy), Offset(mk.dx, cy + 0.42 * ppy), Paint()
+      ..color = PD.red.withOpacity(0.35)
+      ..strokeWidth = 1);
+    PD.ball(c, mk, 5 + 2 * kk, const Color(0xFFE0574F));
     // braket λ
     if (lambda < L) {
       final double by2 = cy + 0.46 * ppy;
       final double a = x0 + 0.2 * ppm, b = a + lambda * ppm;
       final Paint bp = Paint()
         ..color = PD.amber
-        ..strokeWidth = 1.5;
+        ..strokeWidth = 1.4;
       c.drawLine(Offset(a, by2), Offset(b, by2), bp);
-      c.drawLine(Offset(a, by2 - 6), Offset(a, by2 + 6), bp);
-      c.drawLine(Offset(b, by2 - 6), Offset(b, by2 + 6), bp);
-      PD.pill(c, 'λ = ${fmt(lambda, 2)} m', Offset((a + b) / 2, by2 + 16), color: PD.amber);
+      c.drawLine(Offset(a, by2 - 5), Offset(a, by2 + 5), bp);
+      c.drawLine(Offset(b, by2 - 5), Offset(b, by2 + 5), bp);
+      PD.pill(c, 'λ = ${fmt(lambda, 2)} m', Offset((a + b) / 2, by2 + 15), color: PD.amber, size: 10);
     }
-    PD.ruler(c, x0, s.height * 0.9 - 26, ppm, L, every: 0.5, labelEvery: 2);
+    PD.ruler(c, x0, s.height * 0.9 - 24, ppm, L, every: 0.5, labelEvery: 2);
   }
 }
 
@@ -341,22 +330,19 @@ class DopplerExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size s) {
+    final double kk = PD.k(s);
     final double gy = PD.outdoor(c, s, ground: 0.78);
     final double ppm = s.width / world;
     final double roadY = gy - 2;
-    Offset w2s(double x, double yUp) => Offset(s.width / 2 + x * ppm, roadY - 40 - yUp * ppm);
-    // muka gelombang
+    Offset w2s(double x, double yUp) => Offset(s.width / 2 + x * ppm, roadY - 34 * kk - yUp * ppm);
+    // muka gelombang bunyi
     for (final Offset fr in fronts) {
       final double r = (t - fr.dy) * v('c') * ppm;
       final double age = ((t - fr.dy) * v('c') / (world * 1.2)).clamp(0.0, 1.0);
-      c.drawCircle(
-        w2s(fr.dx, 0),
-        r,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
-          ..color = PD.cyan.withOpacity(0.75 * (1 - age)),
-      );
+      c.drawCircle(w2s(fr.dx, 0), r, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = PD.cyan.withOpacity(0.7 * (1 - age)));
     }
     // kerucut Mach
     if (mach >= 1 && fronts.isNotEmpty) {
@@ -364,37 +350,66 @@ class DopplerExp extends PhysExperiment {
       final Offset tip = w2s(xs, 0);
       final double len = s.width;
       final Paint mp = Paint()
-        ..color = PD.red.withOpacity(0.8)
+        ..color = const Color(0xFFF87171).withOpacity(0.85)
         ..strokeWidth = 2;
       c.drawLine(tip, tip + Offset(-math.cos(a), -math.sin(a)) * len, mp);
       c.drawLine(tip, tip + Offset(-math.cos(a), math.sin(a)) * len, mp);
-      PD.pill(c, 'Gelombang kejut (Mach ${fmt(mach, 2)})', Offset(s.width / 2, 26), color: PD.red, border: PD.red);
+      PD.pillLeft(c, 'Gelombang kejut (Mach ${fmt(mach, 2)})', const Offset(12, 12), color: const Color(0xFFF87171));
     }
-    // jalan
-    c.drawRect(Rect.fromLTWH(0, gy, s.width, s.height - gy), Paint()..color = const Color(0xFF1F2937));
-    // sumber (ambulans)
+    // jalan aspal + marka
+    final Rect road = Rect.fromLTWH(0, gy, s.width, s.height - gy);
+    c.drawRect(road, Paint()..shader = ui.Gradient.linear(road.topCenter, road.bottomCenter, const [Color(0xFF2B303A), Color(0xFF1B1F27)]));
+    c.drawRect(Rect.fromLTWH(0, gy, s.width, 3), Paint()..color = const Color(0xFF9CA3AF));
+    final Paint lane = Paint()
+      ..color = Colors.white.withOpacity(0.45)
+      ..strokeWidth = 2;
+    for (double xx = 0; xx < s.width; xx += 34) {
+      c.drawLine(Offset(xx, road.center.dy), Offset(xx + 16, road.center.dy), lane);
+    }
+    // ambulans
     final Offset src = w2s(xs, 0);
-    final Rect body = Rect.fromCenter(center: src + const Offset(0, 22), width: 58, height: 26);
-    c.drawRRect(RRect.fromRectAndRadius(body, const Radius.circular(6)), Paint()..color = Colors.white);
-    c.drawRect(Rect.fromLTWH(body.left + 6, body.top + 9, body.width - 12, 5), Paint()..color = PD.red);
+    final double bw = 64 * kk + 6, bh = 26 * kk + 4;
+    final Offset base = Offset(src.dx, roadY + 2);
+    c.drawOval(Rect.fromCenter(center: base + const Offset(0, 2), width: bw * 1.05, height: 6), Paint()
+      ..color = Colors.black.withOpacity(0.4)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    final Rect body = Rect.fromLTWH(base.dx - bw / 2, base.dy - bh - 6 * kk, bw * 0.72, bh);
+    final Rect cab = Rect.fromLTWH(body.right - 2, body.top + bh * 0.28, bw * 0.3, bh * 0.72);
+    c.drawRRect(RRect.fromRectAndRadius(body, const Radius.circular(5)), Paint()..shader = ui.Gradient.linear(body.topCenter, body.bottomCenter, const [Color(0xFFFFFFFF), Color(0xFFD5DAE1)]));
+    c.drawRRect(RRect.fromRectAndCorners(cab, topRight: const Radius.circular(8), bottomRight: const Radius.circular(4)), Paint()..shader = ui.Gradient.linear(cab.topCenter, cab.bottomCenter, const [Color(0xFFFFFFFF), Color(0xFFD5DAE1)]));
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(cab.left + 3, cab.top + 3, cab.width - 8, cab.height * 0.38), const Radius.circular(3)), Paint()..color = const Color(0xFF8FB8D4));
+    c.drawRect(Rect.fromLTWH(body.left, body.top + bh * 0.55, body.width + cab.width - 2, bh * 0.14), Paint()..color = const Color(0xFFE0574F));
+    final Offset crossC = body.center + Offset(0, -bh * 0.12);
+    final double cs = bh * 0.22;
+    c.drawRect(Rect.fromCenter(center: crossC, width: cs * 2.2, height: cs * 0.7), Paint()..color = const Color(0xFFE0574F));
+    c.drawRect(Rect.fromCenter(center: crossC, width: cs * 0.7, height: cs * 2.2), Paint()..color = const Color(0xFFE0574F));
     final bool blink = (t * 6).floor().isEven;
-    c.drawCircle(Offset(body.center.dx, body.top - 3), 5, Paint()..color = blink ? PD.red : PD.blue);
-    c.drawCircle(Offset(body.left + 12, body.bottom), 6, Paint()..color = const Color(0xFF111827));
-    c.drawCircle(Offset(body.right - 12, body.bottom), 6, Paint()..color = const Color(0xFF111827));
-    if (v('vs') > 0) PD.arrow(c, Offset(body.center.dx, body.top - 18), Offset(body.center.dx + 30 + v('vs') * 0.15, body.top - 18), PD.amber, width: 2.5, label: 'vs');
+    final Offset bar = Offset(body.center.dx + bw * 0.12, body.top - 3);
+    final Color lc = blink ? const Color(0xFFF87171) : const Color(0xFF60A5FA);
+    c.drawCircle(bar, 14 * kk, Paint()..shader = ui.Gradient.radial(bar, 14 * kk, [lc.withOpacity(0.55), lc.withOpacity(0)]));
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: bar, width: 14, height: 5), const Radius.circular(2)), Paint()..color = lc);
+    for (final double wx in <double>[body.left + bw * 0.18, cab.center.dx]) {
+      final Offset wo = Offset(wx, base.dy - 5 * kk);
+      c.drawCircle(wo, 5 * kk + 2, Paint()..color = const Color(0xFF15171C));
+      c.drawCircle(wo, 2.2 * kk + 1, Paint()..color = const Color(0xFF9CA3AF));
+    }
+    if (v('vs') > 0) PD.arrow(c, Offset(body.center.dx, body.top - 16 * kk - 4), Offset(body.center.dx + 26 * kk + v('vs') * 0.14 * kk, body.top - 16 * kk - 4), PD.amber, width: 2.2, label: 'vs');
     // pendengar
     void listener(double x, String name, Color col) {
-      final Offset o = w2s(x, 0) + const Offset(0, 14);
-      c.drawCircle(o + const Offset(0, -16), 8, Paint()..color = const Color(0xFFFCD34D));
-      c.drawLine(
-        o + const Offset(0, -8),
-        o + const Offset(0, 16),
-        Paint()
-          ..color = col
-          ..strokeWidth = 4,
-      );
+      final Offset feet = Offset(w2s(x, 0).dx, roadY);
+      final double hh = 34 * kk + 6;
+      c.drawLine(feet + Offset(-4, 0), feet + Offset(0, -hh * 0.42), Paint()
+        ..color = const Color(0xFF334155)
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round);
+      c.drawLine(feet + Offset(4, 0), feet + Offset(0, -hh * 0.42), Paint()
+        ..color = const Color(0xFF334155)
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round);
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: feet + Offset(0, -hh * 0.62), width: 10 * kk + 4, height: hh * 0.42), const Radius.circular(5)), Paint()..color = col);
+      c.drawCircle(feet + Offset(0, -hh * 0.92), 5 * kk + 2, Paint()..color = const Color(0xFFF0C9A0));
       final double fh = heard(x);
-      PD.pill(c, '$name: ${fh.isFinite ? '${fmt(fh, 0)} Hz' : 'BOOM!'}', o + const Offset(0, -40), color: col, border: col);
+      PD.pill(c, '$name: ${fh.isFinite ? '${fmt(fh, 0)} Hz' : 'dentuman'}', feet + Offset(0, -hh - 14), color: col, border: col, size: 10.5);
     }
 
     listener(obsA, 'A', PD.green);
@@ -557,7 +572,7 @@ class OptikExp extends PhysExperiment {
       final double x = _xOfD(d);
       if (x < 0 || x > sz.width) return;
       c.drawCircle(Offset(x, _ay), 4, Paint()..color = PD.amber);
-      PD.text(c, lab, Offset(x, _ay + 14), size: 11, color: PD.amber, center: true, bold: true);
+      PD.text(c, lab, Offset(x, _ay + 14), size: 10.5, color: PD.amber, center: true);
     }
 
     if (isMirror) {
@@ -587,7 +602,7 @@ class OptikExp extends PhysExperiment {
           ..lineTo(_cx - 10, _ay + hp)
           ..quadraticBezierTo(_cx - 2, _ay, _cx - 10, _ay - hp)
           ..close();
-        c.drawPath(cc, Paint()..color = PD.cyan.withOpacity(0.25));
+        c.drawPath(cc, Paint()..shader = ui.Gradient.linear(Offset(_cx - 10, 0), Offset(_cx + 10, 0), [PD.cyan.withOpacity(0.32), Colors.white.withOpacity(0.18), PD.cyan.withOpacity(0.32)], const [0, 0.5, 1]));
         c.drawPath(
           cc,
           Paint()
@@ -595,7 +610,11 @@ class OptikExp extends PhysExperiment {
             ..color = PD.cyan,
         );
       } else {
-        c.drawPath(lens, Paint()..color = PD.cyan.withOpacity(0.25));
+        c.drawPath(lens, Paint()..shader = ui.Gradient.linear(Offset(_cx - bulge, 0), Offset(_cx + bulge, 0), [PD.cyan.withOpacity(0.22), Colors.white.withOpacity(0.3), PD.cyan.withOpacity(0.22)], const [0, 0.45, 1]));
+        c.drawLine(Offset(_cx - 2, _ay - hp * 0.7), Offset(_cx - 2, _ay - hp * 0.2), Paint()
+          ..color = Colors.white.withOpacity(0.45)
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round);
         c.drawPath(
           lens,
           Paint()
@@ -612,8 +631,8 @@ class OptikExp extends PhysExperiment {
         m,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 4
-          ..color = const Color(0xFFE2E8F0),
+          ..strokeWidth = 5
+          ..shader = ui.Gradient.linear(Offset(_cx, _ay - hp), Offset(_cx, _ay + hp), const [Color(0xFFF8FAFC), Color(0xFF94A3B8), Color(0xFFF1F5F9), Color(0xFF64748B)], const [0, 0.35, 0.6, 1]),
       );
       for (double yy = -hp; yy <= hp; yy += 10) {
         final double frac = yy / hp;
@@ -681,9 +700,9 @@ class OptikExp extends PhysExperiment {
       } else {
         PD.arrow(c, Offset(ix, _ay), top, PD.violet, width: 3, dashed: true);
       }
-      PD.text(c, sp > 0 ? 'bayangan nyata' : 'bayangan maya', Offset(ix, _ay + (ih > 0 ? 26 : -26)), size: 10, color: PD.violet, center: true, bold: true);
+      PD.text(c, sp > 0 ? 'bayangan nyata' : 'bayangan maya', Offset(ix, _ay + (ih > 0 ? 26 : -26)), size: 10, color: PD.violet, center: true);
     }
-    PD.pill(c, sifat, Offset(sz.width / 2, 24), color: PD.amber, border: Colors.white24);
+    PD.pillLeft(c, sifat, const Offset(12, 12), color: PD.amber, maxWidth: sz.width * 0.6);
   }
 }
 
@@ -821,8 +840,8 @@ class SnelliusExp extends PhysExperiment {
         ..color = Colors.white54
         ..strokeWidth = 1.5,
     );
-    PD.text(c, media[choice('m1')], const Offset(16, 14), size: 12, bold: true);
-    PD.text(c, media[choice('m2')], Offset(16, _o.dy + 12), size: 12, bold: true);
+    PD.text(c, media[choice('m1')], const Offset(14, 12), size: 11.5);
+    PD.text(c, media[choice('m2')], Offset(14, _o.dy + 10), size: 11.5);
     PD.dashLine(
       c,
       Offset(_o.dx, 10),
@@ -838,6 +857,12 @@ class SnelliusExp extends PhysExperiment {
     final Offset refl = _o + Offset(math.sin(a1), -math.cos(a1)) * R;
     const Color beam = Color(0xFFEF4444);
     final double rf = reflectance;
+    // pendar sinar laser
+    c.drawLine(src, _o, Paint()
+      ..color = beam.withOpacity(0.35)
+      ..strokeWidth = 12
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
     c.drawLine(
       src,
       _o,
@@ -875,7 +900,7 @@ class SnelliusExp extends PhysExperiment {
       );
       PD.pill(c, 'θ₂ = ${fmt(th2, 1)}°', _o + Offset(math.sin(a2 / 2), math.cos(a2 / 2)) * 80, color: PD.green);
     } else {
-      PD.pill(c, 'PEMANTULAN INTERNAL TOTAL', Offset(s.width / 2, _o.dy + 40), color: PD.red, border: PD.red);
+      PD.pill(c, 'Pemantulan internal total', Offset(s.width / 2, _o.dy + 40), color: const Color(0xFFF87171), border: const Color(0xFFF87171));
     }
     c.drawArc(
       Rect.fromCircle(center: _o, radius: 60),
@@ -888,7 +913,7 @@ class SnelliusExp extends PhysExperiment {
         ..strokeWidth = 2,
     );
     PD.pill(c, 'θ₁ = ${fmt(v('th'), 1)}°', _o + Offset(-math.sin(a1 / 2), -math.cos(a1 / 2)) * 88, color: PD.amber);
-    if (critical != null) PD.pill(c, 'θ kritis = ${fmt(critical!, 1)}°', Offset(s.width - 90, 24), color: PD.red);
+    if (critical != null) PD.pillLeft(c, 'θ kritis = ${fmt(critical!, 1)}°', const Offset(12, 32), color: const Color(0xFFF87171), size: 10.5);
     // laser
     c.save();
     c.translate(src.dx, src.dy);

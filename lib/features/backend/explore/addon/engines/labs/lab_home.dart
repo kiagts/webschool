@@ -15,6 +15,8 @@ import '../games/edu_games_engine.dart';
 import '../games/game_kit.dart';
 import 'lab_assets.dart';
 import 'lab_catalog.dart';
+import 'model3d_library.dart';
+import 'scene/lab_scene_page.dart';
 import 'wb/models/object_3d_models.dart';
 import 'wb/modules/whiteboard/controllers/whiteboard_controller.dart';
 import 'wb/modules/whiteboard/widgets/model3d_viewer.dart';
@@ -122,7 +124,15 @@ class LabSoftTheme extends StatelessWidget {
             textStyle: const MaterialStatePropertyAll(TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
           ),
         ),
-        sliderTheme: base.sliderTheme.copyWith(activeTrackColor: color, inactiveTrackColor: color.withOpacity(0.16), thumbColor: color, overlayColor: color.withOpacity(0.12), trackHeight: 4),
+        sliderTheme: base.sliderTheme.copyWith(
+          activeTrackColor: color,
+          inactiveTrackColor: color.withOpacity(0.18),
+          thumbColor: color,
+          overlayColor: color.withOpacity(0.14),
+          trackHeight: 5,
+          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+          overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+        ),
         switchTheme: SwitchThemeData(trackOutlineColor: const MaterialStatePropertyAll(Colors.transparent), thumbColor: MaterialStateProperty.resolveWith((s) => s.contains(MaterialState.selected) ? Colors.white : LabSoft.tint(color, 0.5)), trackColor: MaterialStateProperty.resolveWith((s) => s.contains(MaterialState.selected) ? color : LabSoft.tint(color, 0.18))),
         dividerTheme: DividerThemeData(color: LabSoft.line, thickness: 1),
         cardTheme: base.cardTheme.copyWith(elevation: 0, color: LabSoft.surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: LabSoft.line))),
@@ -216,10 +226,20 @@ class _LabHomeState extends State<LabHome> {
     LabAssets.install();
     final String? first = widget.ctx.initialItem;
     if (first != null && first.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
-        final LabItem it = items.firstWhere((i) => i.id == first, orElse: () => LabItem(first, first, ''));
-        _openItem(it);
+        Map<String, dynamic>? extra;
+        for (final Map<String, dynamic> m in widget.ctx.pack.modules) {
+          if (gStr(m['id']) == first && gStr(m['type']) != 'lab_item') extra = m;
+        }
+        if (extra != null) {
+          await _openExtra(extra);
+        } else {
+          // dari jalur Paket Materi: daftar materi addon berisi id langkah, jadi cari di katalog lengkap
+          final LabItem item = items.where((i) => i.id == first).firstOrNull ?? LabCatalog.of(widget.spec.engine).where((i) => i.id == first).firstOrNull ?? LabItem(first, first, '');
+          await _openItem(item);
+        }
+        if (mounted) widget.ctx.onInitialItemClosed?.call();
       });
     }
   }
@@ -253,6 +273,18 @@ class _LabHomeState extends State<LabHome> {
   }
 
   List<Map<String, dynamic>> get extras => widget.ctx.pack.modules;
+
+  /// Kelompok materi tambahan (tersaring pencarian [q]).
+  Map<String, List<Map<String, dynamic>>> _extraGroups(String q) {
+    final String other = items.isEmpty ? 'Percobaan' : 'Materi Tambahan dari Guru';
+    final Map<String, List<Map<String, dynamic>>> out = <String, List<Map<String, dynamic>>>{};
+    for (final Map<String, dynamic> m in extras) {
+      if (q.isNotEmpty && !gStr(m['title'], gStr(m['id'])).toLowerCase().contains(q)) continue;
+      final String cat = gStr(m['type']) == 'lab_scene' && gStr(m['category']).isNotEmpty ? gStr(m['category']) : other;
+      out.putIfAbsent(cat, () => <Map<String, dynamic>>[]).add(m);
+    }
+    return out;
+  }
 
   void _touch(String key) {
     final Map<String, dynamic> prev = Map<String, dynamic>.from(_scores[key] as Map? ?? const {});
@@ -297,8 +329,10 @@ class _LabHomeState extends State<LabHome> {
     final String q = _q.value.trim().toLowerCase();
     final String cat = _cat.value;
     final List<LabItem> shown = items.where((i) => (cat.isEmpty || i.category == cat) && (q.isEmpty || i.title.toLowerCase().contains(q))).toList();
-    final int done = items.where((i) => _scores.containsKey(i.id)).length;
-    final double prog = items.isEmpty ? 0 : done / items.length;
+    // progres: materi bawaan + materi tambahan yang sudah dibuka
+    final int total = items.length + extras.length;
+    final int done = items.where((i) => _scores.containsKey(i.id)).length + extras.where((m) => _scores.containsKey(gStr(m['id']))).length;
+    final double prog = total == 0 ? 0 : done / total;
     return LayoutBuilder(builder: (context, box) {
       final bool list = box.maxWidth < 640; // HP → daftar; tablet/desktop → grid ringkas
       final double hp = list ? 12 : 20;
@@ -331,7 +365,7 @@ class _LabHomeState extends State<LabHome> {
                     ]),
                   ),
                   const SizedBox(width: 10),
-                  Text('$done/${items.length}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: LabSoft.ink(s.color))),
+                  Text('$done/$total', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: LabSoft.ink(s.color))),
                 ]),
               ),
             ),
@@ -363,6 +397,40 @@ class _LabHomeState extends State<LabHome> {
               ),
             ),
           ),
+          // ---------------------------------------------------------- pustaka model 3D (Biologi, Fisika, Kimia)
+          if (q.isEmpty && const {'bio_lab', 'physics_sim', 'chem_lab'}.contains(s.engine))
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(hp, 8, hp, 0),
+                child: Material(
+                  color: LabSoft.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Model3DLibrary.open(context, wb, engine: s.engine, accent: s.color, teacher: extras.where((m) => gStr(m['type']) == 'model_3d').toList()),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                      child: Row(children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(color: LabSoft.tint(s.color, 0.14), borderRadius: BorderRadius.circular(11)),
+                          child: Icon(Icons.view_in_ar_rounded, size: 18, color: s.color),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('Pustaka Model 3D', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: LabSoft.ink(s.color))),
+                            Text('Organ, sel, DNA, atom, tata surya — putar, perbesar, urai', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: LabSoft.sub)),
+                          ]),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: LabSoft.sub),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           // ---------------------------------------------------------- bab
           if (cats.length > 1)
             SliverToBoxAdapter(
@@ -400,12 +468,13 @@ class _LabHomeState extends State<LabHome> {
                   ),
                 ),
             ],
-          if (extras.isNotEmpty) ...[
-            SliverToBoxAdapter(child: _sectionTitle('Materi Tambahan dari Guru', extras.length, hp, icon: Icons.auto_awesome_rounded, color: s.color)),
+          // materi tambahan: percobaan dinamis dikelompokkan per "category", sisanya satu kelompok
+          for (final MapEntry<String, List<Map<String, dynamic>>> g in _extraGroups(q).entries) ...[
+            SliverToBoxAdapter(child: _sectionTitle(g.key, g.value.length, hp, icon: Icons.auto_awesome_rounded, color: s.color)),
             SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: hp),
-                child: list ? _group([for (final Map<String, dynamic> m in extras) _extraTile(m)]) : Wrap(spacing: 8, runSpacing: 8, children: [for (final Map<String, dynamic> m in extras) SizedBox(width: 300, child: _group([_extraTile(m)]))]),
+                child: list ? _group([for (final Map<String, dynamic> m in g.value) _extraTile(m)]) : Wrap(spacing: 8, runSpacing: 8, children: [for (final Map<String, dynamic> m in g.value) SizedBox(width: 300, child: _group([_extraTile(m)]))]),
               ),
             ),
           ],
@@ -521,6 +590,7 @@ class _LabHomeState extends State<LabHome> {
     final String type = gStr(m['type']);
     final (IconData ic, String label) = switch (type) {
       'experiment_preset' => (Icons.science_outlined, 'Preset percobaan'),
+      'lab_scene' => (Icons.science_rounded, 'Percobaan'),
       'model_3d' => (Icons.view_in_ar_rounded, 'Model 3D'),
       'quiz_set' => (Icons.quiz_outlined, 'Kuis'),
       'graph_preset' => (Icons.show_chart_rounded, 'Grafik'),
@@ -568,6 +638,11 @@ class _LabHomeState extends State<LabHome> {
           Remote3DModelEntry(id: id, title: gStr(m['title'], id), subtitle: gStr(m['description']), category: 'Materi Tambahan', url: gStr(m['glb'])),
         ], accent: widget.spec.color, info: m);
         break;
+      case 'lab_scene':
+        _touch(id);
+        await LabScenePage.open(context, module: m, pack: widget.ctx.pack, accent: m['accent'] == null ? widget.spec.color : null);
+        if (mounted) await _offerQuiz(m, id);
+        break;
       case 'experiment_preset':
         if (widget.openPreset == null) break;
         final bool go = await _presetIntro(m);
@@ -583,22 +658,7 @@ class _LabHomeState extends State<LabHome> {
         wb.initialParams = params;
         await widget.openPreset!(context, wb, gStr(m['experiment']), m);
         wb.initialParams = const <String, double>{};
-        final List<GameQuestion> qs = GameQuestion.list(m['quiz']);
-        if (qs.isNotEmpty && mounted) {
-          final bool quiz = await AddonDialog.confirm(
-            context,
-            title: 'Uji pemahaman',
-            message: 'Ada ${qs.length} soal tentang percobaan ini. Kerjakan sekarang?',
-            confirmText: 'Kerjakan',
-            cancelText: 'Nanti',
-            icon: Icons.quiz_rounded,
-            color: widget.spec.color,
-          );
-          final GameDef? d = EduGames.of('quiz');
-          if (quiz && d != null && mounted) {
-            await GamePlayPage.open(context, def: d, data: {'title': 'Kuis: ${gStr(m['title'])}', 'questions': m['quiz']}, pack: widget.ctx.pack, onOutcome: (o) => widget.ctx.onScore('$id:quiz', o.score, o.total));
-          }
-        }
+        if (mounted) await _offerQuiz(m, id);
         break;
       default:
         if (widget.openCustom != null && await widget.openCustom!(context, wb, m)) {
@@ -608,6 +668,25 @@ class _LabHomeState extends State<LabHome> {
         }
     }
     _rev.value++;
+  }
+
+  /// Setelah percobaan ditutup: tawarkan kuis bila modul punya "quiz".
+  Future<void> _offerQuiz(Map<String, dynamic> m, String id) async {
+    final List<GameQuestion> qs = GameQuestion.list(m['quiz']);
+    if (qs.isEmpty || !mounted) return;
+    final bool quiz = await AddonDialog.confirm(
+      context,
+      title: 'Uji pemahaman',
+      message: 'Ada ${qs.length} soal tentang percobaan ini. Kerjakan sekarang?',
+      confirmText: 'Kerjakan',
+      cancelText: 'Nanti',
+      icon: Icons.quiz_rounded,
+      color: widget.spec.color,
+    );
+    final GameDef? d = EduGames.of('quiz');
+    if (quiz && d != null && mounted) {
+      await GamePlayPage.open(context, def: d, data: {'title': 'Kuis: ${gStr(m['title'])}', 'questions': m['quiz']}, pack: widget.ctx.pack, onOutcome: (o) => widget.ctx.onScore('$id:quiz', o.score, o.total));
+    }
   }
 
   Future<bool> _presetIntro(Map<String, dynamic> m) async {
@@ -641,7 +720,7 @@ class _LabHomeState extends State<LabHome> {
 }
 
 /// Penampil model 3D layar penuh (anatomi, model GLB dari guru).
-Future<void> openModelViewer(BuildContext context, WhiteboardController wb, List<Remote3DModelEntry> entries, {Color accent = const Color(0xFF10B981), String? initialId, Map<String, dynamic>? info}) {
+Future<void> openModelViewer(BuildContext context, WhiteboardController wb, List<Remote3DModelEntry> entries, {Color accent = const Color(0xFF10B981), String? initialId, Map<String, dynamic>? info, bool pickFile = false}) {
   return Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (ctx) {
       wb.context = ctx;
@@ -650,9 +729,14 @@ Future<void> openModelViewer(BuildContext context, WhiteboardController wb, List
       return Theme(
         data: ProTokens.materialTheme(t),
         child: Scaffold(
-          appBar: AppBar(title: Text(info != null ? gStr(info['title'], 'Model 3D') : 'Model Anatomi 3D', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+          appBar: AppBar(title: Text(info != null ? gStr(info['title'], 'Model 3D') : (pickFile ? 'Model dari perangkat' : 'Model 3D'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
           body: Column(children: [
-            Expanded(child: Model3DViewer(controller: wb, entries: entries, initialId: initialId ?? (entries.isNotEmpty ? entries.first.id : null), accent: accent)),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                child: Model3DViewer(controller: wb, entries: entries, initialId: pickFile ? null : (initialId ?? (entries.isNotEmpty ? entries.first.id : null)), accent: accent, pickOnOpen: pickFile),
+              ),
+            ),
             if (parts.isNotEmpty || gStr(info?['credit']).isNotEmpty)
               Container(
                 constraints: const BoxConstraints(maxHeight: 160),

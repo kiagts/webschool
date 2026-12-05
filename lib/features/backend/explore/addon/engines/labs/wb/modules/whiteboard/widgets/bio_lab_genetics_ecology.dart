@@ -255,40 +255,36 @@ class MendelExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size s) {
-    c.drawRect(Offset.zero & s, Paint()..color = const Color(0xFF0F172A));
+    final Rect bg = Offset.zero & s;
+    c.drawRect(bg, Paint()..shader = ui.Gradient.linear(bg.topCenter, bg.bottomCenter, const [Color(0xFF172033), Color(0xFF0E1422)]));
     final List<String> ga = gametes(g1), gb = gametes(g2);
     // dedup gamet untuk papan
     final List<String> ua = ga.toSet().toList(), ub = gb.toSet().toList();
     final double gridW = math.min(s.width * 0.5, s.height * 0.8);
     final double cell = gridW / (math.max(ua.length, ub.length) + 1);
     final Offset g0 = Offset(24, 60);
-    PD.text(c, 'Papan Punnett  P: $g1 × $g2', Offset(g0.dx, 18), size: 14, bold: true);
+    PD.text(c, 'Papan Punnett · P: $g1 × $g2', Offset(g0.dx, 14), size: 12, color: PD.ink);
     for (int i = 0; i < ub.length; i++) {
       final Rect r = Rect.fromLTWH(g0.dx + (i + 1) * cell, g0.dy, cell, cell);
-      c.drawRect(r, Paint()..color = const Color(0xFF1E3A8A));
-      PD.text(c, ub[i], r.center - const Offset(0, 8), size: 14, bold: true, center: true, color: const Color(0xFF93C5FD));
+      c.drawRRect(RRect.fromRectAndRadius(r.deflate(2), const Radius.circular(8)), Paint()..color = const Color(0xFF233C7A));
+      PD.text(c, ub[i], r.center, size: 13, center: true, color: const Color(0xFFB9CDF7));
     }
     for (int j = 0; j < ua.length; j++) {
       final Rect r = Rect.fromLTWH(g0.dx, g0.dy + (j + 1) * cell, cell, cell);
-      c.drawRect(r, Paint()..color = const Color(0xFF831843));
-      PD.text(c, ua[j], r.center - const Offset(0, 8), size: 14, bold: true, center: true, color: const Color(0xFFF9A8D4));
+      c.drawRRect(RRect.fromRectAndRadius(r.deflate(2), const Radius.circular(8)), Paint()..color = const Color(0xFF6E2348));
+      PD.text(c, ua[j], r.center, size: 13, center: true, color: const Color(0xFFF7C1DA));
       for (int i = 0; i < ub.length; i++) {
         final String g = _norm(ua[j], ub[i]);
         final Rect cr = Rect.fromLTWH(g0.dx + (i + 1) * cell, g0.dy + (j + 1) * cell, cell, cell);
-        c.drawRect(cr, Paint()..color = const Color(0xFF1E293B));
-        c.drawRect(
-            cr,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..color = Colors.white24);
+        c.drawRRect(RRect.fromRectAndRadius(cr.deflate(2), const Radius.circular(8)), Paint()..shader = ui.Gradient.linear(cr.topCenter, cr.bottomCenter, const [Color(0xFF263247), Color(0xFF1B2434)]));
         _seed(c, cr.center - Offset(0, cell * 0.12), cell * 0.18, g);
-        PD.text(c, g, cr.center + Offset(0, cell * 0.12), size: math.min(13.0, cell * 0.2), bold: true, center: true);
+        PD.text(c, g, cr.center + Offset(0, cell * 0.24), size: math.min(12.0, cell * 0.19), center: true);
       }
     }
     // kebun keturunan
-    final double gx = g0.dx + gridW + 40, gy = 60;
+    final double gx = g0.dx + gridW + 40, gy = 62;
     final double gw = s.width - gx - 20, gh = s.height - gy - 70;
-    PD.text(c, 'Keturunan F (${offspring.length})', Offset(gx, 18), size: 14, bold: true);
+    PD.text(c, 'Keturunan F (${offspring.length})', Offset(gx, gx > s.width - 260 ? 40 : 14), size: 12, color: PD.ink);
     c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(gx, gy, gw, gh), const Radius.circular(12)), Paint()..color = const Color(0xFF14532D).withOpacity(0.5));
     final int maxShow = 400;
     final int show = math.min(offspring.length, maxShow);
@@ -438,17 +434,26 @@ class SeleksiAlamExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size s) {
-    final Color bark = polluted ? const Color(0xFF292524) : const Color(0xFFD6D3D1);
-    c.drawRect(Offset.zero & s, Paint()..color = polluted ? const Color(0xFF44403C) : const Color(0xFF86EFAC).withOpacity(0.4));
-    // batang pohon
+    final Color bark = polluted ? const Color(0xFF2E2A27) : const Color(0xFFCFCAC2);
+    final Rect bg = Offset.zero & s;
+    c.drawRect(bg, Paint()..shader = ui.Gradient.linear(bg.topCenter, bg.bottomCenter, polluted ? const [Color(0xFF3D3935), Color(0xFF26231F)] : const [Color(0xFF6E9A72), Color(0xFF3F6B48)]));
+    // batang pohon: bayangan sisi, alur kulit kayu, lumut kerak
     final double tw = s.width / 3;
     for (int i = 0; i < 3; i++) {
       final Rect tr = Rect.fromLTWH(i * tw + tw * 0.12, 0, tw * 0.76, s.height);
-      c.drawRect(tr, Paint()..color = bark);
+      c.drawRect(tr, Paint()..shader = ui.Gradient.linear(tr.centerLeft, tr.centerRight, [Color.alphaBlend(Colors.black.withOpacity(0.35), bark), bark, Color.alphaBlend(Colors.white.withOpacity(0.08), bark), Color.alphaBlend(Colors.black.withOpacity(0.4), bark)], const [0, 0.35, 0.6, 1]));
       final math.Random rr = math.Random(i + 7);
-      for (int k = 0; k < 40; k++) {
+      final Paint groove = Paint()
+        ..color = Colors.black.withOpacity(polluted ? 0.3 : 0.12)
+        ..strokeWidth = 1.2;
+      for (int k = 0; k < 14; k++) {
+        final double x = tr.left + rr.nextDouble() * tr.width;
+        final double y0 = rr.nextDouble() * s.height;
+        c.drawLine(Offset(x, y0), Offset(x + (rr.nextDouble() - 0.5) * 6, y0 + 30 + rr.nextDouble() * 60), groove);
+      }
+      for (int k = 0; k < 34; k++) {
         final Offset q = Offset(tr.left + rr.nextDouble() * tr.width, rr.nextDouble() * s.height);
-        c.drawOval(Rect.fromCenter(center: q, width: 8 + rr.nextDouble() * 18, height: 4 + rr.nextDouble() * 6), Paint()..color = polluted ? const Color(0xFF1C1917) : const Color(0xFFA3E635).withOpacity(0.4));
+        c.drawOval(Rect.fromCenter(center: q, width: 8 + rr.nextDouble() * 18, height: 4 + rr.nextDouble() * 6), Paint()..color = polluted ? const Color(0xFF1C1917).withOpacity(0.8) : const Color(0xFFB7D982).withOpacity(0.45));
       }
     }
     // ngengat
@@ -458,8 +463,15 @@ class SeleksiAlamExp extends PhysExperiment {
       final double a = 1 - m[3];
       final Color body = m[2] == 1 ? const Color(0xFF1F2937) : const Color(0xFFF5F5F4);
       final Paint wing = Paint()..color = body.withOpacity(a);
-      c.drawOval(Rect.fromCenter(center: o + const Offset(-8, 0), width: 16, height: 11), wing);
-      c.drawOval(Rect.fromCenter(center: o + const Offset(8, 0), width: 16, height: 11), wing);
+      for (final double dir in const [-1.0, 1.0]) {
+        final Path w = Path()
+          ..moveTo(o.dx, o.dy - 4)
+          ..quadraticBezierTo(o.dx + dir * 10, o.dy - 9, o.dx + dir * 17, o.dy - 3)
+          ..quadraticBezierTo(o.dx + dir * 13, o.dy + 6, o.dx + dir * 3, o.dy + 7)
+          ..close();
+        c.drawPath(w.shift(const Offset(1, 2)), Paint()..color = Colors.black.withOpacity(0.18 * a));
+        c.drawPath(w, wing);
+      }
       if (m[2] == 0) {
         for (int k = 0; k < 4; k++) {
           c.drawCircle(o + Offset(k.isEven ? -9 : 9, k < 2 ? -2 : 2), 1, Paint()..color = const Color(0xFF57534E).withOpacity(a));
@@ -482,20 +494,20 @@ class SeleksiAlamExp extends PhysExperiment {
           bird,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 3
-            ..color = const Color(0xFF7C2D12));
+            ..strokeWidth = 3.4
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..color = const Color(0xFF4A2A1A));
+      c.drawCircle(pos + const Offset(0, 1), 3.2, Paint()..color = const Color(0xFF4A2A1A));
     }
     // diagram batang frekuensi
-    final Rect bar = Rect.fromLTWH(s.width - 220, s.height - 40, 200, 18);
-    c.drawRect(bar, Paint()..color = const Color(0xFFFDE68A));
-    c.drawRect(Rect.fromLTWH(bar.left, bar.top, bar.width * pDark, bar.height), Paint()..color = const Color(0xFF1F2937));
-    c.drawRect(
-        bar,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..color = Colors.white);
-    PD.pill(c, 'Generasi ${fmt(gen, 0)} · gelap ${fmt(pDark * 100, 0)} %', Offset(bar.center.dx, bar.top - 18), color: Colors.white);
-    PD.pill(c, polluted ? 'Hutan tercemar jelaga' : 'Hutan bersih', Offset(s.width / 2, 20), color: PD.amber, border: Colors.white24);
+    final double bwid = math.min(200.0, s.width * 0.5);
+    final Rect bar = Rect.fromLTWH(s.width - bwid - 14, s.height - 32, bwid, 12);
+    c.drawRRect(RRect.fromRectAndRadius(bar.inflate(8).translate(0, -8), const Radius.circular(12)), Paint()..color = const Color(0xFF0B1120).withOpacity(0.6));
+    c.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(6)), Paint()..color = const Color(0xFFF1E4C0));
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, math.max(0.0, bar.width * pDark), bar.height), const Radius.circular(6)), Paint()..color = const Color(0xFF2B2F36));
+    PD.text(c, 'Generasi ${fmt(gen, 0)} · gelap ${fmt(pDark * 100, 0)} %', Offset(bar.left, bar.top - 17), size: 10, color: Colors.white);
+    PD.pillLeft(c, polluted ? 'Hutan tercemar jelaga' : 'Hutan bersih', const Offset(12, 12), color: PD.amber);
   }
 }
 
@@ -599,17 +611,29 @@ class PredatorMangsaExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size s) {
-    final double gy = PD.outdoor(c, s, ground: 0.25);
+    final double gy = PD.outdoor(c, s, ground: 0.3);
     final Rect field = Rect.fromLTRB(10, gy + 10, s.width - 10, s.height - 10);
     final double grass = 1 - (prey / v('K')).clamp(0.0, 1.0) * 0.6;
-    c.drawRRect(RRect.fromRectAndRadius(field, const Radius.circular(16)), Paint()..color = Color.lerp(const Color(0xFFA16207), const Color(0xFF16A34A), grass)!);
+    final Color gc = Color.alphaBlend(const Color(0xFF3E9A4E).withOpacity(grass.clamp(0.0, 1.0)), const Color(0xFFA9853D));
+    c.drawRRect(RRect.fromRectAndRadius(field, const Radius.circular(16)), Paint()..shader = ui.Gradient.linear(field.topCenter, field.bottomCenter, [Color.alphaBlend(Colors.white.withOpacity(0.08), gc), Color.alphaBlend(Colors.black.withOpacity(0.15), gc)]));
+    final math.Random gr = math.Random(4);
+    final Paint blade = Paint()
+      ..color = Color.alphaBlend(Colors.black.withOpacity(0.18), gc)
+      ..strokeWidth = 1.2;
+    for (int i = 0; i < 90; i++) {
+      final Offset q = Offset(field.left + 8 + gr.nextDouble() * (field.width - 16), field.top + 8 + gr.nextDouble() * (field.height - 16));
+      c.drawLine(q, q + Offset(-2 + gr.nextDouble() * 4, -5 - gr.nextDouble() * 4), blade);
+    }
     final int nPrey = math.min(200, (prey / 3).round());
     final int nPred = math.min(60, pred.round());
     for (int i = 0; i < nPrey; i++) {
       final Offset base = _pos[i];
       final Offset o = Offset(field.left + 14 + base.dx * (field.width - 28), field.top + 14 + base.dy * (field.height - 28)) + Offset(math.sin(t * 6 + i) * 3, (math.sin(t * 9 + i * 2) * 4).abs() * -1);
-      c.drawOval(Rect.fromCenter(center: o, width: 12, height: 9), Paint()..color = const Color(0xFFF3F4F6));
-      c.drawOval(Rect.fromCenter(center: o + const Offset(5, -5), width: 3, height: 8), Paint()..color = const Color(0xFFF3F4F6));
+      c.drawOval(Rect.fromCenter(center: o + const Offset(1, 5), width: 12, height: 3), Paint()..color = Colors.black.withOpacity(0.18));
+      c.drawOval(Rect.fromCenter(center: o, width: 12, height: 9), Paint()..color = const Color(0xFFF1EEE8));
+      c.drawCircle(o + const Offset(5, -2), 3.4, Paint()..color = const Color(0xFFF1EEE8));
+      c.drawOval(Rect.fromCenter(center: o + const Offset(5, -7), width: 2.6, height: 7), Paint()..color = const Color(0xFFE9E3DA));
+      c.drawCircle(o + const Offset(-6, 0), 1.8, Paint()..color = Colors.white);
     }
     for (int i = 0; i < nPred; i++) {
       final Offset base = _pos[259 - i];
@@ -621,17 +645,19 @@ class PredatorMangsaExp extends PhysExperiment {
         ..lineTo(o.dx + 14, o.dy - 2)
         ..lineTo(o.dx + 8, o.dy + 5)
         ..close();
-      c.drawPath(fox, Paint()..color = const Color(0xFFEA580C));
+      c.drawOval(Rect.fromCenter(center: o + const Offset(0, 7), width: 22, height: 4), Paint()..color = Colors.black.withOpacity(0.18));
+      c.drawPath(fox, Paint()..shader = ui.Gradient.linear(o - const Offset(0, 10), o + const Offset(0, 6), const [Color(0xFFF08A3E), Color(0xFFC2531A)]));
+      c.drawCircle(o + const Offset(11, -6), 1.2, Paint()..color = const Color(0xFF1F2937));
       c.drawLine(o - const Offset(12, 0), o - const Offset(22, 6), Paint()
         ..color = const Color(0xFFFDBA74)
         ..strokeWidth = 4
         ..strokeCap = StrokeCap.round);
     }
-    PD.pill(c, '🐇 ${fmt(prey, 0)}   🦊 ${fmt(pred, 0)}   · tahun ${fmt(t, 1)}', Offset(s.width / 2, gy * 0.5), color: Colors.white, border: Colors.white24);
-    // diagram fase mini
-    final Rect ph = Rect.fromLTWH(s.width - 170, 10, 160, gy - 20);
+    PD.pillLeft(c, 'Kelinci ${fmt(prey, 0)} · rubah ${fmt(pred, 0)} · tahun ${fmt(t, 1)}', const Offset(12, 12), color: Colors.white);
+    // diagram fase mini (di bawah penunjuk waktu)
+    final Rect ph = Rect.fromLTWH(s.width - 160 * PD.k(s) - 10, PD.safeTop, 160 * PD.k(s), gy - PD.safeTop - 6);
     if (ph.height > 40) {
-      c.drawRect(ph, Paint()..color = Colors.black.withOpacity(0.35));
+      c.drawRRect(RRect.fromRectAndRadius(ph, const Radius.circular(8)), Paint()..color = const Color(0xFF0B1120).withOpacity(0.55));
       final List<Offset> a = sPrey.pts, b = sPred.pts;
       final int n = math.min(a.length, b.length);
       double mx = 1, my = 1;
@@ -781,8 +807,12 @@ class BakteriExp extends PhysExperiment {
     final Offset o = Offset(s.width * 0.42, (by + 40) / 2);
     final double r = math.min(s.width * 0.3, (by - 60) / 2);
     // cawan petri
-    c.drawCircle(o, r + 8, Paint()..color = const Color(0x55E2E8F0));
-    c.drawCircle(o, r, Paint()..color = Color.lerp(const Color(0xFF78350F), const Color(0xFFFDE68A), food.clamp(0.0, 1.0))!.withOpacity(0.55));
+    c.drawOval(Rect.fromCenter(center: o + Offset(4, r * 0.1 + 10), width: (r + 10) * 2, height: (r + 10) * 1.9), Paint()
+      ..color = Colors.black.withOpacity(0.35)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+    c.drawCircle(o, r + 8, Paint()..shader = ui.Gradient.radial(o, r + 8, const [Color(0x22E2E8F0), Color(0x55E2E8F0)], const [0.9, 1]));
+    final Color agar = Color.alphaBlend(const Color(0xFFF2DFA0).withOpacity(food.clamp(0.0, 1.0)), const Color(0xFF8A5A2A));
+    c.drawCircle(o, r, Paint()..shader = ui.Gradient.radial(o - Offset(r * 0.3, r * 0.3), r * 1.4, [Color.alphaBlend(Colors.white.withOpacity(0.15), agar).withOpacity(0.75), agar.withOpacity(0.6)]));
     final double total = n + nRes;
     final double lg = total < 1 ? 0.0 : math.log(total) / math.ln10;
     final int dots = ((lg - 2) * 60).clamp(0, 420).round();
@@ -804,11 +834,24 @@ class BakteriExp extends PhysExperiment {
         r,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = Colors.white70);
+          ..strokeWidth = 2
+          ..color = Colors.white.withOpacity(0.6));
+    c.drawCircle(
+        o,
+        r + 8,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = Colors.white.withOpacity(0.35));
+    c.drawArc(Rect.fromCircle(center: o, radius: r + 4), math.pi * 1.1, math.pi * 0.45, false, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.white.withOpacity(0.35));
     // inkubator
-    PD.dial(c, Offset(s.width * 0.82, by - 120), 44, v('T'), 0, 60, label: 'inkubator', unit: '°C', color: v('T') > 45 ? PD.red : PD.cyan);
-    PD.pill(c, phase, Offset(s.width / 2, 20), color: PD.amber, border: Colors.white24);
+    final double dr = 28 * PD.k(s) + 10;
+    PD.dial(c, Offset(math.min(s.width * 0.84, s.width - dr - 12), by - dr - 40), dr, v('T'), 0, 60, label: 'inkubator', unit: '°C', color: v('T') > 45 ? PD.red : PD.cyan);
+    PD.pillLeft(c, phase, const Offset(12, 12), color: PD.amber, maxWidth: s.width * 0.6);
     PD.pill(c, 'N ≈ 10^${fmt(lg, 1)} sel/mL', Offset(o.dx, by + (s.height - by) / 2), color: PD.green);
   }
 }

@@ -20,6 +20,7 @@ import 'package:flutter/services.dart';
 import 'package:skulhub/models/marketplace/addon/addon_pack.dart';
 
 import 'addon_storage.dart';
+import 'package:skulhub/features/backend/explore/addon/services/net_bytes.dart';
 
 class AddonAssets {
   AddonAssets._();
@@ -97,8 +98,7 @@ class AddonAssets {
     } catch (e) {
       debugPrint('aset gagal lewat Storage ($e), mencoba langsung…');
       try {
-        final ByteData d = await NetworkAssetBundle(Uri.parse(url)).load(url).timeout(const Duration(seconds: 30));
-        return d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes);
+        return await netBytes(url, timeout: const Duration(seconds: 30));
       } catch (e) {
         debugPrint('aset gagal diunduh: $e');
         return null;

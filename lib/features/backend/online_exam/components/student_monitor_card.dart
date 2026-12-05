@@ -255,6 +255,13 @@ class StudentMonitorCard extends StatelessWidget {
               tone: AppStatusTone.info,
               icon: Remix.shield_user_line,
             ),
+          if (liveData != null && liveData!.isLogin && (liveData!.deviceInfo ?? '').trim().isNotEmpty)
+            _buildSoftChip(
+              context,
+              label: liveData!.deviceInfo!.trim(),
+              tone: AppStatusTone.info,
+              icon: EvaIcons.smartphoneOutline,
+            ),
           if (showCheatingWarning)
             _buildSoftChip(
               context,

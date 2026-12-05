@@ -20,6 +20,7 @@ import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:universal_platform/universal_platform.dart';
 
 import '../../../../shared_components/backend/widget/static_watermark_painter.dart';
 import '../controllers/exam_player_controller.dart';
@@ -686,9 +687,9 @@ class _Clean3DFeelButtonState extends State<_Clean3DFeelButton> {
       onTapDown: widget.onTap != null ? (_) => _pressedNotifier.value = true : null,
       onTapUp: widget.onTap != null
           ? (_) {
-        _pressedNotifier.value = false;
-        widget.onTap!();
-      }
+              _pressedNotifier.value = false;
+              widget.onTap!();
+            }
           : null,
       onTapCancel: widget.onTap != null ? () => _pressedNotifier.value = false : null,
       behavior: HitTestBehavior.opaque,
@@ -727,8 +728,7 @@ class _CompactQuestionOverviewSheet extends StatefulWidget {
 }
 
 class _CompactQuestionOverviewSheetState extends State<_CompactQuestionOverviewSheet> {
-  final ValueNotifier<_QuestionFilterType> _activeFilterNotifier =
-  ValueNotifier<_QuestionFilterType>(_QuestionFilterType.all);
+  final ValueNotifier<_QuestionFilterType> _activeFilterNotifier = ValueNotifier<_QuestionFilterType>(_QuestionFilterType.all);
 
   @override
   void dispose() {
@@ -880,15 +880,15 @@ class _CompactQuestionOverviewSheetState extends State<_CompactQuestionOverviewS
                             ),
                             child: (user.image == null || user.image!.isEmpty)
                                 ? Center(
-                              child: Text(
-                                (user.name ?? 'S').substring(0, 1).toUpperCase(),
-                                style: TextStyle(
-                                  color: primaryColor,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            )
+                                    child: Text(
+                                      (user.name ?? 'S').substring(0, 1).toUpperCase(),
+                                      style: TextStyle(
+                                        color: primaryColor,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  )
                                 : null,
                           ),
                           const SizedBox(width: 9),
@@ -993,79 +993,79 @@ class _CompactQuestionOverviewSheetState extends State<_CompactQuestionOverviewS
                 Expanded(
                   child: filteredIndices.isEmpty
                       ? Center(
-                    child: Text(
-                      AppHelper.translate("no_data_found"),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: Theme.of(context).hintColor,
-                      ),
-                    ),
-                  )
-                      : GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-                    physics: const BouncingScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 6,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      childAspectRatio: 1.05,
-                    ),
-                    itemCount: filteredIndices.length,
-                    itemBuilder: (context, idx) {
-                      final int index = filteredIndices[idx];
-                      final String questionId = questions[index];
-                      final answer = widget.controller.getAnswerForQuestion(questionId);
-                      final bool isCurrent = currentPage == index;
-                      final bool isAnswered = widget.controller.isQuestionAnswered(answer);
-                      final bool isReview = answer?.inReview ?? false;
-
-                      final Color statusColor = isReview ? AppTheme.orange : (isAnswered ? AppTheme.green : Colors.grey.shade400);
-
-                      final Color bgColor = isCurrent ? primaryColor : ((isAnswered || isReview) ? statusColor.withOpacity(isDark ? 0.14 : 0.10) : (isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFF6F8FC)));
-
-                      final Color borderColor = isCurrent ? primaryColor : ((isAnswered || isReview) ? statusColor.withOpacity(0.35) : (isDark ? Colors.white.withOpacity(0.07) : Colors.black.withOpacity(0.06)));
-
-                      final Color textColor = isCurrent ? Colors.white : ((isAnswered || isReview) ? statusColor : (isDark ? Colors.white70 : Colors.black87));
-
-                      return _Clean3DFeelButton(
-                        onTap: () => widget.onSelectQuestion(index),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: bgColor,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: borderColor, width: isCurrent ? 1.4 : 1.0),
+                          child: Text(
+                            AppHelper.translate("no_data_found"),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Theme.of(context).hintColor,
+                            ),
                           ),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Text(
-                                '${index + 1}',
-                                style: TextStyle(
-                                  color: textColor,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12.5,
-                                  fontFeatures: const [FontFeature.tabularFigures()],
+                        )
+                      : GridView.builder(
+                          padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+                          physics: const BouncingScrollPhysics(),
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 6,
+                            mainAxisSpacing: 8,
+                            crossAxisSpacing: 8,
+                            childAspectRatio: 1.05,
+                          ),
+                          itemCount: filteredIndices.length,
+                          itemBuilder: (context, idx) {
+                            final int index = filteredIndices[idx];
+                            final String questionId = questions[index];
+                            final answer = widget.controller.getAnswerForQuestion(questionId);
+                            final bool isCurrent = currentPage == index;
+                            final bool isAnswered = widget.controller.isQuestionAnswered(answer);
+                            final bool isReview = answer?.inReview ?? false;
+
+                            final Color statusColor = isReview ? AppTheme.orange : (isAnswered ? AppTheme.green : Colors.grey.shade400);
+
+                            final Color bgColor = isCurrent ? primaryColor : ((isAnswered || isReview) ? statusColor.withOpacity(isDark ? 0.14 : 0.10) : (isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFF6F8FC)));
+
+                            final Color borderColor = isCurrent ? primaryColor : ((isAnswered || isReview) ? statusColor.withOpacity(0.35) : (isDark ? Colors.white.withOpacity(0.07) : Colors.black.withOpacity(0.06)));
+
+                            final Color textColor = isCurrent ? Colors.white : ((isAnswered || isReview) ? statusColor : (isDark ? Colors.white70 : Colors.black87));
+
+                            return _Clean3DFeelButton(
+                              onTap: () => widget.onSelectQuestion(index),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: bgColor,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: borderColor, width: isCurrent ? 1.4 : 1.0),
+                                ),
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Text(
+                                      '${index + 1}',
+                                      style: TextStyle(
+                                        color: textColor,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12.5,
+                                        fontFeatures: const [FontFeature.tabularFigures()],
+                                      ),
+                                    ),
+                                    if (isReview || isAnswered)
+                                      Positioned(
+                                        top: 4,
+                                        right: 4,
+                                        child: Container(
+                                          width: 5,
+                                          height: 5,
+                                          decoration: BoxDecoration(
+                                            color: isCurrent ? Colors.white : statusColor,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
-                              if (isReview || isAnswered)
-                                Positioned(
-                                  top: 4,
-                                  right: 4,
-                                  child: Container(
-                                    width: 5,
-                                    height: 5,
-                                    decoration: BoxDecoration(
-                                      color: isCurrent ? Colors.white : statusColor,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
                 ),
 
                 // 5. Compact Bottom Legend Bar
@@ -1331,6 +1331,15 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveBuilder.isDesktop(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final mediaQuery = MediaQuery.of(context);
+    if (UniversalPlatform.isAndroid || UniversalPlatform.isIOS) {
+      final Size screenSize = mediaQuery.size;
+      final bool isKeyboardOpen = mediaQuery.viewInsets.bottom > 80;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        controller.reportScreenSize(screenSize, isKeyboardOpen: isKeyboardOpen);
+      });
+    }
 
     final Widget mainScaffold = Scaffold(
       backgroundColor: isDark ? const Color(0xFF111318) : const Color(0xFFF4F6FA),
@@ -1391,7 +1400,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
       child: Stack(
         children: [
           Obx(
-                () => LoadingOverlay(
+            () => LoadingOverlay(
               isLoading: controller.loading.value || controller.isSubmitting.value,
               color: Theme.of(context).scaffoldBackgroundColor,
               progressIndicator: const LoadingAnimationWidget(),
@@ -1416,10 +1425,10 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
   // --- KOMPONEN APP BAR MODERN MINIMALIST + FIXED-WIDTH 3D HOURGLASS TIMER ---
   // =======================================================================
   PreferredSizeWidget _buildAppBar(
-      BuildContext context, {
-        required bool isDesktop,
-        required bool isDark,
-      }) {
+    BuildContext context, {
+    required bool isDesktop,
+    required bool isDark,
+  }) {
     final isMobile = !isDesktop;
     final primaryColor = AppTheme.primaryGradient.colors.first;
 
@@ -1495,18 +1504,48 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
         );
       }),
       actions: [
-        // Subtle Cloud Sync status indicator
+        // Clear Connection & Cloud Sync Status Pill Badge (tap to retry sync)
         Obx(() {
           final isSyncing = controller.isSyncingAnswer.value;
           final hasPending = controller.hasPendingSync.value;
-          return Tooltip(
-            message: isSyncing ? AppHelper.translate("syncing_answers") : (hasPending ? AppHelper.translate("saved_locally_pending_sync") : AppHelper.translate("all_answers_synced")),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Icon(
-                isSyncing ? EvaIcons.syncOutline : (hasPending ? EvaIcons.cloudUploadOutline : EvaIcons.checkmarkCircle2Outline),
-                size: 17,
-                color: isSyncing ? AppTheme.blue : (hasPending ? AppTheme.orange : AppTheme.green.withOpacity(0.8)),
+          final pendingCount = controller.pendingSyncCount.value;
+
+          final Color badgeColor = isSyncing ? AppTheme.blue : (hasPending ? AppTheme.orange : AppTheme.green);
+          final IconData badgeIcon = isSyncing ? EvaIcons.syncOutline : (hasPending ? EvaIcons.cloudUploadOutline : EvaIcons.checkmarkCircle2Outline);
+          final String badgeLabel = isSyncing ? 'Menyimpan...' : (hasPending ? (pendingCount > 0 ? 'Menunggu Sinyal ($pendingCount)' : 'Menunggu Sinyal') : 'Tersimpan');
+          final String tooltipMsg = isSyncing ? AppHelper.translate("syncing_answers") : (hasPending ? AppHelper.translate("saved_locally_pending_sync") : AppHelper.translate("all_answers_synced"));
+
+          return Center(
+            child: Tooltip(
+              message: tooltipMsg,
+              child: InkWell(
+                onTap: hasPending && !isSyncing ? () => controller.saveAnswer() : null,
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  height: 28,
+                  margin: const EdgeInsets.only(right: 6),
+                  padding: EdgeInsets.symmetric(horizontal: isMobile ? 7 : 10),
+                  decoration: BoxDecoration(
+                    color: badgeColor.withOpacity(isDark ? 0.16 : 0.11),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: badgeColor.withOpacity(0.35), width: 0.8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(badgeIcon, size: 14, color: badgeColor),
+                      const SizedBox(width: 4),
+                      Text(
+                        badgeLabel,
+                        style: TextStyle(
+                          fontSize: isMobile ? 10.5 : 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: badgeColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           );
@@ -2172,33 +2211,33 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
                       if (!isFirstPage)
                         isDesktop
                             ? OutlinedButton.icon(
-                          onPressed: () => _animateCardSwapTo(page - 1, isForward: false),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: isDark ? Colors.grey.shade200 : Colors.grey.shade800,
-                            side: BorderSide(
-                              color: isDark ? Colors.white.withOpacity(0.12) : Colors.grey.shade300,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 11,
-                            ),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
-                          icon: const Icon(EvaIcons.arrowIosBack, size: 16),
-                          label: Text(
-                            AppHelper.translate("previous_label"),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                          ),
-                        )
+                                onPressed: () => _animateCardSwapTo(page - 1, isForward: false),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: isDark ? Colors.grey.shade200 : Colors.grey.shade800,
+                                  side: BorderSide(
+                                    color: isDark ? Colors.white.withOpacity(0.12) : Colors.grey.shade300,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 11,
+                                  ),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                                icon: const Icon(EvaIcons.arrowIosBack, size: 16),
+                                label: Text(
+                                  AppHelper.translate("previous_label"),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                ),
+                              )
                             : _buildToolButton(
-                          icon: EvaIcons.arrowIosBack,
-                          isActive: false,
-                          activeColor: primaryColor,
-                          onTap: () => _animateCardSwapTo(page - 1, isForward: false),
-                          tooltip: AppHelper.translate("previous_label"),
-                        ),
+                                icon: EvaIcons.arrowIosBack,
+                                isActive: false,
+                                activeColor: primaryColor,
+                                onTap: () => _animateCardSwapTo(page - 1, isForward: false),
+                                tooltip: AppHelper.translate("previous_label"),
+                              ),
                       if (!isFirstPage) const SizedBox(width: 8),
                       if (!isLast)
                         _Clean3DFeelButton(
@@ -2206,9 +2245,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
                           child: Container(
                             height: 42,
                             width: isDesktop ? null : 42,
-                            padding: isDesktop
-                                ? const EdgeInsets.symmetric(horizontal: 18)
-                                : EdgeInsets.zero,
+                            padding: isDesktop ? const EdgeInsets.symmetric(horizontal: 18) : EdgeInsets.zero,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               gradient: actionGradient,
@@ -2216,22 +2253,22 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
                             ),
                             child: isDesktop
                                 ? Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  AppHelper.translate("next_label"),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                const Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 16),
-                              ],
-                            )
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        AppHelper.translate("next_label"),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      const Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 16),
+                                    ],
+                                  )
                                 : const Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 18),
                           ),
                         )
@@ -2258,8 +2295,8 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
                                     canSubmit
                                         ? AppHelper.translate("submit")
                                         : AppHelper.formatCountDown(
-                                      controller.secondsUntilSubmitAllowed,
-                                    ),
+                                            controller.secondsUntilSubmitAllowed,
+                                          ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -2511,15 +2548,15 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
             ),
             child: (user.image == null || user.image!.isEmpty)
                 ? Center(
-              child: Text(
-                (user.name ?? 'S').substring(0, 1).toUpperCase(),
-                style: TextStyle(
-                  color: primaryColor,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
-                ),
-              ),
-            )
+                    child: Text(
+                      (user.name ?? 'S').substring(0, 1).toUpperCase(),
+                      style: TextStyle(
+                        color: primaryColor,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
+                    ),
+                  )
                 : null,
           ),
           const SizedBox(width: 12),
@@ -2554,13 +2591,13 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
   }
 
   Widget _compactDetailTile(
-      BuildContext context, {
-        required String label,
-        required String value,
-        required IconData icon,
-        required Color color,
-        required bool isDark,
-      }) {
+    BuildContext context, {
+    required String label,
+    required String value,
+    required IconData icon,
+    required Color color,
+    required bool isDark,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
       decoration: BoxDecoration(

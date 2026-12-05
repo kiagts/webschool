@@ -20,8 +20,10 @@ import 'package:vector_math/vector_math_64.dart' as vm;
 
 import '../../../models/object_3d_models.dart';
 import '../../../theme/board_theme.dart';
+import '../../../theme/lab_controls.dart';
 import '../../../utils/render3d/pro_lighting.dart';
 import '../controllers/whiteboard_controller.dart';
+import '../../../../model3d_library.dart';
 
 class Model3DViewer extends StatefulWidget {
   final WhiteboardController controller;
@@ -32,7 +34,31 @@ class Model3DViewer extends StatefulWidget {
   final VoidCallback? onInserted;
   final Color accent;
 
-  const Model3DViewer({super.key, required this.controller, required this.entries, this.initialId, this.onInserted, this.accent = const Color(0xFF10B981)});
+  /// Langsung buka pemilih file saat penampil dibuka (Pustaka → "Buka file dari perangkat").
+  final bool pickOnOpen;
+
+  /// Mode layar penuh (daftar bagian tersembunyi sampai dibuka).
+  final bool fullscreen;
+
+  const Model3DViewer({super.key, required this.controller, required this.entries, this.initialId, this.onInserted, this.accent = const Color(0xFF10B981), this.pickOnOpen = false, this.fullscreen = false});
+
+  /// Buka penampil yang sama dalam layar penuh.
+  static Future<void> openFullscreen(BuildContext context, {required WhiteboardController controller, required List<Remote3DModelEntry> entries, String? initialId, Color accent = const Color(0xFF10B981)}) {
+    return Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (ctx) => Theme(
+        data: ProTokens.materialTheme(ProTokens.t),
+        child: Scaffold(
+          backgroundColor: const Color(0xFF0A0F1A),
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Model3DViewer(controller: controller, entries: entries, initialId: initialId, accent: accent, fullscreen: true),
+            ),
+          ),
+        ),
+      ),
+    ));
+  }
 
   @override
   State<Model3DViewer> createState() => _Model3DViewerState();
@@ -49,7 +75,53 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
   double _zoomStart = 1.0;
   // nilai yang sering berubah memakai ValueNotifier → hanya bagian kecil yang dibangun ulang
   final ValueNotifier<double> _explodeN = ValueNotifier<double>(0);
-  final ValueNotifier<bool> _autoN = ValueNotifier<bool>(true);
+  // putar otomatis mati sejak awal: saat diam model digambar penuh (paling jelas)
+  final ValueNotifier<bool> _autoN = ValueNotifier<bool>(false);
+  late final ValueNotifier<bool> _partsOpen = ValueNotifier<bool>(!widget.fullscreen);
+
+  // ---- kualitas adaptif (dibagi semua penampil): anggaran segitiga saat bergerak
+  static double _perf = 1.0;
+  double _ema = 0;
+  int _emaN = 0, _adjusts = 0;
+  int get _budget => ((kIsWeb ? 90000 : 160000) * _perf).round();
+
+  /// Dicatat pelukis tiap frame bergerak (ms).
+  void _noteMotionFrame(double ms) {
+    _ema = _emaN == 0 ? ms : _ema * 0.85 + ms * 0.15;
+    _emaN++;
+  }
+
+  /// Dipanggil saat model berhenti bergerak: sesuaikan anggaran dengan kecepatan perangkat.
+  void _tunePerf() {
+    final Object3DElement? m = _model;
+    if (m == null || _emaN < 12 || _adjusts >= 4) return;
+    double next = _perf;
+    if (_ema > 26 && _perf > 0.25) next = math.max(0.25, _perf * 0.7);
+    if (_ema < 9 && _perf < 1.6) next = math.min(1.6, _perf * 1.3);
+    _emaN = 0;
+    if ((next - _perf).abs() < 0.01) return;
+    _perf = next;
+    _adjusts++;
+    _prepare(m);
+  }
+
+  // ---- pencahayaan
+  late final ProLightingPreset _prevPreset = Pro3DRenderSettings.preset;
+  static const List<ProLightingPreset> _lights = [ProLightingPresets.studio, ProLightingPresets.anatomy, ProLightingPresets.soft, ProLightingPresets.natural];
+  final ValueNotifier<int> _light = ValueNotifier<int>(0);
+
+  void _applyLight(int i) {
+    _light.value = i % _lights.length;
+    Pro3DRenderSettings.setPreset(_lights[_light.value]);
+    _moved();
+  }
+
+  /// Organ: kilap basah; benda lain: studio.
+  void _autoLight(Object3DElement m) {
+    final String c = '${m.category.value} ${m.name.value}'.toLowerCase();
+    final bool organ = c.contains('anatom') || c.contains('jantung') || c.contains('heart') || c.contains('paru') || c.contains('otak') || c.contains('brain') || c.contains('organ') || c.contains('cardio') || c.contains('digest') || c.contains('renal');
+    _applyLight(organ ? 1 : 0);
+  }
   int _selected = -1;
   double get _explode => _explodeN.value;
   bool get _auto => _autoN.value;
@@ -62,11 +134,24 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
   late final Ticker _ticker;
   Duration _last = Duration.zero;
   final _ViewProjection _proj = _ViewProjection();
+  final ValueNotifier<int> _ui = ValueNotifier<int>(0); // susunan (tanpa setState)
+
+  void _set(VoidCallback f) {
+    f();
+    if (mounted) _ui.value++;
+  }
 
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
+    _prevPreset; // simpan cahaya semula (dikembalikan saat ditutup)
+    if (widget.pickOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pickFile();
+      });
+      return;
+    }
     final String? id = widget.initialId ?? (widget.entries.isNotEmpty ? widget.entries.first.id : null);
     if (id != null) _loadEntry(id);
   }
@@ -83,6 +168,10 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
     _repaint.dispose();
     _explodeN.dispose();
     _autoN.dispose();
+    _partsOpen.dispose();
+    _light.dispose();
+    _ui.dispose();
+    Pro3DRenderSettings.setPreset(_prevPreset);
     super.dispose();
   }
 
@@ -91,7 +180,7 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
     _last = e;
     if (_model == null) return;
     if (_auto) {
-      _yaw += dt * 0.45;
+      _yaw += dt * 0.45 * LabSpeed.v;
       // putar otomatis cukup ±30 fps di web (hemat CPU, tetap halus)
       _frameAcc += dt;
       if (_frameAcc >= (kIsWeb ? 1 / 30 : 1 / 60)) {
@@ -106,6 +195,7 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
       if (_idle > 0.22) {
         _hq = true; // berhenti bergerak → gambar sekali dengan mesh penuh
         _repaint.value++;
+        _tunePerf();
       }
     }
   }
@@ -117,10 +207,12 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
     _repaint.value++;
   }
 
-  /// Siapkan buffer & mesh ringan tiap bagian secara bertahap (tidak membekukan UI).
+  /// Siapkan mesh ringan (LOD) untuk saat bergerak, bertahap agar UI tidak membeku.
+  /// Model kecil tidak disederhanakan sama sekali; bagian kecil juga dibiarkan penuh
+  /// supaya bentuk tipis (untaian DNA, katup, saraf) tetap utuh.
   Future<void> _prepare(Object3DElement m) async {
     final int token = ++_prepToken;
-    final int budget = kIsWeb ? 36000 : 110000;
+    final int budget = _budget;
     int total = 0;
     for (final SubComponent3D c in m.components) {
       total += c.triangleIndices.length ~/ 3;
@@ -128,10 +220,11 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
     for (final SubComponent3D c in m.components) {
       if (!mounted || token != _prepToken) return;
       final _MeshCache mc = _MeshCache.of(c);
-      if (total > budget && !mc.lodReady) {
-        final int tri = c.triangleIndices.length ~/ 3;
-        mc.buildLod(math.max(160, (budget * tri / total).round()));
-        await Future<void>.delayed(Duration.zero);
+      final int tri = c.triangleIndices.length ~/ 3;
+      final int target = total <= budget ? tri : math.max(math.min(tri, 3000), (budget * tri / total).round());
+      if (mc.lodTarget != target) {
+        mc.buildLod(target);
+        if (mc.lod != null) await Future<void>.delayed(Duration.zero);
       }
     }
     if (mounted && token == _prepToken) _repaint.value++;
@@ -143,7 +236,7 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
       if (e.id == id) entry = e;
     }
     if (entry == null) return;
-    setState(() {
+    _set(() {
       _currentId = id;
       _loading = true;
       _error = null;
@@ -153,15 +246,16 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
       final Object3DElement m = _cache[id] ?? await widget.controller.proLoadModelForPreview(entry);
       _cache[id] = m;
       if (!mounted || _currentId != id) return;
-      setState(() {
+      _set(() {
         _model = m;
         _loading = false;
       });
       _explodeN.value = 0;
+      _autoLight(m);
       _prepare(m);
     } catch (e) {
       if (!mounted) return;
-      setState(() {
+      _set(() {
         _loading = false;
         // pesan ramah — detail teknis cukup di log
         debugPrint('[Model3D] $id: $e');
@@ -171,14 +265,14 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
   }
 
   Future<void> _pickFile() async {
-    setState(() {
+    _set(() {
       _loading = true;
       _error = null;
     });
     try {
       final Object3DElement? m = await widget.controller.proPickModelForPreview();
       if (!mounted) return;
-      setState(() {
+      _set(() {
         _loading = false;
         if (m != null) {
           _model = m;
@@ -188,11 +282,12 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
       });
       if (m != null) {
         _explodeN.value = 0;
+        _autoLight(m);
         _prepare(m);
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() {
+      _set(() {
         _loading = false;
         _error = 'Gagal membuka file: $e';
       });
@@ -211,18 +306,20 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
   void _pick(Offset p) {
     final int hit = _proj.pick(p);
     if (hit == -1 && _selected == -1) return;
-    setState(() => _selected = hit == _selected ? -1 : hit);
+    _set(() => _selected = hit == _selected ? -1 : hit);
     _moved();
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(valueListenable: _ui, builder: (c, _, __) => _build(c));
+
+  Widget _build(BuildContext context) {
     final BoardTheme t = ProTokens.t;
     return LayoutBuilder(
       builder: (ctx, cons) {
         final bool wide = cons.maxWidth >= 720;
-        // area pendek (mis. simulasi di HP): daftar bagian disembunyikan, model tetap penuh
-        final bool short = !wide && cons.maxHeight < 440;
+        // area sangat pendek: daftar bagian disembunyikan agar model tetap lega
+        final bool short = !wide && cons.maxHeight < 340;
         final Widget stage = Stack(
           fit: StackFit.expand,
           children: [
@@ -233,8 +330,8 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _toolbar(t),
-            const SizedBox(height: 6),
+            if (widget.entries.length > 1 || widget.fullscreen) _toolbar(t),
+            if (widget.entries.length > 1 || widget.fullscreen) const SizedBox(height: 6),
             Expanded(
               child: wide
                   ? Row(
@@ -242,7 +339,10 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
                       children: [
                         Expanded(child: stage),
                         const SizedBox(width: 8),
-                        SizedBox(width: 230, child: _parts(t)),
+                        ValueListenableBuilder<bool>(
+                          valueListenable: _partsOpen,
+                          builder: (_, open, __) => open ? SizedBox(width: 240, child: _parts(t)) : const SizedBox.shrink(),
+                        ),
                       ],
                     )
                   : short
@@ -250,15 +350,49 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(flex: 3, child: stage),
+                        Expanded(child: stage),
                         const SizedBox(height: 6),
-                        Expanded(flex: 2, child: _parts(t)),
+                        _partsBar(t),
+                        ValueListenableBuilder<bool>(
+                          valueListenable: _partsOpen,
+                          builder: (_, open, __) => open
+                              ? ConstrainedBox(constraints: BoxConstraints(maxHeight: cons.maxHeight * 0.34), child: _parts(t, header: false))
+                              : const SizedBox.shrink(),
+                        ),
                       ],
                     ),
             ),
           ],
         );
       },
+    );
+  }
+
+  /// HP: bilah tipis "Bagian (n)" untuk membuka/menutup daftar bagian.
+  Widget _partsBar(BoardTheme t) {
+    final Object3DElement? m = _model;
+    if (m == null) return const SizedBox.shrink();
+    return ValueListenableBuilder<bool>(
+      valueListenable: _partsOpen,
+      builder: (_, open, __) => InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => _partsOpen.value = !open,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          child: Row(children: [
+            Expanded(
+              child: Text(
+                '${_short(m.name.value)} · ${m.components.length} bagian',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: t.textPrimary),
+              ),
+            ),
+            Text(open ? 'Tutup' : 'Lihat bagian', style: TextStyle(fontSize: 12, color: widget.accent)),
+            Icon(open ? Icons.expand_more_rounded : Icons.expand_less_rounded, size: 18, color: widget.accent),
+          ]),
+        ),
+      ),
     );
   }
 
@@ -273,7 +407,7 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: Center(
-                child: ProChip(label: _short(e.title), icon: Icons.view_in_ar_rounded, selected: e.id == _currentId, color: widget.accent, onTap: () => _loadEntry(e.id)),
+                child: ProChip(label: _short(Model3DLibrary.titleOf(e)), icon: Icons.view_in_ar_rounded, selected: e.id == _currentId, color: widget.accent, onTap: () => _loadEntry(e.id)),
               ),
             ),
         ],
@@ -313,7 +447,7 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
           }, on: auto),
         ),
         b(Icons.center_focus_strong_rounded, 'Atur ulang tampilan', () {
-          setState(() {
+          _set(() {
             _yaw = 0.6;
             _pitch = -0.25;
             _zoom = 1;
@@ -322,7 +456,19 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
           _explodeN.value = 0;
           _moved();
         }),
-        b(Icons.folder_open_rounded, 'Buka file .glb', _pickFile),
+        ValueListenableBuilder<int>(
+          valueListenable: _light,
+          builder: (ctx, li, _) => b(Icons.wb_sunny_outlined, 'Cahaya: ${_lights[li].name}', () => _applyLight(li + 1)),
+        ),
+        if (!widget.fullscreen && _model != null)
+          b(Icons.fullscreen_rounded, 'Layar penuh', () => Model3DViewer.openFullscreen(context, controller: widget.controller, entries: widget.entries, initialId: _currentId, accent: widget.accent)),
+        if (widget.fullscreen) b(Icons.close_rounded, 'Tutup layar penuh', () => Navigator.of(context).maybePop()),
+        if (MediaQuery.of(context).size.width >= 720 && _model != null)
+          ValueListenableBuilder<bool>(
+            valueListenable: _partsOpen,
+            builder: (ctx, open, _) => b(Icons.view_sidebar_outlined, open ? 'Sembunyikan daftar bagian' : 'Tampilkan daftar bagian', () => _partsOpen.value = !open, on: open),
+          ),
+        if (widget.controller.canPickFiles) b(Icons.folder_open_rounded, 'Buka file dari perangkat', _pickFile),
         if (_model != null && widget.controller.canInsertToBoard) b(Icons.add_to_photos_rounded, 'Taruh di papan', _insert),
       ],
     );
@@ -337,7 +483,7 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        decoration: const BoxDecoration(gradient: RadialGradient(colors: [Color(0xFF1E293B), Color(0xFF0B1120)], radius: 0.9)),
+        decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, -0.2), colors: [Color(0xFF2A3A52), Color(0xFF141C2B), Color(0xFF0A0F1A)], stops: [0.0, 0.55, 1.0], radius: 1.05)),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -408,39 +554,38 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
               ),
             if (_model == null && !_loading && _error == null)
               const Center(
-                child: Text('Pilih model di atas atau buka file .glb', style: TextStyle(color: Colors.white70)),
+                child: Text('Pilih model di atas untuk melihat anatomi 3D', style: TextStyle(color: Colors.white70)),
               ),
             if (_model != null)
               Positioned(
                 left: 10,
                 right: 10,
                 bottom: 8,
-                child: Row(
-                  children: [
-                    const Icon(Icons.open_with_rounded, size: 14, color: Colors.white54),
-                    const SizedBox(width: 4),
-                    const Text('Urai', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                    Expanded(
-                      child: ValueListenableBuilder<double>(
-                        valueListenable: _explodeN,
-                        builder: (ctx, v, _) => Slider(
-                          value: v,
-                          onChanged: (x) {
-                            _explodeN.value = x;
-                            _moved();
-                          },
-                        ),
-                      ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.45),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _explodeN,
+                    builder: (ctx, v, _) => LabSlider(
+                      label: 'Urai',
+                      icon: Icons.open_with_rounded,
+                      valueText: '${(v * 100).round()}%',
+                      value: v,
+                      min: 0,
+                      max: 1,
+                      color: widget.accent,
+                      onDark: true,
+                      stacked: false,
+                      labelWidth: 58,
+                      onChanged: (x) {
+                        _explodeN.value = x;
+                        _moved();
+                      },
                     ),
-                    Flexible(
-                      child: Text(
-                        _model!.subtitle.value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white38, fontSize: 9.5),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
           ],
@@ -449,7 +594,7 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
     );
   }
 
-  Widget _parts(BoardTheme t) {
+  Widget _parts(BoardTheme t, {bool header = true}) {
     final Object3DElement? m = _model;
     if (m == null) return const SizedBox.shrink();
     final List<SubComponent3D> comps = m.components;
@@ -458,12 +603,15 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
       child: ListView(
         padding: const EdgeInsets.all(8),
         children: [
-          Text(
-            _short(m.name.value),
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: t.textPrimary),
-          ),
-          Text('${comps.length} bagian · ketuk untuk menyorot', style: TextStyle(fontSize: 10.5, color: t.textSecondary)),
-          const SizedBox(height: 6),
+          if (header) ...[
+            Text(
+              _short(m.name.value),
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: t.textPrimary),
+            ),
+            Text('${comps.length} bagian · ketuk untuk menyorot', style: TextStyle(fontSize: 10.5, color: t.textSecondary)),
+            const SizedBox(height: 6),
+          ] else
+            Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('Ketuk bagian untuk menyorot', style: TextStyle(fontSize: 10.5, color: t.textSecondary))),
           if (_selected >= 0 && _selected < comps.length)
             Container(
               padding: const EdgeInsets.all(8),
@@ -488,7 +636,7 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
             InkWell(
               borderRadius: BorderRadius.circular(8),
               onTap: () {
-                setState(() => _selected = _selected == i ? -1 : i);
+                _set(() => _selected = _selected == i ? -1 : i);
                 _repaint.value++;
               },
               child: Padding(
@@ -511,7 +659,7 @@ class _Model3DViewerState extends State<Model3DViewer> with SingleTickerProvider
                     ),
                     InkWell(
                       onTap: () {
-                        setState(() => comps[i].isVisible.value = !comps[i].isVisible.value);
+                        _set(() => comps[i].isVisible.value = !comps[i].isVisible.value);
                         _repaint.value++;
                       },
                       child: Icon(comps[i].isVisible.value ? Icons.visibility_rounded : Icons.visibility_off_rounded, size: 16, color: t.textSecondary),
@@ -580,7 +728,7 @@ class _MeshCache {
   final Float32List src;
   final _Geo full;
   _Geo? lod;
-  bool lodReady = false;
+  int lodTarget = -1; // anggaran LOD terakhir (-1 = belum)
   _MeshCache._(this.src, this.full);
 
   static _MeshCache of(SubComponent3D c) {
@@ -594,11 +742,16 @@ class _MeshCache {
     return mc;
   }
 
-  /// Penyederhanaan "vertex clustering": verteks dalam sel grid yang sama digabung.
+  /// Penyederhanaan "vertex clustering" (verteks dalam satu sel grid digabung).
+  /// Kerapatan grid dicari agar hasilnya mendekati [target], tetapi tidak pernah
+  /// lebih kasar dari 24 sel per sisi — bentuk tipis (untaian, katup) tetap terbaca.
   void buildLod(int target) {
-    lodReady = true;
+    lodTarget = target;
     final _Geo g = full;
-    if (g.triCount <= target * 1.25 || g.vCount < 64) return;
+    if (g.triCount <= target * 1.15 || g.vCount < 64) {
+      lod = null;
+      return;
+    }
     final Float32List vc = g.vc;
     double minX = double.infinity, minY = double.infinity, minZ = double.infinity;
     double maxX = -double.infinity, maxY = -double.infinity, maxZ = -double.infinity;
@@ -612,16 +765,30 @@ class _MeshCache {
       if (z > maxZ) maxZ = z;
     }
     final double ext = math.max(1e-9, math.max(maxX - minX, math.max(maxY - minY, maxZ - minZ)));
-    int grid = math.sqrt(target / 4.0).round().clamp(6, 512);
-    for (int attempt = 0; attempt < 4; attempt++) {
+    const int minGrid = 24, maxGrid = 640;
+    int lo = minGrid, hi = maxGrid;
+    int grid = math.sqrt(target / 1.5).round().clamp(minGrid, maxGrid);
+    _Geo? best;
+    for (int step = 0; step < 6; step++) {
       final _Geo? r = _cluster(g, grid, minX, minY, minZ, ext);
-      if (r == null) return;
-      if (r.triCount <= target * 1.4 || grid <= 6) {
-        lod = r;
-        return;
+      if (r == null) break;
+      // simpan hasil terbaik: paling dekat target dari bawah, atau yang paling ringan bila semua di atas
+      if (best == null || (r.triCount <= target * 1.3 && (best.triCount > target * 1.3 || r.triCount > best.triCount)) || (best.triCount > target * 1.3 && r.triCount < best.triCount)) best = r;
+      if (r.triCount > target * 1.3) {
+        hi = grid;
+        if (grid <= lo) break;
+        grid = ((lo + grid) / 2).floor();
+      } else if (r.triCount < target * 0.7) {
+        lo = grid;
+        if (grid >= hi) break;
+        grid = ((grid + hi) / 2).ceil();
+      } else {
+        break;
       }
-      grid = (grid * 0.72).round();
+      if (hi - lo <= 2) break;
     }
+    // LOD yang hampir sama berat dengan mesh penuh tidak ada gunanya
+    lod = (best != null && best.triCount < g.triCount * 0.85) ? best : null;
   }
 
   static _Geo? _cluster(_Geo g, int grid, double minX, double minY, double minZ, double ext) {
@@ -704,16 +871,19 @@ class _ModelPainter extends CustomPainter {
   final _ViewProjection proj;
   _ModelPainter({required this.model, required this.view, required this.proj, required Listenable repaint}) : super(repaint: repaint);
 
-  static const int _buckets = 1024;
+  static const int _buckets = 4096;
   static final Int32List _counts = Int32List(_buckets + 1);
 
   @override
   void paint(Canvas canvas, Size size) {
+    final Stopwatch sw = Stopwatch()..start();
     try {
       _paint(canvas, size);
     } catch (e) {
       debugPrint('Model3DViewer: $e');
     }
+    // waktu gambar saat bergerak → dasar penyesuaian kualitas otomatis
+    if (!view._hq) view._noteMotionFrame(sw.elapsedMicroseconds / 1000);
   }
 
   void _paint(Canvas canvas, Size size) {
@@ -755,25 +925,36 @@ class _ModelPainter extends CustomPainter {
     final bool hq = view._hq;
     final double explode = view._explode;
     final Paint white = Paint()..color = Colors.white;
+    // bayangan kontak lembut agar model terasa "berdiri" di ruang
+    ProLighting.paintContactShadow(canvas, Offset(ox, oy), radius * scale * (1 + explode * 0.35), opacity: 0.42);
 
-    // urutkan komponen belakang → depan berdasarkan pusatnya
-    final List<int> order = <int>[];
-    final List<double> compZ = List<double>.filled(comps.length, 0);
+    // ---- 1. geometri yang dipakai tiap bagian (penuh saat diam, LOD saat bergerak)
+    final List<int> vis = <int>[];
+    final List<_Geo> geos = <_Geo>[];
+    int vTotal = 0, tTotal = 0;
     for (int k = 0; k < comps.length; k++) {
       final SubComponent3D c = comps[k];
       if (!c.isVisible.value || c.triangleIndices.isEmpty) continue;
-      final double lx = c.localCentroid.x - cx, ly = c.localCentroid.y - cy, lz = c.localCentroid.z - cz;
-      compZ[k] = m2 * lx + m6 * ly + m10 * lz;
-      order.add(k);
-    }
-    order.sort((a, b) => compZ[a].compareTo(compZ[b]));
-
-    for (final int k in order) {
-      final SubComponent3D c = comps[k];
       final _MeshCache mc = _MeshCache.of(c);
       final _Geo g = (!hq && mc.lod != null) ? mc.lod! : mc.full;
+      if (g.vCount == 0 || g.triCount == 0) continue;
+      vis.add(k);
+      geos.add(g);
+      vTotal += g.vCount;
+      tTotal += g.triCount;
+    }
+    if (vis.isEmpty) return;
+    _ensure(vTotal, tTotal);
+    final Float32List gp = _gp, gz = _gz, gnz = _gnz, gtz = _gtz;
+    final Int32List gc = _gc, gt = _gt;
+
+    // ---- 2. proyeksi + warna per verteks, digabung ke satu buffer seluruh model
+    int vOff = 0, triN = 0;
+    for (int n = 0; n < vis.length; n++) {
+      final int k = vis[n];
+      final SubComponent3D c = comps[k];
+      final _Geo g = geos[n];
       final int vCount = g.vCount;
-      if (vCount == 0 || g.triCount == 0) continue;
       final Float32List vc = g.vc, vn = g.vn;
       final bool hasN = vn.length == vc.length;
       // arah urai
@@ -791,23 +972,25 @@ class _ModelPainter extends CustomPainter {
       }
       final Float32List p2 = g.p2, zz = g.zz;
       final Int32List col = g.col;
-      final Color base = (sel == k) ? Color.lerp(c.color.value, const Color(0xFFFDE047), 0.45)! : c.color.value;
+      final Color base = (sel == k) ? Color.alphaBlend(const Color(0xFFFDE047).withOpacity(0.45), c.color.value) : c.color.value;
       final int br = base.red, bg = base.green, bb = base.blue;
       final Int32List? rgb = sel != k ? g.rgb : null;
       final double alpha = (sel >= 0 && sel != k) ? 0.28 : c.opacity.value.clamp(0.05, 1.0).toDouble();
       final int a8 = (alpha * 255).round() << 24;
       final double ls = c.localScale.value;
       final double ccx = c.localCentroid.x, ccy = c.localCentroid.y, ccz = c.localCentroid.z;
-      // gabungkan translasi menjadi satu offset per bagian
       final double tx = ccx * (1 - ls) - cx + ex, ty = ccy * (1 - ls) - cy + ey, tzz = ccz * (1 - ls) - cz + ez;
       for (int i = 0; i < vCount; i++) {
         final int b3 = i * 3;
         final double lx = vc[b3] * ls + tx;
         final double ly = vc[b3 + 1] * ls + ty;
         final double lz = vc[b3 + 2] * ls + tzz;
-        p2[i * 2] = ox + (m0 * lx + m4 * ly + m8 * lz) * scale;
-        p2[i * 2 + 1] = oy - (m1 * lx + m5 * ly + m9 * lz) * scale; // y model ke atas, layar ke bawah
-        zz[i] = m2 * lx + m6 * ly + m10 * lz;
+        final double sx = ox + (m0 * lx + m4 * ly + m8 * lz) * scale;
+        final double sy = oy - (m1 * lx + m5 * ly + m9 * lz) * scale; // y model ke atas, layar ke bawah
+        final double z = m2 * lx + m6 * ly + m10 * lz;
+        p2[i * 2] = sx;
+        p2[i * 2 + 1] = sy;
+        zz[i] = z;
         double nx = 0, ny = 0, nz = 1;
         if (hasN) {
           final double qx = vn[b3], qy = vn[b3 + 1], qz = vn[b3 + 2];
@@ -822,63 +1005,114 @@ class _ModelPainter extends CustomPainter {
           gg = (v >> 8) & 0xFF;
           b = v & 0xFF;
         }
-        col[i] = a8 | ProLighting.shade(nx, ny, nz, r, gg, b);
+        final int cl = a8 | ProLighting.shade(nx, ny, nz, r, gg, b);
+        col[i] = cl;
+        final int gi = vOff + i;
+        gp[gi * 2] = sx;
+        gp[gi * 2 + 1] = sy;
+        gz[gi] = z;
+        gnz[gi] = hasN ? nz : 1;
+        gc[gi] = cl;
       }
       proj.pos.add(p2);
       proj.depth.add(zz);
       proj.compIndex.add(k);
-
-      // urutkan segitiga (bucket sort kedalaman) memakai buffer yang dipakai ulang
+      // segitiga: buang yang jelas membelakangi kamera (ketiga normal menjauh) → lebih ringan & rapi
       final Int32List tris = g.tris;
-      final int triCount = g.triCount;
-      final Float32List tz = g.tz;
-      final Int32List bucketOf = g.bucketOf;
-      double minZ = double.infinity, maxZ = -double.infinity;
-      for (int tIdx = 0; tIdx < triCount; tIdx++) {
+      final bool cull = hasN && alpha >= 0.99;
+      for (int tIdx = 0; tIdx < g.triCount; tIdx++) {
         final int tb = tIdx * 3;
-        final double z = zz[tris[tb]] + zz[tris[tb + 1]] + zz[tris[tb + 2]];
-        tz[tIdx] = z;
-        if (z < minZ) minZ = z;
-        if (z > maxZ) maxZ = z;
+        final int ia = vOff + tris[tb], ib = vOff + tris[tb + 1], ic = vOff + tris[tb + 2];
+        if (cull && gnz[ia] < -0.12 && gnz[ib] < -0.12 && gnz[ic] < -0.12) continue;
+        final int o = triN * 3;
+        gt[o] = ia;
+        gt[o + 1] = ib;
+        gt[o + 2] = ic;
+        gtz[triN] = gz[ia] + gz[ib] + gz[ic];
+        triN++;
       }
-      final Int32List counts = _counts;
-      counts.fillRange(0, counts.length, 0);
-      final double inv = (_buckets - 1) / math.max(1e-6, maxZ - minZ);
-      for (int tIdx = 0; tIdx < triCount; tIdx++) {
-        int bk = ((tz[tIdx] - minZ) * inv).toInt();
-        if (bk < 0) bk = 0;
-        if (bk > _buckets - 1) bk = _buckets - 1;
-        bucketOf[tIdx] = bk;
-        counts[bk + 1]++;
+      vOff += vCount;
+    }
+    if (triN == 0) return;
+
+    // ---- 3. urutkan SEMUA segitiga model belakang → depan (bagian yang saling menembus tetap benar)
+    double minZ = double.infinity, maxZ = -double.infinity;
+    for (int t = 0; t < triN; t++) {
+      final double z = gtz[t];
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+    final Int32List counts = _counts;
+    counts.fillRange(0, counts.length, 0);
+    final Int32List gb = _gb;
+    final double inv = (_buckets - 1) / math.max(1e-6, maxZ - minZ);
+    for (int t = 0; t < triN; t++) {
+      int bk = ((gtz[t] - minZ) * inv).toInt();
+      if (bk < 0) bk = 0;
+      if (bk > _buckets - 1) bk = _buckets - 1;
+      gb[t] = bk;
+      counts[bk + 1]++;
+    }
+    for (int i = 1; i <= _buckets; i++) {
+      counts[i] += counts[i - 1];
+    }
+
+    // ---- 4. gambar sekali
+    if (vTotal <= 65535) {
+      final Uint16List idx = _gi;
+      for (int t = 0; t < triN; t++) {
+        final int dst = counts[gb[t]]++ * 3;
+        final int src = t * 3;
+        idx[dst] = gt[src];
+        idx[dst + 1] = gt[src + 1];
+        idx[dst + 2] = gt[src + 2];
       }
-      for (int i = 1; i <= _buckets; i++) {
-        counts[i] += counts[i - 1];
-      }
-      if (vCount <= 65535) {
-        final Uint16List idx = g.idx16 ??= Uint16List(triCount * 3);
-        for (int tIdx = 0; tIdx < triCount; tIdx++) {
-          final int dst = counts[bucketOf[tIdx]]++ * 3;
-          final int tb = tIdx * 3;
-          idx[dst] = tris[tb];
-          idx[dst + 1] = tris[tb + 1];
-          idx[dst + 2] = tris[tb + 2];
+      canvas.drawVertices(
+        ui.Vertices.raw(ui.VertexMode.triangles, Float32List.sublistView(gp, 0, vTotal * 2), colors: Int32List.sublistView(gc, 0, vTotal), indices: Uint16List.sublistView(idx, 0, triN * 3)),
+        BlendMode.modulate,
+        white,
+      );
+    } else {
+      final Float32List ep = _ep;
+      final Int32List ec = _ec;
+      for (int t = 0; t < triN; t++) {
+        final int dst = counts[gb[t]]++;
+        for (int j = 0; j < 3; j++) {
+          final int vi = gt[t * 3 + j];
+          ep[dst * 6 + j * 2] = gp[vi * 2];
+          ep[dst * 6 + j * 2 + 1] = gp[vi * 2 + 1];
+          ec[dst * 3 + j] = gc[vi];
         }
-        canvas.drawVertices(ui.Vertices.raw(ui.VertexMode.triangles, p2, colors: col, indices: idx), BlendMode.modulate, white);
-      } else {
-        // mesh besar: tanpa indeks (3 verteks per segitiga)
-        final Float32List ep = g.ep ??= Float32List(triCount * 6);
-        final Int32List ec = g.ec ??= Int32List(triCount * 3);
-        for (int tIdx = 0; tIdx < triCount; tIdx++) {
-          final int dst = counts[bucketOf[tIdx]]++;
-          for (int j = 0; j < 3; j++) {
-            final int vi = tris[tIdx * 3 + j];
-            ep[dst * 6 + j * 2] = p2[vi * 2];
-            ep[dst * 6 + j * 2 + 1] = p2[vi * 2 + 1];
-            ec[dst * 3 + j] = col[vi];
-          }
-        }
-        canvas.drawVertices(ui.Vertices.raw(ui.VertexMode.triangles, ep, colors: ec), BlendMode.modulate, white);
       }
+      canvas.drawVertices(ui.Vertices.raw(ui.VertexMode.triangles, Float32List.sublistView(ep, 0, triN * 6), colors: Int32List.sublistView(ec, 0, triN * 3)), BlendMode.modulate, white);
+    }
+  }
+
+  // ---- buffer gabungan (dipakai ulang antarframe, hanya membesar bila perlu)
+  static Float32List _gp = Float32List(0), _gz = Float32List(0), _gnz = Float32List(0), _gtz = Float32List(0), _ep = Float32List(0);
+  static Int32List _gc = Int32List(0), _gt = Int32List(0), _gb = Int32List(0), _ec = Int32List(0);
+  static Uint16List _gi = Uint16List(0);
+
+  static void _ensure(int v, int t) {
+    if (_gz.length < v) {
+      final int n = (v * 1.25).ceil();
+      _gp = Float32List(n * 2);
+      _gz = Float32List(n);
+      _gnz = Float32List(n);
+      _gc = Int32List(n);
+    }
+    if (_gtz.length < t) {
+      final int n = (t * 1.25).ceil();
+      _gt = Int32List(n * 3);
+      _gtz = Float32List(n);
+      _gb = Int32List(n);
+      _gi = Uint16List(n * 3);
+      _ep = Float32List(0);
+      _ec = Int32List(0);
+    }
+    if (v > 65535 && _ec.length < _gtz.length * 3) {
+      _ep = Float32List(_gtz.length * 6);
+      _ec = Int32List(_gtz.length * 3);
     }
   }
 

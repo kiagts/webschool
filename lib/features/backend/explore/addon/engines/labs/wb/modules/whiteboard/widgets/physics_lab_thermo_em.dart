@@ -88,7 +88,7 @@ class KalorExp extends PhysExperiment {
     sampleEvery(dt, 0.05, () => sT.add(tReal / 60, state.temp));
   }
 
-  static const List<String> _phase = ['', 'Es (padat) dipanaskan', 'Es MELEBUR (suhu tetap 0 °C)', 'Air (cair) dipanaskan', 'Air MENDIDIH (suhu tetap 100 °C)', 'Uap dipanaskan'];
+  static const List<String> _phase = ['', 'Es (padat) dipanaskan', 'Es melebur (suhu tetap 0 °C)', 'Air (cair) dipanaskan', 'Air mendidih (suhu tetap 100 °C)', 'Uap dipanaskan'];
 
   @override
   List<PhysReadout> readouts() {
@@ -119,86 +119,114 @@ class KalorExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size s) {
+    final double k = PD.k(s);
     final double by = PD.lab(c, s);
     final st = state;
     final double cx = s.width * 0.42;
-    // pemanas
+    // kompor listrik
     final double heat = (v('P') / 3000).clamp(0.15, 1.0);
-    final Rect plate = Rect.fromCenter(center: Offset(cx, by - 14), width: 200, height: 28);
-    c.drawRRect(RRect.fromRectAndRadius(plate, const Radius.circular(6)), Paint()..color = const Color(0xFF374151));
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: plate.center - const Offset(0, 12), width: 170, height: 6), const Radius.circular(3)), Paint()..color = Color.lerp(const Color(0xFF7F1D1D), const Color(0xFFF97316), heat)!);
+    final double pw = 190 * k, ph = 24 * k + 4;
+    final Rect plate = Rect.fromCenter(center: Offset(cx, by - ph / 2), width: pw, height: ph);
+    PD.block(c, plate, const Color(0xFF3A414D), radius: 6);
+    final Rect coil = Rect.fromCenter(center: Offset(cx, plate.top - 3), width: pw * 0.82, height: 6);
+    final Color hot = Color.alphaBlend(const Color(0xFFFF8A3D).withOpacity(heat), const Color(0xFF5A1F1F));
+    c.drawRRect(RRect.fromRectAndRadius(coil.inflate(6), const Radius.circular(8)), Paint()
+      ..color = hot.withOpacity(0.35 * heat)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+    c.drawRRect(RRect.fromRectAndRadius(coil, const Radius.circular(3)), Paint()..color = hot);
+    c.drawCircle(Offset(plate.right - 16, plate.center.dy), 4, Paint()..color = Color.alphaBlend(const Color(0xFFEF4444).withOpacity(heat), const Color(0xFF3F1D1D)));
     // gelas kimia
-    final double bh = math.min(by - 120, 260.0), bw = bh * 0.8;
-    final Rect beaker = Rect.fromLTWH(cx - bw / 2, by - 28 - bh, bw, bh);
+    final double bh = math.min(by - PD.safeTop - ph - 34, 240 * k), bw = bh * 0.78;
+    final Rect beaker = Rect.fromLTWH(cx - bw / 2, plate.top - 6 - bh, bw, bh);
+    c.drawRect(beaker, Paint()..color = Colors.white.withOpacity(0.04));
     final double liquidFrac = 0.15 + 0.5 * (st.water + st.ice * 0.9);
     final double surf = beaker.bottom - bh * liquidFrac * (1 - st.steam * 0.9);
     if (st.water > 0.01) {
-      c.drawRect(Rect.fromLTRB(beaker.left + 3, surf, beaker.right - 3, beaker.bottom - 3), Paint()..color = const Color(0x803B82F6));
+      final Rect liq = Rect.fromLTRB(beaker.left + 3, surf, beaker.right - 3, beaker.bottom - 3);
+      final Color wc = Color.alphaBlend(const Color(0xFFF59E0B).withOpacity((st.temp / 100).clamp(0.0, 1.0) * 0.12), const Color(0xFF4F8FD8));
+      c.drawRect(liq, Paint()..shader = ui.Gradient.linear(liq.topCenter, liq.bottomCenter, [wc.withOpacity(0.45), wc.withOpacity(0.7)]));
+      c.drawLine(Offset(liq.left, surf), Offset(liq.right, surf), Paint()
+        ..color = Colors.white.withOpacity(0.5)
+        ..strokeWidth = 1.2);
     }
-    // es batu
+    // es batu bening
     final int cubes = (st.ice * 9).ceil();
     for (int i = 0; i < cubes; i++) {
-      final double sz = 26 + 6 * math.sin(i * 1.7);
+      final double sz = (24 + 6 * math.sin(i * 1.7)) * k + 4;
       final double shrink = i == cubes - 1 ? ((st.ice * 9) - (cubes - 1)).clamp(0.3, 1.0) : 1.0;
-      final double cxx = beaker.left + 18 + (i % 3) * (bw - 36) / 2.4 + 10 * math.sin(i * 2.3);
-      final double cyy = beaker.bottom - 22 - (i ~/ 3) * 30;
+      final double cxx = beaker.left + 16 + (i % 3) * (bw - 32) / 2.4 + 8 * math.sin(i * 2.3);
+      final double cyy = beaker.bottom - 18 * k - 4 - (i ~/ 3) * 28 * k;
       final Rect r = Rect.fromCenter(center: Offset(cxx, cyy), width: sz * shrink, height: sz * shrink);
-      c.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(5)), Paint()..color = const Color(0xDDE0F2FE));
-      c.drawRRect(
-        RRect.fromRectAndRadius(r, const Radius.circular(5)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..color = Colors.white,
-      );
+      final RRect rr = RRect.fromRectAndRadius(r, Radius.circular(4 + 4 * (1 - shrink)));
+      c.drawRRect(rr, Paint()..shader = ui.Gradient.linear(r.topLeft, r.bottomRight, const [Color(0xEEF0F9FF), Color(0xAAB9DDF5)]));
+      c.drawRRect(rr, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = Colors.white.withOpacity(0.8));
+      c.drawLine(r.topLeft + Offset(r.width * 0.25, r.height * 0.2), r.topLeft + Offset(r.width * 0.55, r.height * 0.2), Paint()
+        ..color = Colors.white
+        ..strokeWidth = 1.4);
     }
     // gelembung mendidih
     if (st.stage == 4 || (st.stage == 3 && st.temp > 85)) {
       final double inten = st.stage == 4 ? 1 : (st.temp - 85) / 15;
       for (int i = 0; i < 40; i++) {
         if ((i % 10) / 10 > inten) continue;
-        final double ph = (t * (0.6 + (i % 5) * 0.15) + i * 0.37) % 1.0;
-        final double x = beaker.left + 14 + ((i * 37) % 100) / 100 * (bw - 28);
-        final double y = ui.lerpDouble(beaker.bottom - 6, surf + 4, ph)!;
-        c.drawCircle(
-          Offset(x, y),
-          2 + (i % 3) * 1.5,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..color = Colors.white70,
-        );
+        final double phs = (t * (0.6 + (i % 5) * 0.15) + i * 0.37) % 1.0;
+        final double x = beaker.left + 12 + ((i * 37) % 100) / 100 * (bw - 24);
+        final double y = ui.lerpDouble(beaker.bottom - 6, surf + 4, phs)!;
+        c.drawCircle(Offset(x, y), (1.6 + (i % 3) * 1.2) * (0.6 + phs * 0.6), Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = Colors.white.withOpacity(0.75));
       }
     }
     // uap
     final double steamI = st.stage >= 4 ? (0.25 + 0.6 * st.steam) : (st.stage == 3 ? (st.temp / 100) * 0.15 : 0);
     if (steamI > 0.01) {
       for (int i = 0; i < 14; i++) {
-        final double ph = (t * 0.25 + i / 14) % 1.0;
-        final Offset o = Offset(cx + math.sin(i * 1.9 + t) * bw * 0.3, beaker.top - ph * 120);
-        final double r = 18 + ph * 30;
-        c.drawCircle(o, r, Paint()..shader = ui.Gradient.radial(o, r, [Colors.white.withOpacity(steamI * (1 - ph) * 0.6), Colors.white.withOpacity(0)]));
+        final double phs = (t * 0.25 + i / 14) % 1.0;
+        final Offset o = Offset(cx + math.sin(i * 1.9 + t) * bw * 0.3, beaker.top - phs * 100 * k);
+        final double r = (16 + phs * 26) * k;
+        c.drawCircle(o, r, Paint()..shader = ui.Gradient.radial(o, r, [Colors.white.withOpacity(steamI * (1 - phs) * 0.55), Colors.white.withOpacity(0)]));
       }
     }
-    // kaca
-    c.drawRect(
-      beaker,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..color = Colors.white60,
-    );
-    // termometer
-    final double tx = beaker.right + 60;
-    final Rect tube = Rect.fromLTWH(tx - 7, beaker.top - 30, 14, bh + 10);
-    c.drawRRect(RRect.fromRectAndRadius(tube, const Radius.circular(7)), Paint()..color = Colors.white.withOpacity(0.85));
-    c.drawCircle(Offset(tx, tube.bottom + 6), 13, Paint()..color = PD.red);
-    final double frac = ((st.temp + 40) / 170).clamp(0.0, 1.0);
-    c.drawRect(Rect.fromLTRB(tx - 3, tube.bottom - (tube.height - 10) * frac, tx + 3, tube.bottom + 4), Paint()..color = PD.red);
-    for (int tc = -40; tc <= 130; tc += 20) {
-      final double yy = tube.bottom - (tube.height - 10) * ((tc + 40) / 170);
-      c.drawLine(Offset(tx + 8, yy), Offset(tx + 14, yy), Paint()..color = Colors.white70);
-      PD.text(c, '$tc', Offset(tx + 18, yy - 6), size: 9, color: tc == 0 || tc == 100 ? PD.amber : PD.dim, bold: tc == 0 || tc == 100);
+    // kaca: dinding, bibir, skala, kilap
+    final Paint glass = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = Colors.white.withOpacity(0.55);
+    c.drawPath(
+        Path()
+          ..moveTo(beaker.left - 4, beaker.top)
+          ..lineTo(beaker.left, beaker.top + 4)
+          ..lineTo(beaker.left, beaker.bottom - 6)
+          ..quadraticBezierTo(beaker.left, beaker.bottom, beaker.left + 6, beaker.bottom)
+          ..lineTo(beaker.right - 6, beaker.bottom)
+          ..quadraticBezierTo(beaker.right, beaker.bottom, beaker.right, beaker.bottom - 6)
+          ..lineTo(beaker.right, beaker.top),
+        glass);
+    for (int i = 1; i <= 4; i++) {
+      final double yy = beaker.bottom - bh * i / 5;
+      c.drawLine(Offset(beaker.right - 14, yy), Offset(beaker.right - 4, yy), Paint()
+        ..color = Colors.white.withOpacity(0.4)
+        ..strokeWidth = 1);
     }
-    PD.pill(c, '${fmt(st.temp, 1)} °C · ${_phase[st.stage]}', Offset(cx, 24), color: PD.amber, border: Colors.white24);
+    c.drawRect(Rect.fromLTWH(beaker.left + 5, beaker.top + 10, 3, bh * 0.7), Paint()..color = Colors.white.withOpacity(0.12));
+    // termometer di samping
+    final double tx = math.min(beaker.right + 46 * k, s.width - 40);
+    final Rect tube = Rect.fromLTWH(tx - 5, beaker.top - 10, 10, bh - 6);
+    c.drawRRect(RRect.fromRectAndRadius(tube, const Radius.circular(5)), Paint()..color = Colors.white.withOpacity(0.85));
+    final Offset bulb = Offset(tx, tube.bottom + 7);
+    c.drawCircle(bulb, 10, Paint()..shader = ui.Gradient.radial(bulb - const Offset(3, 3), 12, const [Color(0xFFFCA5A5), Color(0xFFDC2626)]));
+    final double frac = ((st.temp + 40) / 170).clamp(0.0, 1.0);
+    c.drawRect(Rect.fromLTRB(tx - 2, tube.bottom - (tube.height - 8) * frac, tx + 2, tube.bottom + 3), Paint()..color = const Color(0xFFDC2626));
+    for (int tc = -40; tc <= 130; tc += 20) {
+      final double yy = tube.bottom - (tube.height - 8) * ((tc + 40) / 170);
+      c.drawLine(Offset(tx + 6, yy), Offset(tx + 11, yy), Paint()..color = Colors.white60);
+      PD.text(c, '$tc', Offset(tx + 14, yy - 6), size: 8.5, color: tc == 0 || tc == 100 ? PD.amber : PD.dim);
+    }
+    PD.pillLeft(c, '${fmt(st.temp, 1)} °C · ${_phase[st.stage]}', const Offset(12, 12), color: PD.amber, maxWidth: s.width * 0.55);
   }
 }
 
@@ -354,42 +382,53 @@ class GasExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size s) {
+    final double k = PD.k(s);
     final double by = PD.lab(c, s);
-    final double h = math.min(by - 110, 230.0);
+    // manometer & termometer di kiri atas
+    final double dr = 24 * k + 6;
+    PD.dial(c, Offset(12 + dr, 12 + dr), dr, pressure, 0, 12000, label: 'kPa', color: PD.amber);
+    PD.dial(c, Offset(12 + 3 * dr + 14, 12 + dr), dr, v('T'), 0, 1000, label: 'K', color: PD.red);
+    final double top = 12 + 2 * dr + 30;
+    final double h = math.max(60.0, math.min(by - 40 * k - 16 - top, 220.0));
     final double fullW = math.min(s.width * 0.62, 520.0);
-    final double x0 = s.width * 0.1, top = by - 60 - h;
+    final double x0 = s.width * 0.08;
     final double w = fullW * v('V') / 10;
-    // pemanas/pendingin
+    // pemanas / pendingin di bawah silinder
     final double hot = ((v('T') - 100) / 900).clamp(0.0, 1.0);
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x0, by - 50, fullW, 16), const Radius.circular(6)), Paint()..color = Color.lerp(const Color(0xFF1D4ED8), const Color(0xFFF97316), hot)!);
-    PD.text(c, hot > 0.25 ? 'pemanas' : 'pendingin', Offset(x0 + 8, by - 30), size: 10, color: PD.dim);
-    // silinder
-    final Rect cyl = Rect.fromLTWH(x0, top, fullW + 30, h);
-    c.drawRRect(RRect.fromRectAndRadius(cyl, const Radius.circular(10)), Paint()..color = Colors.white.withOpacity(0.05));
-    c.drawRRect(
-      RRect.fromRectAndRadius(cyl, const Radius.circular(10)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = Colors.white54,
-    );
+    final Color hc = Color.alphaBlend(const Color(0xFFF97316).withOpacity(hot), const Color(0xFF2F6FD6));
+    final Rect heater = Rect.fromLTWH(x0, top + h + 8, fullW, 12 * k + 4);
+    c.drawRRect(RRect.fromRectAndRadius(heater.inflate(4), const Radius.circular(10)), Paint()
+      ..color = hc.withOpacity(0.35)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+    c.drawRRect(RRect.fromRectAndRadius(heater, const Radius.circular(6)), Paint()..color = hc);
+    // silinder logam berdinding kaca
+    final Rect cyl = Rect.fromLTWH(x0, top, fullW + 24, h);
+    c.drawRRect(RRect.fromRectAndRadius(cyl, const Radius.circular(10)), Paint()..color = Colors.white.withOpacity(0.04));
     final Rect gas = Rect.fromLTWH(x0 + 3, top + 3, w - 3, h - 6);
-    c.drawRect(gas, Paint()..color = Color.lerp(const Color(0x223B82F6), const Color(0x33F97316), hot)!);
+    c.drawRect(gas, Paint()..shader = ui.Gradient.linear(gas.topCenter, gas.bottomCenter, [Color.alphaBlend(const Color(0x30F97316).withOpacity(hot), const Color(0x223B82F6)), Color.alphaBlend(const Color(0x44F97316).withOpacity(hot), const Color(0x333B82F6))]));
     // partikel
     final double sp0 = _speedScale;
+    final double pr = 3.2 * k + 1.2;
     for (int i = 0; i < pos.length; i++) {
       final Offset q = Offset(gas.left + pos[i].dx / (v('V') / 10) * gas.width, gas.top + pos[i].dy * gas.height);
-      final double spd = vel[i].distance / (sp0 * 1.4);
-      c.drawCircle(q, 4.5, Paint()..color = Color.lerp(const Color(0xFF60A5FA), const Color(0xFFF87171), spd.clamp(0.0, 1.0))!);
+      final double spd = (vel[i].distance / (sp0 * 1.4)).clamp(0.0, 1.0);
+      final Color pc = Color.alphaBlend(const Color(0xFFF87171).withOpacity(spd), const Color(0xFF60A5FA));
+      c.drawCircle(q, pr, Paint()..shader = ui.Gradient.radial(q - Offset(pr * 0.35, pr * 0.35), pr * 1.3, [Color.alphaBlend(Colors.white.withOpacity(0.5), pc), pc]));
     }
-    // piston
-    final Rect piston = Rect.fromLTWH(gas.right, top + 2, 16, h - 4);
-    PD.block(c, piston, Color.lerp(const Color(0xFF64748B), Colors.white, hitFlash.clamp(0.0, 1.0) * 0.3)!, radius: 3);
-    c.drawRect(Rect.fromLTWH(piston.right, top + h / 2 - 5, s.width - piston.right - 20, 10), Paint()..color = const Color(0xFF94A3B8));
-    // manometer & termometer
-    PD.dial(c, Offset(x0 + 40, top - 46), 34, pressure, 0, 12000, label: 'kPa', color: PD.amber);
-    PD.dial(c, Offset(x0 + 130, top - 46), 34, v('T'), 0, 1000, label: 'K', color: PD.red);
-    PD.pill(c, ['Bebas', 'Isotermal: T dikunci', 'Isobarik: P dikunci', 'Isokhorik: V dikunci'][choice('proc')], Offset(s.width * 0.7, 28), color: PD.cyan, border: Colors.white24);
+    c.drawRRect(RRect.fromRectAndRadius(cyl, const Radius.circular(10)), Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..shader = ui.Gradient.linear(cyl.topCenter, cyl.bottomCenter, const [Color(0xFFCBD5E1), Color(0xFF64748B)]));
+    c.drawLine(Offset(cyl.left + 10, cyl.top + 5), Offset(cyl.right - 10, cyl.top + 5), Paint()
+      ..color = Colors.white.withOpacity(0.18)
+      ..strokeWidth = 2);
+    // piston + batang + pegangan
+    final Rect piston = Rect.fromLTWH(gas.right, top + 2, 14 * k + 4, h - 4);
+    PD.block(c, piston, Color.alphaBlend(Colors.white.withOpacity(hitFlash.clamp(0.0, 1.0) * 0.3), const Color(0xFF7C8898)), radius: 3);
+    final double rodEnd = s.width - 26;
+    c.drawRect(Rect.fromLTWH(piston.right, top + h / 2 - 4, rodEnd - piston.right, 8), Paint()..shader = ui.Gradient.linear(Offset(0, top + h / 2 - 4), Offset(0, top + h / 2 + 4), const [Color(0xFFE2E8F0), Color(0xFF7C8898)]));
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(rodEnd, top + h / 2), width: 10, height: 34 * k + 6), const Radius.circular(4)), Paint()..color = const Color(0xFF334155));
+    PD.pillLeft(c, ['Proses bebas', 'Isotermal: T dikunci', 'Isobarik: P dikunci', 'Isokhorik: V dikunci'][choice('proc')], Offset(12, math.min(heater.bottom + 8, s.height - 30)), color: PD.cyan);
   }
 }
 
@@ -509,23 +548,25 @@ class RangkaianExp extends PhysExperiment {
 
   @override
   String get theory =>
-      'Hukum Ohm: V = I·R. Pada rangkaian SERI arus sama di setiap lampu dan tegangan terbagi; bila satu lampu putus semua padam. '
-      'Pada rangkaian PARALEL tegangan setiap cabang sama dan arus terbagi (cabang berhambatan kecil mendapat arus besar); hambatan total lebih kecil dari hambatan terkecil. '
+      'Hukum Ohm: V = I·R. Pada rangkaian seri arus sama di setiap lampu dan tegangan terbagi; bila satu lampu putus semua padam. '
+      'Pada rangkaian paralel tegangan setiap cabang sama dan arus terbagi (cabang berhambatan kecil mendapat arus besar); hambatan total lebih kecil dari hambatan terkecil. '
       'Kecerahan lampu sebanding dengan dayanya, P = I²R. Titik biru menggambarkan elektron yang bergerak dari kutub negatif ke kutub positif (berlawanan dengan arah arus konvensional).';
 
   // ------------------------------------------------------------ gambar
   void _wire(Canvas c, List<Offset> pts, double current) {
-    final Paint wp = Paint()
-      ..color = const Color(0xFFB45309)
-      ..strokeWidth = 4
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke;
     final Path path = Path()..moveTo(pts.first.dx, pts.first.dy);
     for (final Offset q in pts.skip(1)) {
       path.lineTo(q.dx, q.dy);
     }
-    c.drawPath(path, wp);
+    Paint st(double w, Color col) => Paint()
+      ..color = col
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+    c.drawPath(path, st(5.5, const Color(0xFF3B2410)));
+    c.drawPath(path, st(3.6, const Color(0xFFC2782F)));
+    c.drawPath(path.shift(const Offset(-0.6, -0.8)), st(1.1, const Color(0xFFF2B77A).withOpacity(0.7)));
     // elektron bergerak berlawanan arah arus (pts disusun searah arus konvensional)
     double total = 0;
     for (int i = 1; i < pts.length; i++) {
@@ -539,7 +580,7 @@ class RangkaianExp extends PhysExperiment {
         final double seg = (pts[i] - pts[i - 1]).distance;
         if (rem <= seg) {
           final Offset q = Offset.lerp(pts[i], pts[i - 1], rem / seg)!;
-          c.drawCircle(q, 3, Paint()..color = const Color(0xFF60A5FA));
+          c.drawCircle(q, 2.6, Paint()..color = const Color(0xFF7DB8FF));
           break;
         }
         rem -= seg;
@@ -547,65 +588,62 @@ class RangkaianExp extends PhysExperiment {
     }
   }
 
-  void _lamp(Canvas c, Offset o, double power, String label, String meter) {
+  void _lamp(Canvas c, Offset o, double power, String label, String meter, double k) {
     final double glow = (power / 8).clamp(0.0, 1.0);
-    if (glow > 0.01) c.drawCircle(o, 60 * glow + 14, Paint()..shader = ui.Gradient.radial(o, 60 * glow + 14, [const Color(0xFFFDE68A).withOpacity(0.75 * glow), const Color(0x00FDE68A)]));
-    c.drawCircle(o, 17, Paint()..color = Color.lerp(const Color(0xFF334155), const Color(0xFFFEF3C7), glow)!);
-    c.drawCircle(
-      o,
-      17,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = Colors.white70,
-    );
-    final Path fil = Path()
-      ..moveTo(o.dx - 8, o.dy + 4)
-      ..lineTo(o.dx - 4, o.dy - 4)
-      ..lineTo(o.dx, o.dy + 4)
-      ..lineTo(o.dx + 4, o.dy - 4)
-      ..lineTo(o.dx + 8, o.dy + 4);
-    c.drawPath(
-      fil,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..color = Color.lerp(const Color(0xFF78716C), const Color(0xFFF59E0B), glow)!,
-    );
-    PD.text(c, label, o + const Offset(0, -30), size: 11, bold: true, center: true);
-    PD.pill(c, meter, o + const Offset(0, 32), color: PD.cyan, size: 10);
+    final double r = 13 * k + 4;
+    if (glow > 0.01) c.drawCircle(o, 58 * k * glow + r, Paint()..shader = ui.Gradient.radial(o, 58 * k * glow + r, [const Color(0xFFFDE68A).withOpacity(0.7 * glow), const Color(0x00FDE68A)]));
+    // fiting logam
+    c.drawCircle(o, r + 2.5, Paint()..shader = ui.Gradient.linear(o - Offset(0, r), o + Offset(0, r), const [Color(0xFFD1D5DB), Color(0xFF6B7280)]));
+    // bola kaca
+    final Color gl = Color.alphaBlend(const Color(0xFFFFF4CC).withOpacity(glow), const Color(0xFF2B3442));
+    c.drawCircle(o, r, Paint()..shader = ui.Gradient.radial(o - Offset(r * 0.3, r * 0.35), r * 1.3, [Color.alphaBlend(Colors.white.withOpacity(0.35), gl), gl]));
+    // filamen spiral
+    final Path fil = Path()..moveTo(o.dx - r * 0.5, o.dy + r * 0.2);
+    for (int i = 0; i <= 12; i++) {
+      final double f = i / 12;
+      fil.lineTo(o.dx - r * 0.5 + r * f, o.dy + r * 0.2 - r * 0.25 * math.sin(f * math.pi * 6).abs());
+    }
+    c.drawPath(fil, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3
+      ..color = Color.alphaBlend(const Color(0xFFFFB020).withOpacity(glow), const Color(0xFF8A8178)));
+    c.drawCircle(o - Offset(r * 0.35, r * 0.4), r * 0.18, Paint()..color = Colors.white.withOpacity(0.5));
+    PD.text(c, label, o + Offset(0, -r - 12), size: 10.5, center: true);
+    PD.pill(c, meter, o + Offset(0, r + 20), color: PD.cyan, size: 9.5);
   }
 
   @override
   void paint(Canvas c, Size s) {
-    PD.lab(c, s, bench: 0.97);
-    final double l = s.width * 0.12, r = s.width * 0.9, tp = s.height * 0.2, bt = s.height * 0.8;
+    final double k = PD.k(s);
+    PD.lab(c, s, bench: 1.0);
+    final double l = s.width * 0.11, r = s.width * 0.9, tp = math.max(PD.safeTop + 14, s.height * 0.2), bt = s.height * 0.8;
     final double my = (tp + bt) / 2;
     final List<double> ii = currents;
     final List<double> rs = [r1, r2, r3];
     final double it = iTot;
-    String meter(int k) => '${fmt(ii[k], 2)} A · ${fmt(ii[k] * rs[k], 1)} V';
-    // baterai (kutub + di atas)
-    final Offset bTop = Offset(l, my - 22), bBot = Offset(l, my + 22);
+    String meter(int j) => '${fmt(ii[j], 2)} A\n${fmt(ii[j] * rs[j], 1)} V';
+    // baterai: kutub + di atas
+    final double bh = 52 * k + 8, bwid = 24 * k + 6;
+    final Offset bTop = Offset(l, my - bh / 2 - 4), bBot = Offset(l, my + bh / 2);
     final int mode = choice('mode');
     if (mode == 0) {
       _wire(c, [bTop, Offset(l, tp), Offset(r, tp), Offset(r, bt), Offset(l, bt), bBot], it);
-      _lamp(c, Offset((l + r) / 2, tp), it * it * r1, 'L₁', meter(0));
-      _lamp(c, Offset(r, my), it * it * r2, 'L₂', meter(1));
-      _lamp(c, Offset((l + r) / 2, bt), it * it * r3, 'L₃', meter(2));
+      _lamp(c, Offset((l + r) / 2, tp), it * it * r1, 'L₁', meter(0), k);
+      _lamp(c, Offset(r, my), it * it * r2, 'L₂', meter(1), k);
+      _lamp(c, Offset((l + r) / 2, bt), it * it * r3, 'L₃', meter(2), k);
     } else if (mode == 1) {
-      final List<double> xs = [s.width * 0.4, s.width * 0.62, s.width * 0.84];
+      final List<double> xs = [s.width * 0.42, s.width * 0.64, s.width * 0.86];
       _wire(c, [bTop, Offset(l, tp), Offset(xs[0], tp)], it);
       _wire(c, [Offset(xs[0], tp), Offset(xs[1], tp)], ii[1] + ii[2]);
       _wire(c, [Offset(xs[1], tp), Offset(xs[2], tp)], ii[2]);
-      for (int k = 0; k < 3; k++) {
-        _wire(c, [Offset(xs[k], tp), Offset(xs[k], bt)], ii[k]);
+      for (int j = 0; j < 3; j++) {
+        _wire(c, [Offset(xs[j], tp), Offset(xs[j], bt)], ii[j]);
       }
       _wire(c, [Offset(xs[2], bt), Offset(xs[1], bt)], ii[2]);
       _wire(c, [Offset(xs[1], bt), Offset(xs[0], bt)], ii[1] + ii[2]);
       _wire(c, [Offset(xs[0], bt), Offset(l, bt), bBot], it);
-      for (int k = 0; k < 3; k++) {
-        _lamp(c, Offset(xs[k], my), ii[k] * ii[k] * rs[k], 'L${k + 1}', meter(k));
+      for (int j = 0; j < 3; j++) {
+        _lamp(c, Offset(xs[j], my), ii[j] * ii[j] * rs[j], 'L${j + 1}', meter(j), k);
       }
     } else {
       final double xa = s.width * 0.6, xb = s.width * 0.84;
@@ -615,31 +653,24 @@ class RangkaianExp extends PhysExperiment {
       _wire(c, [Offset(xb, tp), Offset(xb, bt)], ii[2]);
       _wire(c, [Offset(xb, bt), Offset(xa, bt)], ii[2]);
       _wire(c, [Offset(xa, bt), Offset(l, bt), bBot], it);
-      _lamp(c, Offset((l + xa) / 2, tp), it * it * r1, 'L₁', meter(0));
-      _lamp(c, Offset(xa, my), ii[1] * ii[1] * r2, 'L₂', meter(1));
-      _lamp(c, Offset(xb, my), ii[2] * ii[2] * r3, 'L₃', meter(2));
+      _lamp(c, Offset((l + xa) / 2, tp), it * it * r1, 'L₁', meter(0), k);
+      _lamp(c, Offset(xa, my), ii[1] * ii[1] * r2, 'L₂', meter(1), k);
+      _lamp(c, Offset(xb, my), ii[2] * ii[2] * r3, 'L₃', meter(2), k);
     }
-    // simbol baterai
-    c.drawRect(Rect.fromCenter(center: Offset(l, my), width: 46, height: 44), Paint()..color = const Color(0xFF0F172A));
-    c.drawLine(
-      Offset(l - 20, my - 6),
-      Offset(l + 20, my - 6),
-      Paint()
-        ..color = Colors.white
-        ..strokeWidth = 3,
-    );
-    c.drawLine(
-      Offset(l - 11, my + 6),
-      Offset(l + 11, my + 6),
-      Paint()
-        ..color = Colors.white
-        ..strokeWidth = 6,
-    );
-    PD.text(c, '+', Offset(l + 26, my - 14), size: 14, bold: true, color: PD.red);
-    PD.text(c, '−', Offset(l + 26, my + 2), size: 14, bold: true, color: PD.blue);
-    PD.pill(c, 'ε = ${fmt(v('E'), 1)} V · r = ${fmt(v('r'), 1)} Ω', Offset(l + 10, my + 52), color: Colors.white70, size: 10);
-    PD.pill(c, 'Ⓐ I = ${fmt(it, 3)} A', Offset(l + 70, tp - 26), color: PD.amber, border: PD.amber);
-    PD.pill(c, 'Ⓥ V jepit = ${fmt(vTerm, 2)} V', Offset(l + 90, bt + 28), color: PD.cyan, border: PD.cyan);
+    // baterai tabung
+    final Rect cell = Rect.fromCenter(center: Offset(l, my), width: bwid, height: bh);
+    c.drawRRect(RRect.fromRectAndRadius(cell.shift(const Offset(2, 3)), const Radius.circular(5)), Paint()
+      ..color = Colors.black.withOpacity(0.35)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    c.drawRRect(RRect.fromRectAndRadius(cell, const Radius.circular(5)), Paint()..shader = ui.Gradient.linear(cell.centerLeft, cell.centerRight, const [Color(0xFF2B2F36), Color(0xFF5B6270), Color(0xFF1C1F24)], const [0, 0.35, 1]));
+    final Rect band = Rect.fromLTWH(cell.left, cell.top, cell.width, cell.height * 0.32);
+    c.drawRRect(RRect.fromRectAndCorners(band, topLeft: const Radius.circular(5), topRight: const Radius.circular(5)), Paint()..shader = ui.Gradient.linear(band.centerLeft, band.centerRight, const [Color(0xFFB7791F), Color(0xFFF2C46D), Color(0xFF8A5A12)], const [0, 0.35, 1]));
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(l, cell.top - 2.5), width: bwid * 0.4, height: 5), const Radius.circular(2)), Paint()..color = const Color(0xFFCBD5E1));
+    PD.text(c, '+', Offset(l + bwid / 2 + 8, cell.top + 4), size: 13, color: const Color(0xFFF87171), center: true);
+    PD.text(c, '−', Offset(l + bwid / 2 + 8, cell.bottom - 6), size: 13, color: const Color(0xFF60A5FA), center: true);
+    PD.text(c, '${fmt(v('E'), 1)} V', Offset(l, cell.center.dy + 4), size: 9, color: Colors.white70, center: true);
+    PD.pillLeft(c, 'A  I = ${fmt(it, 3)} A', const Offset(12, 12), color: PD.amber);
+    PD.pill(c, 'V jepit = ${fmt(vTerm, 2)} V · r = ${fmt(v('r'), 1)} Ω', Offset(math.max(l + 80, s.width * 0.3), math.min(bt + 26, s.height - 14)), color: PD.cyan, size: 10);
   }
 }
 
@@ -745,7 +776,7 @@ class InduksiExp extends PhysExperiment {
 
   @override
   String get theory =>
-      'Hukum Faraday: GGL induksi muncul bila fluks magnet yang menembus kumparan BERUBAH, besarnya sebanding dengan jumlah lilitan dan laju perubahan fluks. '
+      'Hukum Faraday: GGL induksi muncul bila fluks magnet yang menembus kumparan berubah, besarnya sebanding dengan jumlah lilitan dan laju perubahan fluks. '
       'Magnet yang diam di dalam kumparan tidak menghasilkan arus — yang penting adalah geraknya. '
       'Hukum Lenz: arah arus induksi selalu melawan perubahan penyebabnya — saat magnet didekatkan kumparan menolak, saat dijauhkan kumparan menarik (jarum galvanometer berbalik arah).';
 
@@ -772,94 +803,98 @@ class InduksiExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size s) {
+    final double k = PD.k(s);
     final double by = PD.lab(c, s);
     _cx = s.width * 0.5;
     _ppm = s.width * 0.55 / 0.8;
     final double cy = s.height * 0.45;
-    final double coilW = 0.12 * _ppm, coilH = 110;
-    // kumparan bagian belakang
+    final double gr = 30 * k + 6;
+    final double coilH = math.max(40.0, math.min(108 * k, 2 * (by - 2 * gr - 18 - cy)));
+    final double coilW = 0.12 * _ppm;
     final int loops = (v('N') / 50).clamp(5, 18).round();
+    final double rel = (emf / emfMax).clamp(-1.0, 1.0);
+    // lilitan belakang (gelap)
     final Paint copper = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
-      ..color = const Color(0xFFB45309);
+      ..strokeCap = StrokeCap.round;
     for (int i = 0; i < loops; i++) {
       final double xx = _cx - coilW / 2 + coilW * i / (loops - 1);
-      c.drawArc(Rect.fromCenter(center: Offset(xx, cy), width: 22, height: coilH), -math.pi / 2, math.pi, false, copper..color = const Color(0xFF7C2D12));
+      c.drawArc(Rect.fromCenter(center: Offset(xx, cy), width: 20 * k + 4, height: coilH), -math.pi / 2, math.pi, false, copper..color = const Color(0xFF6B3410));
     }
-    // garis medan
+    // garis medan magnet
     final double mx = _cx + x * _ppm;
+    final double mw = 130 * k + 10, mh = 28 * k + 6;
     final Paint fl = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
-      ..color = PD.cyan.withOpacity(0.35);
-    for (int k = 1; k <= 4; k++) {
-      c.drawOval(Rect.fromCenter(center: Offset(mx, cy), width: 150 + k * 50, height: 30 + k * 34), fl);
+      ..color = PD.cyan.withOpacity(0.28);
+    for (int j = 1; j <= 4; j++) {
+      c.drawOval(Rect.fromCenter(center: Offset(mx, cy), width: mw + j * 44 * k, height: mh + j * 30 * k), fl);
     }
-    // magnet batang
-    final Rect mag = Rect.fromCenter(center: Offset(mx, cy), width: 150, height: 34);
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(mag.left, mag.top, mag.center.dx, mag.bottom), const Radius.circular(4)), Paint()..color = const Color(0xFF2563EB));
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(mag.center.dx, mag.top, mag.right, mag.bottom), const Radius.circular(4)), Paint()..color = const Color(0xFFDC2626));
-    PD.text(c, 'S', Offset(mag.left + 18, cy), size: 16, bold: true, center: true, color: Colors.white);
-    PD.text(c, 'U', Offset(mag.right - 18, cy), size: 16, bold: true, center: true, color: Colors.white);
-    // kumparan bagian depan + arah arus
+    // magnet batang (S biru, U merah)
+    final Rect mag = Rect.fromCenter(center: Offset(mx, cy), width: mw, height: mh);
+    c.drawRRect(RRect.fromRectAndRadius(mag.shift(const Offset(2, 4)), const Radius.circular(5)), Paint()
+      ..color = Colors.black.withOpacity(0.35)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    final Rect sHalf = Rect.fromLTRB(mag.left, mag.top, mag.center.dx, mag.bottom);
+    final Rect nHalf = Rect.fromLTRB(mag.center.dx, mag.top, mag.right, mag.bottom);
+    c.drawRRect(RRect.fromRectAndCorners(sHalf, topLeft: const Radius.circular(5), bottomLeft: const Radius.circular(5)), Paint()..shader = ui.Gradient.linear(sHalf.topCenter, sHalf.bottomCenter, const [Color(0xFF7FA6F0), Color(0xFF2F5FC4), Color(0xFF1E3F86)], const [0, 0.5, 1]));
+    c.drawRRect(RRect.fromRectAndCorners(nHalf, topRight: const Radius.circular(5), bottomRight: const Radius.circular(5)), Paint()..shader = ui.Gradient.linear(nHalf.topCenter, nHalf.bottomCenter, const [Color(0xFFF28C8C), Color(0xFFD03A3A), Color(0xFF8E2424)], const [0, 0.5, 1]));
+    PD.text(c, 'S', Offset(mag.left + 14 * k + 4, cy), size: 13, center: true, color: Colors.white);
+    PD.text(c, 'U', Offset(mag.right - 14 * k - 4, cy), size: 13, center: true, color: Colors.white);
+    // lilitan depan (tembaga terang, berpendar saat ada arus)
+    final Color front = Color.alphaBlend(const Color(0xFFFFD27A).withOpacity(rel.abs() * 0.6), const Color(0xFFD08A3A));
     for (int i = 0; i < loops; i++) {
       final double xx = _cx - coilW / 2 + coilW * i / (loops - 1);
-      c.drawArc(Rect.fromCenter(center: Offset(xx, cy), width: 22, height: coilH), math.pi / 2, math.pi, false, copper..color = const Color(0xFFF59E0B));
+      c.drawArc(Rect.fromCenter(center: Offset(xx, cy), width: 20 * k + 4, height: coilH), math.pi / 2, math.pi, false, copper..color = front);
     }
-    final double rel = (emf / emfMax).clamp(-1.0, 1.0);
     if (rel.abs() > 0.03) {
-      PD.arrow(c, Offset(_cx, cy - coilH / 2 - 12), Offset(_cx + rel.sign * (20 + 40 * rel.abs()), cy - coilH / 2 - 12), PD.amber, width: 2.5, label: 'I induksi');
+      PD.arrow(c, Offset(_cx, cy - coilH / 2 - 12), Offset(_cx + rel.sign * (18 + 36 * rel.abs()) * k, cy - coilH / 2 - 12), PD.amber, width: 2.2, label: 'I');
     }
     // kabel ke galvanometer
-    final Offset g = Offset(_cx, by - 70);
+    final Offset g = Offset(_cx, by - gr - 6);
     final Paint wire = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
-      ..color = const Color(0xFFB45309);
-    c.drawPath(
-      Path()
-        ..moveTo(_cx - coilW / 2, cy + coilH / 2)
-        ..lineTo(_cx - coilW / 2, g.dy)
-        ..lineTo(g.dx - 40, g.dy),
-      wire,
-    );
-    c.drawPath(
-      Path()
-        ..moveTo(_cx + coilW / 2, cy + coilH / 2)
-        ..lineTo(_cx + coilW / 2, g.dy)
-        ..lineTo(g.dx + 40, g.dy),
-      wire,
-    );
+      ..color = const Color(0xFFC2782F);
+    c.drawPath(Path()
+      ..moveTo(_cx - coilW / 2, cy + coilH / 2)
+      ..lineTo(_cx - coilW / 2, g.dy)
+      ..lineTo(g.dx - gr, g.dy), wire);
+    c.drawPath(Path()
+      ..moveTo(_cx + coilW / 2, cy + coilH / 2)
+      ..lineTo(_cx + coilW / 2, g.dy)
+      ..lineTo(g.dx + gr, g.dy), wire);
     // galvanometer (nol di tengah)
-    c.drawCircle(g, 42, Paint()..color = const Color(0xFFF8FAFC));
-    c.drawCircle(
-      g,
-      42,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = const Color(0xFF334155),
-    );
+    final Rect gcase = Rect.fromCenter(center: g, width: gr * 2.3, height: gr * 2.1);
+    PD.block(c, gcase, const Color(0xFF3A414D), radius: 10);
+    final Rect face = Rect.fromCenter(center: g + Offset(0, -gr * 0.1), width: gr * 1.9, height: gr * 1.4);
+    c.drawRRect(RRect.fromRectAndRadius(face, const Radius.circular(8)), Paint()..color = const Color(0xFFF4F1E8));
+    final Offset pivot = Offset(g.dx, face.bottom - 4);
     for (int i = -5; i <= 5; i++) {
       final double a = -math.pi / 2 + i * 0.13;
-      c.drawLine(g + Offset(math.cos(a), math.sin(a)) * 30, g + Offset(math.cos(a), math.sin(a)) * 36, Paint()..color = Colors.black54);
+      final Offset dir = Offset(math.cos(a), math.sin(a));
+      c.drawLine(pivot + dir * gr * 0.9, pivot + dir * gr * (i == 0 ? 1.12 : 1.02), Paint()
+        ..color = i == 0 ? const Color(0xFF111827) : Colors.black45
+        ..strokeWidth = i == 0 ? 1.4 : 1);
     }
     final double na = -math.pi / 2 + rel * 0.65;
-    c.drawLine(
-      g,
-      g + Offset(math.cos(na), math.sin(na)) * 34,
-      Paint()
-        ..color = PD.red
-        ..strokeWidth = 2.5,
-    );
-    PD.text(c, 'G', g + const Offset(0, 16), size: 13, bold: true, color: const Color(0xFF334155), center: true);
-    // lampu LED
-    final Offset led = Offset(g.dx + 110, g.dy);
+    c.drawLine(pivot, pivot + Offset(math.cos(na), math.sin(na)) * gr * 1.05, Paint()
+      ..color = const Color(0xFFDC2626)
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round);
+    c.drawCircle(pivot, 3, Paint()..color = const Color(0xFF1F2937));
+    PD.text(c, 'G', Offset(g.dx + gr * 0.7, face.bottom - 10), size: 9, color: const Color(0xFF334155), center: true);
+    // LED
+    final Offset led = Offset(math.min(g.dx + gr * 2.6, s.width - 24), g.dy);
     final double on = rel.abs();
-    if (on > 0.05) c.drawCircle(led, 34 * on + 8, Paint()..shader = ui.Gradient.radial(led, 34 * on + 8, [PD.green.withOpacity(0.7 * on), PD.green.withOpacity(0)]));
-    c.drawCircle(led, 9, Paint()..color = Color.lerp(const Color(0xFF14532D), const Color(0xFF86EFAC), on)!);
-    PD.pill(c, 'ε = ${fmt(emf, 2)} V', Offset(g.dx, g.dy + 58), color: PD.amber, border: PD.amber);
+    if (on > 0.05) c.drawCircle(led, 30 * on * k + 8, Paint()..shader = ui.Gradient.radial(led, 30 * on * k + 8, [PD.green.withOpacity(0.7 * on), PD.green.withOpacity(0)]));
+    c.drawLine(led, Offset(led.dx, g.dy + gr * 0.8), Paint()
+      ..color = const Color(0xFF9CA3AF)
+      ..strokeWidth = 1.5);
+    c.drawCircle(led, 7 * k + 2, Paint()..shader = ui.Gradient.radial(led - const Offset(2, 2), 10, [Color.alphaBlend(const Color(0xFFBBF7D0).withOpacity(on), const Color(0xFF2E5A3C)), Color.alphaBlend(const Color(0xFF22C55E).withOpacity(on), const Color(0xFF14361F))]));
+    PD.pillLeft(c, 'ε = ${fmt(emf, 2)} V', const Offset(12, 12), color: PD.amber);
   }
 }
 
@@ -979,71 +1014,87 @@ class FotolistrikExp extends PhysExperiment {
   String get theory =>
       'Cahaya terdiri atas paket energi (foton) bernilai E = h·f. Satu foton hanya dapat melepaskan satu elektron, dan itu terjadi hanya bila E lebih besar dari fungsi kerja logam. '
       'Karena itu cahaya merah seterang apa pun tidak melepaskan elektron dari seng, sedangkan sinar UV yang redup bisa. '
-      'Intensitas menentukan JUMLAH elektron (besar arus), sedangkan frekuensi menentukan ENERGI KINETIK elektron. Tegangan negatif yang cukup besar (potensial henti) menghentikan elektron tercepat sehingga arus menjadi nol.';
+      'Intensitas menentukan jumlah elektron (besar arus), sedangkan frekuensi menentukan energi kinetik elektron. Tegangan negatif yang cukup besar (potensial henti) menghentikan elektron tercepat sehingga arus menjadi nol.';
 
   @override
   void paint(Canvas c, Size s) {
+    final double k = PD.k(s);
     final double by = PD.lab(c, s);
     final Color light = PD.wavelengthColor(v('lam'));
-    final Rect tube = Rect.fromLTWH(s.width * 0.3, s.height * 0.18, s.width * 0.48, s.height * 0.42);
-    // lampu
-    final Offset lampO = Offset(s.width * 0.1, s.height * 0.12);
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: lampO, width: 70, height: 44), const Radius.circular(8)), Paint()..color = const Color(0xFF334155));
     final double inten = v('I') / 100;
-    final Offset cathTop = Offset(tube.left + 30, tube.top + 20), cathBot = Offset(tube.left + 30, tube.bottom - 20);
+    final Rect tube = Rect.fromLTWH(s.width * 0.3, math.max(PD.safeTop, s.height * 0.16), s.width * 0.5, s.height * 0.4);
+    // lampu dengan lensa
+    final Offset lampO = Offset(16 + 34 * k, tube.top + 6);
+    final Rect housing = Rect.fromCenter(center: lampO, width: 62 * k + 6, height: 38 * k + 6);
+    PD.block(c, housing, const Color(0xFF3A414D), radius: 8);
+    final Offset lens = Offset(housing.right, lampO.dy);
+    c.drawOval(Rect.fromCenter(center: lens, width: 8, height: housing.height * 0.8), Paint()..color = Color.alphaBlend(light.withOpacity(0.3 + 0.6 * inten), const Color(0xFF1F2937)));
+    final Offset cathTop = Offset(tube.left + 28, tube.top + 18), cathBot = Offset(tube.left + 28, tube.bottom - 18);
     final Path beam = Path()
-      ..moveTo(lampO.dx + 30, lampO.dy - 10)
+      ..moveTo(lens.dx, lens.dy - housing.height * 0.3)
       ..lineTo(cathTop.dx, cathTop.dy)
       ..lineTo(cathBot.dx, cathBot.dy)
-      ..lineTo(lampO.dx + 30, lampO.dy + 14)
+      ..lineTo(lens.dx, lens.dy + housing.height * 0.3)
       ..close();
-    c.drawPath(beam, Paint()..color = light.withOpacity(0.08 + 0.3 * inten));
-    PD.text(c, v('lam') < 380 ? 'UV (tak terlihat)' : '${fmt(v('lam'), 0)} nm', lampO + const Offset(0, 36), size: 10.5, color: light, center: true, bold: true);
+    c.drawPath(beam, Paint()..shader = ui.Gradient.linear(lens, Offset(cathTop.dx, lens.dy), [light.withOpacity(0.1 + 0.35 * inten), light.withOpacity(0.04 + 0.15 * inten)]));
+    PD.text(c, v('lam') < 380 ? 'UV (tak terlihat)' : '${fmt(v('lam'), 0)} nm', Offset(lampO.dx, housing.bottom + 10), size: 10, color: light, center: true);
     // foton
-    for (final List<double> ph in photons) {
-      final Offset a = Offset(lampO.dx + 30, lampO.dy), b = Offset.lerp(cathTop, cathBot, ph[1])!;
-      final Offset q = Offset.lerp(a, b, ph[0])!;
-      c.drawCircle(q, 3.2, Paint()..color = light);
-      c.drawCircle(q, 7, Paint()..color = light.withOpacity(0.25));
+    for (final List<double> phn in photons) {
+      final Offset a = lens, b = Offset.lerp(cathTop, cathBot, phn[1])!;
+      final Offset q = Offset.lerp(a, b, phn[0])!;
+      c.drawCircle(q, 6, Paint()..color = light.withOpacity(0.22));
+      c.drawCircle(q, 2.6, Paint()..color = light);
     }
-    // tabung hampa
-    c.drawRRect(RRect.fromRectAndRadius(tube, const Radius.circular(60)), Paint()..color = Colors.white.withOpacity(0.05));
-    c.drawRRect(
-      RRect.fromRectAndRadius(tube, const Radius.circular(60)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = Colors.white54,
-    );
+    // tabung hampa (kaca)
+    final RRect glass = RRect.fromRectAndRadius(tube, Radius.circular(tube.height * 0.45));
+    c.drawRRect(glass, Paint()..shader = ui.Gradient.linear(tube.topCenter, tube.bottomCenter, [Colors.white.withOpacity(0.07), Colors.white.withOpacity(0.02)]));
+    c.drawRRect(glass, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..color = Colors.white.withOpacity(0.5));
+    c.drawLine(Offset(tube.left + tube.height * 0.4, tube.top + 6), Offset(tube.right - tube.height * 0.4, tube.top + 6), Paint()
+      ..color = Colors.white.withOpacity(0.22)
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round);
+    // katode melengkung & anode
+    final Path cathP = Path()
+      ..moveTo(cathTop.dx + 4, cathTop.dy)
+      ..quadraticBezierTo(cathTop.dx - 10, (cathTop.dy + cathBot.dy) / 2, cathBot.dx + 4, cathBot.dy)
+      ..lineTo(cathBot.dx - 4, cathBot.dy)
+      ..quadraticBezierTo(cathTop.dx - 18, (cathTop.dy + cathBot.dy) / 2, cathTop.dx - 4, cathTop.dy)
+      ..close();
+    c.drawPath(cathP, Paint()..shader = ui.Gradient.linear(Offset(cathTop.dx - 14, 0), Offset(cathTop.dx + 4, 0), const [Color(0xFF8E8A84), Color(0xFFD6D3D1)]));
     final Rect cath = Rect.fromLTRB(cathTop.dx - 6, cathTop.dy, cathTop.dx + 4, cathBot.dy);
-    final Rect anode = Rect.fromLTRB(tube.right - 40, cathTop.dy, tube.right - 30, cathBot.dy);
-    PD.block(c, cath, const Color(0xFFA8A29E), radius: 2);
+    final Rect anode = Rect.fromLTRB(tube.right - 38, cathTop.dy + 6, tube.right - 30, cathBot.dy - 6);
     PD.block(c, anode, const Color(0xFF94A3B8), radius: 2);
-    PD.text(c, 'katode\n${metals[choice('metal')].split(' ').first}', Offset(cath.center.dx, cath.bottom + 20), size: 10, color: PD.dim, center: true);
-    PD.text(c, 'anode', Offset(anode.center.dx, anode.bottom + 14), size: 10, color: PD.dim, center: true);
+    PD.text(c, 'katode · ${metals[choice('metal')].split(' ').first}', Offset(cath.center.dx + 30, tube.bottom + 10), size: 9.5, color: PD.dim, center: true);
+    PD.text(c, 'anode', Offset(anode.center.dx, tube.bottom + 10), size: 9.5, color: PD.dim, center: true);
     // elektron
     for (final List<double> e in electrons) {
-      final Offset q = Offset(cath.right + (anode.left - cath.right) * e[0], cath.top + (cath.height) * e[2]);
-      c.drawCircle(q, 4, Paint()..color = const Color(0xFF60A5FA));
-      c.drawCircle(q, 8, Paint()..color = const Color(0x3360A5FA));
+      final Offset q = Offset(cath.right + (anode.left - cath.right) * e[0], cath.top + cath.height * e[2]);
+      c.drawCircle(q, 6, Paint()..color = const Color(0x3360A5FA));
+      c.drawCircle(q, 2.8, Paint()..color = const Color(0xFF8CC4FF));
     }
-    if (ekMax <= 0) PD.pill(c, 'Foton kurang berenergi: tidak ada elektron terlepas', Offset(tube.center.dx, tube.top - 14), color: PD.red, border: PD.red);
-    // rangkaian luar
-    final double wy = by - 40;
+    // rangkaian luar: amperemeter + catu daya
+    final double wy = math.min(by - 26 * k - 8, tube.bottom + 70 * k + 20);
     final Paint wp = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
-      ..color = const Color(0xFFB45309);
-    c.drawPath(
-      Path()
-        ..moveTo(cath.center.dx, cath.bottom)
-        ..lineTo(cath.center.dx, wy)
-        ..lineTo(anode.center.dx, wy)
-        ..lineTo(anode.center.dx, anode.bottom),
-      wp,
-    );
-    PD.dial(c, Offset((cath.center.dx + anode.center.dx) / 2 - 70, wy), 30, current, 0, 10, label: 'µA', color: PD.amber);
-    c.drawRect(Rect.fromCenter(center: Offset((cath.center.dx + anode.center.dx) / 2 + 60, wy), width: 70, height: 30), Paint()..color = const Color(0xFF1D4ED8));
-    PD.text(c, '${v('V') >= 0 ? '+' : ''}${fmt(v('V'), 1)} V', Offset((cath.center.dx + anode.center.dx) / 2 + 60, wy), size: 12, bold: true, center: true);
+      ..strokeJoin = StrokeJoin.round
+      ..color = const Color(0xFFC2782F);
+    c.drawPath(Path()
+      ..moveTo(cath.center.dx, cath.bottom)
+      ..lineTo(cath.center.dx, wy)
+      ..lineTo(anode.center.dx, wy)
+      ..lineTo(anode.center.dx, anode.bottom), wp);
+    final double mid = (cath.center.dx + anode.center.dx) / 2;
+    final double dr = 22 * k + 6;
+    PD.dial(c, Offset(mid - dr - 26 * k, wy), dr, current, 0, 10, label: 'µA', color: PD.amber);
+    final Rect psu = Rect.fromCenter(center: Offset(mid + 44 * k + 12, wy), width: 66 * k + 12, height: 30 * k + 6);
+    PD.block(c, psu, const Color(0xFF334155), radius: 6);
+    final Rect lcd = psu.deflate(5);
+    c.drawRRect(RRect.fromRectAndRadius(lcd, const Radius.circular(3)), Paint()..color = const Color(0xFF0F2A1C));
+    PD.text(c, '${v('V') >= 0 ? '+' : ''}${fmt(v('V'), 1)} V', lcd.center, size: 11, color: const Color(0xFF86EFAC), center: true);
+    if (ekMax <= 0) PD.pillLeft(c, 'Energi foton kurang: tidak ada elektron yang lepas', const Offset(12, 12), color: const Color(0xFFF87171), maxWidth: s.width * 0.6);
   }
 }

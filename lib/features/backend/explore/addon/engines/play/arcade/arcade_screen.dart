@@ -18,7 +18,9 @@ import '../../games/game_kit.dart';
 import '../../labs/wb/modules/whiteboard/widgets/english_fx.dart';
 import '../../labs/wb/utils/english/english_voice.dart';
 import '../../../services/addon_assets.dart';
+import '../../../widgets/addon_notify.dart';
 import '../play_music.dart';
+import 'arcade3d.dart';
 import 'arcade_core.dart';
 import 'arcade_games.dart';
 import 'platformer_game.dart';
@@ -53,6 +55,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
   final ValueNotifier<String?> _loadError = ValueNotifier<String?>(null);
   final FocusNode _focus = FocusNode(debugLabel: 'arcade');
   bool get _isPlat => widget.template == 'platformer';
+  bool get _hasCoins => _isPlat || widget.template == 'runner3d';
   ArcadeGame? _game;
   Offset? _panStart, _panLast;
   bool _reported = false;
@@ -129,9 +132,27 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
       }
     }
     if (!mounted) return;
-    final ArcadeFactory? make = ArcadeTemplates.factories[widget.template];
+    // template 3D: siapkan Flutter GPU; bila belum didukung → versi 2D
+    String template = widget.template;
+    if (Arcade3D.is3D(template) && !await Arcade3D.ensureReady()) {
+      template = Arcade3D.fallback[template]!;
+      if (mounted) AddonNotify.info(context, 'Perangkat ini belum mendukung tampilan 3D, jadi permainan memakai versi 2D.', title: 'Mode 2D');
+    }
+    if (!mounted) return;
+    if (Arcade3D.is3D(template)) sprites.remove('background')?.dispose(); // latar 3D = langit adegan
+    final ArcadeFactory? make = ArcadeTemplates.factories[template];
     if (make == null) return;
     final ArcadeGame g = make(allRounds: _rounds, rules: _rules, state: _st, accent: widget.accent, sprites: sprites, data: data);
+    if (g is Arcade3DGame) {
+      try {
+        await g.build3D(widget.pack);
+      } catch (e) {
+        debugPrint('[Arcade3D] adegan gagal dibuat: $e');
+        _loadError.value = 'Tampilan 3D gagal disiapkan. Coba buka lagi.';
+        return;
+      }
+      if (!mounted) return;
+    }
     _game = g;
     _view.value = GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -154,7 +175,9 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
         final AxisDirection dir = d.dx.abs() > d.dy.abs() ? (d.dx > 0 ? AxisDirection.right : AxisDirection.left) : (d.dy > 0 ? AxisDirection.down : AxisDirection.up);
         _ifRunning((g) => g.onSwipe(dir));
       },
-      child: GameWidget<ArcadeGame>(game: g),
+      child: g is Arcade3DGame
+          ? Stack(fit: StackFit.expand, children: [g.sceneView(), GameWidget<ArcadeGame>(game: g)])
+          : GameWidget<ArcadeGame>(game: g),
     );
   }
 
@@ -250,7 +273,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
           Expanded(
             child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(15)),
           ),
-          if (_isPlat) ...[
+          if (_hasCoins) ...[
             ValueListenableBuilder<int>(
               valueListenable: _st.coins,
               builder: (_, s, __) => EnFxPill('$s', icon: Icons.monetization_on_rounded, color: const Color(0xFFEAB308)),

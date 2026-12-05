@@ -27,7 +27,10 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
+import 'arena_format.dart';
+import 'lab_scene_format.dart';
 import 'play_format.dart';
+import 'roadmap_format.dart';
 
 class AddonPack {
   final Map<String, dynamic> manifest;
@@ -52,7 +55,8 @@ class AddonPack {
   final Map<String, dynamic> skin;
 
   /// Aset lazy yang sudah dimuat selama aplikasi berjalan (diisi AddonAssets).
-  final Map<String, Uint8List> _loaded = <String, Uint8List>{};
+  /// Dipakai bersama oleh paket-langkah hasil [subset].
+  final Map<String, Uint8List> _loaded;
 
   AddonPack({
     required this.manifest,
@@ -65,7 +69,21 @@ class AddonPack {
     this.content = const {},
     this.games = const [],
     this.skin = const {},
-  });
+    Map<String, Uint8List>? loaded,
+  }) : _loaded = loaded ?? <String, Uint8List>{};
+
+  /// Paket kecil dengan engine lain & materi tertentu (dipakai roadmap per langkah).
+  /// Aset, URL, dan cache aset lazy dipakai bersama dengan paket induk.
+  AddonPack subset(String engine, List<Map<String, dynamic>> mods) => AddonPack(
+        manifest: <String, dynamic>{...manifest, 'engine': engine},
+        modules: mods,
+        files: files,
+        assetUrls: assetUrls,
+        lazyAssets: lazyAssets,
+        assetGroups: assetGroups,
+        assetSizes: assetSizes,
+        loaded: _loaded,
+      );
 
   String get id => '${manifest['id'] ?? ''}';
   String get engine => '${manifest['engine'] ?? ''}';
@@ -242,6 +260,7 @@ typedef AddonModuleValidator = void Function(Map<String, dynamic> module, String
 class AddonPackValidator {
   /// Validator per engine. Tambahkan di sini saat engine baru dibuat.
   static final Map<String, AddonModuleValidator> engines = <String, AddonModuleValidator>{
+    'arena': ArenaPack.checkModule,
     'english_vocab': _englishVocab,
     'edu_games': _eduGames,
   };
@@ -257,7 +276,7 @@ class AddonPackValidator {
   }
 
   /// Engine yang dikenal aplikasi versi ini (selain itu → peringatan).
-  static const Set<String> knownEngines = {'english_vocab', 'edu_games', 'physics_sim', 'chem_lab', 'bio_lab', 'math_graph', 'history_globe', 'english_grammar', 'ecourse', 'tutorial', 'quiz_set', 'flashcard', 'play'};
+  static const Set<String> knownEngines = {'english_vocab', 'edu_games', 'physics_sim', 'chem_lab', 'bio_lab', 'math_graph', 'history_globe', 'english_grammar', 'dynamic_lab', 'ecourse', 'tutorial', 'quiz_set', 'flashcard', 'play', 'roadmap', 'arena'};
 
   static List<AddonIssue> validate(AddonPack pack) {
     final List<AddonIssue> out = <AddonIssue>[];
@@ -278,6 +297,10 @@ class AddonPackValidator {
     final bool play = pack.engine == 'play';
     if (play) {
       PlayFormat.validate(pack, out);
+    } else if (pack.engine == 'roadmap') {
+      RoadmapPack.validate(pack, out);
+    } else if (pack.engine == 'arena') {
+      ArenaPack.validate(pack, out);
     } else if (pack.modules.isEmpty) {
       out.add(const AddonIssue('modules', 'paket tidak punya modul/materi'));
     }
@@ -290,7 +313,9 @@ class AddonPackValidator {
       if ('${mod['id'] ?? ''}'.isEmpty) out.add(AddonIssue('$p.id', 'wajib diisi'));
       if ('${mod['title'] ?? ''}'.isEmpty) out.add(AddonIssue('$p.title', 'wajib diisi'));
       if (!ids.add('${mod['id']}')) out.add(AddonIssue('$p.id', 'id "${mod['id']}" dipakai lebih dari sekali'));
-      ev?.call(mod, p, out);
+      (pack.engine == 'roadmap' ? engines['${mod['engine'] ?? ''}'] : ev)?.call(mod, p, out);
+      // percobaan dinamis boleh ada di lab mana pun (dan di Paket Materi)
+      if ('${mod['type'] ?? ''}' == 'lab_scene') LabRecipe.check(mod, p, out); // aset dicek _checkAssets
       _checkAssets(pack, mod, p, out);
     }
     return out;

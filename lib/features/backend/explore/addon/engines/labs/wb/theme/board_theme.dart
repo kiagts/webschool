@@ -182,7 +182,7 @@ class BoardThemes {
   /// Tema lembut untuk Skulhub — mengikuti mode terang aplikasi.
   static const BoardTheme skulLight = BoardTheme(
     id: 'skul_light',
-    name: 'Skulhub Terang',
+    name: 'Terang',
     isDark: false,
     background: Color(0xFFF5F7FB),
     backgroundEdge: Color(0xFFEEF2F8),
@@ -200,7 +200,7 @@ class BoardThemes {
   /// Tema lembut untuk Skulhub — mengikuti mode gelap aplikasi.
   static const BoardTheme skulDark = BoardTheme(
     id: 'skul_dark',
-    name: 'Skulhub Gelap',
+    name: 'Gelap',
     isDark: true,
     background: Color(0xFF12141C),
     backgroundEdge: Color(0xFF0D0F15),
@@ -769,7 +769,15 @@ class ProTokens {
         hintStyle: TextStyle(fontSize: 12.5, color: bt.textSecondary.withOpacity(0.8)),
         labelStyle: TextStyle(fontSize: 12.5, color: bt.textSecondary),
       ),
-      sliderTheme: SliderThemeData(activeTrackColor: bt.accent, thumbColor: bt.accent, inactiveTrackColor: bt.accent.withOpacity(0.18), overlayColor: bt.accent.withOpacity(0.12), trackHeight: 3),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: bt.accent,
+        thumbColor: bt.accent,
+        inactiveTrackColor: bt.accent.withOpacity(0.18),
+        overlayColor: bt.accent.withOpacity(0.14),
+        trackHeight: 5,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: bt.accent,
@@ -1069,9 +1077,6 @@ class LabScrollLayout extends StatefulWidget {
 class _LabScrollLayoutState extends State<LabScrollLayout> {
   final ScrollController _sc = ScrollController();
   late final ValueNotifier<double> _h = ValueNotifier<double>(widget.visualMax);
-  bool _snapping = false;
-
-  double get _range => math.max(0.0, widget.visualMax - widget.visualMin);
 
   @override
   void initState() {
@@ -1097,50 +1102,36 @@ class _LabScrollLayoutState extends State<LabScrollLayout> {
     super.dispose();
   }
 
-  bool _onEnd(ScrollEndNotification n) {
-    if (n.metrics.axis != Axis.vertical || _snapping || !_sc.hasClients) return false;
-    final double o = _sc.offset;
-    if (o > 0.5 && o < _range - 0.5) {
-      _snapping = true;
-      final double to = o > _range * 0.45 ? _range : 0;
-      Future<void>.microtask(() => _sc.animateTo(to, duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic).whenComplete(() => _snapping = false));
-    }
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) {
     final BoardTheme t = ProTokens.t;
     final Color bg = widget.stickyColor ?? Theme.of(context).scaffoldBackgroundColor;
     return Stack(
       children: [
-        NotificationListener<ScrollEndNotification>(
-          onNotification: _onEnd,
-          child: CustomScrollView(
-            controller: _sc,
-            physics: const ClampingScrollPhysics(),
-            slivers: [
-              SliverPersistentHeader(pinned: true, delegate: _SpaceDelegate(widget.visualMax, widget.visualMin)),
-              if (widget.sticky != null)
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _FixedDelegate(
-                    widget.stickyHeight,
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: bg,
-                        border: Border(bottom: BorderSide(color: t.surfaceBorder)),
-                      ),
-                      child: widget.sticky,
+        CustomScrollView(
+          controller: _sc,
+          physics: const ClampingScrollPhysics(),
+          slivers: [
+            SliverPersistentHeader(pinned: true, delegate: _SpaceDelegate(widget.visualMax, widget.visualMin)),
+            if (widget.sticky != null)
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _FixedDelegate(
+                  widget.stickyHeight,
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: bg,
+                      border: Border(bottom: BorderSide(color: t.surfaceBorder)),
                     ),
+                    child: widget.sticky,
                   ),
                 ),
-              SliverPadding(
-                padding: widget.padding,
-                sliver: SliverList(delegate: SliverChildListDelegate(widget.children)),
               ),
-            ],
-          ),
+            SliverPadding(
+              padding: widget.padding,
+              sliver: SliverList(delegate: SliverChildListDelegate(widget.children)),
+            ),
+          ],
         ),
         // visual di atas ruang yang dipesan — tingginya mengikuti posisi gulir
         ValueListenableBuilder<double>(

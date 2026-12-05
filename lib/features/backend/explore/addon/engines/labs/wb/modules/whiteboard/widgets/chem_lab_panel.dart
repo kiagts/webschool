@@ -19,6 +19,7 @@ import '../../../utils/chem/chem_lab_engine.dart';
 import '../controllers/whiteboard_controller.dart';
 import '../controllers/whiteboard_pro_extensions.dart';
 import 'chem_lab_scene.dart';
+import '../../../theme/lab_controls.dart';
 
 class ChemLabPanel {
   static Future<void> open(BuildContext context, WhiteboardController controller, {String? a, String? b, String conditions = '', bool autoRun = false}) {
@@ -62,7 +63,9 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
   ParticleScene? _scene;
   String _group = 'Semua';
   String _query = '';
+  final TextEditingController _searchCtrl = TextEditingController();
   bool _particles = false;
+  int _mobileTab = 0; // HP: 0 = Rak Zat, 1 = Suhu & Kondisi, 2 = Hasil
   int _showcaseIdx = 0;
   double _temp = 25.0; // suhu percobaan (°C)
   bool _dropHover = false;
@@ -71,27 +74,58 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
   late final Ticker _ticker;
   final ValueNotifier<double> _timeN = ValueNotifier<double>(0);
   double get _time => _timeN.value;
+  Duration _lastTick = Duration.zero;
+  final ValueNotifier<int> _ui = ValueNotifier<int>(0); // susunan panel (tanpa setState)
+
+  void _set(VoidCallback f) {
+    f();
+    if (mounted) _ui.value++;
+  }
+
+  Duration get _runDuration => Duration(milliseconds: (4600 / LabSpeed.v).round().clamp(1200, 20000));
+
+  /// Kecepatan diubah saat animasi reaksi berjalan → lanjutkan dari posisi yang sama.
+  void _onSpeed() {
+    if (!mounted) return;
+    final bool going = _run.isAnimating;
+    final double cur = _run.value;
+    _run.duration = _runDuration;
+    if (going) _run.forward(from: cur);
+  }
 
   @override
   void initState() {
     super.initState();
     // hanya panggung yang digambar ulang tiap frame (bukan seluruh layar)
-    _ticker = createTicker((d) => _timeN.value = d.inMicroseconds / 1e6)..start();
+    // waktu animasi ikut kecepatan pilihan siswa (0,25× – 2×)
+    _ticker = createTicker((d) {
+      final double dt = ((d - _lastTick).inMicroseconds / 1e6).clamp(0.0, 0.1);
+      _lastTick = d;
+      _timeN.value += dt * LabSpeed.v;
+    })..start();
+    _run.duration = _runDuration;
+    LabSpeed.value.addListener(_onSpeed);
     _run.addStatusListener((st) {
-      if (st == AnimationStatus.completed && mounted) setState(() {});
+      if (st == AnimationStatus.completed) _ui.value++;
     });
     if (widget.initialA != null) _a = LabShelf.find(widget.initialA!);
     if (widget.initialB != null) _b = LabShelf.find(widget.initialB!);
     _applySetup(widget.initialConditions);
     _rebuildScene();
-    if (widget.autoRun && _a != null) WidgetsBinding.instance.addPostFrameCallback((_) => _react());
+    if (widget.autoRun && _a != null) {
+      _mobileTab = 2;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _react());
+    }
   }
 
   @override
   void dispose() {
+    LabSpeed.value.removeListener(_onSpeed);
     _ticker.dispose();
     _run.dispose();
+    _ui.dispose();
     _timeN.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -122,7 +156,7 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
   }
 
   void _pick(LabSpecies s) {
-    setState(() {
+    _set(() {
       if (_a == null) {
         _a = s;
       } else if (s.id == _a!.id || s.id == _b?.id) {
@@ -153,15 +187,16 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
     }
     _run.stop();
     _run.value = 0;
-    setState(() {
+    _set(() {
       _result = r;
+      _mobileTab = 2;
       _rebuildScene();
     });
     _run.forward(from: 0);
   }
 
   void _loadShowcase(List<String> ex) {
-    setState(() {
+    _set(() {
       _a = LabShelf.find(ex[0]);
       _b = ex[1].isEmpty ? null : LabShelf.find(ex[1]);
       _applySetup(ex[2]);
@@ -174,7 +209,9 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
 
   // --------------------------------------------------------------------------
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(valueListenable: _ui, builder: (c, _, __) => _build(c));
+
+  Widget _build(BuildContext context) {
     ProTokens.syncApp(context);
     final BoardTheme t = ProTokens.t;
     final Size sz = MediaQuery.of(context).size;
@@ -182,7 +219,7 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
     final Widget header = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _header(t),
+        _header(t, wide),
         Divider(height: 1, color: t.surfaceBorder),
       ],
     );
@@ -209,19 +246,25 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
                     ),
                   ],
                 )
-              // HP & tablet: labu + tombol Reaksikan menempel, header sembunyi otomatis
+              // HP & tablet: labu + tombol Reaksikan menempel + 3 tab (tanpa nested scroll)
               : ProSmartLabLayout(
                   header: header,
                   stage: _stage(t),
-                  stageMax: math.min(380.0, sz.height * 0.40),
-                  stageMin: math.min(140.0, sz.height * 0.17),
+                  stageMax: math.min(440.0, sz.height * 0.44),
+                  stageMin: math.min(200.0, sz.height * 0.25),
                   controls: _actions(t, bar: true),
                   children: [
-                    _controls(t, withActions: false),
-                    const SizedBox(height: 14),
-                    SizedBox(height: 300, child: _shelf(t, compact: true)),
-                    const SizedBox(height: 12),
-                    _resultBody(t),
+                    _mobileTabs(t),
+                    const SizedBox(height: 10),
+                    if (_mobileTab == 0) ...[
+                      _slotsRow(t),
+                      const SizedBox(height: 10),
+                      _shelfInline(t),
+                    ] else if (_mobileTab == 1) ...[
+                      _controls(t, withActions: false),
+                    ] else ...[
+                      _resultBody(t),
+                    ],
                   ],
                 ),
         ),
@@ -229,9 +272,68 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
     );
   }
 
-  Widget _header(BoardTheme t) {
+  Widget _mobileTabs(BoardTheme t) {
+    const List<(String, IconData)> tabs = [
+      ('Rak Zat', Icons.inventory_2_outlined),
+      ('Suhu & Kondisi', Icons.thermostat_rounded),
+      ('Hasil', Icons.science_rounded),
+    ];
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: t.isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.045),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          for (int i = 0; i < tabs.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _set(() => _mobileTab = i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _mobileTab == i ? t.surface : Colors.transparent,
+                    borderRadius: BorderRadius.circular(9),
+                    border: _mobileTab == i ? Border.all(color: t.surfaceBorder) : null,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(tabs[i].$2, size: 14, color: _mobileTab == i ? const Color(0xFF10B981) : t.textSecondary),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          tabs[i].$1,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, fontWeight: _mobileTab == i ? FontWeight.w600 : FontWeight.w500, color: _mobileTab == i ? t.textPrimary : t.textSecondary),
+                        ),
+                      ),
+                      if (i == 2 && _result != null) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(color: _result!.reacts ? const Color(0xFF10B981) : const Color(0xFFF59E0B), shape: BoxShape.circle),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(BoardTheme t, bool wide) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
       child: Row(
         children: [
           Container(
@@ -245,9 +347,9 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Lab Kimia Virtual', maxLines: 1, overflow: TextOverflow.ellipsis, style: ProTokens.title(context)),
+                Text('Lab Kimia', maxLines: 1, overflow: TextOverflow.ellipsis, style: ProTokens.title(context)),
                 Text(
-                  'Seret zat ke labu, atur suhu & kondisi, lihat apa yang terbentuk',
+                  wide ? 'Seret zat ke labu, atur suhu & kondisi, lihat apa yang terbentuk' : 'Pilih zat, atur suhu & kondisi',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 11, color: t.textSecondary),
@@ -259,7 +361,7 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
             items: const ['Lab', 'Partikel'],
             icons: const [Icons.science_outlined, Icons.bubble_chart_outlined],
             index: _particles ? 1 : 0,
-            onChanged: (i) => setState(() => _particles = i == 1),
+            onChanged: (i) => _set(() => _particles = i == 1),
           ),
           const SizedBox(width: 6),
           ProIconButton(icon: Icons.close_rounded, tooltip: 'Tutup', onTap: () => Navigator.of(context).pop(), size: 38),
@@ -270,98 +372,151 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
 
   // --------------------------------------------------------------------------
   // RAK ZAT
-  Widget _shelf(BoardTheme t, {bool compact = false}) {
-    final List<String> groups = <String>['Semua', ...LabShelf.groups];
-    final String q = _query.toLowerCase();
-    final List<LabSpecies> items = LabShelf.all.where((s) {
+  List<LabSpecies> _filteredShelf() {
+    final String q = _query.trim().toLowerCase();
+    return LabShelf.all.where((s) {
       if (_group != 'Semua' && s.group != _group) return false;
       if (q.isEmpty) return true;
       return s.name.toLowerCase().contains(q) || s.formula.toLowerCase().contains(q);
     }).toList();
+  }
+
+  Widget _shelfSearchAndGroups(BoardTheme t) {
+    final List<String> groups = <String>['Semua', ...LabShelf.groups];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const ProSectionHeader('Rak Zat', subtitle: 'Ketuk untuk mengisi Zat A, lalu Zat B'),
+        TextField(
+          controller: _searchCtrl,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search_rounded, size: 18),
+            hintText: 'Cari: HCl, tembaga, cuka…',
+            suffixIcon: _query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Bersihkan',
+                    icon: const Icon(Icons.close_rounded, size: 16),
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      _set(() => _query = '');
+                    },
+                  ),
+          ),
+          onChanged: (v) => _set(() => _query = v),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 34,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: groups.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 6),
+            itemBuilder: (_, i) => ProChip(label: groups[i], selected: _group == groups[i], onTap: () => _set(() => _group = groups[i])),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _speciesTile(BoardTheme t, LabSpecies s, {required bool compact}) {
+    final bool isA = _a?.id == s.id, isB = _b?.id == s.id;
+    return _draggable(
+      s,
+      compact,
+      Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Material(
+          color: isA || isB ? t.accent.withOpacity(0.12) : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => _pick(s),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8, vertical: compact ? 8 : 7),
+              child: Row(
+                children: [
+                  _SpeciesSwatch(species: s, size: 30),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.pretty,
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: t.textPrimary),
+                        ),
+                        Text(
+                          s.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: t.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (s.hazard != 'aman')
+                    Tooltip(
+                      message: s.hazard,
+                      child: const Icon(Icons.warning_amber_rounded, size: 15, color: Color(0xFFF59E0B)),
+                    ),
+                  if (isA) const _SlotTag('A'),
+                  if (isB) const _SlotTag('B'),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Icon(Icons.drag_indicator_rounded, size: 16, color: t.textSecondary.withOpacity(0.6)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _shelf(BoardTheme t, {bool compact = false}) {
+    final List<LabSpecies> items = _filteredShelf();
     return Padding(
       padding: EdgeInsets.all(compact ? 0 : 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const ProSectionHeader('Rak Zat', subtitle: 'Ketuk untuk mengisi Zat A, lalu Zat B'),
-          TextField(
-            decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded, size: 18), hintText: 'Cari: HCl, tembaga, cuka…'),
-            onChanged: (v) => setState(() => _query = v),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 34,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: groups.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 6),
-              itemBuilder: (_, i) => ProChip(label: groups[i], selected: _group == groups[i], onTap: () => setState(() => _group = groups[i])),
-            ),
-          ),
+          _shelfSearchAndGroups(t),
           const SizedBox(height: 8),
           Expanded(
-            child: ListView.builder(
-              itemCount: items.length,
-              itemBuilder: (_, i) {
-                final LabSpecies s = items[i];
-                final bool isA = _a?.id == s.id, isB = _b?.id == s.id;
-                return _draggable(
-                  s,
-                  compact,
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Material(
-                      color: isA || isB ? t.accent.withOpacity(0.12) : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () => _pick(s),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                          child: Row(
-                            children: [
-                              _SpeciesSwatch(species: s, size: 30),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      s.pretty,
-                                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: t.textPrimary),
-                                    ),
-                                    Text(
-                                      s.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 11, color: t.textSecondary),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (s.hazard != 'aman')
-                                Tooltip(
-                                  message: s.hazard,
-                                  child: const Icon(Icons.warning_amber_rounded, size: 15, color: Color(0xFFF59E0B)),
-                                ),
-                              if (isA) const _SlotTag('A'),
-                              if (isB) const _SlotTag('B'),
-                              Padding(
-                                padding: const EdgeInsets.only(left: 4),
-                                child: Icon(Icons.drag_indicator_rounded, size: 16, color: t.textSecondary.withOpacity(0.6)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+            child: items.isEmpty
+                ? Center(
+                    child: Text('Zat tidak ditemukan', style: TextStyle(color: t.textSecondary, fontSize: 12.5)),
+                  )
+                : ListView.builder(
+                    itemCount: items.length,
+                    itemBuilder: (_, i) => _speciesTile(t, items[i], compact: compact),
                   ),
-                );
-              },
-            ),
           ),
         ],
       ),
+    );
+  }
+
+  /// Rak zat versi inline untuk HP (mengikuti guliran utama tanpa nested ListView).
+  Widget _shelfInline(BoardTheme t) {
+    final List<LabSpecies> items = _filteredShelf();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _shelfSearchAndGroups(t),
+        const SizedBox(height: 8),
+        if (items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Center(
+              child: Text('Zat tidak ditemukan', style: TextStyle(color: t.textSecondary, fontSize: 12.5)),
+            ),
+          )
+        else
+          for (final LabSpecies s in items) _speciesTile(t, s, compact: true),
+      ],
     );
   }
 
@@ -401,7 +556,7 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
   /// Zat dijatuhkan ke labu: isi A dulu, lalu B — dan langsung direaksikan seperti menuang sungguhan.
   void _dropOnFlask(LabSpecies s) {
     bool run = false;
-    setState(() {
+    _set(() {
       _dropHover = false;
       if (_a == null) {
         _a = s;
@@ -421,7 +576,7 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
   }
 
   void _dropOnSlot(bool slotA, LabSpecies s) {
-    setState(() {
+    _set(() {
       if (slotA) {
         if (_b?.id == s.id) _b = _a;
         _a = s;
@@ -454,10 +609,10 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
   Widget _stage(BoardTheme t) {
     return DragTarget<LabSpecies>(
       onWillAcceptWithDetails: (d) {
-        if (!_dropHover) setState(() => _dropHover = true);
+        if (!_dropHover) _set(() => _dropHover = true);
         return true;
       },
-      onLeave: (_) => setState(() => _dropHover = false),
+      onLeave: (_) => _set(() => _dropHover = false),
       onAcceptWithDetails: (d) => _dropOnFlask(d.data),
       builder: (ctx, cand, rej) => _stageInner(t),
     );
@@ -583,56 +738,61 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
     );
   }
 
+  Widget _slotsRow(BoardTheme t) {
+    return Row(
+      children: [
+        Expanded(
+          child: _slotTarget(
+            true,
+            _SlotCard(
+              label: 'Zat A',
+              species: _a,
+              onClear: () => _set(() {
+                _a = _b;
+                _b = null;
+                _resetResult();
+              }),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: IconButton(
+            tooltip: 'Tukar A ↔ B',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.swap_horiz_rounded, color: t.textSecondary),
+            onPressed: _b == null
+                ? null
+                : () => _set(() {
+                    final LabSpecies? x = _a;
+                    _a = _b;
+                    _b = x;
+                    _resetResult();
+                  }),
+          ),
+        ),
+        Expanded(
+          child: _slotTarget(
+            false,
+            _SlotCard(
+              label: 'Zat B',
+              species: _b,
+              onClear: () => _set(() {
+                _b = null;
+                _resetResult();
+              }),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _controls(BoardTheme t, {bool withActions = true}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _slotTarget(
-                true,
-                _SlotCard(
-                  label: 'Zat A',
-                  species: _a,
-                  onClear: () => setState(() {
-                    _a = _b;
-                    _b = null;
-                    _resetResult();
-                  }),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: IconButton(
-                tooltip: 'Tukar A ↔ B',
-                icon: Icon(Icons.swap_horiz_rounded, color: t.textSecondary),
-                onPressed: _b == null
-                    ? null
-                    : () => setState(() {
-                        final LabSpecies? x = _a;
-                        _a = _b;
-                        _b = x;
-                        _resetResult();
-                      }),
-              ),
-            ),
-            Expanded(
-              child: _slotTarget(
-                false,
-                _SlotCard(
-                  label: 'Zat B',
-                  species: _b,
-                  onClear: () => setState(() {
-                    _b = null;
-                    _resetResult();
-                  }),
-                ),
-              ),
-            ),
-          ],
-        ),
+        _slotsRow(t),
         const SizedBox(height: 10),
         _temperatureControl(t),
         const SizedBox(height: 8),
@@ -651,7 +811,7 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
                 icon: _condIcon[c],
                 selected: _cond.contains(c),
                 color: _condColor[c],
-                onTap: () => setState(() {
+                onTap: () => _set(() {
                   if (!_cond.remove(c)) _cond.add(c);
                   _resetResult();
                 }),
@@ -682,20 +842,26 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
           child: SizedBox(height: bar ? 40 : null, child: react),
         ),
         const SizedBox(width: 8),
-        ProButton.outlined(
-          iconOnly: bar ? true : null,
-          onPressed: () {
-            final List<String> ex = ChemLab.showcase[_showcaseIdx % ChemLab.showcase.length];
-            _showcaseIdx++;
-            _loadShowcase(ex);
-          },
-          icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-          label: const Text('Contoh reaksi'),
+        SizedBox(
+          height: bar ? 40 : null,
+          child: ProButton.outlined(
+            iconOnly: false,
+            style: bar ? OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)) : null,
+            onPressed: () {
+              final List<String> ex = ChemLab.showcase[_showcaseIdx % ChemLab.showcase.length];
+              _showcaseIdx++;
+              _loadShowcase(ex);
+            },
+            icon: const Icon(Icons.auto_awesome_rounded, size: 17),
+            label: Text(bar ? 'Contoh' : 'Contoh reaksi'),
+          ),
         ),
+        const SizedBox(width: 6),
+        const LabSpeedPill(color: Color(0xFF10B981)),
         const SizedBox(width: 6),
         ProButton.outlined(
           iconOnly: true,
-          onPressed: () => setState(() {
+          onPressed: () => _set(() {
             _a = null;
             _b = null;
             _cond.clear();
@@ -736,7 +902,7 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
   }
 
   void _setTemp(double v) {
-    setState(() {
+    _set(() {
       _temp = v;
       _resetResult();
     });
@@ -753,28 +919,30 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
       MapEntry('600', 600),
       MapEntry('900', 900),
     ];
+    Widget nudge(IconData ic, String tip, double d) => SizedBox(
+          width: 32,
+          height: 32,
+          child: IconButton(
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
+            tooltip: tip,
+            onPressed: () => _setTemp((_temp + d).clamp(-40.0, 1200.0)),
+            icon: Icon(ic, size: 17, color: t.textSecondary),
+          ),
+        );
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: t.surfaceBorder),
-        color: tc.withOpacity(0.06),
-      ),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: Color.alphaBlend(tc.withOpacity(0.07), t.surface)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(Icons.thermostat_rounded, color: tc, size: 20),
+              Icon(Icons.thermostat_rounded, color: tc, size: 17),
               const SizedBox(width: 6),
               Text(
-                'Suhu',
-                style: TextStyle(color: t.textSecondary, fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(width: 8),
-              Text(
                 '${_temp.round()} °C',
-                style: TextStyle(color: tc, fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: const [ui.FontFeature.tabularFigures()]),
+                style: TextStyle(color: t.textPrimary, fontSize: 14, fontWeight: FontWeight.w600, fontFeatures: const [ui.FontFeature.tabularFigures()]),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -785,26 +953,40 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
                   style: TextStyle(color: t.textSecondary, fontSize: 11.5),
                 ),
               ),
-              IconButton(visualDensity: VisualDensity.compact, tooltip: 'Turunkan 5 °C', onPressed: () => _setTemp((_temp - 5).clamp(-40.0, 1200.0)), icon: const Icon(Icons.remove_rounded, size: 18)),
-              IconButton(visualDensity: VisualDensity.compact, tooltip: 'Naikkan 5 °C', onPressed: () => _setTemp((_temp + 5).clamp(-40.0, 1200.0)), icon: const Icon(Icons.add_rounded, size: 18)),
             ],
           ),
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(activeTrackColor: tc, thumbColor: tc, inactiveTrackColor: tc.withOpacity(0.2), overlayColor: tc.withOpacity(0.15), trackHeight: 4),
-            child: Slider(
-              value: _tempToSlider(_temp),
-              onChanged: (v) {
-                final double raw = _sliderToTemp(v);
-                _setTemp(raw.abs() < 150 ? raw.roundToDouble() : (raw / 10).roundToDouble() * 10);
-              },
-            ),
-          ),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
+          const SizedBox(height: 2),
+          Row(
             children: [
-              for (final MapEntry<String, double> p in presets) ProChip(label: p.key, selected: (_temp - p.value).abs() < 0.5, color: _tempColor(p.value), onTap: () => _setTemp(p.value)),
+              nudge(Icons.remove_rounded, 'Turunkan 5 °C', -5),
+              Expanded(
+                child: LabTrack(
+                  value: _tempToSlider(_temp),
+                  min: 0,
+                  max: 1,
+                  color: tc,
+                  label: 'Suhu',
+                  valueText: '${_temp.round()} °C',
+                  onChanged: (v) {
+                    final double raw = _sliderToTemp(v);
+                    _setTemp(raw.abs() < 150 ? raw.roundToDouble() : (raw / 10).roundToDouble() * 10);
+                  },
+                ),
+              ),
+              nudge(Icons.add_rounded, 'Naikkan 5 °C', 5),
             ],
+          ),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 32,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: presets.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              itemBuilder: (_, i) => Center(
+                child: ProChip(label: presets[i].key, selected: (_temp - presets[i].value).abs() < 0.5, color: _tempColor(presets[i].value), onTap: () => _setTemp(presets[i].value)),
+              ),
+            ),
           ),
         ],
       ),
@@ -948,7 +1130,7 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(onPressed: () => setState(() => _run.value = 1.0), icon: const Icon(Icons.fast_forward_rounded, size: 18), label: const Text('Lewati animasi')),
+            child: TextButton.icon(onPressed: () => _set(() => _run.value = 1.0), icon: const Icon(Icons.fast_forward_rounded, size: 18), label: const Text('Lewati animasi')),
           ),
         ],
       );
@@ -993,11 +1175,10 @@ class _ChemLabScreenState extends State<ChemLabScreen> with TickerProviderStateM
                 decoration: BoxDecoration(
                   color: badge.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: badge.withOpacity(0.6)),
                 ),
                 child: Text(
-                  ok ? 'BEREAKSI' : 'TIDAK BEREAKSI',
-                  style: TextStyle(color: badge, fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.8),
+                  ok ? 'Bereaksi' : 'Tidak bereaksi',
+                  style: TextStyle(color: badge, fontWeight: FontWeight.w600, fontSize: 11.5),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1273,8 +1454,8 @@ class _SlotCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  label.toUpperCase(),
-                  style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w600, color: t.textSecondary),
+                  label,
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: t.textSecondary),
                 ),
                 Text(
                   s == null ? 'Kosong' : '${s.pretty} · ${s.name}',

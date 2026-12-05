@@ -10,6 +10,7 @@ import 'package:vector_math/vector_math_64.dart' as math;
 
 import '../utils/geo/geo_data.dart';
 import 'anatomy_models.dart';
+import 'dna_helix_model.dart';
 import '../utils/geo/earth_timeline.dart';
 import 'canvas_elements.dart';
 
@@ -134,14 +135,7 @@ const List<Remote3DModelEntry> default3DModelDefaults = [
     mirrorUrl: 'https://github.com/yhayaks/ifpBlackBoardModels/raw/refs/heads/main/urinary-system-with-kidneys.glb',
     format: 'glb',
   ),
-  Remote3DModelEntry(
-    id: 'earth_history_globe',
-    title: 'Globe Sejarah Dunia & Nusantara (500 SM → Kini)',
-    subtitle: 'Tarik slider waktu: Romawi & Han → Sriwijaya → Majapahit → Kesultanan → Hindia Belanda → Proklamasi RI → Negara modern',
-    category: 'Sejarah Bumi & Geografi',
-    url: 'builtin://earth_history_globe',
-    format: 'glb',
-  ),
+  Remote3DModelEntry(id: 'earth_history_globe', title: 'Globe Sejarah Dunia & Nusantara (500 SM → Kini)', subtitle: 'Tarik slider waktu: Romawi & Han → Sriwijaya → Majapahit → Kesultanan → Hindia Belanda → Proklamasi RI → Negara modern', category: 'Sejarah Bumi & Geografi', url: 'builtin://earth_history_globe', format: 'glb'),
   Remote3DModelEntry(
     id: '06_earth_geological_layers',
     title: 'Lapisan Geologi Bumi (Kerak, Mantel, Inti)',
@@ -1693,17 +1687,15 @@ class Dynamic3DLoader {
       final double r = (potR(94) - 4.0) * u;
       return math.Vector3(r * dart_math.cos(ph), 94.0, r * dart_math.sin(ph));
     }, (u, w) => const Color(0xFF431407));
-    comps.add(
-      pot.toComp(
-        id: 'plant_pot',
-        name: 'Pot Tanaman (Potongan Melintang)',
-        system: 'Media Tanam & Nutrisi',
-        code: 'POT',
-        desc: 'Pot terakota dipotong seperempat bagian agar susunan tanah dan sistem perakaran dapat diamati langsung.',
-        explode: math.Vector3(0, 70, 0),
-        color: terra,
-      ),
-    );
+    comps.add(pot.toComp(
+      id: 'plant_pot',
+      name: 'Pot Tanaman (Potongan Melintang)',
+      system: 'Media Tanam & Nutrisi',
+      code: 'POT',
+      desc: 'Pot terakota dipotong seperempat bagian agar susunan tanah dan sistem perakaran dapat diamati langsung.',
+      explode: math.Vector3(0, 70, 0),
+      color: terra,
+    ));
 
     // 2. TANAH BERLAPIS (humus → tanah liat → pasir)
     final _PMesh soil = _PMesh();
@@ -1731,17 +1723,15 @@ class Dynamic3DLoader {
         return math.Vector3(r * dart_math.cos(ph), y, r * dart_math.sin(ph));
       }, (u, w) => soilAt(_plantSoilY + u * (93.0 - _plantSoilY), (u * 131 + w * 17 + ph * 7).round()));
     }
-    comps.add(
-      soil.toComp(
-        id: 'plant_soil',
-        name: 'Tanah Berlapis: Humus, Lempung & Pasir',
-        system: 'Media Tanam & Nutrisi',
-        code: 'SOIL',
-        desc: 'Lapisan atas kaya humus (bahan organik), di bawahnya lempung yang menyimpan air, lalu pasir yang memperlancar drainase dan aerasi akar.',
-        explode: math.Vector3(0, 52, 30),
-        color: const Color(0xFF3B2A1E),
-      ),
-    );
+    comps.add(soil.toComp(
+      id: 'plant_soil',
+      name: 'Tanah Berlapis: Humus, Lempung & Pasir',
+      system: 'Media Tanam & Nutrisi',
+      code: 'SOIL',
+      desc: 'Lapisan atas kaya humus (bahan organik), di bawahnya lempung yang menyimpan air, lalu pasir yang memperlancar drainase dan aerasi akar.',
+      explode: math.Vector3(0, 52, 30),
+      color: const Color(0xFF3B2A1E),
+    ));
 
     // 3. AKAR TUNGGANG + AKAR LATERAL + AKAR SERABUT
     final _PMesh roots = _PMesh();
@@ -1778,17 +1768,15 @@ class Dynamic3DLoader {
         roots.tube(fp, (t) => 0.7 * (1 - t) + 0.15, 5, (t) => const Color(0xFFF8EEDC));
       }
     }
-    comps.add(
-      roots.toComp(
-        id: 'plant_roots',
-        name: 'Sistem Akar Tunggang, Lateral & Serabut (Radikula)',
-        system: 'Organ Penyerap Air & Mineral',
-        code: 'ROOT',
-        desc: 'Akar tunggang tumbuh ke bawah (geotropisme positif); akar lateral dan rambut akar memperluas bidang serap air & mineral menuju pembuluh xilem.',
-        explode: math.Vector3(60, 45, 30),
-        color: const Color(0xFFD6B98C),
-      ),
-    );
+    comps.add(roots.toComp(
+      id: 'plant_roots',
+      name: 'Sistem Akar Tunggang, Lateral & Serabut (Radikula)',
+      system: 'Organ Penyerap Air & Mineral',
+      code: 'ROOT',
+      desc: 'Akar tunggang tumbuh ke bawah (geotropisme positif); akar lateral dan rambut akar memperluas bidang serap air & mineral menuju pembuluh xilem.',
+      explode: math.Vector3(60, 45, 30),
+      color: const Color(0xFFD6B98C),
+    ));
 
     // 4. BIJI (kacang) setengah terbenam
     final _PMesh seed = _PMesh();
@@ -1798,33 +1786,29 @@ class Dynamic3DLoader {
       final double kidney = 1.0 - 0.18 * dart_math.cos(ph) * dart_math.sin(th);
       return seedC + math.Vector3(13.0 * dart_math.sin(th) * dart_math.cos(ph) * kidney, 8.0 * dart_math.cos(th), 9.0 * dart_math.sin(th) * dart_math.sin(ph));
     }, (u, w) => (u - 0.5).abs() < 0.05 ? const Color(0xFFFDE68A) : Color.lerp(const Color(0xFFD97706), const Color(0xFF92400E), u)!);
-    comps.add(
-      seed.toComp(
-        id: 'plant_seed',
-        name: 'Biji & Kotiledon (Fase Imbibisi & Perkecambahan)',
-        system: 'Fase 1: Biji & Perkecambahan',
-        code: 'SEED',
-        desc: 'Air masuk ke dalam biji (imbibisi), mengaktifkan hormon giberelin dan enzim amilase untuk memecah pati menjadi energi pertumbuhan embrio.',
-        explode: math.Vector3(-60, 20, 20),
-        color: const Color(0xFFD97706),
-      ),
-    );
+    comps.add(seed.toComp(
+      id: 'plant_seed',
+      name: 'Biji & Kotiledon (Fase Imbibisi & Perkecambahan)',
+      system: 'Fase 1: Biji & Perkecambahan',
+      code: 'SEED',
+      desc: 'Air masuk ke dalam biji (imbibisi), mengaktifkan hormon giberelin dan enzim amilase untuk memecah pati menjadi energi pertumbuhan embrio.',
+      explode: math.Vector3(-60, 20, 20),
+      color: const Color(0xFFD97706),
+    ));
 
     // 5. BATANG MELENGKUNG BERUJUNG MERUNCING
     final _PMesh stem = _PMesh();
     final List<math.Vector3> stemPath = <math.Vector3>[for (int i = 0; i <= 30; i++) _plantStemPoint(i / 30)];
     stem.tube(stemPath, (t) => _plantStemRadius(t) * (t > 0.97 ? (1 - (t - 0.97) / 0.03 * 0.6) : 1.0), 14, (t) => Color.lerp(const Color(0xFF4D7C0F), const Color(0xFF65A30D), t)!);
-    comps.add(
-      stem.toComp(
-        id: 'plant_stem',
-        name: 'Batang Utama & Jaringan Pengangkut (Xilem & Floem)',
-        system: 'Organ Vegetatif (Batang)',
-        code: 'STEM',
-        desc: 'Tumbuh ke arah cahaya (fototropisme positif) oleh hormon auksin di meristem apikal. Xilem mengangkut air ke daun, floem mengedarkan glukosa.',
-        explode: math.Vector3(0, -20, 0),
-        color: const Color(0xFF65A30D),
-      ),
-    );
+    comps.add(stem.toComp(
+      id: 'plant_stem',
+      name: 'Batang Utama & Jaringan Pengangkut (Xilem & Floem)',
+      system: 'Organ Vegetatif (Batang)',
+      code: 'STEM',
+      desc: 'Tumbuh ke arah cahaya (fototropisme positif) oleh hormon auksin di meristem apikal. Xilem mengangkut air ke daun, floem mengedarkan glukosa.',
+      explode: math.Vector3(0, -20, 0),
+      color: const Color(0xFF65A30D),
+    ));
 
     // 6. DAUN: tangkai + helai melengkung, tulang daun, tepi bergerigi halus
     const List<String> leafNames = <String>[
@@ -1852,41 +1836,34 @@ class Dynamic3DLoader {
       final Color base = coty ? const Color(0xFF84CC16) : (k >= 6 ? const Color(0xFF4ADE80) : const Color(0xFF16A34A));
       leaf.tube(pet, (t) => 1.3 - 0.4 * t, 6, (t) => Color.lerp(const Color(0xFF65A30D), base, t)!);
       final double lb = leafLen - lp;
-      leaf.grid(
-        18,
-        12,
-        (u, w) {
-          final double vv = w * 2 - 1;
-          final double halfW = leafW * dart_math.pow(dart_math.sin(dart_math.pi * dart_math.pow(u, coty ? 1.0 : 0.85)), coty ? 0.6 : 0.9).toDouble() * (1 - 0.15 * u) * (1 + (coty ? 0 : 0.03 * dart_math.sin(u * 40)));
-          final double arch = lb * (0.26 * u - (coty ? 0.2 : 0.42) * u * u);
-          final double lift = dart_math.pow(vv.abs(), 1.6).toDouble() * leafW * 0.2 + vv * leafW * 0.1 * u;
-          return e + d * (u * lb) + up * (arch + lift) + sd * (vv * halfW);
-        },
-        (u, w) {
-          final double vv = (w * 2 - 1).abs();
-          final bool midrib = vv < 0.08;
-          final double vein = (dart_math.sin((u * 8.0 - vv * 2.0) * dart_math.pi)).abs();
-          Color c = Color.lerp(_lighten(base, 0.08), Color.lerp(base, const Color(0xFF14532D), 0.35)!, (u * 0.5 + vv * 0.5).clamp(0.0, 1.0))!;
-          if (midrib) {
-            c = Color.lerp(c, const Color(0xFFD9F99D), 0.6)!;
-          } else if (vein < 0.12 && vv < 0.9 && !coty) {
-            c = Color.lerp(c, const Color(0xFFBEF264), 0.35)!;
-          }
-          if (vv > 0.94) c = Color.lerp(c, const Color(0xFF14532D), 0.3)!;
-          return c;
-        },
-      );
-      comps.add(
-        leaf.toComp(
-          id: 'plant_leaf_${k + 1}',
-          name: leafNames[k],
-          system: coty ? 'Fase 2: Kecambah (Kotiledon)' : 'Organ Fotosintesis (Daun)',
-          code: coty ? 'COTY' : 'LEAF',
-          desc: coty ? 'Daun lembaga berisi cadangan makanan; berfotosintesis sebentar sebelum daun sejati mengambil alih.' : 'Helai daun berklorofil: menangkap cahaya, menyerap CO₂ lewat stomata dan menghasilkan glukosa serta O₂ (6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂).',
-          explode: d * 60 + math.Vector3(0, -10, 0),
-          color: base,
-        ),
-      );
+      leaf.grid(18, 12, (u, w) {
+        final double vv = w * 2 - 1;
+        final double halfW = leafW * dart_math.pow(dart_math.sin(dart_math.pi * dart_math.pow(u, coty ? 1.0 : 0.85)), coty ? 0.6 : 0.9).toDouble() * (1 - 0.15 * u) * (1 + (coty ? 0 : 0.03 * dart_math.sin(u * 40)));
+        final double arch = lb * (0.26 * u - (coty ? 0.2 : 0.42) * u * u);
+        final double lift = dart_math.pow(vv.abs(), 1.6).toDouble() * leafW * 0.2 + vv * leafW * 0.1 * u;
+        return e + d * (u * lb) + up * (arch + lift) + sd * (vv * halfW);
+      }, (u, w) {
+        final double vv = (w * 2 - 1).abs();
+        final bool midrib = vv < 0.08;
+        final double vein = (dart_math.sin((u * 8.0 - vv * 2.0) * dart_math.pi)).abs();
+        Color c = Color.lerp(_lighten(base, 0.08), Color.lerp(base, const Color(0xFF14532D), 0.35)!, (u * 0.5 + vv * 0.5).clamp(0.0, 1.0))!;
+        if (midrib) {
+          c = Color.lerp(c, const Color(0xFFD9F99D), 0.6)!;
+        } else if (vein < 0.12 && vv < 0.9 && !coty) {
+          c = Color.lerp(c, const Color(0xFFBEF264), 0.35)!;
+        }
+        if (vv > 0.94) c = Color.lerp(c, const Color(0xFF14532D), 0.3)!;
+        return c;
+      });
+      comps.add(leaf.toComp(
+        id: 'plant_leaf_${k + 1}',
+        name: leafNames[k],
+        system: coty ? 'Fase 2: Kecambah (Kotiledon)' : 'Organ Fotosintesis (Daun)',
+        code: coty ? 'COTY' : 'LEAF',
+        desc: coty ? 'Daun lembaga berisi cadangan makanan; berfotosintesis sebentar sebelum daun sejati mengambil alih.' : 'Helai daun berklorofil: menangkap cahaya, menyerap CO₂ lewat stomata dan menghasilkan glukosa serta O₂ (6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂).',
+        explode: d * 60 + math.Vector3(0, -10, 0),
+        color: base,
+      ));
     }
 
     // 7. BUNGA: dasar bunga + kelopak hijau + benang sari & putik
@@ -1912,17 +1889,15 @@ class Dynamic3DLoader {
       final List<math.Vector3> fil = <math.Vector3>[for (int i = 0; i <= 4; i++) apex + math.Vector3(dart_math.cos(ph) * (2.0 + i * 1.2), -4.0 - i * 2.2, dart_math.sin(ph) * (2.0 + i * 1.2))];
       fl.tube(fil, (t) => t > 0.75 ? 1.4 : 0.45, 5, (t) => t > 0.75 ? const Color(0xFFF59E0B) : const Color(0xFFFEF3C7));
     }
-    comps.add(
-      fl.toComp(
-        id: 'plant_flower',
-        name: 'Bunga: Dasar Bunga, Kelopak, Benang Sari & Putik',
-        system: 'Fase Generatif (Bunga & Buah)',
-        code: 'FLWR',
-        desc: 'Benang sari (alat kelamin jantan) menghasilkan serbuk sari; putik (alat kelamin betina) menerimanya saat penyerbukan, lalu terjadi pembuahan ganda yang menghasilkan biji.',
-        explode: math.Vector3(0, -75, 0),
-        color: const Color(0xFF84CC16),
-      ),
-    );
+    comps.add(fl.toComp(
+      id: 'plant_flower',
+      name: 'Bunga: Dasar Bunga, Kelopak, Benang Sari & Putik',
+      system: 'Fase Generatif (Bunga & Buah)',
+      code: 'FLWR',
+      desc: 'Benang sari (alat kelamin jantan) menghasilkan serbuk sari; putik (alat kelamin betina) menerimanya saat penyerbukan, lalu terjadi pembuahan ganda yang menghasilkan biji.',
+      explode: math.Vector3(0, -75, 0),
+      color: const Color(0xFF84CC16),
+    ));
     // mahkota bunga (5 helai, masing-masing bisa mekar)
     for (int k = 0; k < _plantPetals; k++) {
       final double ph = k / _plantPetals * 2 * dart_math.pi + 0.3;
@@ -1930,37 +1905,30 @@ class Dynamic3DLoader {
       final math.Vector3 sd = math.Vector3(-dart_math.sin(ph), 0, dart_math.cos(ph));
       final math.Vector3 b0 = _plantPetalBase(k);
       final _PMesh pt = _PMesh();
-      pt.grid(
-        14,
-        10,
-        (u, w) {
-          final double vv = w * 2 - 1;
-          final double halfW = 11.0 * dart_math.pow(dart_math.sin(dart_math.pi * dart_math.pow(u, 0.62)), 0.75).toDouble() * (1 + 0.06 * dart_math.cos(vv * 9) * u);
-          final double rise = 26.0 * (0.42 * u - 0.32 * u * u); // naik lalu melengkung keluar
-          final double cup = dart_math.pow(vv.abs(), 1.8).toDouble() * 4.5 * dart_math.sin(dart_math.pi * u);
-          return b0 + dd * (u * 26.0) + math.Vector3(0, -(rise + cup), 0) + sd * (vv * halfW);
-        },
-        (u, w) {
-          final double vv = (w * 2 - 1).abs();
-          Color c = Color.lerp(const Color(0xFFFFF1F2), const Color(0xFFF43F5E), dart_math.min(1.0, u * 1.6))!;
-          c = Color.lerp(c, const Color(0xFFFDA4AF), (u - 0.6).clamp(0.0, 0.4) * 1.5)!;
-          if (u < 0.2) c = Color.lerp(const Color(0xFFFDE68A), c, u / 0.2)!;
-          final double vein = (dart_math.sin(vv * 14)).abs();
-          if (vein < 0.15 && u > 0.2) c = Color.lerp(c, const Color(0xFFBE123C), 0.25)!;
-          return c;
-        },
-      );
-      comps.add(
-        pt.toComp(
-          id: 'plant_petal_${k + 1}',
-          name: 'Mahkota Bunga (Petal ${k + 1})',
-          system: 'Fase Generatif (Bunga & Buah)',
-          code: 'PETL',
-          desc: 'Mahkota berwarna cerah dan berbau harum untuk menarik serangga penyerbuk.',
-          explode: dd * 50 + math.Vector3(0, -60, 0),
-          color: const Color(0xFFF43F5E),
-        ),
-      );
+      pt.grid(14, 10, (u, w) {
+        final double vv = w * 2 - 1;
+        final double halfW = 11.0 * dart_math.pow(dart_math.sin(dart_math.pi * dart_math.pow(u, 0.62)), 0.75).toDouble() * (1 + 0.06 * dart_math.cos(vv * 9) * u);
+        final double rise = 26.0 * (0.42 * u - 0.32 * u * u); // naik lalu melengkung keluar
+        final double cup = dart_math.pow(vv.abs(), 1.8).toDouble() * 4.5 * dart_math.sin(dart_math.pi * u);
+        return b0 + dd * (u * 26.0) + math.Vector3(0, -(rise + cup), 0) + sd * (vv * halfW);
+      }, (u, w) {
+        final double vv = (w * 2 - 1).abs();
+        Color c = Color.lerp(const Color(0xFFFFF1F2), const Color(0xFFF43F5E), dart_math.min(1.0, u * 1.6))!;
+        c = Color.lerp(c, const Color(0xFFFDA4AF), (u - 0.6).clamp(0.0, 0.4) * 1.5)!;
+        if (u < 0.2) c = Color.lerp(const Color(0xFFFDE68A), c, u / 0.2)!;
+        final double vein = (dart_math.sin(vv * 14)).abs();
+        if (vein < 0.15 && u > 0.2) c = Color.lerp(c, const Color(0xFFBE123C), 0.25)!;
+        return c;
+      });
+      comps.add(pt.toComp(
+        id: 'plant_petal_${k + 1}',
+        name: 'Mahkota Bunga (Petal ${k + 1})',
+        system: 'Fase Generatif (Bunga & Buah)',
+        code: 'PETL',
+        desc: 'Mahkota berwarna cerah dan berbau harum untuk menarik serangga penyerbuk.',
+        explode: dd * 50 + math.Vector3(0, -60, 0),
+        color: const Color(0xFFF43F5E),
+      ));
     }
 
     final math.Vector3 leafPin = _plantLeafAttach(_plantLeafSpecs[3]) + math.Vector3(dart_math.cos(_plantLeafSpecs[3][1]) * 34, -10, dart_math.sin(_plantLeafSpecs[3][1]) * 34);
@@ -3818,6 +3786,9 @@ class Dynamic3DLoader {
     if (clean.startsWith('chem_mol_')) {
       final String mol = clean.substring('chem_mol_'.length);
       return createChemistryMoleculeModel(mol, position: position);
+    }
+    if (clean == '03_dna_double_helix') {
+      return DnaHelixModel.build(position: position);
     }
     final Uint8List? fallbackBytes = generateFallbackCatalogGlbBytes(clean);
     if (fallbackBytes != null && fallbackBytes.isNotEmpty) {

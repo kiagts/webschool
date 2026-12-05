@@ -14,6 +14,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -22,6 +23,8 @@ import 'package:skulhub/features/backend/explore/addon/widgets/addon_notify.dart
 
 import '../../../models/anatomy_models.dart';
 import '../../../models/object_3d_models.dart';
+import '../../../../model3d_library.dart';
+import 'package:skulhub/features/backend/explore/addon/services/net_bytes.dart';
 
 class WhiteboardController {
   WhiteboardController({this.visibleIds = const <String>{}, this.assetBytes, this.assetUrl, this.initialSub});
@@ -46,7 +49,8 @@ class WhiteboardController {
 
   /// Skulhub tidak punya papan: tombol "taruh di papan" model 3D disembunyikan.
   bool get canInsertToBoard => false;
-  bool get canPickFiles => false;
+  /// Siswa/guru boleh membuka file .glb / .gltf / .obj dari perangkat ke penampil 3D.
+  bool get canPickFiles => true;
 
   bool labItemVisible(String id) => visibleIds.isEmpty || visibleIds.contains(id);
 
@@ -62,7 +66,7 @@ class WhiteboardController {
     if (data == null) throw Exception('gambar kosong');
     final Uint8List bytes = data.buffer.asUint8List();
     final String name = 'skulhub_lab_${DateTime.now().millisecondsSinceEpoch}.png';
-    await Share.shareXFiles([XFile.fromData(bytes, mimeType: 'image/png', name: name)], subject: 'Hasil Lab Skulhub');
+    await Share.shareXFiles([XFile.fromData(bytes, mimeType: 'image/png', name: name)], subject: 'Hasil Lab');
     showCustomNotification((message ?? 'Gambar disimpan.').replaceAll('ditambahkan ke papan', 'siap disimpan / dibagikan'));
   }
 
@@ -75,21 +79,43 @@ class WhiteboardController {
   Future<Object3DElement> proLoadModelForPreview(Remote3DModelEntry entry) async {
     if (entry.url.startsWith('builtin://')) {
       final Object3DElement? builtin = Dynamic3DLoader.createBuiltinInteractiveModel(entry.id, position: Offset.zero);
-      if (builtin != null) return builtin;
+      if (builtin != null) {
+        builtin.name.value = Model3DLibrary.titleOf(entry);
+        return builtin;
+      }
     }
     final Uint8List bytes = await _fetch(entry.url, mirrorUrl: entry.mirrorUrl, catalogId: entry.id);
     final Object3DElement m = await Dynamic3DLoader.parseBytesAsync(fileName: '${entry.id}.${entry.format}', bytes: bytes, position: Offset.zero, sourceUrlOrPath: entry.url);
     await Dynamic3DLoader.decodeModelTextures(m);
     AnatomyModels.localize(m);
-    m.name.value = entry.title.toUpperCase();
+    m.name.value = Model3DLibrary.titleOf(entry);
     m.subtitle.value = entry.subtitle;
     m.category.value = entry.category;
     return m;
   }
 
+  /// Pilih file model 3D dari perangkat lalu urai untuk penampil (null = batal).
   Future<Object3DElement?> proPickModelForPreview() async {
-    showCustomNotification('Membuka file 3D dari perangkat tersedia di aplikasi papan tulis.');
-    return null;
+    final PlatformFile? f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['glb', 'gltf', 'obj']);
+    if (f == null) return null;
+    const int maxBytes = 80 * 1024 * 1024;
+    int len = 0;
+    try {
+      len = f.lengthSync() ?? 0;
+    } catch (_) {}
+    if (len > maxBytes) throw Exception('ukuran file lebih dari 80 MB');
+    final Uint8List? bytes = await f.readAsBytes();
+    if (bytes == null || bytes.isEmpty) throw Exception('file tidak bisa dibaca');
+    if (bytes.length > maxBytes) throw Exception('ukuran file lebih dari 80 MB');
+    if (!Dynamic3DLoader.isValidModelBytes(bytes)) throw Exception('bukan file model 3D yang didukung (.glb, .gltf satu file, .obj)');
+    final Object3DElement m = await Dynamic3DLoader.parseBytesAsync(fileName: f.name, bytes: bytes, position: Offset.zero, sourceUrlOrPath: f.name);
+    await Dynamic3DLoader.decodeModelTextures(m);
+    AnatomyModels.localize(m);
+    final String name = f.name.replaceAll(RegExp(r'\.(glb|gltf|obj)$', caseSensitive: false), '');
+    m.name.value = name;
+    m.subtitle.value = 'File dari perangkat';
+    m.category.value = 'Dari perangkat';
+    return m;
   }
 
   void proInsertPreviewModel(Object3DElement m, {Size? screenSize}) {}
@@ -98,7 +124,20 @@ class WhiteboardController {
   void spawnPlantGrowthMorph({Offset? position, double initialTimeline = 0.78}) {}
   void spawnParamecium3D({Offset? position}) {}
 
+  /// Byte model yang sudah diunduh selama aplikasi terbuka (pindah model tidak mengunduh ulang).
+  static final Map<String, Uint8List> _bytesCache = <String, Uint8List>{};
+
   Future<Uint8List> _fetch(String url, {String mirrorUrl = '', String catalogId = ''}) async {
+    final String key = '$url|$catalogId';
+    final Uint8List? hit = _bytesCache[key];
+    if (hit != null) return hit;
+    final Uint8List b = await _fetchFresh(url, mirrorUrl: mirrorUrl, catalogId: catalogId);
+    if (_bytesCache.length > 12) _bytesCache.remove(_bytesCache.keys.first);
+    _bytesCache[key] = b;
+    return b;
+  }
+
+  Future<Uint8List> _fetchFresh(String url, {String mirrorUrl = '', String catalogId = ''}) async {
     // aset paket: "asset://assets/models/anatomy/heart.glb" atau "assets/..."
     final String rel = url.startsWith('asset://') ? url.substring('asset://'.length) : (url.startsWith('assets/') ? url : '');
     if (rel.isNotEmpty) {
@@ -134,21 +173,20 @@ class WhiteboardController {
         last = e;
       }
     }
-    if (catalogId.isNotEmpty) {
-      final Uint8List? fb = Dynamic3DLoader.generateFallbackCatalogGlbBytes(catalogId);
-      if (fb != null && fb.isNotEmpty) return fb;
-    }
+    // Tidak lagi memakai model pengganti (bola/tabung) saat unduhan gagal: bentuknya
+    // menyesatkan. Penampil menampilkan pesan + tombol "Coba lagi".
+    debugPrint('[Model3D] unduhan gagal untuk $catalogId: $last');
     throw last ?? Exception('Gagal mengunduh model 3D');
   }
 
   static Future<Uint8List> _download(String url) async {
-    final ByteData data = await NetworkAssetBundle(Uri.parse(url)).load(url).timeout(const Duration(seconds: 25));
-    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    return netBytes(url, timeout: const Duration(seconds: 90));
   }
 }
 
 /// Toast ringan di atas semua route (lab dibuka sebagai dialog layar penuh).
 class LabToast {
   /// Diteruskan ke notifikasi modern Skulhub (tanpa GetX / ScaffoldMessenger).
-  static void show(BuildContext? context, String message, {bool isError = false}) => isError ? AddonNotify.error(context, message) : AddonNotify.show(context, message, type: AddonNotifyType.success);
+  static void show(BuildContext? context, String message, {bool isError = false}) =>
+      isError ? AddonNotify.error(context, message) : AddonNotify.show(context, message, type: AddonNotifyType.success);
 }

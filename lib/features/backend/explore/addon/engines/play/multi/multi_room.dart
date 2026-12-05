@@ -85,10 +85,11 @@ class MultiPlayer {
 
 class MultiMeta {
   final String host, hostName, title;
+  final String arena; // id Arena untuk poin papan peringkat ('' = tanpa poin)
   final MultiMode mode;
   final int max, qCount, qTime, expiresAt;
   final bool locked;
-  const MultiMeta({required this.host, required this.hostName, required this.title, required this.mode, required this.max, required this.qCount, required this.qTime, required this.expiresAt, required this.locked});
+  const MultiMeta({required this.host, required this.hostName, required this.title, required this.mode, required this.max, required this.qCount, required this.qTime, required this.expiresAt, required this.locked, this.arena = ''});
   static MultiMeta? of(Object? v) {
     if (v is! Map || v['host'] == null) return null;
     return MultiMeta(
@@ -101,6 +102,7 @@ class MultiMeta {
       qTime: _i(v['qTime'], 20),
       expiresAt: _i(v['expiresAt']),
       locked: v['locked'] == true,
+      arena: '${v['arena'] ?? ''}',
     );
   }
 }
@@ -169,7 +171,7 @@ class MultiRoom {
   int _shownQ = -2;
 
   // ------------------------------------------------------------------ buat
-  static Future<MultiRoom> create({required MultiMe me, required MultiMode mode, required String title, required List<MultiQuestion> questions, int qTime = 20, int max = maxPlayers}) async {
+  static Future<MultiRoom> create({required MultiMe me, required MultiMode mode, required String title, required List<MultiQuestion> questions, int qTime = 20, int max = maxPlayers, String arena = ''}) async {
     if (questions.isEmpty) throw StateError('Belum ada soal.');
     final math.Random rnd = math.Random.secure();
     int pin = 0;
@@ -189,6 +191,7 @@ class MultiRoom {
       'meta/locked': false,
       'meta/qCount': qs.length,
       'meta/qTime': qTime,
+      'meta/arena': arena,
       'meta/createdAt': ServerValue.timestamp,
       'meta/expiresAt': MultiDb.now(pin) + life.inMilliseconds,
       'state': {'status': 'lobby', 'q': -1, 'hostOnline': true},
@@ -219,6 +222,12 @@ class MultiRoom {
     }
   }
 
+  /// Mode ruang [pin] apa adanya (live | survival | duel | race | cc), null = tidak ada.
+  static Future<String?> modeOf(int pin) async {
+    final Object? v = (await MultiDb.room(pin).child('meta/mode').get()).value;
+    return v == null ? null : '$v';
+  }
+
   // ------------------------------------------------------------------ gabung
   static Future<MultiJoin> join({required MultiMe me, required int pin}) async {
     if (pin < 100000 || pin > 999999) return const MultiJoin(null, 'PIN terdiri dari 6 angka.');
@@ -236,7 +245,7 @@ class MultiRoom {
       room._listen();
       return MultiJoin(room, null);
     }
-    if ((await ref.child('kicked/${me.uid}').get()).value == true) return const MultiJoin(null, 'Anda dikeluarkan dari ruang ini oleh tuan rumah.');
+    if ((await ref.child('kicked/${me.uid}').get()).value == true) return const MultiJoin(null, 'Kamu dikeluarkan dari ruang ini oleh tuan rumah.');
     final MultiState st = MultiState.of((await ref.child('state').get()).value);
     if (st.status == 'end') return const MultiJoin(null, 'Permainan di ruang ini sudah selesai.');
     final DataSnapshot mine = await ref.child('players/${me.uid}').get();
@@ -306,13 +315,13 @@ class MultiRoom {
       ]..sort((a, b) => b.score != a.score ? b.score.compareTo(a.score) : a.name.compareTo(b.name));
       players.value = l;
       if (!isHost && state.value.status != 'lobby' && !l.any((p) => p.uid == me.uid) && gone.value == null) {
-        gone.value = 'Anda dikeluarkan dari ruang oleh tuan rumah.';
+        gone.value = 'Kamu dikeluarkan dari ruang oleh tuan rumah.';
       }
       if (isHost) _maybeEarlyReveal();
     }));
     if (!isHost) {
       _subs.add(_ref.child('kicked/${me.uid}').onValue.listen((e) {
-        if (!_disposed && e.snapshot.value == true) gone.value = 'Anda dikeluarkan dari ruang oleh tuan rumah.';
+        if (!_disposed && e.snapshot.value == true) gone.value = 'Kamu dikeluarkan dari ruang oleh tuan rumah.';
       }));
     }
   }

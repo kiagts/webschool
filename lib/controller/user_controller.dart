@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -49,6 +52,82 @@ class UserController extends GetxController {
   Worker? _routeKeyWorker;
 
   static const _userCacheKey = 'cached_user';
+  static const _deviceUuidKey = 'skulhub_device_uuid';
+
+  // --- IDENTITAS PERANGKAT PERSISTEN (SINGLE WORKING / ANTI MULTI-DEVICE) ---
+  final RxString deviceId = ''.obs;
+  final RxString deviceInfo = ''.obs;
+
+  static String _generateUuidV4() {
+    final rng = math.Random.secure();
+    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+    bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant RFC 4122
+    String hex(int b) => b.toRadixString(16).padLeft(2, '0');
+    final h = bytes.map(hex).join();
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20, 32)}';
+  }
+
+  /// Mengembalikan UUID unik perangkat ini dari SharedPreferences (dibuat sekali saat pertama kali jalan,
+  /// dan tidak dihapus saat logout agar 1 perangkat selalu punya identitas konsisten).
+  Future<String> ensureDeviceId() async {
+    if (deviceId.value.trim().isNotEmpty) return deviceId.value;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      String? saved = prefs.getString(_deviceUuidKey);
+      if (saved == null || saved.trim().isEmpty) {
+        saved = _generateUuidV4();
+        await prefs.setString(_deviceUuidKey, saved);
+      }
+      deviceId.value = saved;
+      return saved;
+    } catch (e) {
+      debugPrint('⚠️ Failed to load/save device UUID: $e');
+      if (deviceId.value.isEmpty) {
+        deviceId.value = _generateUuidV4();
+      }
+      return deviceId.value;
+    }
+  }
+
+  /// Mengembalikan nama perangkat yang mudah dibaca pengawas (mis. "Samsung SM-A546E" / "Chrome").
+  Future<String> ensureDeviceInfo() async {
+    if (deviceInfo.value.trim().isNotEmpty) return deviceInfo.value;
+    final plugin = DeviceInfoPlugin();
+    String info = 'Unknown Device';
+    try {
+      if (kIsWeb) {
+        final webInfo = await plugin.webBrowserInfo;
+        info = 'Web (${webInfo.browserName.name})';
+      } else if (UniversalPlatform.isAndroid) {
+        final androidInfo = await plugin.androidInfo;
+        info = '${androidInfo.brand} ${androidInfo.model}'.trim();
+      } else if (UniversalPlatform.isIOS) {
+        final iosInfo = await plugin.iosInfo;
+        info = iosInfo.name.trim().isNotEmpty ? iosInfo.name : iosInfo.model;
+      } else if (UniversalPlatform.isWindows) {
+        final winInfo = await plugin.windowsInfo;
+        info = 'Windows (${winInfo.computerName})';
+      } else if (UniversalPlatform.isMacOS) {
+        final macInfo = await plugin.macOsInfo;
+        info = 'macOS (${macInfo.model})';
+      } else if (UniversalPlatform.isLinux) {
+        final linuxInfo = await plugin.linuxInfo;
+        info = linuxInfo.prettyName;
+      }
+    } catch (e) {
+      debugPrint('⚠️ Failed to fetch deviceInfo: $e');
+    }
+    deviceInfo.value = info;
+    return info;
+  }
+
+  Future<void> _initDeviceIdentity() async {
+    await Future.wait([
+      ensureDeviceId(),
+      ensureDeviceInfo(),
+    ]);
+  }
 
   // ===========================================================================
   // 🔹 ROLE HELPERS & DYNAMIC ROUTES CONFIGURATION
@@ -286,6 +365,7 @@ class UserController extends GetxController {
       });
     });
 
+    unawaited(_initDeviceIdentity());
     _bootstrapAuth();
   }
 

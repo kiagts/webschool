@@ -67,16 +67,18 @@ class _EnVocabPaneState extends State<EnVocabPane> {
   final ValueNotifier<(int, int)> _score = ValueNotifier<(int, int)>((0, 0));
   final TextEditingController _spell = TextEditingController();
   final math.Random _rnd = math.Random();
+  late final EnDeck<int> _deck = EnDeck<int>(_rnd); // soal tidak berulang sebelum semua kata keluar
+  int _deckN = -1;
   late final List<EnTheme> _themes = (widget.themes ?? EnglishLabData.allThemes).where((t) => t.words.isNotEmpty).toList();
 
   EnTheme get th => _themes[_theme.value.clamp(0, _themes.length - 1)];
 
   bool _allowed(EnTheme t, String id) => switch (id) {
-    'picture_quiz' => t.allows('picture_quiz') || t.allows('listen_quiz'),
-    'spell' => t.allows('spell') || t.allows('listen_quiz'),
-    'guess_picture' => t.allows('guess_picture') || t.allows('picture_quiz') || t.allows('falling_pictures'),
-    _ => t.allows(id),
-  };
+        'picture_quiz' => t.allows('picture_quiz') || t.allows('listen_quiz'),
+        'spell' => t.allows('spell') || t.allows('listen_quiz'),
+        'guess_picture' => t.allows('guess_picture') || t.allows('picture_quiz') || t.allows('falling_pictures'),
+        _ => t.allows(id),
+      };
 
   List<(String, String, IconData, int)> get _modes {
     final List<(String, String, IconData, int)> l = [
@@ -96,10 +98,9 @@ class _EnVocabPaneState extends State<EnVocabPane> {
     _theme.addListener(_syncMode);
     _modeId.addListener(_syncMode);
     _syncMode();
-    if (_themes.isNotEmpty && _code >= 1 && _code <= 3)
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _newQuestion();
-      });
+    if (_themes.isNotEmpty && _code >= 1 && _code <= 3) WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _newQuestion();
+    });
   }
 
   @override
@@ -119,7 +120,11 @@ class _EnVocabPaneState extends State<EnVocabPane> {
 
   void _newQuestion() {
     final int n = th.words.length;
-    final int qi = _rnd.nextInt(n);
+    if (n != _deckN) {
+      _deck.reset();
+      _deckN = n;
+    }
+    final int qi = _deck.draw(List<int>.generate(n, (i) => i));
     final Set<int> s = <int>{qi};
     while (s.length < math.min(4, n)) {
       s.add(_rnd.nextInt(n));
@@ -131,6 +136,7 @@ class _EnVocabPaneState extends State<EnVocabPane> {
 
   void _setMode(String id) {
     _modeId.value = id;
+    _deck.reset();
     _score.value = (0, 0);
     _flipped.value = <int>{};
     if (_code >= 1 && _code <= 3) _newQuestion();
@@ -138,6 +144,7 @@ class _EnVocabPaneState extends State<EnVocabPane> {
 
   void _setTheme(int i) {
     _theme.value = i;
+    _deck.reset();
     _flipped.value = <int>{};
     _score.value = (0, 0);
     if (!_modes.any((m) => m.$1 == _modeId.value)) _modeId.value = _modes.first.$1;
@@ -173,11 +180,7 @@ class _EnVocabPaneState extends State<EnVocabPane> {
   @override
   Widget build(BuildContext context) {
     if (_themes.isEmpty) {
-      return EnFxStage(
-        title: widget.title,
-        onBack: widget.onBack,
-        body: Center(child: Text('Belum ada tema kosakata.', style: EnFx.t(13))),
-      );
+      return EnFxStage(title: widget.title, onBack: widget.onBack, body: Center(child: Text('Belum ada tema kosakata.', style: EnFx.t(13))));
     }
     return ListenableBuilder(
       listenable: Listenable.merge([_theme, _modeId]),
@@ -185,26 +188,10 @@ class _EnVocabPaneState extends State<EnVocabPane> {
         final int code = _code;
         final Widget body = switch (code) {
           0 => CustomScrollView(slivers: _cards()),
-          4 => Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: EnRainGame(key: ValueKey<String>('rain_${th.id}'), theme: th, onScore: (s, t) => widget.onScore?.call(th.id, 'falling_pictures', s, t)),
-          ),
-          5 => Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: EnGuessGame(key: ValueKey<String>('guess_${th.id}'), theme: th, onScore: (s, t) => widget.onScore?.call(th.id, 'guess_picture', s, t)),
-          ),
-          6 => Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: EnMemoryGame(key: ValueKey<String>('mem_${th.id}'), theme: th, onScore: (s, t) => widget.onScore?.call(th.id, 'memory_match', s, t)),
-          ),
-          _ => ListView(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
-            children: [
-              Center(
-                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: _quiz()),
-              ),
-            ],
-          ),
+          4 => Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: EnRainGame(key: ValueKey<String>('rain_${th.id}'), theme: th, onScore: (s, t) => widget.onScore?.call(th.id, 'falling_pictures', s, t))),
+          5 => Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: EnGuessGame(key: ValueKey<String>('guess_${th.id}'), theme: th, onScore: (s, t) => widget.onScore?.call(th.id, 'guess_picture', s, t))),
+          6 => Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: EnMemoryGame(key: ValueKey<String>('mem_${th.id}'), theme: th, onScore: (s, t) => widget.onScore?.call(th.id, 'memory_match', s, t))),
+          _ => ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 24), children: [Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: _quiz()))]),
         };
         return EnFxStage(
           title: _themes.length > 1 ? widget.title : th.title,
@@ -216,10 +203,7 @@ class _EnVocabPaneState extends State<EnVocabPane> {
             if (_modes.length > 1) EnFxStrip(items: [for (final m in _modes) m.$2], selected: _modeI, onTap: (i) => _setMode(_modes[i].$1)),
           ],
           actions: [
-            if (_themes.length > 1)
-              Builder(
-                builder: (ctx) => EnThemeButton(theme: th, onTap: () => _openThemes(ctx)),
-              ),
+            if (_themes.length > 1) Builder(builder: (ctx) => EnThemeButton(theme: th, onTap: () => _openThemes(ctx))),
           ],
           hud: [
             if (code >= 1 && code <= 3)
@@ -237,56 +221,40 @@ class _EnVocabPaneState extends State<EnVocabPane> {
   Widget _sheet(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([_theme, _modeId]),
-      builder: (_, __) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_themes.length > 1)
-            EnFxSheetSection(
-              'Tema',
-              trailing: '${_themes.length} tema',
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (int i = 0; i < _themes.length; i++)
-                    Material(
-                      color: i == _theme.value ? EnFx.selFill : EnFx.surface2,
-                      borderRadius: BorderRadius.circular(12),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () {
-                          _setTheme(i);
-                          Navigator.of(context).maybePop();
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              EnEmoji(_themes[i].emoji, size: 26),
-                              const SizedBox(width: 6),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    _themes[i].title,
-                                    style: TextStyle(fontSize: 12.5, color: i == _theme.value ? EnFx.cyanStrong : EnFx.ink, fontWeight: i == _theme.value ? FontWeight.w600 : FontWeight.w500),
-                                  ),
-                                  Text('${_themes[i].words.length} kata', style: EnFx.t(9.5)),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+      builder: (_, __) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (_themes.length > 1)
+        EnFxSheetSection(
+          'Tema',
+          trailing: '${_themes.length} tema',
+          child: Wrap(spacing: 6, runSpacing: 6, children: [
+            for (int i = 0; i < _themes.length; i++)
+              Material(
+                color: i == _theme.value ? EnFx.selFill : EnFx.surface2,
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    _setTheme(i);
+                    Navigator.of(context).maybePop();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      EnEmoji(_themes[i].emoji, size: 26),
+                      const SizedBox(width: 6),
+                      Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text(_themes[i].title, style: TextStyle(fontSize: 12.5, color: i == _theme.value ? EnFx.cyanStrong : EnFx.ink, fontWeight: i == _theme.value ? FontWeight.w600 : FontWeight.w500)),
+                        Text('${_themes[i].words.length} kata', style: EnFx.t(9.5)),
+                      ]),
+                    ]),
+                  ),
+                ),
               ),
-            ),
-          if (widget.toBoard != null) EnFxButton('Tulis daftar kata ke papan', icon: Icons.edit_note_rounded, expand: true, onTap: () => widget.toBoard!('Vocabulary — ${th.title} (${th.titleId})\n${th.words.map((w) => '• ${w.word} ${w.ipa} = ${w.meaning}').join('\n')}')),
-        ],
-      ),
+          ]),
+        ),
+        if (widget.toBoard != null)
+          EnFxButton('Tulis daftar kata ke papan', icon: Icons.edit_note_rounded, expand: true, onTap: () => widget.toBoard!('Vocabulary — ${th.title} (${th.titleId})\n${th.words.map((w) => '• ${w.word} ${w.ipa} = ${w.meaning}').join('\n')}')),
+      ]),
     );
   }
 
@@ -299,18 +267,13 @@ class _EnVocabPaneState extends State<EnVocabPane> {
       ),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
-        sliver: SliverLayoutBuilder(
-          builder: (_, c) {
-            final int cols = math.max(2, (c.crossAxisExtent / 200).floor());
-            return SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 186),
-              delegate: SliverChildBuilderDelegate(
-                (_, i) => _FlipCard(word: th.words[i], index: i, flipped: _flipped),
-                childCount: th.words.length,
-              ),
-            );
-          },
-        ),
+        sliver: SliverLayoutBuilder(builder: (_, c) {
+          final int cols = math.max(2, (c.crossAxisExtent / 200).floor());
+          return SliverGrid(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 186),
+            delegate: SliverChildBuilderDelegate((_, i) => _FlipCard(word: th.words[i], index: i, flipped: _flipped), childCount: th.words.length),
+          );
+        }),
       ),
     ];
   }
@@ -324,124 +287,94 @@ class _EnVocabPaneState extends State<EnVocabPane> {
         final EnWord w = th.words[q.qi];
         final int mode = _code;
         final Widget prompt = mode == 1
-            ? Column(
-                children: [
-                  Text('Dengarkan, lalu pilih gambar yang tepat', style: EnFx.t(12.5)),
-                  const SizedBox(height: 12),
-                  EnFxButton('Putar lagi', icon: Icons.volume_up_rounded, primary: true, onTap: () => EnglishVoice.instance.speak(w.word)),
-                ],
-              )
-            : Column(
-                children: [
-                  EnPic(emoji: w.emoji, image: w.image, size: 110),
-                  const SizedBox(height: 8),
-                  Text(mode == 3 ? 'Ketik kata bahasa Inggris untuk "${w.meaning}"' : 'Pilih kata yang sesuai dengan gambar', textAlign: TextAlign.center, style: EnFx.t(12.5)),
-                ],
-              );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            EnFxPanel(
-              active: true,
-              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 14),
-              child: Center(child: prompt),
-            ),
+            ? Column(children: [
+                Text('Dengarkan, lalu pilih gambar yang tepat', style: EnFx.t(12.5)),
+                const SizedBox(height: 12),
+                EnFxButton('Putar lagi', icon: Icons.volume_up_rounded, primary: true, onTap: () => EnglishVoice.instance.speak(w.word)),
+              ])
+            : Column(children: [
+                EnPic(emoji: w.emoji, image: w.image, size: 110),
+                const SizedBox(height: 8),
+                Text(mode == 3 ? 'Ketik kata bahasa Inggris untuk "${w.meaning}"' : 'Pilih kata yang sesuai dengan gambar', textAlign: TextAlign.center, style: EnFx.t(12.5)),
+              ]);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          EnFxPanel(active: true, padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 14), child: Center(child: prompt)),
+          const SizedBox(height: 12),
+          if (mode == 3)
+            _spellBox(q)
+          else
+            LayoutBuilder(builder: (_, box) {
+              final int cols = mode == 1 ? (box.maxWidth >= 520 ? 4 : 2) : (box.maxWidth >= 640 ? 2 : 1);
+              final double cw = (box.maxWidth - (cols - 1) * 8) / cols;
+              return Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final int o in q.opts)
+                  SizedBox(
+                    width: cw,
+                    child: mode == 1
+                        ? _PictureOption(th.words[o].emoji, image: th.words[o].image, state: q.picked == o ? o == q.qi : null, reveal: q.picked != null && o == q.qi, onTap: () => _answer(o))
+                        : EnFxOption(th.words[o].word, state: q.picked == o ? o == q.qi : null, reveal: q.picked != null && o == q.qi, onTap: q.answered ? null : () => _answer(o)),
+                  ),
+              ]);
+            }),
+          if (q.answered) ...[
             const SizedBox(height: 12),
-            if (mode == 3)
-              _spellBox(q)
-            else
-              LayoutBuilder(
-                builder: (_, box) {
-                  final int cols = mode == 1 ? (box.maxWidth >= 520 ? 4 : 2) : (box.maxWidth >= 640 ? 2 : 1);
-                  final double cw = (box.maxWidth - (cols - 1) * 8) / cols;
-                  return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final int o in q.opts)
-                        SizedBox(
-                          width: cw,
-                          child: mode == 1
-                              ? _PictureOption(th.words[o].emoji, image: th.words[o].image, state: q.picked == o ? o == q.qi : null, reveal: q.picked != null && o == q.qi, onTap: () => _answer(o))
-                              : EnFxOption(th.words[o].word, state: q.picked == o ? o == q.qi : null, reveal: q.picked != null && o == q.qi, onTap: q.answered ? null : () => _answer(o)),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            if (q.answered) ...[
-              const SizedBox(height: 12),
-              EnFxPanel(
-                padding: const EdgeInsets.all(12),
-                color: (q.picked == q.qi || q.spellOk == true ? EnFx.good : EnFx.bad).withOpacity(0.08),
-                child: Row(
-                  children: [
-                    EnPic(emoji: w.emoji, image: w.image, size: 40),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(text: w.word, style: EnFx.h(15)),
-                                TextSpan(text: '  ${w.ipa}', style: EnFx.mono(11, EnFx.sub)),
-                              ],
-                            ),
-                          ),
-                          Text('${w.meaning} · "${w.example}"', style: EnFx.t(12, color: EnFx.body)),
-                        ],
-                      ),
-                    ),
-                    EnFxSpeakButton(w.example, size: 34),
-                  ],
+            EnFxPanel(
+              padding: const EdgeInsets.all(12),
+              color: (q.picked == q.qi || q.spellOk == true ? EnFx.good : EnFx.bad).withOpacity(0.08),
+              child: Row(children: [
+                EnPic(emoji: w.emoji, image: w.image, size: 40),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text.rich(TextSpan(children: [
+                      TextSpan(text: w.word, style: EnFx.h(15)),
+                      TextSpan(text: '  ${w.ipa}', style: EnFx.mono(11, EnFx.sub)),
+                    ])),
+                    Text('${w.meaning} · "${w.example}"', style: EnFx.t(12, color: EnFx.body)),
+                  ]),
                 ),
-              ),
-              const SizedBox(height: 10),
-              EnFxButton('Soal berikutnya', icon: Icons.arrow_forward_rounded, primary: true, expand: true, onTap: _newQuestion),
-            ],
+                EnFxSpeakButton(w.example, size: 34),
+              ]),
+            ),
+            const SizedBox(height: 10),
+            EnFxButton('Soal berikutnya', icon: Icons.arrow_forward_rounded, primary: true, expand: true, onTap: _newQuestion),
           ],
-        );
+        ]);
       },
     );
   }
 
   Widget _spellBox(_VQ q) {
     final bool? ok = q.spellOk;
-    return Row(
-      children: [
-        Expanded(
-          child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: ok == null ? EnFx.surface2 : (ok ? EnFx.good : EnFx.bad).withOpacity(EnFx.dark ? 0.2 : 0.12),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _spell,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    enabled: ok == null,
-                    style: TextStyle(fontSize: 16, color: EnFx.ink, fontWeight: FontWeight.w600),
-                    cursorColor: EnFx.cyan,
-                    decoration: InputDecoration(isCollapsed: true, border: InputBorder.none, hintText: 'tulis di sini…', hintStyle: EnFx.t(14)),
-                    onSubmitted: (_) => _checkSpell(),
-                  ),
-                ),
-                if (ok != null) Icon(ok ? Icons.check_circle_rounded : Icons.cancel_rounded, color: ok ? EnFx.good : EnFx.bad, size: 20),
-              ],
-            ),
+    return Row(children: [
+      Expanded(
+        child: Container(
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: ok == null ? EnFx.surface2 : (ok ? EnFx.good : EnFx.bad).withOpacity(EnFx.dark ? 0.2 : 0.12),
+            borderRadius: BorderRadius.circular(14),
           ),
+          child: Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _spell,
+                autocorrect: false,
+                enableSuggestions: false,
+                enabled: ok == null,
+                style: TextStyle(fontSize: 16, color: EnFx.ink, fontWeight: FontWeight.w600),
+                cursorColor: EnFx.cyan,
+                decoration: InputDecoration(isCollapsed: true, border: InputBorder.none, hintText: 'tulis di sini…', hintStyle: EnFx.t(14)),
+                onSubmitted: (_) => _checkSpell(),
+              ),
+            ),
+            if (ok != null) Icon(ok ? Icons.check_circle_rounded : Icons.cancel_rounded, color: ok ? EnFx.good : EnFx.bad, size: 20),
+          ]),
         ),
-        const SizedBox(width: 8),
-        EnFxButton('Periksa', icon: Icons.check_rounded, primary: true, height: 48, onTap: ok == null ? _checkSpell : null),
-      ],
-    );
+      ),
+      const SizedBox(width: 8),
+      EnFxButton('Periksa', icon: Icons.check_rounded, primary: true, height: 48, onTap: ok == null ? _checkSpell : null),
+    ]);
   }
 }
 
@@ -460,10 +393,7 @@ class _PictureOption extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         height: 104,
-        decoration: BoxDecoration(
-          color: bd == EnFx.line ? EnFx.surface : bd.withOpacity(0.10),
-          borderRadius: BorderRadius.circular(14),
-        ),
+        decoration: BoxDecoration(color: bd == EnFx.line ? EnFx.surface : bd.withOpacity(0.10), borderRadius: BorderRadius.circular(14), ),
         alignment: Alignment.center,
         child: EnPic(emoji: emoji, image: image, size: 64),
       ),
@@ -512,47 +442,33 @@ class _FlipCard extends StatelessWidget {
   }
 
   Widget _front() => EnFxPanel(
-    padding: const EdgeInsets.fromLTRB(12, 8, 8, 12),
-    child: Column(
-      children: [
-        Row(
-          children: [
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 12),
+        child: Column(children: [
+          Row(children: [
             EnFxTag(word.pos, color: EnFx.indigoInk),
             const Spacer(),
             EnFxSpeakButton(word.word, size: 28),
-          ],
-        ),
-        const Spacer(),
-        EnPic(emoji: word.emoji, image: word.image, size: 64),
-        const Spacer(),
-        Text(word.word, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(16)),
-        Text(word.ipa, style: EnFx.mono(10.5, EnFx.sub)),
-      ],
-    ),
-  );
+          ]),
+          const Spacer(),
+          EnPic(emoji: word.emoji, image: word.image, size: 64),
+          const Spacer(),
+          Text(word.word, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(16)),
+          Text(word.ipa, style: EnFx.mono(10.5, EnFx.sub)),
+        ]),
+      );
 
   Widget _back() => EnFxPanel(
-    active: true,
-    padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
+        active: true,
+        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
             Expanded(child: Text(word.meaning, maxLines: 2, style: EnFx.h(14.5))),
             EnFxSpeakButton(word.example, size: 28),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Expanded(
-          child: Text(
-            '"${word.example}"',
-            overflow: TextOverflow.fade,
-            style: EnFx.t(12.5, color: EnFx.body).copyWith(fontStyle: FontStyle.italic),
-          ),
-        ),
-        Text('ketuk untuk membalik', style: EnFx.t(9.5)),
-      ],
-    ),
-  );
+          ]),
+          const SizedBox(height: 8),
+          Expanded(child: Text('"${word.example}"', overflow: TextOverflow.fade, style: EnFx.t(12.5, color: EnFx.body).copyWith(fontStyle: FontStyle.italic))),
+          Text('ketuk untuk membalik', style: EnFx.t(9.5)),
+        ]),
+      );
 }
+

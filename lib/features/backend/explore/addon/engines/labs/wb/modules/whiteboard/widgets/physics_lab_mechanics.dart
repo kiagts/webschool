@@ -122,78 +122,123 @@ class GerakLurusExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size s) {
-    final double gy = PD.outdoor(c, s, ground: 0.56);
-    final double roadTop = gy + 4, roadH = s.height * 0.16;
-    final Rect road = Rect.fromLTWH(0, roadTop, s.width, roadH);
-    c.drawRect(road, Paint()..color = const Color(0xFF1F2937));
+    final double k = PD.k(s);
+    final double gy = PD.outdoor(c, s, ground: 0.52);
+    final double roadH = math.max(42.0, s.height * 0.18);
+    final Rect road = Rect.fromLTWH(0, gy + 4, s.width, roadH);
+    c.drawRect(Rect.fromLTWH(0, gy, s.width, 4), Paint()..color = const Color(0xFF9CA3AF));
+    c.drawRect(road, Paint()..shader = ui.Gradient.linear(road.topCenter, road.bottomCenter, const [Color(0xFF2B303A), Color(0xFF1B1F27)]));
+    c.drawRect(Rect.fromLTWH(0, road.bottom, s.width, 3), Paint()..color = const Color(0xFF6B7280));
     final Paint lane = Paint()
-      ..color = Colors.white70
+      ..color = const Color(0xFFE5E7EB).withOpacity(0.5)
       ..strokeWidth = 2;
-    for (double xx = 0; xx < s.width; xx += 34) {
-      c.drawLine(Offset(xx, roadTop + roadH / 2), Offset(xx + 18, roadTop + roadH / 2), lane);
+    for (double xx = 0; xx < s.width; xx += 36) {
+      c.drawLine(Offset(xx, road.center.dy), Offset(xx + 18, road.center.dy), lane);
     }
-    final double x0 = 46, x1 = s.width - 46;
+    final double x0 = 16 + 30 * k, x1 = s.width - 16 - 30 * k;
     final double L = v('L');
     final double ppm = (x1 - x0) / L;
     // tiang penanda jarak
+    final int every = s.width < 480 ? 2 : 1;
+    final Paint post = Paint()
+      ..color = Colors.white.withOpacity(0.45)
+      ..strokeWidth = 1.5;
     for (int i = 0; i <= 10; i++) {
       final double px = x0 + L * i / 10 * ppm;
-      c.drawLine(
-        Offset(px, gy - 18),
-        Offset(px, gy + 2),
-        Paint()
-          ..color = Colors.white54
-          ..strokeWidth = 2,
-      );
-      PD.text(c, '${fmt(L * i / 10, 0)} m', Offset(px, gy - 26), size: 9.5, color: PD.dim, center: true);
+      c.drawLine(Offset(px, gy - 12 * k), Offset(px, gy), post);
+      if (i % every == 0) PD.text(c, '${fmt(L * i / 10, 0)}${i == 0 ? ' m' : ''}', Offset(px, gy - 20 * k), size: 9, color: PD.dim, center: true);
     }
-    c.drawRect(Rect.fromLTWH(x1 - 3, gy - 40, 6, 42), Paint()..color = Colors.white);
-    PD.text(c, 'FINIS', Offset(x1, gy - 48), size: 10, bold: true, center: true);
-    // mobil
-    final double cx = x0 + x * ppm;
-    final double carW = 74, carH = 24, wheelR = 9;
-    final double carY = roadTop + roadH * 0.42;
-    final Rect body = Rect.fromLTWH(cx - carW / 2, carY - carH, carW, carH);
-    c.drawRRect(RRect.fromRectAndRadius(body, const Radius.circular(8)), Paint()..shader = ui.Gradient.linear(body.topCenter, body.bottomCenter, const [Color(0xFFF87171), Color(0xFFB91C1C)]));
-    final Path cabin = Path()
-      ..moveTo(cx - carW * 0.28, carY - carH)
-      ..lineTo(cx - carW * 0.16, carY - carH - 14)
-      ..lineTo(cx + carW * 0.18, carY - carH - 14)
-      ..lineTo(cx + carW * 0.32, carY - carH)
-      ..close();
-    c.drawPath(cabin, Paint()..color = const Color(0xFFDC2626));
-    c.drawRect(Rect.fromLTWH(cx - carW * 0.13, carY - carH - 11, carW * 0.13, 10), Paint()..color = const Color(0xFFBAE6FD));
-    c.drawRect(Rect.fromLTWH(cx + carW * 0.03, carY - carH - 11, carW * 0.13, 10), Paint()..color = const Color(0xFFBAE6FD));
-    c.drawCircle(Offset(cx + carW / 2 - 4, carY - carH * 0.6), 3, Paint()..color = const Color(0xFFFDE68A));
-    for (final double wx in [cx - carW * 0.3, cx + carW * 0.3]) {
-      final Offset wo = Offset(wx, carY);
-      c.drawCircle(wo, wheelR, Paint()..color = const Color(0xFF111827));
-      c.drawCircle(wo, wheelR * 0.45, Paint()..color = const Color(0xFF9CA3AF));
-      final double ang = x / 0.3;
-      for (int k = 0; k < 3; k++) {
-        final double a = ang + k * math.pi * 2 / 3;
-        c.drawLine(
-          wo,
-          wo + Offset(math.cos(a), math.sin(a)) * wheelR * 0.8,
-          Paint()
-            ..color = Colors.white54
-            ..strokeWidth = 1.5,
-        );
+    // garis finis kotak-kotak
+    for (int r = 0; r < 6; r++) {
+      for (int q = 0; q < 2; q++) {
+        c.drawRect(Rect.fromLTWH(x1 - 4 + q * 4, road.top + r * roadH / 6, 4, roadH / 6), Paint()..color = (r + q).isEven ? Colors.white.withOpacity(0.75) : Colors.black.withOpacity(0.55));
       }
     }
-    // vektor
-    if (vel > 0.01) PD.arrow(c, Offset(cx, carY - carH - 24), Offset(cx + math.min(vel * 6, 160), carY - carH - 24), PD.cyan, label: 'v = ${fmt(vel, 1)} m/s');
+    // mobil
+    final double cx = x0 + x * ppm;
+    final double carW = 78 * k;
+    final Offset ground = Offset(cx, road.top + roadH * 0.62);
+    _car(c, ground, carW, x);
+    // vektor kecepatan & percepatan
+    final double ay = gy - 36 * k;
+    if (vel > 0.01) PD.arrow(c, Offset(cx, ay), Offset(cx + math.min(10 + vel * 6 * k, 150 * k), ay), PD.cyan, label: 'v');
     final double a = v('a');
-    if (a.abs() > 0.01 && !finished) PD.arrow(c, Offset(cx, carY - carH - 50), Offset(cx + a * 18, carY - carH - 50), PD.amber, width: 2.5, label: 'a');
+    if (a.abs() > 0.01 && !finished) PD.arrow(c, Offset(cx, ay - 24 * k), Offset(cx + a * 16 * k, ay - 24 * k), PD.amber, width: 2.5, label: 'a');
     // pita ketik
-    final double tapeY = roadTop + roadH + 18;
-    final Rect tape = Rect.fromLTWH(x0, tapeY, x1 - x0, 22);
-    c.drawRect(tape, Paint()..color = const Color(0xFFF5F5DC));
+    final double tapeY = road.bottom + 12 * k + 4;
+    final double tapeH = 16 * k + 4;
+    final Rect tape = Rect.fromLTWH(x0, tapeY, x1 - x0, tapeH);
+    c.drawRRect(RRect.fromRectAndRadius(tape.shift(const Offset(0, 2)), const Radius.circular(2)), Paint()..color = Colors.black.withOpacity(0.25));
+    c.drawRRect(RRect.fromRectAndRadius(tape, const Radius.circular(2)), Paint()..color = const Color(0xFFF3EBD3));
     for (final double m in marks) {
-      c.drawCircle(Offset(x0 + m * ppm, tapeY + 11), 3, Paint()..color = const Color(0xFF111827));
+      c.drawCircle(Offset(x0 + m * ppm, tape.center.dy), 2.6, Paint()..color = const Color(0xFF1F2937));
     }
-    PD.text(c, 'Pita ketik: satu titik tiap 0,5 s — jarak antartitik = jarak tempuh per 0,5 s', Offset(x0, tapeY + 28), size: 10, color: PD.dim);
-    PD.dial(c, Offset(s.width - 64, 64), 42, vel * 3.6, 0, math.max(60.0, (v('v0') + v('a').abs() * 10) * 3.6), label: 'km/jam', color: PD.cyan);
+    if (tape.bottom + 18 < s.height) PD.text(c, 'Pita ketik · satu titik tiap 0,5 s', Offset(x0, tape.bottom + 5), size: 9.5, color: PD.dim);
+    // spidometer di kiri atas (kanan atas dipakai penunjuk waktu)
+    final double dr = 30 * k + 6;
+    PD.dial(c, Offset(12 + dr, 12 + dr), dr, vel * 3.6, 0, math.max(60.0, (v('v0') + v('a').abs() * 10) * 3.6), label: 'km/jam', color: PD.cyan);
+  }
+
+  /// Mobil sedan menghadap kanan; [g] = titik tengah bawah ban.
+  static void _car(Canvas c, Offset g, double w, double dist) {
+    final double h = w * 0.32, wr = w * 0.13;
+    final double by = g.dy - wr;
+    c.drawOval(Rect.fromCenter(center: g + Offset(0, 1), width: w * 1.05, height: wr * 0.7), Paint()
+      ..color = Colors.black.withOpacity(0.45)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    double hx(double f) => g.dx + w * f;
+    double hy(double f) => by - h * f;
+    final Path body = Path()
+      ..moveTo(hx(-0.49), hy(0.05))
+      ..lineTo(hx(-0.5), hy(0.5))
+      ..quadraticBezierTo(hx(-0.49), hy(0.68), hx(-0.36), hy(0.72))
+      ..lineTo(hx(-0.25), hy(1.1))
+      ..quadraticBezierTo(hx(-0.21), hy(1.2), hx(-0.1), hy(1.2))
+      ..lineTo(hx(0.08), hy(1.2))
+      ..quadraticBezierTo(hx(0.15), hy(1.2), hx(0.2), hy(1.1))
+      ..lineTo(hx(0.32), hy(0.74))
+      ..quadraticBezierTo(hx(0.48), hy(0.68), hx(0.5), hy(0.42))
+      ..lineTo(hx(0.5), hy(0.12))
+      ..quadraticBezierTo(hx(0.5), hy(0.0), hx(0.45), hy(0.0))
+      ..lineTo(hx(-0.45), hy(0.0))
+      ..close();
+    final Rect bb = body.getBounds();
+    c.drawPath(body, Paint()..shader = ui.Gradient.linear(bb.topCenter, bb.bottomCenter, const [Color(0xFFF58C8C), Color(0xFFDC4B4B), Color(0xFF9F2F33)], const [0, 0.45, 1]));
+    // kaca
+    final Path win = Path()
+      ..moveTo(hx(-0.2), hy(0.76))
+      ..lineTo(hx(-0.13), hy(1.08))
+      ..lineTo(hx(0.12), hy(1.08))
+      ..lineTo(hx(0.24), hy(0.76))
+      ..close();
+    c.drawPath(win, Paint()..shader = ui.Gradient.linear(Offset(hx(0), hy(1.08)), Offset(hx(0), hy(0.76)), const [Color(0xFFCFE8F7), Color(0xFF7FA9C4)]));
+    c.drawLine(Offset(hx(0.0), hy(0.76)), Offset(hx(0.0), hy(1.08)), Paint()
+      ..color = const Color(0xFF8E2A2E)
+      ..strokeWidth = w * 0.025);
+    // garis pintu & kilap
+    c.drawLine(Offset(hx(0.0), hy(0.7)), Offset(hx(0.0), hy(0.12)), Paint()
+      ..color = Colors.black.withOpacity(0.2)
+      ..strokeWidth = 1);
+    c.drawLine(Offset(hx(-0.44), hy(0.52)), Offset(hx(0.44), hy(0.52)), Paint()
+      ..color = Colors.white.withOpacity(0.18)
+      ..strokeWidth = 1.2);
+    c.drawOval(Rect.fromCenter(center: Offset(hx(0.485), hy(0.38)), width: w * 0.04, height: h * 0.16), Paint()..color = const Color(0xFFFDE68A));
+    c.drawRect(Rect.fromLTWH(hx(-0.505), hy(0.44), w * 0.03, h * 0.14), Paint()..color = const Color(0xFFB91C1C));
+    // ban
+    for (final double fx in <double>[-0.3, 0.3]) {
+      final Offset wo = Offset(hx(fx), by);
+      c.drawCircle(wo, wr * 1.08, Paint()..color = const Color(0xFF3B1517));
+      c.drawCircle(wo, wr, Paint()..color = const Color(0xFF15171C));
+      c.drawCircle(wo, wr * 0.56, Paint()..shader = ui.Gradient.radial(wo - Offset(wr * 0.2, wr * 0.2), wr * 0.7, const [Color(0xFFE5E7EB), Color(0xFF6B7280)]));
+      final double ang = dist / 0.3;
+      for (int i = 0; i < 5; i++) {
+        final double a = ang + i * math.pi * 2 / 5;
+        c.drawLine(wo, wo + Offset(math.cos(a), math.sin(a)) * wr * 0.5, Paint()
+          ..color = const Color(0xFF4B5563)
+          ..strokeWidth = 1.4);
+      }
+      c.drawCircle(wo, wr * 0.14, Paint()..color = const Color(0xFF374151));
+    }
   }
 }
 
@@ -336,68 +381,109 @@ class ParabolaExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size s) {
+    final double k = PD.k(s);
     final double gy = PD.outdoor(c, s, ground: 0.86);
     final double worldW = math.max(_range * 1.12, 10), worldH = math.max(_hMax * 1.2, 5);
-    final double ppm = math.min((s.width - 100) / worldW, (gy - 50) / worldH);
-    final double ox = 60;
+    final double ox = 40 + 24 * k;
+    final double ppm = math.min((s.width - ox - 30) / worldW, (gy - PD.safeTop - 20) / worldH);
     Offset w2s(double wx, double wy) => Offset(ox + wx * ppm, gy - wy * ppm);
-    // menara
+    // menara batu
     final double h0 = v('h0');
-    if (h0 > 0) PD.block(c, Rect.fromLTRB(ox - 22, gy - h0 * ppm, ox + 18, gy), const Color(0xFF78716C), radius: 2);
+    if (h0 > 0) {
+      final Rect tw = Rect.fromLTRB(ox - 24 * k, gy - h0 * ppm, ox + 20 * k, gy);
+      PD.block(c, tw, const Color(0xFF7C746C), radius: 2);
+      final Paint brick = Paint()
+        ..color = Colors.black.withOpacity(0.18)
+        ..strokeWidth = 1;
+      for (double yy = tw.top + 9; yy < tw.bottom; yy += 9) {
+        c.drawLine(Offset(tw.left + 1, yy), Offset(tw.right - 1, yy), brick);
+      }
+    }
     // penggaris tanah
     final double every = PhysGraphPainterHelper.niceStep(worldW);
-    PD.ruler(c, ox, gy + 6, ppm, (worldW / every).floor() * every, every: every);
-    // prediksi
+    PD.ruler(c, ox, gy + 6, ppm, (worldW / every).floor() * every, every: every, labelEvery: s.width < 480 ? 2 : 1);
+    // prediksi (garis putus)
     final Paint dash = Paint()
       ..color = Colors.white38
       ..strokeWidth = 1.2;
     final Offset land = w2s(_range, 0);
-    PD.dashLine(c, Offset(land.dx, gy), Offset(land.dx, gy - 30), dash);
-    PD.pill(c, 'x_maks ${fmt(_range, 1)} m', Offset(land.dx, gy - 40), color: PD.amber);
+    PD.dashLine(c, Offset(land.dx, gy), Offset(land.dx, gy - 26), dash);
+    c.drawCircle(Offset(land.dx, gy), 4, Paint()..color = PD.amber.withOpacity(0.8));
+    PD.pill(c, 'x maks ${fmt(_range, 1)} m', Offset(math.min(land.dx, s.width - 60), gy - 36), color: PD.amber);
     final double xPeak = _vx0 * _vy0 / g;
     final Offset pk = w2s(xPeak, _hMax);
     PD.dashLine(c, Offset(pk.dx, gy), pk, dash);
-    PD.pill(c, 'y_maks ${fmt(_hMax, 1)} m', pk + const Offset(0, -16), color: PD.green);
-    // jejak lama
+    PD.pill(c, 'y maks ${fmt(_hMax, 1)} m', Offset(pk.dx, math.max(PD.safeTop + 4, pk.dy - 16)), color: PD.green);
+    // jejak lama & sekarang
     for (int gi = 0; gi < ghosts.length; gi++) {
       final Paint gp = Paint()..color = Colors.white.withOpacity(0.12 + 0.08 * gi);
       for (final Offset q in ghosts[gi]) {
-        c.drawCircle(w2s(q.dx, q.dy), 2, gp);
+        c.drawCircle(w2s(q.dx, q.dy), 1.8, gp);
       }
     }
-    // jejak sekarang
     for (int i = 0; i < trail.length; i++) {
-      c.drawCircle(w2s(trail[i].dx, trail[i].dy), 2.6, Paint()..color = PD.amber.withOpacity(0.35 + 0.65 * i / math.max(1, trail.length)));
+      c.drawCircle(w2s(trail[i].dx, trail[i].dy), 2.4, Paint()..color = PD.amber.withOpacity(0.3 + 0.7 * i / math.max(1, trail.length)));
     }
-    // meriam
+    // meriam: laras + roda kayu
     final Offset base = w2s(0, h0);
     final double th = rad(v('th'));
+    final double bl = 48 * k, bw = 15 * k;
+    final Offset pivot = base + Offset(0, -12 * k);
     c.save();
-    c.translate(base.dx, base.dy - 8);
+    c.translate(pivot.dx, pivot.dy);
     c.rotate(-th);
-    c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-6, -7, 46, 14), const Radius.circular(5)), Paint()..shader = ui.Gradient.linear(const Offset(0, -7), const Offset(0, 7), const [Color(0xFF9CA3AF), Color(0xFF374151)]));
+    final Rect barrel = Rect.fromLTWH(-bl * 0.25, -bw / 2, bl, bw);
+    c.drawRRect(RRect.fromRectAndRadius(barrel.shift(const Offset(1, 3)), Radius.circular(bw / 2)), Paint()..color = Colors.black.withOpacity(0.3));
+    c.drawRRect(RRect.fromRectAndCorners(barrel, topLeft: Radius.circular(bw / 2), bottomLeft: Radius.circular(bw / 2), topRight: const Radius.circular(3), bottomRight: const Radius.circular(3)), Paint()..shader = ui.Gradient.linear(Offset(0, -bw / 2), Offset(0, bw / 2), const [Color(0xFF8A929C), Color(0xFF3B4048), Color(0xFF22262C)], const [0, 0.55, 1]));
+    for (final double f in <double>[0.15, 0.55]) {
+      c.drawRect(Rect.fromLTWH(-bl * 0.25 + bl * f, -bw / 2 - 1, 3, bw + 2), Paint()..color = const Color(0xFF1C1F24));
+    }
+    c.drawRect(Rect.fromLTWH(bl * 0.72, -bw / 2 - 2, 4, bw + 4), Paint()..color = const Color(0xFF1C1F24));
+    // asap saat ditembakkan
+    if (t < 0.6 && flying) {
+      final double f = t / 0.6;
+      for (int i = 0; i < 4; i++) {
+        c.drawCircle(Offset(bl * 0.8 + 10 + i * 7 * f * 3, (i.isEven ? -1 : 1) * 4 * f), (5 + 8 * f) * k, Paint()..color = Colors.white.withOpacity(0.35 * (1 - f)));
+      }
+    }
     c.restore();
-    c.drawCircle(base + const Offset(0, -6), 10, Paint()..color = const Color(0xFF78350F));
-    c.drawCircle(base + const Offset(0, -6), 4, Paint()..color = const Color(0xFFD6D3D1));
+    final double wr = 12 * k;
+    final Offset wc = base + Offset(-2, -wr);
+    c.drawCircle(wc, wr, Paint()..color = const Color(0xFF6B4423));
+    c.drawCircle(
+        wc,
+        wr * 0.8,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = const Color(0xFF8B5A2B));
+    for (int i = 0; i < 6; i++) {
+      final double a = i * math.pi / 3;
+      c.drawLine(wc, wc + Offset(math.cos(a), math.sin(a)) * wr * 0.8, Paint()
+        ..color = const Color(0xFF8B5A2B)
+        ..strokeWidth = 1.6);
+    }
+    c.drawCircle(wc, 3, Paint()..color = const Color(0xFF2A1A0E));
     // busur sudut
     c.drawArc(
-      Rect.fromCircle(center: base + const Offset(0, -8), radius: 30),
+      Rect.fromCircle(center: pivot, radius: 34 * k),
       -th,
       th,
       false,
       Paint()
         ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
         ..color = Colors.white60,
     );
-    PD.text(c, 'θ = ${fmt(v('th'), 0)}°', base + Offset(36, -14 - 12 * math.sin(th / 2)), size: 11, color: Colors.white, bold: true);
-    // bola & vektor
+    PD.text(c, 'θ = ${fmt(v('th'), 0)}°', pivot + Offset(38 * k + 4, -12 - 10 * math.sin(th / 2)), size: 11, color: Colors.white);
+    // peluru & vektor
     final Offset b = w2s(x, y);
-    PD.ball(c, b, 8, const Color(0xFF1F2937));
+    PD.ball(c, b, 5 + 3 * k, const Color(0xFF2B2F36));
     if (flying) {
-      const double k = 3.2;
-      PD.arrow(c, b, b + Offset(vx * k, 0), PD.cyan, width: 2.5, label: 'vₓ');
-      PD.arrow(c, b, b + Offset(0, -vy * k), PD.green, width: 2.5, label: 'v_y');
-      PD.arrow(c, b, b + Offset(vx * k, -vy * k), Colors.white, width: 1.5);
+      final double kv = 3 * k;
+      PD.arrow(c, b, b + Offset(vx * kv, 0), PD.cyan, width: 2.2, label: 'vₓ');
+      PD.arrow(c, b, b + Offset(0, -vy * kv), PD.green, width: 2.2, label: 'v_y');
+      PD.arrow(c, b, b + Offset(vx * kv, -vy * kv), Colors.white, width: 1.4);
     }
   }
 }
@@ -560,72 +646,81 @@ class BidangMiringExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size sz) {
+    final double k = PD.k(sz);
     final double by = PD.lab(c, sz);
     final double th = rad(v('th'));
     final double cosT = math.cos(th), sinT = math.sin(th);
-    final double lpx = math.min(sz.width * 0.66 / math.max(cosT, 0.2), (by - 70) / math.max(sinT, 0.05));
-    final double x0 = sz.width * 0.12;
+    final double lpx = math.min(sz.width * 0.7 / math.max(cosT, 0.2), (by - PD.safeTop - 40) / math.max(sinT, 0.05));
+    final double x0 = sz.width * 0.1;
     final Offset top = Offset(x0, by - lpx * sinT), bottom = Offset(x0 + lpx * cosT, by), corner = Offset(x0, by);
     final Path ramp = Path()
       ..moveTo(top.dx, top.dy)
       ..lineTo(bottom.dx, bottom.dy)
       ..lineTo(corner.dx, corner.dy)
       ..close();
-    c.drawPath(ramp, Paint()..shader = ui.Gradient.linear(top, corner, const [Color(0xFFB45309), Color(0xFF78350F)]));
-    c.drawLine(
-      top,
-      bottom,
-      Paint()
-        ..color = const Color(0xFFFCD34D)
-        ..strokeWidth = 2.5,
-    );
+    c.drawPath(ramp.shift(const Offset(4, 3)), Paint()
+      ..color = Colors.black.withOpacity(0.3)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    c.drawPath(ramp, Paint()..shader = ui.Gradient.linear(top, corner, const [Color(0xFFC7894A), Color(0xFF8A5527)]));
+    // serat kayu sejajar permukaan
+    c.save();
+    c.clipPath(ramp);
+    final Paint grain = Paint()
+      ..color = const Color(0xFF5E3816).withOpacity(0.22)
+      ..strokeWidth = 1;
+    final Offset dn = Offset(sinT, cosT); // ke dalam bidang (tegak lurus permukaan)
+    for (double d = 8; d < lpx; d += 9) {
+      final Offset o = top + dn * d;
+      c.drawLine(o - Offset(cosT, sinT) * 20, o + Offset(cosT, sinT) * (lpx + 20), grain);
+    }
+    c.restore();
+    c.drawLine(top, bottom, Paint()
+      ..color = const Color(0xFFF2D49B)
+      ..strokeWidth = 2.5);
     // busur sudut
+    final double ar = 40 * k;
     c.drawArc(
-      Rect.fromCircle(center: bottom, radius: 46),
+      Rect.fromCircle(center: bottom, radius: ar),
       math.pi,
       th,
       false,
       Paint()
         ..style = PaintingStyle.stroke
         ..color = Colors.white70
-        ..strokeWidth = 1.5,
+        ..strokeWidth = 1.4,
     );
-    PD.text(c, 'θ = ${fmt(v('th'), 0)}°', bottom + Offset(-80, -10 - 20 * sinT), size: 12, bold: true);
+    PD.text(c, 'θ = ${fmt(v('th'), 0)}°', bottom + Offset(-ar - 50, -8 - 14 * sinT), size: 11);
     // balok
     final Offset u = Offset(cosT, sinT); // menuruni bidang
-    final Offset n = Offset(sinT, -cosT); // tegak lurus keluar bidang
-    const double bw = 64, bh = 40;
-    final Offset pOnSurf = top + u * (s / L * lpx * 0.92 + lpx * 0.04);
+    final Offset n = Offset(sinT, -cosT); // keluar bidang
+    final double bw = 60 * k, bh = 38 * k;
+    final Offset pOnSurf = top + u * (s / L * lpx * 0.9 + lpx * 0.05);
     final Offset center = pOnSurf + n * (bh / 2);
-    // tali gaya tarik
+    // katrol + tali untuk gaya tarik
     if (v('F') > 0) {
-      c.drawLine(
-        center - u * (bw / 2),
-        top + n * (bh / 2) - u * 6,
-        Paint()
-          ..color = Colors.white70
-          ..strokeWidth = 2,
-      );
-      c.drawCircle(top + n * (bh / 2) - u * 6, 7, Paint()..color = const Color(0xFF64748B));
+      final Offset pul = top + n * (bh / 2) - u * 10;
+      c.drawLine(center - u * (bw / 2), pul, Paint()
+        ..color = const Color(0xFFE5E7EB)
+        ..strokeWidth = 1.8);
+      c.drawLine(pul + const Offset(0, 8), Offset(pul.dx - 6, by), Paint()
+        ..color = const Color(0xFF64748B)
+        ..strokeWidth = 3);
+      c.drawCircle(pul, 8 * k + 2, Paint()..shader = ui.Gradient.radial(pul - const Offset(2, 2), 10, const [Color(0xFFCBD5E1), Color(0xFF475569)]));
+      c.drawCircle(pul, 2.5, Paint()..color = const Color(0xFF1E293B));
     }
     c.save();
     c.translate(center.dx, center.dy);
     c.rotate(th);
-    PD.block(
-      c,
-      Rect.fromCenter(center: Offset.zero, width: bw, height: bh),
-      const Color(0xFF2563EB),
-      label: '${fmt(v('m'), 1)} kg',
-    );
+    PD.block(c, Rect.fromCenter(center: Offset.zero, width: bw, height: bh), const Color(0xFF3B6FD8), label: '${fmt(v('m'), 1)} kg');
     c.restore();
     // diagram gaya bebas
-    final double k = 70 / math.max(_w, 1);
-    PD.arrow(c, center, center + Offset(0, _w * k), PD.red, label: 'W');
-    PD.arrow(c, center, center + n * (normal * k), PD.green, label: 'N');
-    if (fr.abs() > 0.05) PD.arrow(c, center - n * 6, center - n * 6 + u * (fr * k), PD.violet, label: vel == 0 && acc == 0 ? 'fs' : 'fk');
-    if (v('F') > 0) PD.arrow(c, center + n * 6, center + n * 6 - u * (v('F') * k), PD.amber, label: 'F');
-    if (acc.abs() > 0.01) PD.arrow(c, center + n * 34, center + n * 34 + u * (acc.sign * math.min(60.0, 12 + acc.abs() * 6)), PD.cyan, width: 2, label: 'a');
-    PD.pill(c, status, Offset(sz.width * 0.72, 30), color: vel == 0 && acc == 0 ? PD.violet : PD.cyan, border: Colors.white24);
+    final double kf = 66 * k / math.max(_w, 1);
+    PD.arrow(c, center, center + Offset(0, _w * kf), PD.red, label: 'W');
+    PD.arrow(c, center, center + n * (normal * kf), PD.green, label: 'N');
+    if (fr.abs() > 0.05) PD.arrow(c, center - n * 6, center - n * 6 + u * (fr * kf), PD.violet, label: vel == 0 && acc == 0 ? 'fs' : 'fk');
+    if (v('F') > 0) PD.arrow(c, center + n * 6, center + n * 6 - u * (v('F') * kf), PD.amber, label: 'F');
+    if (acc.abs() > 0.01) PD.arrow(c, center + n * (bh / 2 + 16), center + n * (bh / 2 + 16) + u * (acc.sign * math.min(56.0, 12 + acc.abs() * 6) * k), PD.cyan, width: 2, label: 'a');
+    PD.pillLeft(c, status, const Offset(12, 12), color: vel == 0 && acc == 0 ? PD.violet : PD.cyan, maxWidth: sz.width * 0.5);
   }
 }
 
@@ -716,7 +811,7 @@ class MelingkarExp extends PhysExperiment {
       PhysReadout('Percepatan sentripetal', fmt(speed * speed / r, 2), 'm/s²', PD.red),
       PhysReadout('Gaya sentripetal Fs', fmt(m * speed * speed / r, 2), 'N', PD.red),
       PhysReadout('Putaran', fmt(phi / (2 * math.pi), 1), 'kali'),
-      PhysReadout('Tali', broken ? 'PUTUS' : 'utuh'),
+      PhysReadout('Tali', broken ? 'putus' : 'utuh'),
     ];
   }
 
@@ -735,16 +830,33 @@ class MelingkarExp extends PhysExperiment {
   String get theory =>
       'Pada gerak melingkar beraturan kelajuan tetap, tetapi arah kecepatan terus berubah (selalu menyinggung lingkaran). '
       'Perubahan arah ini membutuhkan percepatan sentripetal yang mengarah ke pusat, disediakan oleh tegangan tali. '
-      'Saat tali putus, gaya sentripetal hilang dan bola bergerak LURUS menyinggung lingkaran (Hukum I Newton), bukan terlempar menjauhi pusat. '
+      'Saat tali putus, gaya sentripetal hilang dan bola bergerak lurus menyinggung lingkaran (Hukum I Newton), bukan terlempar menjauhi pusat. '
       'Proyeksi posisi bola pada sumbu x berupa gerak harmonik (grafik sinus).';
 
   @override
   void paint(Canvas c, Size s) {
-    PD.lab(c, s, bench: 0.97);
-    final Offset o = Offset(s.width * 0.45, s.height * 0.5);
-    final double ppm = math.min(s.width, s.height) * 0.42 / 3.2;
+    final double k = PD.k(s);
+    PD.lab(c, s, bench: 1.0);
+    final Offset o = Offset(s.width * 0.47, s.height * 0.54);
+    final double ppm = math.min(s.width, s.height - 30) * 0.42 / 3.2;
     final double r = v('r');
-    c.drawCircle(o, 3.3 * ppm, Paint()..shader = ui.Gradient.radial(o, 3.3 * ppm, const [Color(0xFF3F2E1E), Color(0xFF241A12)]));
+    // meja bundar (tampak atas)
+    final double tr = 3.3 * ppm;
+    c.drawCircle(o + const Offset(4, 6), tr, Paint()
+      ..color = Colors.black.withOpacity(0.35)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+    c.drawCircle(o, tr, Paint()..shader = ui.Gradient.radial(o - Offset(tr * 0.3, tr * 0.3), tr * 1.4, const [Color(0xFF6B4A2E), Color(0xFF3E2A19)]));
+    final Paint ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = Colors.black.withOpacity(0.12);
+    for (double rr = tr * 0.15; rr < tr; rr += tr * 0.14) {
+      c.drawCircle(o, rr, ring);
+    }
+    c.drawCircle(o, tr, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = const Color(0xFF8A6440));
     final Paint orbit = Paint()
       ..style = PaintingStyle.stroke
       ..color = Colors.white30
@@ -753,39 +865,31 @@ class MelingkarExp extends PhysExperiment {
       c.drawArc(Rect.fromCircle(center: o, radius: r * ppm), i * math.pi / 32, math.pi / 32, false, orbit);
     }
     Offset w2s(Offset p) => Offset(o.dx + p.dx * ppm, o.dy - p.dy * ppm);
-    c.drawCircle(o, 6, Paint()..color = const Color(0xFF94A3B8));
+    // poros
+    c.drawCircle(o, 7, Paint()..shader = ui.Gradient.radial(o - const Offset(2, 2), 8, const [Color(0xFFE2E8F0), Color(0xFF64748B)]));
+    final double br = (7 + 4 * math.pow(v('m'), 1 / 3).toDouble()) * k + 2;
     if (!broken) {
       final Offset bpos = w2s(Offset(r * math.cos(phi), r * math.sin(phi)));
-      // sapuan sudut
-      c.drawArc(Rect.fromCircle(center: o, radius: 26), 0, -(phi % (2 * math.pi)), true, Paint()..color = PD.amber.withOpacity(0.25));
-      c.drawLine(
-        o,
-        bpos,
-        Paint()
-          ..color = Colors.white70
-          ..strokeWidth = 2,
-      );
-      PD.ball(c, bpos, 9 + 4 * math.pow(v('m'), 1 / 3).toDouble(), const Color(0xFFEF4444));
+      c.drawArc(Rect.fromCircle(center: o, radius: 24), 0, -(phi % (2 * math.pi)), true, Paint()..color = PD.amber.withOpacity(0.22));
+      c.drawLine(o, bpos, Paint()
+        ..color = const Color(0xFFE5E7EB).withOpacity(0.8)
+        ..strokeWidth = 1.6);
+      PD.ball(c, bpos, br, const Color(0xFFE0574F));
       final Offset tang = Offset(-math.sin(phi), -math.cos(phi));
       final Offset inward = (o - bpos) / (o - bpos).distance;
-      PD.arrow(c, bpos, bpos + tang * math.min(140.0, 18 + speed * 14), PD.green, label: 'v');
-      PD.arrow(c, bpos, bpos + inward * math.min(110.0, 16 + speed * speed / r * 3), PD.red, label: 'Fs');
+      PD.arrow(c, bpos, bpos + tang * math.min(130.0 * k, 18 + speed * 14 * k), PD.green, label: 'v');
+      PD.arrow(c, bpos, bpos + inward * math.min(100.0 * k, 16 + speed * speed / r * 3 * k), PD.red, label: 'Fs');
+      PD.pillLeft(c, 'Tampak atas', const Offset(12, 12), color: PD.dim);
     } else {
       final Offset bpos = w2s(bp);
       final Offset tang = Offset(bv.dx, -bv.dy) / bv.distance;
-      PD.dashLine(
-        c,
-        bpos - tang * 400,
-        bpos,
-        Paint()
-          ..color = PD.green.withOpacity(0.5)
-          ..strokeWidth = 1.5,
-      );
-      PD.ball(c, bpos, 9 + 4 * math.pow(v('m'), 1 / 3).toDouble(), const Color(0xFFEF4444));
-      PD.arrow(c, bpos, bpos + tang * 60, PD.green, label: 'v');
-      PD.pill(c, 'Tali putus → bola bergerak lurus (inersia)', Offset(s.width * 0.5, 26), color: PD.green, border: Colors.white24);
+      PD.dashLine(c, bpos - tang * 400, bpos, Paint()
+        ..color = PD.green.withOpacity(0.5)
+        ..strokeWidth = 1.5);
+      PD.ball(c, bpos, br, const Color(0xFFE0574F));
+      PD.arrow(c, bpos, bpos + tang * 56 * k, PD.green, label: 'v');
+      PD.pillLeft(c, 'Tali putus: bola bergerak lurus (inersia)', const Offset(12, 12), color: PD.green, maxWidth: s.width * 0.6);
     }
-    PD.text(c, 'Tampak atas', Offset(14, 12), size: 11, color: PD.dim, bold: true);
   }
 }
 
@@ -890,51 +994,55 @@ class BandulExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size s) {
+    final double k = PD.k(s);
     final double by = PD.lab(c, s);
-    final Offset pivot = Offset(s.width * 0.4, 46);
-    final double ppm = math.min((by - 90) / 3.1, s.width * 0.13);
+    final Offset pivot = Offset(s.width * 0.4, 40.0 + 6 * k);
+    final double ppm = math.min((by - pivot.dy - 34) / 3.1, s.width * 0.13);
     final double L = v('L') * ppm;
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: pivot + const Offset(0, -8), width: 220, height: 14), const Radius.circular(4)), Paint()..color = const Color(0xFF64748B));
-    // busur derajat
+    // statif: kaki, tiang, lengan, penjepit
+    final double rodX = pivot.dx - 110 * k - 20;
+    final Paint metal = Paint()..shader = ui.Gradient.linear(Offset(rodX - 4, 0), Offset(rodX + 4, 0), const [Color(0xFFCBD5E1), Color(0xFF64748B)]);
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(rodX - 34 * k, by - 8, 68 * k, 8), const Radius.circular(3)), Paint()..color = const Color(0xFF334155));
+    c.drawRect(Rect.fromLTWH(rodX - 3, pivot.dy - 14, 6, by - pivot.dy + 6), metal);
+    c.drawRect(Rect.fromLTWH(rodX, pivot.dy - 7, pivot.dx - rodX + 14, 6), Paint()..shader = ui.Gradient.linear(Offset(0, pivot.dy - 7), Offset(0, pivot.dy - 1), const [Color(0xFFCBD5E1), Color(0xFF64748B)]));
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(rodX, pivot.dy - 4), width: 14, height: 14), const Radius.circular(3)), Paint()..color = const Color(0xFF475569));
+    // busur derajat transparan
+    final double pr = 54 * k;
+    c.drawArc(Rect.fromCircle(center: pivot, radius: pr), math.pi * 0.06, math.pi * 0.88, true, Paint()..color = Colors.white.withOpacity(0.04));
     final Paint tick = Paint()
       ..color = Colors.white38
       ..strokeWidth = 1;
     for (int dgr = -80; dgr <= 80; dgr += 10) {
       final double a = rad(dgr.toDouble());
-      final Offset u = Offset(math.sin(a), math.cos(a));
-      c.drawLine(pivot + u * 44, pivot + u * (dgr % 30 == 0 ? 56 : 51), tick);
+      final Offset uu = Offset(math.sin(a), math.cos(a));
+      c.drawLine(pivot + uu * (pr - 10), pivot + uu * (dgr % 30 == 0 ? pr + 2 : pr - 3), tick);
     }
-    PD.dashLine(
-      c,
-      pivot,
-      pivot + Offset(0, L + 30),
-      Paint()
-        ..color = Colors.white24
-        ..strokeWidth = 1,
-    );
+    PD.dashLine(c, pivot, pivot + Offset(0, L + 26), Paint()
+      ..color = Colors.white24
+      ..strokeWidth = 1);
     // jejak
     for (int i = 0; i < trail.length; i++) {
-      c.drawCircle(pivot + trail[i] * L, 4, Paint()..color = PD.amber.withOpacity(0.05 + 0.25 * i / trail.length));
+      c.drawCircle(pivot + trail[i] * L, 3.5, Paint()..color = PD.amber.withOpacity(0.05 + 0.22 * i / trail.length));
     }
     final Offset bob = pivot + Offset(math.sin(th), math.cos(th)) * L;
-    c.drawLine(
-      pivot,
-      bob,
-      Paint()
-        ..color = Colors.white70
-        ..strokeWidth = 1.6,
-    );
-    c.drawCircle(pivot, 5, Paint()..color = const Color(0xFFCBD5E1));
-    final double br = 9 + 7 * math.pow(v('m'), 1 / 3).toDouble();
-    PD.ball(c, bob, br, const Color(0xFFF59E0B));
+    c.drawLine(pivot, bob, Paint()
+      ..color = const Color(0xFFE5E7EB).withOpacity(0.85)
+      ..strokeWidth = 1.4);
+    c.drawCircle(pivot, 4, Paint()..color = const Color(0xFFE2E8F0));
+    final double br = (8 + 6 * math.pow(v('m'), 1 / 3).toDouble()) * k + 2;
+    // pengait kecil di atas beban
+    c.drawCircle(bob - Offset(math.sin(th), math.cos(th)) * (br + 2), 2.4, Paint()..color = const Color(0xFFCBD5E1));
+    PD.ball(c, bob, br, const Color(0xFFD9A13A));
     final Offset tang = Offset(math.cos(th), -math.sin(th));
     final double vv = v('L') * om;
-    if (vv.abs() > 0.02) PD.arrow(c, bob, bob + tang * (vv * 26).clamp(-120.0, 120.0), PD.cyan, width: 2.5, label: 'v');
-    PD.text(c, 'θ = ${fmt(deg(th), 1)}°', pivot + const Offset(14, 18), size: 12, bold: true, color: PD.amber);
-    // batang energi
+    if (vv.abs() > 0.02) PD.arrow(c, bob, bob + tang * (vv * 24 * k).clamp(-110.0, 110.0), PD.cyan, width: 2.2, label: 'v');
+    PD.text(c, 'θ = ${fmt(deg(th), 1)}°', pivot + Offset(12, pr * 0.3), size: 11, color: PD.amber);
+    // batang energi di kanan, di bawah penunjuk waktu
     final double e0 = v('m') * g * v('L') * (1 - math.cos(rad(v('th0'))));
-    PD.energyBars(c, Rect.fromLTWH(s.width - 170, 30, 150, 170), [MapEntry('Ep', ep), MapEntry('Ek', ek), MapEntry('Total', ep + ek)], const [PD.violet, PD.cyan, PD.green], e0 * 1.05);
-    PD.pill(c, 'g = ${fmt(g, 2)} m/s² · ${kGravityNames[choice('g')].split(' ').first}', Offset(s.width - 95, 222), color: Colors.white70);
+    final double pw = 128 * k, ph = 140 * k;
+    final Rect panel = Rect.fromLTWH(s.width - pw - 12, PD.safeTop, pw, ph);
+    PD.energyBars(c, panel, [MapEntry('Ep', ep), MapEntry('Ek', ek), MapEntry('Total', ep + ek)], const [PD.violet, PD.cyan, PD.green], e0 * 1.05);
+    PD.text(c, 'g = ${fmt(g, 2)} m/s²', Offset(panel.left + 2, panel.bottom + 6), size: 10, color: PD.dim);
   }
 }
 
@@ -1021,58 +1129,59 @@ class PegasExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size s) {
+    final double k = PD.k(s);
     final double by = PD.lab(c, s);
-    final double cx = s.width * 0.42;
-    const double topY = 40;
-    final double ppm = (by - 150) / 1.1;
+    final double cx = s.width * 0.4;
+    final double topY = 34.0 + 6 * k;
+    final double ppm = (by - topY - 90 * k) / 1.1;
     final double e = v('m') * 9.8 / v('k');
     const double l0 = 0.3;
-    final double springLen = ((l0 + math.min(e, 0.6) + x) * ppm).clamp(24.0, by - 120);
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, topY - 8), width: 200, height: 14), const Radius.circular(4)), Paint()..color = const Color(0xFF64748B));
-    PD.spring(c, Offset(cx, topY), Offset(cx, topY + springLen), coils: 14, width: 24, color: const Color(0xFFCBD5E1));
-    final double bh = 34 + 10 * math.pow(v('m'), 1 / 3).toDouble();
-    final Rect blk = Rect.fromLTWH(cx - 34, topY + springLen, 68, bh);
-    PD.block(c, blk, const Color(0xFF7C3AED), label: '${fmt(v('m'), 1)} kg');
+    final double springLen = ((l0 + math.min(e, 0.6) + x) * ppm).clamp(24.0, by - topY - 60 * k);
+    // statif
+    final double rodX = cx + 90 * k + 10;
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(rodX - 34 * k, by - 8, 68 * k, 8), const Radius.circular(3)), Paint()..color = const Color(0xFF334155));
+    c.drawRect(Rect.fromLTWH(rodX - 3, topY - 14, 6, by - topY + 6), Paint()..shader = ui.Gradient.linear(Offset(rodX - 3, 0), Offset(rodX + 3, 0), const [Color(0xFFCBD5E1), Color(0xFF64748B)]));
+    c.drawRect(Rect.fromLTWH(cx - 14, topY - 8, rodX - cx + 14, 7), Paint()..shader = ui.Gradient.linear(Offset(0, topY - 8), Offset(0, topY - 1), const [Color(0xFFCBD5E1), Color(0xFF64748B)]));
+    PD.spring(c, Offset(cx, topY - 1), Offset(cx, topY + springLen), coils: 13, width: 22 * k + 4, color: const Color(0xFFD5DCE6), stroke: 1.8);
+    // pengait + beban bercelah
+    final double bh = (30 + 10 * math.pow(v('m'), 1 / 3).toDouble()) * k;
+    final double bw = 56 * k;
+    final double hookY = topY + springLen;
+    c.drawLine(Offset(cx, hookY), Offset(cx, hookY + 6), Paint()
+      ..color = const Color(0xFFCBD5E1)
+      ..strokeWidth = 2);
+    final Rect blk = Rect.fromLTWH(cx - bw / 2, hookY + 6, bw, bh);
+    PD.block(c, blk, const Color(0xFF7B5FD6), label: '${fmt(v('m'), 1)} kg', radius: 6);
+    final Paint slot = Paint()
+      ..color = Colors.black.withOpacity(0.18)
+      ..strokeWidth = 1;
+    for (double yy = blk.top + bh / 3; yy < blk.bottom - 2; yy += bh / 3) {
+      c.drawLine(Offset(blk.left + 3, yy), Offset(blk.right - 3, yy), slot);
+    }
     // garis acuan
-    final double eqY = topY + (l0 + math.min(e, 0.6)) * ppm + bh / 2;
-    PD.dashLine(
-      c,
-      Offset(cx - 120, eqY),
-      Offset(cx + 120, eqY),
-      Paint()
-        ..color = PD.green.withOpacity(0.7)
-        ..strokeWidth = 1.2,
-    );
-    PD.text(c, 'setimbang', Offset(cx + 124, eqY - 7), size: 10, color: PD.green);
-    final double natY = topY + l0 * ppm + bh / 2;
-    PD.dashLine(
-      c,
-      Offset(cx - 120, natY),
-      Offset(cx - 50, natY),
-      Paint()
-        ..color = Colors.white30
-        ..strokeWidth = 1,
-    );
-    PD.text(c, 'panjang awal', Offset(cx - 200, natY - 7), size: 10, color: PD.dim);
-    // penggaris vertikal (cm)
-    final double rx = cx - 150;
-    c.drawLine(
-      Offset(rx, topY),
-      Offset(rx, by - 20),
-      Paint()
-        ..color = Colors.white30
-        ..strokeWidth = 1,
-    );
+    final double half = 70 * k;
+    final double eqY = topY + (l0 + math.min(e, 0.6)) * ppm + 6 + bh / 2;
+    PD.dashLine(c, Offset(cx - half, eqY), Offset(cx + half, eqY), Paint()
+      ..color = PD.green.withOpacity(0.7)
+      ..strokeWidth = 1.2);
+    PD.text(c, 'setimbang', Offset(cx - half - 4 - 52, eqY - 7), size: 9.5, color: PD.green);
+    final double natY = topY + l0 * ppm + 6 + bh / 2;
+    PD.dashLine(c, Offset(cx - half, natY), Offset(cx - bw / 2 - 6, natY), Paint()
+      ..color = Colors.white30
+      ..strokeWidth = 1);
+    PD.text(c, 'panjang awal', Offset(cx - half - 4 - 66, natY - 7), size: 9.5, color: PD.dim);
+    // penggaris vertikal (cm) di tiang statif
     for (int cm = 0; cm <= 110; cm += 10) {
       final double yy = topY + cm / 100 * ppm;
-      if (yy > by - 20) break;
-      c.drawLine(Offset(rx, yy), Offset(rx + 8, yy), Paint()..color = Colors.white38);
-      PD.text(c, '$cm', Offset(rx - 22, yy - 6), size: 9, color: PD.dim);
+      if (yy > by - 16) break;
+      c.drawLine(Offset(rodX - 9, yy), Offset(rodX - 3, yy), Paint()..color = Colors.white38);
+      if (cm % 20 == 0) PD.text(c, '$cm', Offset(rodX + 6, yy - 6), size: 8.5, color: PD.dim);
     }
     final Offset bc = blk.center;
     final double fk = -v('k') * x;
-    if (fk.abs() > 0.05) PD.arrow(c, bc + const Offset(48, 0), bc + Offset(48, -fk.sign * math.min(90.0, 10 + fk.abs() * 3)), PD.red, label: 'F pemulih');
-    PD.energyBars(c, Rect.fromLTWH(s.width - 170, 30, 150, 170), [MapEntry('Ep', 0.5 * v('k') * x * x), MapEntry('Ek', 0.5 * v('m') * vel * vel), MapEntry('Total', 0.5 * v('k') * x * x + 0.5 * v('m') * vel * vel)], const [PD.violet, PD.cyan, PD.green], 0.5 * v('k') * v('A') * v('A') * 1.05);
+    if (fk.abs() > 0.05) PD.arrow(c, bc + Offset(-bw / 2 - 14, 0), bc + Offset(-bw / 2 - 14, -fk.sign * math.min(80.0 * k, 10 + fk.abs() * 3 * k)), PD.red, label: 'F');
+    final double pw = 128 * k, ph = 140 * k;
+    PD.energyBars(c, Rect.fromLTWH(s.width - pw - 12, PD.safeTop, pw, ph), [MapEntry('Ep', 0.5 * v('k') * x * x), MapEntry('Ek', 0.5 * v('m') * vel * vel), MapEntry('Total', 0.5 * v('k') * x * x + 0.5 * v('m') * vel * vel)], const [PD.violet, PD.cyan, PD.green], 0.5 * v('k') * v('A') * v('A') * 1.05);
   }
 }
 
@@ -1200,62 +1309,74 @@ class TumbukanExp extends PhysExperiment {
 
   @override
   String get theory =>
-      'Pada setiap tumbukan tanpa gaya luar, MOMENTUM TOTAL SELALU KEKAL. Yang membedakan jenis tumbukan adalah energi kinetiknya: '
+      'Pada setiap tumbukan tanpa gaya luar, momentum total selalu kekal. Yang membedakan jenis tumbukan adalah energi kinetiknya: '
       'lenting sempurna (e = 1) energi kinetik kekal; lenting sebagian (0 < e < 1) sebagian energi berubah menjadi panas/bunyi/deformasi; '
       'tidak lenting sama sekali (e = 0) kedua benda menempel dan bergerak bersama, kehilangan energi terbesar. '
       'Coba m₁ = m₂ dengan e = 1: kedua troli bertukar kecepatan.';
 
   @override
   void paint(Canvas c, Size s) {
-    final double by = PD.lab(c, s, bench: 0.6);
-    final double x0 = 40, ppm = (s.width - 80) / track;
-    final Rect rail = Rect.fromLTWH(x0, by - 14, track * ppm, 14);
-    c.drawRRect(RRect.fromRectAndRadius(rail, const Radius.circular(4)), Paint()..shader = ui.Gradient.linear(rail.topCenter, rail.bottomCenter, const [Color(0xFF94A3B8), Color(0xFF475569)]));
-    for (double xx = x0 + 8; xx < rail.right - 4; xx += 14) {
-      c.drawCircle(Offset(xx, by - 7), 1.6, Paint()..color = const Color(0xFF1E293B));
+    final double k = PD.k(s);
+    final double by = PD.lab(c, s, bench: 0.58);
+    final double x0 = 20 + 16 * k, ppm = (s.width - 2 * x0) / track;
+    // rel udara
+    final Rect rail = Rect.fromLTWH(x0, by - 12, track * ppm, 12);
+    c.drawRRect(RRect.fromRectAndRadius(rail.shift(const Offset(0, 3)), const Radius.circular(4)), Paint()
+      ..color = Colors.black.withOpacity(0.3)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    c.drawRRect(RRect.fromRectAndRadius(rail, const Radius.circular(4)), Paint()..shader = ui.Gradient.linear(rail.topCenter, rail.bottomCenter, const [Color(0xFFD1D9E3), Color(0xFF6B7788)]));
+    for (double xx = x0 + 8; xx < rail.right - 4; xx += 12) {
+      c.drawCircle(Offset(xx, by - 6), 1.3, Paint()..color = const Color(0xFF334155));
     }
-    c.drawRect(Rect.fromLTWH(x0 - 6, by - 44, 6, 44), Paint()..color = const Color(0xFF64748B));
-    c.drawRect(Rect.fromLTWH(rail.right, by - 44, 6, 44), Paint()..color = const Color(0xFF64748B));
+    for (final double px in <double>[x0 - 6, rail.right]) {
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(px, by - 36 * k, 6, 36 * k), const Radius.circular(2)), Paint()..color = const Color(0xFF64748B));
+    }
     void cart(double xm, double m, double u, Color col, String name, bool left) {
-      final double hgt = 30 + 9 * math.pow(m, 1 / 3).toDouble();
-      final Rect r = Rect.fromLTWH(x0 + (xm - cw / 2) * ppm, by - 14 - hgt - 2, cw * ppm, hgt);
-      PD.block(c, r, col, label: '$name\n${fmt(m, 1)} kg');
-      // bumper
-      final double bx = left ? r.right : r.left - 6;
-      if (v('e') > 0.05) {
-        c.drawRect(Rect.fromLTWH(bx, r.center.dy - 8, 6, 16), Paint()..color = const Color(0xFF111827));
-      } else {
-        c.drawRect(Rect.fromLTWH(bx, r.center.dy - 10, 6, 20), Paint()..color = const Color(0xFF65A30D));
+      final double hgt = (24 + 8 * math.pow(m, 1 / 3).toDouble()) * k + 6;
+      final Rect r = Rect.fromLTWH(x0 + (xm - cw / 2) * ppm, by - 12 - hgt - 4, cw * ppm, hgt);
+      // roda kecil
+      for (final double fx in <double>[0.22, 0.78]) {
+        c.drawCircle(Offset(r.left + r.width * fx, r.bottom + 1), 3.4, Paint()..color = const Color(0xFF1F2937));
       }
-      if (u.abs() > 0.02) PD.arrow(c, Offset(r.center.dx, r.top - 14), Offset(r.center.dx + u * 22, r.top - 14), col, label: '${fmt(u, 1)} m/s');
+      PD.block(c, r, col, label: '$name\n${fmt(m, 1)} kg', radius: 5);
+      // bemper: pegas (lenting) atau lilin perekat (tidak lenting)
+      final double bx = left ? r.right : r.left;
+      if (v('e') > 0.05) {
+        PD.spring(c, Offset(bx, r.center.dy), Offset(bx + (left ? 7 : -7), r.center.dy), coils: 3, width: 9, color: const Color(0xFFCBD5E1), stroke: 1.4);
+      } else {
+        c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(left ? bx : bx - 6, r.center.dy - 8, 6, 16), const Radius.circular(3)), Paint()..color = const Color(0xFF84A83B));
+      }
+      if (u.abs() > 0.02) PD.arrow(c, Offset(r.center.dx, r.top - 12), Offset(r.center.dx + u * 20 * k, r.top - 12), col, label: '${fmt(u, 1)} m/s');
     }
 
-    cart(x1, v('m1'), u1, PD.blue, 'm₁', true);
-    cart(x2, v('m2'), u2, PD.amber, 'm₂', false);
+    cart(x1, v('m1'), u1, const Color(0xFF4A7FE0), 'm₁', true);
+    cart(x2, v('m2'), u2, const Color(0xFFE0A03A), 'm₂', false);
     if (flash > 0) {
-      final Offset o = Offset(x0 + (x1 + x2) / 2 * ppm, by - 40);
-      c.drawCircle(o, 40 * flash / 0.25 + 10, Paint()..color = Colors.white.withOpacity(0.5 * flash / 0.25));
+      final Offset o = Offset(x0 + (x1 + x2) / 2 * ppm, by - 34 * k);
+      c.drawCircle(o, 34 * k * flash / 0.25 + 10, Paint()..color = Colors.white.withOpacity(0.45 * flash / 0.25));
     }
     // diagram batang momentum
-    final Rect area = Rect.fromLTWH(30, by + 18, s.width - 60, s.height - by - 30);
-    c.drawRRect(RRect.fromRectAndRadius(area, const Radius.circular(10)), Paint()..color = const Color(0xFF0B1120).withOpacity(0.6));
+    final Rect area = Rect.fromLTWH(x0, by + 14, s.width - 2 * x0, s.height - by - 24);
+    c.drawRRect(RRect.fromRectAndRadius(area, const Radius.circular(12)), Paint()..color = const Color(0xFF0B1120).withOpacity(0.5));
     final double maxP = [v('m1') * v('v1'), v('m2') * v('v2'), p0, v('m1') * u1, v('m2') * u2].map((e) => e.abs()).reduce(math.max).clamp(0.5, 1e9).toDouble();
-    final double mid = area.center.dy + 6;
+    final double mid = area.center.dy + 4;
     c.drawLine(Offset(area.left + 10, mid), Offset(area.right - 10, mid), Paint()..color = Colors.white24);
+    final double bwid = math.max(8.0, area.width * 0.045);
     void bar(double xFrac, double val, Color col, String lab) {
-      final double hh = val / maxP * (area.height / 2 - 18);
+      final double hh = val / maxP * (area.height / 2 - 20);
       final double bx = area.left + area.width * xFrac;
-      c.drawRect(Rect.fromLTRB(bx - 14, math.min(mid, mid - hh), bx + 14, math.max(mid, mid - hh)), Paint()..color = col);
-      PD.text(c, lab, Offset(bx, area.bottom - 9), size: 9.5, color: PD.dim, center: true);
+      final Rect r = Rect.fromLTRB(bx - bwid / 2, math.min(mid, mid - hh), bx + bwid / 2, math.max(mid, mid - hh));
+      c.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(3)), Paint()..color = col);
+      PD.text(c, lab, Offset(bx, area.bottom - 9), size: 9, color: PD.dim, center: true);
     }
 
-    PD.text(c, 'Momentum SEBELUM', Offset(area.left + area.width * 0.22, area.top + 9), size: 10, color: PD.dim, center: true, bold: true);
-    PD.text(c, 'Momentum SEKARANG', Offset(area.left + area.width * 0.72, area.top + 9), size: 10, color: PD.dim, center: true, bold: true);
-    bar(0.12, v('m1') * v('v1'), PD.blue, 'p₁');
-    bar(0.22, v('m2') * v('v2'), PD.amber, 'p₂');
+    PD.text(c, 'Momentum sebelum', Offset(area.left + area.width * 0.22, area.top + 10), size: 10, color: PD.dim, center: true);
+    PD.text(c, 'Momentum sekarang', Offset(area.left + area.width * 0.72, area.top + 10), size: 10, color: PD.dim, center: true);
+    bar(0.12, v('m1') * v('v1'), const Color(0xFF4A7FE0), 'p₁');
+    bar(0.22, v('m2') * v('v2'), const Color(0xFFE0A03A), 'p₂');
     bar(0.32, p0, PD.green, 'total');
-    bar(0.62, v('m1') * u1, PD.blue, 'p₁\'');
-    bar(0.72, v('m2') * u2, PD.amber, 'p₂\'');
+    bar(0.62, v('m1') * u1, const Color(0xFF4A7FE0), 'p₁\'');
+    bar(0.72, v('m2') * u2, const Color(0xFFE0A03A), 'p₂\'');
     bar(0.82, pNow, PD.green, 'total');
   }
 }
@@ -1343,9 +1464,9 @@ class ArchimedesExp extends PhysExperiment {
 
   String get status {
     final double ratio = v('rb') / rf;
-    if ((ratio - 1).abs() < 0.02) return 'MELAYANG (ρ benda ≈ ρ zat cair)';
-    if (ratio < 1) return 'TERAPUNG — ${fmt(ratio * 100, 0)}% volume tercelup';
-    return 'TENGGELAM (ρ benda > ρ zat cair)';
+    if ((ratio - 1).abs() < 0.02) return 'Melayang (ρ benda ≈ ρ zat cair)';
+    if (ratio < 1) return 'Terapung, ${fmt(ratio * 100, 0)}% volume tercelup';
+    return 'Tenggelam (ρ benda > ρ zat cair)';
   }
 
   @override
@@ -1375,8 +1496,9 @@ class ArchimedesExp extends PhysExperiment {
 
   @override
   void paint(Canvas c, Size s) {
+    final double k = PD.k(s);
     final double by = PD.lab(c, s);
-    final double tankH = math.min(by - 130, s.width * 0.36);
+    final double tankH = math.min(by - PD.safeTop - 50 * k, s.width * 0.36);
     final double ppm = tankH / tankDepth;
     final double tankW = math.sqrt(tankArea) * 1.15 * ppm;
     final double cx = s.width * 0.42;
@@ -1384,65 +1506,67 @@ class ArchimedesExp extends PhysExperiment {
     final double rise = a * a * hSub / tankArea * ppm;
     final double surfY = tank.top + tankH * 0.18 - rise;
     final Color fc = Color(fluidColor[choice('fl')]);
-    c.drawRect(Rect.fromLTRB(tank.left, surfY, tank.right, tank.bottom), Paint()..shader = ui.Gradient.linear(Offset(0, surfY), tank.bottomCenter, [Color.lerp(fc, Colors.white, 0.15)!, fc]));
-    c.drawLine(
-      Offset(tank.left, surfY),
-      Offset(tank.right, surfY),
-      Paint()
-        ..color = Colors.white54
-        ..strokeWidth = 1.2,
-    );
+    // dinding belakang kaca
+    c.drawRect(tank, Paint()..color = Colors.white.withOpacity(0.035));
+    final Rect fluid = Rect.fromLTRB(tank.left, surfY, tank.right, tank.bottom);
+    c.drawRect(fluid, Paint()..shader = ui.Gradient.linear(Offset(0, surfY), tank.bottomCenter, [Color.alphaBlend(Colors.white.withOpacity(0.18), fc), fc]));
+    // riak permukaan
+    final Path wave = Path()..moveTo(tank.left, surfY);
+    for (double xx = tank.left; xx <= tank.right; xx += 4) {
+      wave.lineTo(xx, surfY + 1.2 * math.sin(xx * 0.12 + t * 4));
+    }
+    c.drawPath(wave, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..color = Colors.white.withOpacity(0.55));
     // benda
     final double side = a * ppm;
     final double topY = surfY + d * ppm - side;
     final Rect cube = Rect.fromLTWH(cx - side / 2, topY, side, side);
     final double dens = (math.log(v('rb')) - math.log(100)) / (math.log(12000) - math.log(100));
-    final Color bc = Color.lerp(const Color(0xFFD9B98A), const Color(0xFF475569), dens.clamp(0.0, 1.0))!;
+    final Color bc = Color.alphaBlend(const Color(0xFF5B6575).withOpacity(dens.clamp(0.0, 1.0)), const Color(0xFFD9B98A));
     if (hanging) {
       // statif + neraca pegas
-      final double sy = 30;
-      c.drawLine(
-        Offset(tank.right + 40, by),
-        Offset(tank.right + 40, sy - 10),
-        Paint()
-          ..color = const Color(0xFF64748B)
-          ..strokeWidth = 6,
-      );
-      c.drawLine(
-        Offset(tank.right + 40, sy - 10),
-        Offset(cx, sy - 10),
-        Paint()
-          ..color = const Color(0xFF64748B)
-          ..strokeWidth = 6,
-      );
-      final Rect scale = Rect.fromCenter(center: Offset(cx, sy + 28), width: 30, height: 64);
-      c.drawRRect(RRect.fromRectAndRadius(scale, const Radius.circular(6)), Paint()..color = const Color(0xFFE5E7EB));
+      final double sy = 24.0;
+      final double postX = math.min(tank.right + 34 * k, s.width - 20);
+      final Paint rod = Paint()
+        ..color = const Color(0xFF7C8898)
+        ..strokeWidth = 5;
+      c.drawLine(Offset(postX, by), Offset(postX, sy - 8), rod);
+      c.drawLine(Offset(postX, sy - 8), Offset(cx, sy - 8), rod);
+      final Rect scale = Rect.fromCenter(center: Offset(cx, sy + 26 * k + 4), width: 26 * k + 4, height: 56 * k + 4);
+      c.drawRRect(RRect.fromRectAndRadius(scale, const Radius.circular(6)), Paint()..shader = ui.Gradient.linear(scale.centerLeft, scale.centerRight, const [Color(0xFFF1F5F9), Color(0xFFB8C2CF)]));
       final double reading = math.max(0.0, weight - fa);
       final double frac = (reading / math.max(weight, 0.01)).clamp(0.0, 1.0);
-      c.drawRect(Rect.fromLTWH(scale.left + 6, scale.top + 6, scale.width - 12, (scale.height - 12) * frac), Paint()..color = PD.amber);
-      c.drawLine(
-        Offset(cx, scale.bottom),
-        Offset(cx, topY),
-        Paint()
-          ..color = Colors.white70
-          ..strokeWidth = 1.5,
-      );
-      PD.pill(c, 'Neraca: ${fmt(reading, 2)} N', Offset(cx + 90, sy + 28), color: PD.amber, border: PD.amber);
+      c.drawRect(Rect.fromLTWH(scale.left + 5, scale.top + 5, scale.width - 10, (scale.height - 10) * frac), Paint()..color = PD.amber);
+      c.drawLine(Offset(cx, scale.bottom), Offset(cx, topY), Paint()
+        ..color = Colors.white70
+        ..strokeWidth = 1.3);
+      PD.pillLeft(c, 'Neraca: ${fmt(reading, 2)} N', const Offset(12, 12), color: PD.amber);
     }
-    PD.block(c, cube, bc, label: '${fmt(v('rb'), 0)}', radius: 3);
+    PD.block(c, cube, bc, label: fmt(v('rb'), 0), radius: 3);
+    // gelembung kecil saat benda masuk / bergerak dalam zat cair
+    if (hSub > 0 && vel.abs() > 0.02) {
+      for (int i = 0; i < 5; i++) {
+        final double ph = (t * 1.6 + i * 0.37) % 1.0;
+        final double bx = cube.left + cube.width * (0.15 + 0.17 * i);
+        final double byy = cube.top - ph * (cube.top - surfY);
+        if (byy > surfY) c.drawCircle(Offset(bx, byy), 1.6 + i % 2, Paint()..color = Colors.white.withOpacity(0.45 * (1 - ph)));
+      }
+    }
     // gaya
-    final double k = 70 / math.max(math.max(weight, fa), 0.01);
-    PD.arrow(c, cube.center + const Offset(-14, 0), cube.center + Offset(-14, weight * k), PD.red, label: 'W');
-    if (fa > 0.001) PD.arrow(c, cube.center + const Offset(14, 0), cube.center + Offset(14, -fa * k), PD.blue, label: 'Fa');
-    // kaca tangki
-    c.drawRect(
-      tank,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..color = Colors.white.withOpacity(0.6),
-    );
-    PD.text(c, fluidNames[choice('fl')], Offset(tank.left + 8, tank.bottom - 22), size: 11, bold: true, color: Colors.white);
-    if (!hanging && t > 3) PD.pill(c, status, Offset(cx, 24), color: PD.cyan, border: Colors.white24);
+    final double kf = 64 * k / math.max(math.max(weight, fa), 0.01);
+    PD.arrow(c, cube.center + const Offset(-12, 0), cube.center + Offset(-12, weight * kf), PD.red, label: 'W');
+    if (fa > 0.001) PD.arrow(c, cube.center + const Offset(12, 0), cube.center + Offset(12, -fa * kf), PD.blue, label: 'Fa');
+    // kaca tangki: tepi, kilap, bibir atas
+    c.drawRect(tank, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = Colors.white.withOpacity(0.5));
+    c.drawRect(Rect.fromLTWH(tank.left + 4, tank.top + 6, 4, tank.height - 12), Paint()..color = Colors.white.withOpacity(0.10));
+    c.drawRect(Rect.fromLTWH(tank.left - 3, tank.top - 2, tank.width + 6, 4), Paint()..color = Colors.white.withOpacity(0.35));
+    c.drawRect(Rect.fromLTWH(tank.left - 4, tank.bottom, tank.width + 8, 6), Paint()..color = const Color(0xFF475569));
+    PD.text(c, fluidNames[choice('fl')], Offset(tank.left + 8, tank.bottom - 20), size: 10.5, color: Colors.white);
+    if (!hanging && t > 3) PD.pillLeft(c, status, const Offset(12, 12), color: PD.cyan, maxWidth: s.width * 0.55);
   }
 }

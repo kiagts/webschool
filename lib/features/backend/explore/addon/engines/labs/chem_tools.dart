@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'lab_home.dart';
+import 'wb/theme/lab_controls.dart';
 import 'wb/utils/chem/molecule_geometry.dart';
 import 'wb/utils/math/subject_data.dart';
 
@@ -23,14 +24,16 @@ class PeriodicTablePage extends StatefulWidget {
   State<PeriodicTablePage> createState() => _PeriodicTablePageState();
 }
 
-class _PeriodicTablePageState extends State<PeriodicTablePage> {
+class _PeriodicTablePageState extends State<PeriodicTablePage> with ReactiveState<PeriodicTablePage> {
   ChemElement _sel = ChemistryData.elements[5]; // karbon
   String _query = '';
 
   Color _cat(ChemElement e) => _argb(ChemistryData.categoryColors[e.category] ?? 0xFF94A3B8);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => reactive(_build);
+
+  Widget _build(BuildContext context) {
     final String q = _query.trim().toLowerCase();
     return Scaffold(
       appBar: AppBar(title: const Text('Tabel Periodik & Konfigurasi Elektron', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
@@ -54,7 +57,7 @@ class _PeriodicTablePageState extends State<PeriodicTablePage> {
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
             child: TextField(
               decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Cari unsur: nama, simbol, atau nomor atom'),
-              onChanged: (v) => setState(() => _query = v),
+              onChanged: (v) => mutate(() => _query = v),
             ),
           ),
           Expanded(
@@ -86,7 +89,7 @@ class _PeriodicTablePageState extends State<PeriodicTablePage> {
           shadowColor: c.withOpacity(0.5),
           child: InkWell(
             borderRadius: BorderRadius.circular(6),
-            onTap: () => setState(() => _sel = e),
+            onTap: () => mutate(() => _sel = e),
             child: Container(
               padding: const EdgeInsets.all(2),
               child: FittedBox(
@@ -211,7 +214,7 @@ class Molecule3DPage extends StatefulWidget {
   State<Molecule3DPage> createState() => _Molecule3DPageState();
 }
 
-class _Molecule3DPageState extends State<Molecule3DPage> with SingleTickerProviderStateMixin {
+class _Molecule3DPageState extends State<Molecule3DPage> with SingleTickerProviderStateMixin, ReactiveState<Molecule3DPage> {
   static const List<List<String>> presets = [
     ['H2O', 'Bengkok (V)'],
     ['CO2', 'Linear'],
@@ -231,24 +234,43 @@ class _Molecule3DPageState extends State<Molecule3DPage> with SingleTickerProvid
   MolModel? _mol = MoleculeGeometry.build('H2O');
   double _yaw = 0.6, _pitch = -0.3, _zoom = 1;
   bool _auto = true;
-  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 12))..repeat();
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 1))..repeat();
+  // sudut putar otomatis, mengikuti kecepatan animasi pilihan siswa
+  double _autoYaw = 0, _spinLast = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _spin.addListener(_onSpin);
+  }
+
+  void _onSpin() {
+    final double v = _spin.value;
+    double d = v - _spinLast;
+    if (d < 0) d += 1;
+    _spinLast = v;
+    if (_auto) _autoYaw = (_autoYaw + d * (2 * math.pi / 12) * LabSpeed.v) % (2 * math.pi);
+  }
 
   @override
   void dispose() {
+    _spin.removeListener(_onSpin);
     _spin.dispose();
     _txt.dispose();
     super.dispose();
   }
 
   void _load(String f) {
-    setState(() {
+    mutate(() {
       _txt.text = f;
       _mol = MoleculeGeometry.build(f.trim());
     });
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => reactive(_build);
+
+  Widget _build(BuildContext context) {
     final MolModel? m = _mol;
     return Scaffold(
       appBar: AppBar(title: const Text('Bentuk Molekul 3D', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
@@ -282,15 +304,15 @@ class _Molecule3DPageState extends State<Molecule3DPage> with SingleTickerProvid
           child: m == null || m.atoms.isEmpty
               ? const Center(child: Text('Rumus belum dikenali. Coba H2O, CO2, NH3, CH4, C6H12O6…', style: TextStyle(color: Colors.white70)))
               : GestureDetector(
-                  onScaleStart: (_) => setState(() => _auto = false),
-                  onScaleUpdate: (d) => setState(() {
+                  onScaleStart: (_) => mutate(() => _auto = false),
+                  onScaleUpdate: (d) => mutate(() {
                     _yaw += d.focalPointDelta.dx * 0.01;
                     _pitch = (_pitch + d.focalPointDelta.dy * 0.01).clamp(-1.5, 1.5);
                     if (d.scale != 1) _zoom = (_zoom * (1 + (d.scale - 1) * 0.08)).clamp(0.4, 3.0);
                   }),
                   child: AnimatedBuilder(
                     animation: _spin,
-                    builder: (_, __) => CustomPaint(size: Size.infinite, painter: _MolPainter(m, _yaw + (_auto ? _spin.value * 2 * math.pi : 0), _pitch, _zoom)),
+                    builder: (_, __) => CustomPaint(size: Size.infinite, painter: _MolPainter(m, _yaw + _autoYaw, _pitch, _zoom)),
                   ),
                 ),
           ),
@@ -302,10 +324,11 @@ class _Molecule3DPageState extends State<Molecule3DPage> with SingleTickerProvid
             padding: const EdgeInsets.all(14),
             decoration: LabSoft.card(const Color(0xFF8B5CF6), radius: 20),
             child: Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text(ChemistryData.prettyFormula(m.formula), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              Text('${m.atoms.length} atom · ${m.bonds.length} ikatan${m.ionic ? ' · ionik' : ''}', style: const TextStyle(color: Colors.black54)),
-              Text('Mr ≈ ${ChemistryData.molarMass(m.formula).toStringAsFixed(2)}', style: const TextStyle(color: Colors.black54)),
-              TextButton.icon(onPressed: () => setState(() => _auto = !_auto), icon: Icon(_auto ? Icons.pause_rounded : Icons.play_arrow_rounded), label: Text(_auto ? 'Henti putar' : 'Putar otomatis')),
+              Text(ChemistryData.prettyFormula(m.formula), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              Text('${m.atoms.length} atom · ${m.bonds.length} ikatan${m.ionic ? ' · ionik' : ''}', style: TextStyle(color: LabSoft.sub)),
+              Text('Mr ≈ ${ChemistryData.molarMass(m.formula).toStringAsFixed(2)}', style: TextStyle(color: LabSoft.sub)),
+              TextButton.icon(onPressed: () => mutate(() => _auto = !_auto), icon: Icon(_auto ? Icons.pause_rounded : Icons.play_arrow_rounded), label: Text(_auto ? 'Henti putar' : 'Putar otomatis')),
+              const LabSpeedPill(color: Color(0xFF8B5CF6)),
             ]),
           ),
       ]),
@@ -375,7 +398,7 @@ class BalancerPage extends StatefulWidget {
   State<BalancerPage> createState() => _BalancerPageState();
 }
 
-class _BalancerPageState extends State<BalancerPage> {
+class _BalancerPageState extends State<BalancerPage> with ReactiveState<BalancerPage> {
   static const List<String> examples = ['H2 + O2 -> H2O', 'CH4 + O2 -> CO2 + H2O', 'Fe + O2 -> Fe2O3', 'Al + HCl -> AlCl3 + H2', 'C3H8 + O2 -> CO2 + H2O', 'KMnO4 + HCl -> KCl + MnCl2 + Cl2 + H2O', 'Na + H2O -> NaOH + H2', 'CaCO3 + HCl -> CaCl2 + H2O + CO2'];
   final TextEditingController _txt = TextEditingController(text: examples[1]);
   BalanceResult? _r;
@@ -404,7 +427,7 @@ class _BalancerPageState extends State<BalancerPage> {
     for (final TextEditingController c in _coef) {
       c.dispose();
     }
-    setState(() {
+    mutate(() {
       _r = r;
       _ok = null;
       _coef = [for (int i = 0; i < r.reactants.length + r.products.length; i++) TextEditingController()];
@@ -419,11 +442,13 @@ class _BalancerPageState extends State<BalancerPage> {
       final int v = int.tryParse(_coef[i].text.trim().isEmpty ? '1' : _coef[i].text.trim()) ?? -1;
       if (v != r.coefficients[i]) ok = false;
     }
-    setState(() => _ok = ok);
+    mutate(() => _ok = ok);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => reactive(_build);
+
+  Widget _build(BuildContext context) {
     final BalanceResult? r = _r;
     final List<String> species = r == null ? const [] : [...r.reactants, ...r.products];
     return Scaffold(
@@ -445,7 +470,7 @@ class _BalancerPageState extends State<BalancerPage> {
               }),
         ]),
         const SizedBox(height: 14),
-        SwitchListTile(value: _practice, onChanged: (v) => setState(() => _practice = v), title: const Text('Mode latihan'), subtitle: const Text('Isi koefisien sendiri, lalu periksa')),
+        SwitchListTile(value: _practice, onChanged: (v) => mutate(() => _practice = v), title: const Text('Mode latihan'), subtitle: const Text('Isi koefisien sendiri, lalu periksa')),
         const SizedBox(height: 8),
         if (r != null && r.error != null)
           Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.red.withOpacity(0.08), borderRadius: BorderRadius.circular(12)), child: Text(r.error!, style: const TextStyle(color: Colors.red)))
@@ -463,7 +488,7 @@ class _BalancerPageState extends State<BalancerPage> {
             const SizedBox(width: 10),
             if (_ok != null) Text(_ok! ? 'Tepat! Persamaan sudah setara 🎉' : 'Belum setara, coba hitung atom tiap unsur.', style: TextStyle(fontWeight: FontWeight.w600, color: _ok! ? Colors.green : Colors.red)),
           ]),
-          if (_ok == false) TextButton(onPressed: () => setState(() => _practice = false), child: const Text('Lihat jawaban')),
+          if (_ok == false) TextButton(onPressed: () => mutate(() => _practice = false), child: const Text('Lihat jawaban')),
         ] else if (r != null) ...[
           Container(
             padding: const EdgeInsets.all(16),

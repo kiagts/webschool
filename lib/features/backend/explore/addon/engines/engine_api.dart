@@ -22,10 +22,14 @@ class AddonEngineContext {
   /// Buka addon lain (mis. blok "lab" di E-Course membuka Lab Fisika → percobaan [item]).
   final Future<void> Function(BuildContext context, String addonId, {String? item})? openAddon;
 
-  /// Materi yang langsung dibuka saat engine tampil (dipakai [openAddon]).
+  /// Materi yang langsung dibuka saat engine tampil (dipakai [openAddon] & roadmap).
   final String? initialItem;
 
-  const AddonEngineContext({required this.addon, required this.pack, required this.onScore, this.scores = const {}, this.openAddon, this.initialItem});
+  /// Dipanggil engine setelah materi [initialItem] ditutup — roadmap memakainya
+  /// untuk langsung kembali ke jalur belajar (tanpa melewati beranda engine).
+  final VoidCallback? onInitialItemClosed;
+
+  const AddonEngineContext({required this.addon, required this.pack, required this.onScore, this.scores = const {}, this.openAddon, this.initialItem, this.onInitialItemClosed});
 }
 
 typedef AddonEngineBuilder = Widget Function(AddonEngineContext ctx);

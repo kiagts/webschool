@@ -1,8 +1,8 @@
 // ============================================================================
 // ADDON MANAGER — pasang, perbarui, hapus, buka paket materi addon
 // ----------------------------------------------------------------------------
-// • Akses: sama dengan aturan e-book Premium → hanya user berlangganan
-//   (isPremiumActive / subscriptionTier == 'premium'); addon `is_free` terbuka.
+// • Akses: sama dengan aturan e-book Premium → hanya user dengan langganan
+//   aktif (`isPremiumActive`); addon gratis terbuka untuk user login.
 // • Unduh dari Firebase Storage (Storage Rules ikut memeriksa langganan).
 // • Verifikasi SHA-256 + validasi JSON sebelum disimpan.
 // • Disimpan offline per perangkat; daftar terpasang di SharedPreferences.
@@ -11,14 +11,12 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -29,6 +27,7 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import '../engines/engine_registry.dart';
 import 'addon_assets.dart';
 import 'addon_storage.dart';
+import 'package:skulhub/features/backend/explore/addon/services/net_bytes.dart';
 
 /// Status hak akses sebuah addon untuk user saat ini.
 enum AddonAccess {
@@ -61,6 +60,23 @@ class InstalledAddon {
       );
 }
 
+/// Ringkasan progres satu addon untuk rak "Lanjutkan belajar" (disimpan lokal).
+class AddonProgress {
+  final int pct; // 0–100
+  final String label; // mis. "Bab 3" · "Selesai"
+  final String next, nextTitle; // materi berikutnya (id & judul)
+  final int at;
+  const AddonProgress({required this.pct, this.label = '', this.next = '', this.nextTitle = '', this.at = 0});
+  Map<String, dynamic> toJson() => {'pct': pct, 'label': label, 'next': next, 'nextTitle': nextTitle, 'at': at};
+  factory AddonProgress.fromJson(Map<String, dynamic> j) => AddonProgress(
+        pct: (j['pct'] as num?)?.toInt() ?? 0,
+        label: '${j['label'] ?? ''}',
+        next: '${j['next'] ?? ''}',
+        nextTitle: '${j['nextTitle'] ?? ''}',
+        at: (j['at'] as num?)?.toInt() ?? 0,
+      );
+}
+
 class AddonException implements Exception {
   final String message;
   final AddonAccess? access;
@@ -73,12 +89,27 @@ class AddonManager extends GetxService {
   static AddonManager get to => Get.isRegistered<AddonManager>() ? Get.find<AddonManager>() : Get.put(AddonManager(), permanent: true);
 
   static const String _prefsKey = 'skulhub_installed_addons_v1';
-  static const String _premiumSeenKey = 'skulhub_addon_premium_verified_at';
+  static const String _legacyPremiumSeenKey = 'skulhub_addon_premium_verified_at';
+  static const String _premiumUntilKey = 'skulhub_addon_premium_offline_until_v2';
   static const Duration offlineGrace = Duration(days: 7);
   static const int maxPackageBytes = 250 * 1024 * 1024;
 
   final AddonStorage _storage = AddonStorage.create();
   final RxMap<String, InstalledAddon> installed = <String, InstalledAddon>{}.obs;
+
+  /// Progres per addon (Paket Materi) — diisi engine saat siswa belajar.
+  final RxMap<String, AddonProgress> learnProgress = <String, AddonProgress>{}.obs;
+  static const String _progressKey = 'skulhub_addon_progress_v1';
+
+  Future<void> saveProgress(String id, AddonProgress p) async {
+    final AddonProgress? old = learnProgress[id];
+    if (old != null && old.pct == p.pct && old.next == p.next && old.label == p.label) return;
+    learnProgress[id] = p;
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_progressKey, jsonEncode({for (final MapEntry<String, AddonProgress> e in learnProgress.entries) e.key: e.value.toJson()}));
+    } catch (_) {}
+  }
 
   /// Progres unduh per addon: 0..1, -1 = berjalan tanpa info persen, tidak ada = diam.
   final RxMap<String, double> progress = <String, double>{}.obs;
@@ -87,6 +118,9 @@ class AddonManager extends GetxService {
   /// Sakelar "Gratiskan semua addon" dari teraschool (setting/addon_settings.force_free_all).
   final RxBool forceFreeAll = false.obs;
   StreamSubscription<DocumentSnapshot>? _settingSub;
+  StreamSubscription? _userSub;
+  bool _hadUser = false;
+  int _lastRememberedUntil = -1;
 
   final Map<String, AddonPack> _packCache = <String, AddonPack>{};
   final List<String> _cacheOrder = <String>[];
@@ -100,6 +134,10 @@ class AddonManager extends GetxService {
     super.onInit();
     _loadRegistry();
     try {
+      _syncUserPremium();
+      _userSub = _users.userData.listen((_) => _syncUserPremium());
+    } catch (_) {}
+    try {
       _settingSub = _db.addonSettingRef.snapshots().listen(
         (d) => forceFreeAll.value = ((d.data() as Map<String, dynamic>?)?['force_free_all'] as bool?) ?? false,
         onError: (_) {},
@@ -110,16 +148,40 @@ class AddonManager extends GetxService {
   @override
   void onClose() {
     _settingSub?.cancel();
+    _userSub?.cancel();
     super.onClose();
   }
 
+  void _syncUserPremium() {
+    final user = _users.userData.value;
+    if (user == null) {
+      if (_hadUser) {
+        _hadUser = false;
+        _clearPremiumOffline();
+      }
+      return;
+    }
+    _hadUser = true;
+    if (user.isPremiumActive) {
+      _rememberPremium(user.subscriptionEndDate?.millisecondsSinceEpoch);
+    } else {
+      _clearPremiumOffline();
+    }
+  }
+
   // --------------------------------------------------------------- akses
-  /// Sama dengan `isCurrentUserPremium` di PublicEbookDetailController.
+  /// Sama dengan `isCurrentUserPremium` di PublicEbookDetailController:
+  /// wajib memeriksa masa aktif (`subscriptionEndDate`) lewat `isPremiumActive`.
   bool get isCurrentUserPremium {
     final user = _users.userData.value;
     if (user == null) return false;
-    final bool p = user.isPremiumActive || user.subscriptionTier == 'premium';
-    if (p) _rememberPremium();
+    _hadUser = true;
+    final bool p = user.isPremiumActive;
+    if (p) {
+      _rememberPremium(user.subscriptionEndDate?.millisecondsSinceEpoch);
+    } else {
+      _clearPremiumOffline();
+    }
     return p;
   }
 
@@ -151,18 +213,40 @@ class AddonManager extends GetxService {
     final AddonAccess acc = accessFor(a);
     if (acc == AddonAccess.granted) return true;
     if (acc == AddonAccess.needLogin) {
-      // data user belum termuat (offline) → pakai verifikasi premium terakhir
+      // data user belum termuat (offline) → pakai batas masa aktif premium terakhir
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-      final int last = prefs.getInt(_premiumSeenKey) ?? 0;
-      return DateTime.now().millisecondsSinceEpoch - last < offlineGrace.inMilliseconds;
+      final int until = prefs.getInt(_premiumUntilKey) ?? 0;
+      return DateTime.now().millisecondsSinceEpoch < until;
     }
     return false;
   }
 
-  Future<void> _rememberPremium() async {
+  Future<void> _rememberPremium(int? subEndMs) async {
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    final int graceUntil = now + offlineGrace.inMilliseconds;
+    final int validUntil = (subEndMs != null && subEndMs < graceUntil) ? subEndMs : graceUntil;
+    if (validUntil <= now) {
+      await _clearPremiumOffline();
+      return;
+    }
+    if (_lastRememberedUntil > 0 && (validUntil - _lastRememberedUntil).abs() < 60000) return;
+    _lastRememberedUntil = validUntil;
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_premiumSeenKey, DateTime.now().millisecondsSinceEpoch);
+      await prefs.setInt(_premiumUntilKey, validUntil);
+      if (prefs.containsKey(_legacyPremiumSeenKey)) {
+        await prefs.remove(_legacyPremiumSeenKey);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _clearPremiumOffline() async {
+    if (_lastRememberedUntil == 0) return;
+    _lastRememberedUntil = 0;
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_premiumUntilKey);
+      await prefs.remove(_legacyPremiumSeenKey);
     } catch (_) {}
   }
 
@@ -170,7 +254,7 @@ class AddonManager extends GetxService {
         AddonAccess.granted: 'Siap dipakai',
         AddonAccess.needLogin: 'Silakan login terlebih dahulu untuk memakai addon ini.',
         AddonAccess.needSubscription: 'Addon ini khusus untuk member Premium. Aktifkan langganan untuk memasang dan memakainya.',
-        AddonAccess.needAppUpdate: 'Addon ini membutuhkan versi aplikasi Skulhub yang lebih baru. Silakan perbarui aplikasi.',
+        AddonAccess.needAppUpdate: 'Addon ini membutuhkan versi aplikasi yang lebih baru. Silakan perbarui aplikasi.',
         AddonAccess.unavailable: 'Addon ini belum tersedia di versi aplikasi Anda.',
       }[a]!;
 
@@ -254,8 +338,7 @@ class AddonManager extends GetxService {
         b = await _storage.download(FirebaseStorage.instance.refFromURL(list[i].value), maxSize: maxPackageBytes, onProgress: (_) {});
       } catch (_) {
         try {
-          final ByteData d = await NetworkAssetBundle(Uri.parse(list[i].value)).load(list[i].value);
-          b = d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes);
+          b = await netBytes(list[i].value);
         } catch (e) {
           debugPrint('aset ${list[i].key} gagal diunduh: $e'); // tetap bisa dimuat online nanti
         }
@@ -270,6 +353,12 @@ class AddonManager extends GetxService {
     await _storage.delete(id);
     unawaited(AddonAssets.instance.clear(id));
     installed.remove(id);
+    if (learnProgress.remove(id) != null) {
+      try {
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_progressKey, jsonEncode({for (final MapEntry<String, AddonProgress> e in learnProgress.entries) e.key: e.value.toJson()}));
+      } catch (_) {}
+    }
     _packCache.remove(id);
     _cacheOrder.remove(id);
     await _saveRegistry();
@@ -277,6 +366,25 @@ class AddonManager extends GetxService {
     if (uid != null) {
       unawaited(_db.userAddonRef.doc('${uid}_$id').set({'installed_version': null, 'updated_at': FieldValue.serverTimestamp()}, SetOptions(merge: true)).catchError((_) {}));
     }
+  }
+
+  /// Hapus dari perangkat addon yang sudah DIHAPUS superadmin (dokumennya tidak ada lagi).
+  /// Hanya dicek ke server (bukan cache) — saat offline tidak ada yang dihapus.
+  /// Mengembalikan judul addon yang dihapus.
+  Future<List<String>> pruneDeleted() async {
+    final List<String> removed = <String>[];
+    for (final InstalledAddon i in installed.values.toList()) {
+      try {
+        final DocumentSnapshot d = await _db.addonRef.doc(i.id).get(const GetOptions(source: Source.server));
+        if (!d.exists) {
+          await uninstall(i.id);
+          removed.add(i.title ?? i.id);
+        }
+      } catch (_) {
+        return removed; // offline / gagal → coba lagi lain waktu
+      }
+    }
+    return removed;
   }
 
   // --------------------------------------------------------------- buka
@@ -391,7 +499,7 @@ class AddonManager extends GetxService {
         'addon_id': a.id,
         'user_id': user.id,
         'user_name': user.name,
-        'access_type': (a.isFree == true && a.isPremium != true) ? 'free' : 'premium',
+        'access_type': isFreeForEveryone(a) ? 'free' : 'premium',
         'installed_version': a.version,
         if (first) 'installed_at': FieldValue.serverTimestamp(),
         'last_opened_at': FieldValue.serverTimestamp(),
@@ -411,6 +519,11 @@ class AddonManager extends GetxService {
       if (raw != null) {
         final Map<String, dynamic> m = (jsonDecode(raw) as Map).cast<String, dynamic>();
         installed.assignAll({for (final MapEntry<String, dynamic> e in m.entries) e.key: InstalledAddon.fromJson((e.value as Map).cast<String, dynamic>())});
+      }
+      final String? pr = prefs.getString(_progressKey);
+      if (pr != null) {
+        final Map<String, dynamic> m = (jsonDecode(pr) as Map).cast<String, dynamic>();
+        learnProgress.assignAll({for (final MapEntry<String, dynamic> e in m.entries) e.key: AddonProgress.fromJson((e.value as Map).cast<String, dynamic>())});
       }
     } catch (e) {
       debugPrint('Addon registry: $e');

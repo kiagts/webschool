@@ -8,6 +8,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/photo_viewer.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/services/app_service.dart';
 
 import '../controllers/exam_monitor_controller.dart';
 import '../views/exam_result_statistic_screen.dart';
@@ -21,14 +22,14 @@ class ActionMenuBottomSheet {
     ExamMonitorController controller,
     String classId,
   ) {
-    final now = DateTime.now();
+    final now = controller.trueTimeNowUtc;
 
     final isFinished = liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted || liveData.status == ExamResultStatus.suspended;
     final isWorking = liveData.status == ExamResultStatus.working;
 
     bool isScheduleEnded = false;
     final schedule = controller.exam.value?.classSchedules[classId];
-    if (schedule != null && now.isAfter(schedule.end)) isScheduleEnded = true;
+    if (schedule != null && now.isAfter(schedule.end.toUtc())) isScheduleEnded = true;
 
     final isAdmin = controller.isAdmin;
     final canManageAcad = controller.hasAcademicRights(classId);
@@ -40,7 +41,7 @@ class ActionMenuBottomSheet {
 
     final bool needsFaceVerification = controller.exam.value?.needsFaceVerification ?? false;
 
-    final bool isDeviceLocked = liveData.isLogin == true && liveData.deviceId != null;
+    final bool isDeviceLocked = liveData.isLogin == true && (liveData.deviceId ?? '').trim().isNotEmpty;
 
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -169,7 +170,7 @@ class ActionMenuBottomSheet {
                         // =====================================
                         // 🔹 INFO & RESET PERANGKAT UJIAN
                         // =====================================
-                        if (liveData.deviceInfo != null && liveData.deviceInfo!.isNotEmpty) ...[
+                        if (isDeviceLocked || (liveData.deviceInfo != null && liveData.deviceInfo!.trim().isNotEmpty)) ...[
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
@@ -203,7 +204,7 @@ class ActionMenuBottomSheet {
                                         ),
                                       ),
                                       Text(
-                                        liveData.deviceInfo!,
+                                        (liveData.deviceInfo != null && liveData.deviceInfo!.trim().isNotEmpty) ? liveData.deviceInfo!.trim() : AppHelper.translate("unknown_label"),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
@@ -1207,7 +1208,7 @@ class ActionMenuBottomSheet {
                                       ),
                                     ),
                                     Text(
-                                      DateFormat('HH:mm:ss').format(log.timestamp.toDate()),
+                                      DateFormat('HH:mm:ss').format(AppService.toSchoolTime(log.timestamp.toDate())),
                                       style: TextStyle(
                                         fontSize: 11,
                                         color: textSub,

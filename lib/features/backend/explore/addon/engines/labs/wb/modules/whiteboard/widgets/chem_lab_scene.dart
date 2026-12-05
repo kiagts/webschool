@@ -153,23 +153,29 @@ class ChemBenchPainter extends CustomPainter {
   // --------------------------------------------------------------------------
   void _paintRoom(Canvas c) {
     final Rect wall = Rect.fromLTWH(0, 0, _w, _benchY);
-    c.drawRect(wall, Paint()..shader = ui.Gradient.linear(wall.topCenter, wall.bottomCenter, const [Color(0xFF1E293B), Color(0xFF0F172A)]));
-    final Paint tile = Paint()
-      ..color = Colors.white.withOpacity(0.028)
+    c.drawRect(wall, Paint()..shader = ui.Gradient.linear(wall.topCenter, wall.bottomCenter, const [Color(0xFF1C2433), Color(0xFF151B27)]));
+    final Paint seam = Paint()
+      ..color = Colors.white.withOpacity(0.025)
       ..strokeWidth = 1;
-    final double ts = math.max(36.0, _w / 22);
-    for (double x = 0; x < _w; x += ts) {
-      c.drawLine(Offset(x, 0), Offset(x, _benchY), tile);
+    final double g = math.max(90.0, _w / 7);
+    for (double x = g; x < _w; x += g) {
+      c.drawLine(Offset(x, 0), Offset(x, _benchY), seam);
     }
-    for (double y = 0; y < _benchY; y += ts) {
-      c.drawLine(Offset(0, y), Offset(_w, y), tile);
-    }
-    final Offset spot = Offset(_cx, _benchY * 0.42);
-    c.drawCircle(spot, _w * 0.5, Paint()..shader = ui.Gradient.radial(spot, _w * 0.5, const [Color(0x26FFFFFF), Color(0x00FFFFFF)]));
+    final Offset spot = Offset(_cx, -_h * 0.1);
+    c.drawCircle(spot, _w * 0.8, Paint()..shader = ui.Gradient.radial(spot, _w * 0.8, const [Color(0x1FFFFFFF), Color(0x00FFFFFF)]));
+    c.drawRect(Rect.fromLTWH(0, _benchY - 10, _w, 10), Paint()..shader = ui.Gradient.linear(Offset(0, _benchY - 10), Offset(0, _benchY), const [Color(0x00000000), Color(0x33000000)]));
     final Rect bench = Rect.fromLTWH(0, _benchY, _w, _h - _benchY);
-    c.drawRect(bench, Paint()..shader = ui.Gradient.linear(bench.topCenter, bench.bottomCenter, const [Color(0xFF334155), Color(0xFF111827)]));
-    c.drawRect(Rect.fromLTWH(0, _benchY, _w, 3), Paint()..color = Colors.white.withOpacity(0.16));
+    c.drawRect(bench, Paint()..shader = ui.Gradient.linear(bench.topCenter, bench.bottomCenter, const [Color(0xFF3A4152), Color(0xFF232836)]));
+    c.drawRect(Rect.fromLTWH(0, _benchY, _w, 2), Paint()..color = Colors.white.withOpacity(0.18));
+    c.drawRect(Rect.fromLTWH(0, _benchY + 2, _w, 1), Paint()..color = Colors.black.withOpacity(0.25));
+    // bayangan labu + pantulan warna cairan di meja
     c.drawOval(Rect.fromCenter(center: Offset(_cx, _benchY + 6), width: _fw * 1.25, height: 14), Paint()..shader = ui.Gradient.radial(Offset(_cx, _benchY + 6), _fw * 0.62, const [Color(0x66000000), Color(0x00000000)]));
+    if (_levelFrac > 0.001 && !_burner) {
+      final Color lc = _liquidColor;
+      c.drawOval(Rect.fromCenter(center: Offset(_cx, _benchY + 5), width: _fw * 0.8, height: 8), Paint()
+        ..color = lc.withOpacity((lc.opacity * 0.45).clamp(0.0, 0.4))
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+    }
   }
 
   Path _flaskPath() {
@@ -194,12 +200,28 @@ class ChemBenchPainter extends CustomPainter {
   }
 
   void _paintFlaskGlass(Canvas c) {
+    final Rect fb = _flask.getBounds();
+    // tepi kaca sedikit gelap (ketebalan kaca terlihat dari samping)
+    c.save();
+    c.clipPath(_flask);
+    c.drawRect(fb, Paint()..shader = ui.Gradient.linear(fb.centerLeft, fb.centerRight, [Colors.white.withOpacity(0.10), Colors.white.withOpacity(0.0), Colors.white.withOpacity(0.0), Colors.white.withOpacity(0.08)], const [0, 0.18, 0.82, 1]));
+    c.drawRect(Rect.fromLTRB(fb.left, _baseY - math.max(3.0, _fh * 0.025), fb.right, _baseY), Paint()..color = Colors.white.withOpacity(0.10));
+    c.restore();
+    final double sw = math.max(1.6, _fw * 0.012);
     c.drawPath(
       _flask,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(1.6, _fw * 0.012)
-        ..color = const Color(0xFFE2E8F0).withOpacity(0.6),
+        ..strokeWidth = sw + 2
+        ..color = Colors.black.withOpacity(0.18),
+    );
+    c.drawPath(
+      _flask,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = sw
+        ..strokeJoin = StrokeJoin.round
+        ..shader = ui.Gradient.linear(Offset(0, _topY), Offset(0, _baseY), [const Color(0xFFF1F5F9).withOpacity(0.75), const Color(0xFFCBD5E1).withOpacity(0.55)]),
     );
     final Rect lip = Rect.fromCenter(center: Offset(_cx, _topY), width: _neckW * 1.22, height: _fh * 0.035);
     c.drawRRect(RRect.fromRectAndRadius(lip, Radius.circular(lip.height / 2)), Paint()..color = const Color(0xFFE2E8F0).withOpacity(0.32));
@@ -208,8 +230,9 @@ class ChemBenchPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2
-        ..color = Colors.white.withOpacity(0.6),
+        ..color = Colors.white.withOpacity(0.65),
     );
+    // kilap kiri (panjang) dan kanan (pendek)
     final Path hl = Path()
       ..moveTo(_cx - _neckW * 0.32, _topY + _fh * 0.05)
       ..lineTo(_cx - _neckW * 0.32, _topY + _neckH * 0.95)
@@ -219,11 +242,17 @@ class ChemBenchPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
         ..strokeWidth = math.max(2.0, _fw * 0.03)
-        ..color = Colors.white.withOpacity(0.22),
+        ..color = Colors.white.withOpacity(0.24),
     );
+    final double yA = _topY + _neckH + _fh * 0.12, yB = _baseY - _fh * 0.3;
+    c.drawLine(Offset(_cx + _halfWidthAt(yA) - _fw * 0.05, yA), Offset(_cx + _halfWidthAt(yB) - _fw * 0.05, yB), Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = math.max(1.2, _fw * 0.014)
+      ..color = Colors.white.withOpacity(0.14));
     final Paint tick = Paint()
-      ..color = Colors.white.withOpacity(0.28)
+      ..color = Colors.white.withOpacity(0.3)
       ..strokeWidth = 1;
     for (int i = 1; i <= 4; i++) {
       final double y = _baseY - _fh * (0.1 + i * 0.1);
@@ -284,6 +313,19 @@ class ChemBenchPainter extends CustomPainter {
           ..color = Colors.white.withOpacity(_frozen ? 0.7 : 0.35)
           ..strokeWidth = 1.4,
       );
+      if (!_frozen) {
+        // meniskus: cairan sedikit naik di dinding kaca
+        final double hw = _halfWidthAt(surfaceY);
+        final double mr = math.max(3.0, _fw * 0.035);
+        final Paint men = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = Colors.white.withOpacity(0.45);
+        c.drawArc(Rect.fromCircle(center: Offset(_cx - hw + mr, surfaceY - mr), radius: mr), math.pi * 0.5, math.pi * 0.5, false, men);
+        c.drawArc(Rect.fromCircle(center: Offset(_cx + hw - mr, surfaceY - mr), radius: mr), 0, math.pi * 0.5, false, men);
+        // pita cahaya di dalam cairan
+        c.drawRect(Rect.fromLTRB(_cx - hw, surfaceY + 2, _cx + hw, surfaceY + math.max(4.0, _fh * 0.03)), Paint()..color = Colors.white.withOpacity(0.08));
+      }
       if (_frozen) _paintIceCracks(c, surfaceY);
       if (result != null && result!.precipitate != null && !_isMetalDeposit) {
         final double turb = (_react * (1 - _smooth(0.55, 1.0, t)) * 0.55 + _react * 0.08).clamp(0.0, 1.0);
@@ -452,6 +494,7 @@ class ChemBenchPainter extends CustomPainter {
         final double r = (1.4 + _hash(i, 34) * 3.2) * sizeK * (0.7 + ph * 0.5);
         c.drawCircle(Offset(x, y), r, fill);
         c.drawCircle(Offset(x, y), r, ring);
+        if (r > 2.2) c.drawCircle(Offset(x - r * 0.35, y - r * 0.35), r * 0.22, Paint()..color = Colors.white.withOpacity(0.8));
       }
     }
 
@@ -582,6 +625,9 @@ class ChemBenchPainter extends CustomPainter {
       ..quadraticBezierTo(bx - tw * 0.8, tubeTop - fl * 0.5, bx, tubeTop - fl)
       ..quadraticBezierTo(bx + tw * 0.8, tubeTop - fl * 0.5, bx + tw * 0.55, tubeTop)
       ..close();
+    c.drawPath(outer, Paint()
+      ..color = const Color(0xFF60A5FA).withOpacity(0.35)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
     c.drawPath(outer, Paint()..color = const Color(0xFF60A5FA).withOpacity(0.55));
     final Path inner = Path()
       ..moveTo(bx - tw * 0.3, tubeTop)
@@ -906,7 +952,7 @@ class ChemBenchPainter extends CustomPainter {
     final TextPainter tp = TextPainter(
       text: TextSpan(
         text: s,
-        style: TextStyle(fontSize: size, color: color, fontWeight: FontWeight.w700, fontFamily: 'monospace'),
+        style: TextStyle(fontSize: size, color: color, fontWeight: FontWeight.w600, fontFamily: 'monospace'),
       ),
       textDirection: TextDirection.ltr,
     )..layout();

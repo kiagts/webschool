@@ -12,6 +12,7 @@ import 'dart:ui' as ui;
 import 'package:flame/game.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skulhub/models/marketplace/addon/addon_pack.dart';
 
 import '../../games/game_kit.dart';
@@ -19,10 +20,14 @@ import '../../labs/wb/modules/whiteboard/widgets/english_fx.dart';
 import '../../labs/wb/utils/english/english_voice.dart';
 import '../../../services/addon_assets.dart';
 import '../../../widgets/addon_notify.dart';
-import '../play_music.dart';
 import 'arcade3d.dart';
+import 'arcade_controls.dart';
 import 'arcade_core.dart';
+import 'arcade_fx.dart';
 import 'arcade_games.dart';
+import 'arcade_hud.dart';
+import 'explorer3d_game.dart';
+import 'explorer_hud.dart';
 import 'platformer_game.dart';
 import 'platformer_level.dart';
 
@@ -55,7 +60,10 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
   final ValueNotifier<String?> _loadError = ValueNotifier<String?>(null);
   final FocusNode _focus = FocusNode(debugLabel: 'arcade');
   bool get _isPlat => widget.template == 'platformer';
-  bool get _hasCoins => _isPlat || widget.template == 'runner3d';
+  bool get _hasCoins => _isPlat || widget.template == 'runner3d' || widget.template == 'explorer3d';
+
+  /// Template 3D: HUD melayang di atas adegan (2D: HUD di atas arena).
+  bool get _is3D => Arcade3D.is3D(widget.template);
   ArcadeGame? _game;
   Offset? _panStart, _panLast;
   bool _reported = false;
@@ -71,6 +79,8 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    _pressed.dispose();
+    if (_live3D) _mark3D(false);
     WidgetsBinding.instance.removeObserver(this);
     _st.status.removeListener(_onStatus);
     _st.round.removeListener(_onRound);
@@ -134,15 +144,32 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
     if (!mounted) return;
     // template 3D: siapkan Flutter GPU; bila belum didukung → versi 2D
     String template = widget.template;
-    if (Arcade3D.is3D(template) && !await Arcade3D.ensureReady()) {
+    // pengaman: bila aplikasi sempat berhenti saat 3D tampil (mis. GPU HP macet),
+    // kali ini pakai 2D dulu; pembukaan berikutnya mencoba 3D lagi.
+    bool crashed = false;
+    if (Arcade3D.is3D(template)) {
+      try {
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        crashed = prefs.getBool(_crashKey) ?? false;
+        if (crashed) await prefs.remove(_crashKey);
+      } catch (_) {}
+    }
+    if (Arcade3D.is3D(template) && crashed) {
       template = Arcade3D.fallback[template]!;
-      if (mounted) AddonNotify.info(context, 'Perangkat ini belum mendukung tampilan 3D, jadi permainan memakai versi 2D.', title: 'Mode 2D');
+      if (mounted) AddonNotify.info(context, 'Aplikasi sempat berhenti saat menampilkan 3D, jadi kali ini permainan memakai versi 2D. Buka lagi untuk mencoba 3D.', title: 'Mode 2D');
+    } else if (Arcade3D.is3D(template) && !await Arcade3D.ensureReady()) {
+      template = Arcade3D.fallback[template]!;
+      if (mounted) {
+        final String why = (Arcade3D.lastError ?? '').replaceAll('\n', ' ');
+        AddonNotify.info(context, 'Tampilan 3D belum bisa dipakai, jadi permainan memakai versi 2D.${why.isEmpty ? '' : '\nAlasan: ${why.length > 160 ? '${why.substring(0, 160)}…' : why}'}', title: 'Mode 2D');
+      }
     }
     if (!mounted) return;
     if (Arcade3D.is3D(template)) sprites.remove('background')?.dispose(); // latar 3D = langit adegan
     final ArcadeFactory? make = ArcadeTemplates.factories[template];
     if (make == null) return;
     final ArcadeGame g = make(allRounds: _rounds, rules: _rules, state: _st, accent: widget.accent, sprites: sprites, data: data);
+    g.flashByHud = true; // kilatan benar/salah digambar HUD
     if (g is Arcade3DGame) {
       try {
         await g.build3D(widget.pack);
@@ -154,6 +181,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
       if (!mounted) return;
     }
     _game = g;
+    if (g is Arcade3DGame) _mark3D(true);
     _view.value = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapUp: (d) => _ifRunning((g) => g.onTapAt(d.localPosition)),
@@ -167,6 +195,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
         _ifRunning((g) => g.onDragTo(d.localPosition));
       },
       onPanEnd: (_) {
+        _game?.onDragEnd();
         final Offset? a = _panStart, b = _panLast;
         _panStart = null;
         if (a == null || b == null) return;
@@ -179,6 +208,15 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
           ? Stack(fit: StackFit.expand, children: [g.sceneView(), GameWidget<ArcadeGame>(game: g)])
           : GameWidget<ArcadeGame>(game: g),
     );
+  }
+
+  static const String _crashKey = 'arcade3d_running';
+  bool _live3D = false;
+
+  /// Tandai 3D sedang tampil; dihapus saat layar ditutup normal.
+  void _mark3D(bool on) {
+    _live3D = on;
+    SharedPreferences.getInstance().then((p) => on ? p.setBool(_crashKey, true) : p.remove(_crashKey)).catchError((_) => false);
   }
 
   void _ifRunning(void Function(ArcadeGame g) f) {
@@ -196,6 +234,12 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
     _reported = false;
     if (g.paused) g.resumeEngine();
     g.start();
+    _focus.requestFocus(); // tombol panah langsung ke game, bukan ke tombol Mulai
+  }
+
+  void _resume() {
+    _game?.resume();
+    _focus.requestFocus();
   }
 
   void _onStatus() {
@@ -226,7 +270,78 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
 
   // ------------------------------------------------------------------ tampilan
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _buildFull();
+
+  /// Layar penuh untuk semua arcade. 3D: HUD melayang di atas adegan.
+  /// 2D: bilah status + kartu soal di atas arena (arena tidak tertutup).
+  Explorer3DGame? get _ex => _game is Explorer3DGame ? _game as Explorer3DGame : null;
+
+  /// HUD dibangun ulang saat permainan siap (kait khusus Jelajah 3D).
+  ArcadeHud _hud() {
+    final Explorer3DGame? ex = _ex;
+    return ArcadeHud(
+      state: _st,
+      rules: _rules,
+      rounds: _rounds.length,
+      template: widget.template,
+      title: widget.title,
+      howTo: ArcadeTemplates.howTo[widget.template] ?? '',
+      pack: widget.pack,
+      coins: _hasCoins,
+      is3D: _is3D,
+      padKind: _padKind,
+      controls: _is3D && _padKind != PadKind.none ? _controls(context) : null,
+      onStart: _start,
+      onPause: () => _game?.pause(),
+      onResume: _resume,
+      onLeave: _leave,
+      liveTop: ex == null ? null : ExplorerMissionBar(game: ex),
+      liveBottom: ex == null ? null : ExplorerPrompt(game: ex, keyboard: ArcadeHud.keyboard),
+      readyExtra: ex == null ? null : ExplorerModeToggle(game: ex),
+      coinWord: widget.template == 'explorer3d' ? 'kunci' : null,
+      resultTiles: ex == null
+          ? null
+          : () => [
+              FxTile('dipelajari', text: '${ex.learnedTotal}'),
+              FxTile('tertangkap', text: '${ex.caught}', color: Fx.roseInk),
+            ],
+    );
+  }
+
+  Widget _buildFull() {
+    final Widget hud = ValueListenableBuilder<Widget?>(valueListenable: _view, builder: (_, __, ___) => _hud());
+    final Widget stage;
+    if (_rounds.isEmpty && widget.template != 'explorer3d') {
+      stage = SafeArea(child: _empty());
+    } else if (_is3D) {
+      stage = _arena();
+    } else {
+      stage = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              child: Builder(
+                builder: (ctx) {
+                  final Size sz = MediaQuery.sizeOf(ctx);
+                  return ValueListenableBuilder<Widget?>(valueListenable: _view, builder: (_, __, ___) => _hud().top(sz.height > sz.width));
+                },
+              ),
+            ),
+          ),
+          Expanded(
+            child: Stack(fit: StackFit.expand, children: [_arena(), _questionLayer()]),
+          ),
+          if (_padKind != PadKind.none)
+            SafeArea(
+              top: false,
+              child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: _controls(context)),
+            ),
+        ],
+      );
+    }
     return PopScope(
       onPopInvokedWithResult: (_, __) => _game?.pause(),
       child: Focus(
@@ -234,132 +349,28 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
         autofocus: true,
         onKeyEvent: _onKey,
         child: Scaffold(
-          backgroundColor: EnFx.bg,
-          body: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _header(),
-                if (_rounds.isNotEmpty && !_isPlat) _promptCard(),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
-                      child: ColoredBox(
-                        color: EnFx.stage,
-                        child: _rounds.isEmpty ? _empty() : Stack(fit: StackFit.expand, children: [_arena(), _questionLayer(), _overlay()]),
-                      ),
-                    ),
-                  ),
-                ),
-                if (ArcadeTemplates.usesPad.contains(widget.template) && _rounds.isNotEmpty) _pad(),
-                if (_isPlat && _rounds.isNotEmpty) _platPad(),
-              ],
-            ),
+          backgroundColor: const Color(0xFFEEF0FA),
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              stage,
+              if (_rounds.isNotEmpty || widget.template == 'explorer3d') hud,
+              // kartu info pameran & peti soal (hanya saat bermain)
+              ValueListenableBuilder<Widget?>(
+                valueListenable: _view,
+                builder: (_, __, ___) {
+                  final Explorer3DGame? ex = _ex;
+                  if (ex == null) return const SizedBox.shrink();
+                  return ValueListenableBuilder<ArcadeStatus>(
+                    valueListenable: _st.status,
+                    builder: (_, s, __) => s == ArcadeStatus.playing ? ExplorerOverlays(game: ex, pack: widget.pack, keyboard: ArcadeHud.keyboard) : const SizedBox.shrink(),
+                  );
+                },
+              ),
+            ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _header() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-      child: Row(
-        children: [
-          EnFxIconBtn(Icons.arrow_back_rounded, tooltip: 'Kembali', size: 40, onTap: _leave),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: EnFx.h(15)),
-          ),
-          if (_hasCoins) ...[
-            ValueListenableBuilder<int>(
-              valueListenable: _st.coins,
-              builder: (_, s, __) => EnFxPill('$s', icon: Icons.monetization_on_rounded, color: const Color(0xFFEAB308)),
-            ),
-            const SizedBox(width: 6),
-          ],
-          ValueListenableBuilder<int>(
-            valueListenable: _st.score,
-            builder: (_, s, __) => EnFxPill('$s', icon: Icons.star_rounded, color: const Color(0xFFF59E0B)),
-          ),
-          if (_rules.lives > 0) ...[
-            const SizedBox(width: 6),
-            ValueListenableBuilder<int>(
-              valueListenable: _st.lives,
-              builder: (_, l, __) => Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (int i = 0; i < _rules.lives; i++) Icon(i < l ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 17, color: i < l ? EnFx.bad : EnFx.sub),
-                ],
-              ),
-            ),
-          ],
-          if (_rules.timeLimit > 0) ...[
-            const SizedBox(width: 6),
-            ValueListenableBuilder<int>(
-              valueListenable: _st.time,
-              builder: (_, s, __) => EnFxPill('${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}', icon: Icons.timer_outlined, color: s <= 10 ? EnFx.bad : null),
-            ),
-          ],
-          const SizedBox(width: 4),
-          const PlayMuteButton(size: 38),
-          ValueListenableBuilder<ArcadeStatus>(
-            valueListenable: _st.status,
-            builder: (_, s, __) => s == ArcadeStatus.playing ? EnFxIconBtn(Icons.pause_rounded, tooltip: 'Jeda', size: 38, onTap: () => _game?.pause()) : const SizedBox.shrink(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _promptCard() {
-    return ValueListenableBuilder<ArcadeRound?>(
-      valueListenable: _st.round,
-      builder: (_, r, __) {
-        if (r == null) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-          child: EnFxPanel(
-            active: true,
-            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    if (r.image != null) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: GameMedia(r.image, widget.pack, width: 54, height: 54, fit: BoxFit.cover),
-                      ),
-                      const SizedBox(width: 10),
-                    ],
-                    Expanded(
-                      child: Text(r.prompt, maxLines: 3, overflow: TextOverflow.ellipsis, style: EnFx.h(15.5)),
-                    ),
-                    ValueListenableBuilder<int>(
-                      valueListenable: _st.roundNo,
-                      builder: (_, n, __) => Text(widget.template == 'catcher' ? '' : '$n/${_rounds.length}', style: EnFx.t(11)),
-                    ),
-                    if (r.speak != null) EnFxIconBtn(Icons.volume_up_rounded, tooltip: 'Dengar lagi', size: 36, onTap: () => EnglishVoice.instance.speak(r.speak!)),
-                  ],
-                ),
-                ValueListenableBuilder<List<String>>(
-                  valueListenable: _st.legend,
-                  builder: (_, l, __) => l.isEmpty
-                      ? const SizedBox.shrink()
-                      : Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Wrap(spacing: 6, runSpacing: 6, children: [for (final String s in l) EnFxTag(s)]),
-                        ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -388,221 +399,178 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
     );
   }
 
-  Widget _overlay() {
-    return ValueListenableBuilder<ArcadeStatus>(
-      valueListenable: _st.status,
-      builder: (_, s, __) => switch (s) {
-        ArcadeStatus.playing => const SizedBox.shrink(),
-        ArcadeStatus.ready => _card(
-          icon: Icons.sports_esports_rounded,
-          title: 'Siap?',
-          body: ArcadeTemplates.howTo[widget.template] ?? '',
-          info: [
-            if (_rules.lives > 0) '${_rules.lives} nyawa',
-            if (_rules.timeLimit > 0) '${_rules.timeLimit.round()} detik',
-            if (widget.template != 'catcher') '${_rounds.length} soal',
-          ],
-          actions: [EnFxButton('Mulai', icon: Icons.play_arrow_rounded, primary: true, expand: true, onTap: _start)],
-        ),
-        ArcadeStatus.paused => _card(
-          icon: Icons.pause_circle_rounded,
-          title: 'Dijeda',
-          body: 'Istirahat dulu — tekan Lanjut bila siap.',
-          actions: [
-            Expanded(
-              child: EnFxButton('Ulang', icon: Icons.replay_rounded, expand: true, onTap: _start),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: EnFxButton('Lanjut', icon: Icons.play_arrow_rounded, primary: true, expand: true, onTap: () => _game?.resume()),
-            ),
-          ],
-        ),
-        ArcadeStatus.over => _result(),
-      },
-    );
-  }
-
-  Widget _result() {
-    final int s = _st.score.value;
-    final int t = math.max(_st.total.value, s);
-    final int stars = GameOutcome.starsFor(s, t);
-    final String msg = stars == 3 ? 'Luar biasa!' : (stars == 2 ? 'Bagus sekali!' : (stars == 1 ? 'Lumayan, ayo coba lagi!' : 'Jangan menyerah, coba lagi!'));
-    return _card(
-      icon: Icons.emoji_events_rounded,
-      title: msg,
-      body: 'Benar $s dari $t',
-      starsRow: stars,
-      actions: [
-        Expanded(
-          child: EnFxButton('Selesai', icon: Icons.check_rounded, expand: true, onTap: _leave),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: EnFxButton('Main lagi', icon: Icons.replay_rounded, primary: true, expand: true, onTap: _start),
-        ),
-      ],
-    );
-  }
-
-  Widget _card({required IconData icon, required String title, required String body, List<String> info = const [], required List<Widget> actions, int? starsRow}) {
-    return ColoredBox(
-      color: Colors.black.withOpacity(EnFx.dark ? 0.35 : 0.18),
-      child: Center(
-        child: Container(
-          width: 320,
-          margin: const EdgeInsets.all(16),
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-          decoration: BoxDecoration(color: EnFx.sheet, borderRadius: BorderRadius.circular(22)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 34, color: widget.accent),
-              const SizedBox(height: 8),
-              Text(title, textAlign: TextAlign.center, style: EnFx.h(17)),
-              if (starsRow != null) ...[
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [for (int i = 0; i < 3; i++) Icon(Icons.star_rounded, size: 30, color: i < starsRow ? const Color(0xFFF59E0B) : EnFx.line)],
-                ),
-              ],
-              const SizedBox(height: 6),
-              Text(
-                body,
-                textAlign: TextAlign.center,
-                style: EnFx.t(13, color: EnFx.body),
-              ),
-              if (info.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [for (final String i in info) EnFxTag(i)]),
-              ],
-              const SizedBox(height: 16),
-              Row(children: actions.length == 1 ? [Expanded(child: actions.first)] : actions),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _pad() {
-    Widget b(IconData i, AxisDirection d, String tip) => EnFxIconBtn(
-      i,
-      tooltip: tip,
-      size: 52,
-      onTap: () {
-        HapticFeedback.selectionClick();
-        _ifRunning((g) => g.onDirection(d));
-      },
-    );
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            b(Icons.keyboard_arrow_left_rounded, AxisDirection.left, 'Kiri'),
-            const SizedBox(width: 10),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                b(Icons.keyboard_arrow_up_rounded, AxisDirection.up, 'Atas'),
-                const SizedBox(height: 6),
-                b(Icons.keyboard_arrow_down_rounded, AxisDirection.down, 'Bawah'),
-              ],
-            ),
-            const SizedBox(width: 10),
-            b(Icons.keyboard_arrow_right_rounded, AxisDirection.right, 'Kanan'),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ------------------------------------------------------------------ platformer
   PlatformerGame? get _plat => _game is PlatformerGame ? _game as PlatformerGame : null;
 
+  /// Tombol keyboard → id tombol layar (agar ikut menyala).
+  String? _keyId(LogicalKeyboardKey k) {
+    final bool jumpPad = _padKind == PadKind.lanesJump;
+    if (_padKind == PadKind.stick) {
+      if (k == LogicalKeyboardKey.space) return 'jump';
+      if (k == LogicalKeyboardKey.keyE) return 'use';
+    }
+    if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.keyA) return 'left';
+    if (k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.keyD) return 'right';
+    if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.keyS) return 'down';
+    if (k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.keyW) return jumpPad ? 'jump' : 'up';
+    if (k == LogicalKeyboardKey.space) return jumpPad ? 'jump' : null;
+    return null;
+  }
+
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
-    final PlatformerGame? g = _plat;
     final LogicalKeyboardKey k = e.logicalKey;
-    final bool down = e is KeyDownEvent || e is KeyRepeatEvent;
+    final bool down = e is KeyDownEvent;
     final bool up = e is KeyUpEvent;
-    if (g != null) {
-      if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.keyA) {
-        if (down) g.setMove(-1);
-        if (up && _heldDir == -1) g.setMove(0);
-        _heldDir = down ? -1 : (up && _heldDir == -1 ? 0 : _heldDir);
+    final ArcadeStatus s = _st.status.value;
+    final String? id = _keyId(k);
+    if (down) {
+      // Esc / P = jeda ↔ lanjut · R = ulangi · Enter = mulai / lanjut / main lagi
+      if (k == LogicalKeyboardKey.escape || k == LogicalKeyboardKey.keyP) {
+        if (s == ArcadeStatus.playing) {
+          _game?.pause();
+          return KeyEventResult.handled;
+        }
+        if (s == ArcadeStatus.paused) {
+          _resume();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      }
+      if (k == LogicalKeyboardKey.keyR && (s == ArcadeStatus.paused || s == ArcadeStatus.over)) {
+        _start();
         return KeyEventResult.handled;
       }
-      if (k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.keyD) {
-        if (down) g.setMove(1);
-        if (up && _heldDir == 1) g.setMove(0);
-        _heldDir = down ? 1 : (up && _heldDir == 1 ? 0 : _heldDir);
+      // Jelajah 3D: 1–4 = jawaban peti, Enter = tutup kartu info, Z/C = putar kamera
+      final Explorer3DGame? ex = _ex;
+      if (ex != null && (k == LogicalKeyboardKey.keyZ || k == LogicalKeyboardKey.keyC)) {
+        ex.spinCamera(k == LogicalKeyboardKey.keyZ ? -1 : 1);
         return KeyEventResult.handled;
       }
-      if (k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.keyW) {
-        if (e is KeyDownEvent) g.jumpDown();
-        if (up) g.jumpUp();
-        return KeyEventResult.handled;
+      if (ex != null && s == ArcadeStatus.playing) {
+        const List<LogicalKeyboardKey> nums = [LogicalKeyboardKey.digit1, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit4];
+        final int n = nums.indexOf(k);
+        final ExplorerChest? c = ex.chest.value;
+        if (n >= 0 && c != null) {
+          if (n < c.round.options.length) ex.answerChest(n);
+          return KeyEventResult.handled;
+        }
+        if ((k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) && ex.info.value != null) {
+          ex.closeInfo();
+          return KeyEventResult.handled;
+        }
       }
-    } else if (e is KeyDownEvent) {
-      final AxisDirection? d = switch (k) {
-        LogicalKeyboardKey.arrowLeft => AxisDirection.left,
-        LogicalKeyboardKey.arrowRight => AxisDirection.right,
-        LogicalKeyboardKey.arrowUp => AxisDirection.up,
-        LogicalKeyboardKey.arrowDown => AxisDirection.down,
-        _ => null,
-      };
-      if (d != null) {
-        _ifRunning((g) => g.onDirection(d));
-        return KeyEventResult.handled;
+      if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter || (k == LogicalKeyboardKey.space && s != ArcadeStatus.playing)) {
+        if (s == ArcadeStatus.ready || s == ArcadeStatus.over) {
+          _start();
+          return KeyEventResult.handled;
+        }
+        if (s == ArcadeStatus.paused) {
+          _resume();
+          return KeyEventResult.handled;
+        }
       }
     }
-    return KeyEventResult.ignored;
-  }
-
-  int _heldDir = 0;
-
-  /// Tombol tahan: ← → di kiri, Lompat di kanan (multi-sentuh).
-  Widget _platPad() {
-    Widget hold(IconData icon, String tip, {required VoidCallback down, required VoidCallback up, double size = 64, bool primary = false}) {
-      return Listener(
-        onPointerDown: (_) => down(),
-        onPointerUp: (_) => up(),
-        onPointerCancel: (_) => up(),
-        child: Tooltip(
-          message: tip,
-          child: Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(color: primary ? widget.accent : EnFx.surface2, borderRadius: BorderRadius.circular(size * 0.32)),
-            child: Icon(icon, size: size * 0.48, color: primary ? EnFx.onGrad : EnFx.ink),
-          ),
-        ),
-      );
+    if (up && (k == LogicalKeyboardKey.keyZ || k == LogicalKeyboardKey.keyC)) {
+      _ex?.spinCamera(0);
+      return KeyEventResult.handled;
     }
-
-    void move(int d) => _plat?.setMove(d);
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        child: Row(
-          children: [
-            hold(Icons.arrow_back_rounded, 'Kiri', down: () => move(-1), up: () => move(0)),
-            const SizedBox(width: 12),
-            hold(Icons.arrow_forward_rounded, 'Kanan', down: () => move(1), up: () => move(0)),
-            const Spacer(),
-            hold(Icons.arrow_upward_rounded, 'Lompat', size: 76, primary: true, down: () => _plat?.jumpDown(), up: () => _plat?.jumpUp()),
-          ],
-        ),
-      ),
-    );
+    if (id == null) return KeyEventResult.ignored;
+    // tombol layar yang sama ikut menyala, dan aksinya sama persis
+    if (down) {
+      if (!_pressed.value.contains(id)) _padDown(id, haptic: false);
+    } else if (up) {
+      _padUp(id);
+    }
+    return KeyEventResult.handled;
   }
 
-  /// Kartu soal saat blok "?" disundul (game menunggu jawaban).
+  // ------------------------------------------------------------------ tombol kontrol layar
+  PadKind get _padKind => ArcadePad.kindOf(widget.template);
+  final ValueNotifier<Set<String>> _pressed = ValueNotifier<Set<String>>(<String>{});
+
+  void _press(String id, bool on) {
+    final Set<String> next = <String>{..._pressed.value};
+    on ? next.add(id) : next.remove(id);
+    _pressed.value = next;
+  }
+
+  /// Arah keyboard yang sedang ditahan → vektor gerak Jelajah 3D.
+  void _syncKeys(Explorer3DGame ex) {
+    final Set<String> on = _pressed.value;
+    double x = 0, y = 0;
+    if (on.contains('left')) x -= 1;
+    if (on.contains('right')) x += 1;
+    if (on.contains('up')) y -= 1;
+    if (on.contains('down')) y += 1;
+    ex.setKeys(Offset(x, y));
+  }
+
+  Offset _lastStick = Offset.zero;
+
+  /// Joystick layar. Bila Jelajah 3D jatuh ke 2D, arah dominan diteruskan.
+  void _onStick(Offset v) {
+    final Explorer3DGame? ex = _ex;
+    if (ex != null) {
+      ex.setStick(v);
+      return;
+    }
+    if (v.distance < 0.6) {
+      _lastStick = Offset.zero;
+      return;
+    }
+    final Offset dir = v.dx.abs() > v.dy.abs() ? Offset(v.dx.sign, 0) : Offset(0, v.dy.sign);
+    if (dir == _lastStick) return;
+    _lastStick = dir;
+    final AxisDirection d = dir.dx < 0 ? AxisDirection.left : (dir.dx > 0 ? AxisDirection.right : (dir.dy < 0 ? AxisDirection.up : AxisDirection.down));
+    _ifRunning((g) => g.onDirection(d));
+  }
+
+  void _padDown(String id, {bool haptic = true}) {
+    _press(id, true);
+    final Explorer3DGame? ex = _ex;
+    if (ex != null) {
+      if (id == 'jump') ex.jump();
+      if (id == 'use') ex.interact();
+      _syncKeys(ex);
+      return;
+    }
+    final PlatformerGame? p = _plat;
+    if (p != null) {
+      if (id == 'left') p.setMove(-1);
+      if (id == 'right') p.setMove(1);
+      if (id == 'jump') p.jumpDown();
+      return;
+    }
+    final AxisDirection? d = switch (id) {
+      'left' => AxisDirection.left,
+      'right' => AxisDirection.right,
+      'up' || 'jump' => AxisDirection.up,
+      'down' => AxisDirection.down,
+      _ => null,
+    };
+    if (d != null) _ifRunning((g) => g.onDirection(d));
+  }
+
+  void _padUp(String id) {
+    _press(id, false);
+    final Explorer3DGame? ex = _ex;
+    if (ex != null) {
+      _syncKeys(ex);
+      return;
+    }
+    final PlatformerGame? p = _plat;
+    if (p == null) return;
+    if (id == 'left' || id == 'right') {
+      // tombol arah lain masih ditahan → tetap berjalan ke arah itu
+      p.setMove(_pressed.value.contains('left') ? -1 : (_pressed.value.contains('right') ? 1 : 0));
+    }
+    if (id == 'jump') p.jumpUp();
+  }
+
+  Widget _controls(BuildContext context) {
+    final Size sz = MediaQuery.sizeOf(context);
+    return ArcadePad(kind: _padKind, pressed: _pressed, onDown: _padDown, onUp: _padUp, onStick: _onStick, compact: sz.height < 520);
+  }
+
   Widget _questionLayer() {
     return ValueListenableBuilder<ArcadeRound?>(
       valueListenable: _st.question,
@@ -659,70 +627,97 @@ class _BlockQuestionState extends State<_BlockQuestion> {
   Widget build(BuildContext context) {
     final ArcadeRound r = widget.round;
     return ColoredBox(
-      color: Colors.black.withOpacity(EnFx.dark ? 0.4 : 0.22),
+      color: const Color(0x66EEF0FA),
       child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(14),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-              decoration: BoxDecoration(color: EnFx.sheet, borderRadius: BorderRadius.circular(22)),
-              child: ValueListenableBuilder<int?>(
-                valueListenable: _picked,
-                builder: (_, p, __) => Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 30,
-                          height: 30,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(color: const Color(0xFFEAB308), borderRadius: BorderRadius.circular(8)),
-                          child: Text(
-                            '?',
-                            style: TextStyle(fontWeight: FontWeight.w800, color: EnFx.onGrad),
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: FxEnter(
+              child: FxPanel(
+                ticks: true,
+                cut: 14,
+                color: Fx.glassHi,
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                child: ValueListenableBuilder<int?>(
+                  valueListenable: _picked,
+                  builder: (_, p, __) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 26,
+                            height: 26,
+                            alignment: Alignment.center,
+                            decoration: ShapeDecoration(color: const Color(0xFFFFE7B8), shape: Fx.cut(6)),
+                            child: Text('?', style: Fx.mono(14, c: Fx.peachInk)),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text('Blok soal', style: EnFx.t(12, w: FontWeight.w600)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    if (r.image != null) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: GameMedia(r.image, widget.pack, height: 120, fit: BoxFit.contain),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text('blok soal', style: Fx.label(11))),
+                        ],
                       ),
                       const SizedBox(height: 10),
-                    ],
-                    Text(r.prompt, style: EnFx.h(16)),
-                    const SizedBox(height: 12),
-                    for (int i = 0; i < r.options.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: EnFxOption(
-                          r.options[i].label.isNotEmpty ? r.options[i].label : r.options[i].emoji,
-                          state: p == i ? r.options[i].correct : null,
-                          reveal: p != null && r.options[i].correct,
-                          onTap: p != null ? null : () => _pick(i),
+                      if (r.image != null) ...[
+                        ClipPath(
+                          clipper: ShapeBorderClipper(shape: Fx.cut(10)),
+                          child: GameMedia(r.image, widget.pack, height: 120, fit: BoxFit.contain),
                         ),
-                      ),
-                    if (p != null)
-                      Text(
-                        r.options[p].correct ? 'Benar! +3 koin' : 'Belum tepat — blok jadi abu-abu, ayo lanjut!',
-                        textAlign: TextAlign.center,
-                        style: EnFx.t(12.5, color: r.options[p].correct ? EnFx.good : EnFx.body, w: FontWeight.w600),
-                      ),
-                  ],
+                        const SizedBox(height: 10),
+                      ],
+                      Text(r.prompt, style: Fx.t(16, w: FontWeight.w500, h: 1.35)),
+                      const SizedBox(height: 12),
+                      for (int i = 0; i < r.options.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _option(i, p),
+                        ),
+                      if (p != null)
+                        Text(
+                          r.options[p].correct ? 'benar · +3 koin' : 'belum tepat · blok jadi abu-abu, ayo lanjut',
+                          textAlign: TextAlign.center,
+                          style: Fx.label(11, c: r.options[p].correct ? Fx.mintInk : Fx.roseInk),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _option(int i, int? picked) {
+    final ArcadeOption o = widget.round.options[i];
+    final bool done = picked != null;
+    final bool mine = picked == i;
+    final Gradient? tint = done && o.correct
+        ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFE6F9EF), Color(0xFFCDEEDD)])
+        : (mine ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF0F2), Color(0xFFFFD9DF)]) : null);
+    final Color fg = done && o.correct ? Fx.mintInk : (mine ? Fx.roseInk : Fx.ink);
+    return FxPressable(
+      onTap: done ? null : () => _pick(i),
+      shape: Fx.cut(8, rimLight: true),
+      tint: tint,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFECEFFC)),
+              child: Text(String.fromCharCode(65 + i), style: Fx.mono(12, c: Fx.periText)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(o.label.isNotEmpty ? o.label : o.emoji, style: Fx.t(14.5, c: fg))),
+            if (done && o.correct) const Icon(Icons.check_rounded, size: 18, color: Fx.mintInk),
+            if (mine && !o.correct) const Icon(Icons.close_rounded, size: 18, color: Fx.roseInk),
+          ],
         ),
       ),
     );

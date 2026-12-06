@@ -73,6 +73,17 @@ class _EnVocabPaneState extends State<EnVocabPane> {
 
   EnTheme get th => _themes[_theme.value.clamp(0, _themes.length - 1)];
 
+  /// Kuis & game bergambar hanya memakai kata yang punya gambar/emoji
+  /// (kamus besar boleh berisi kata abstrak tanpa gambar — tetap tampil di kartu).
+  final Map<String, EnTheme> _pics = <String, EnTheme>{};
+  EnTheme get pt {
+    final EnTheme t = th;
+    return _pics.putIfAbsent(t.id, () {
+      final List<EnWord> w = t.words.where((x) => x.emoji.isNotEmpty || (x.image ?? '').isNotEmpty).toList();
+      return w.length >= 4 && w.length < t.words.length ? EnTheme(t.id, t.title, t.titleId, t.emoji, w, games: t.games) : t;
+    });
+  }
+
   bool _allowed(EnTheme t, String id) => switch (id) {
         'picture_quiz' => t.allows('picture_quiz') || t.allows('listen_quiz'),
         'spell' => t.allows('spell') || t.allows('listen_quiz'),
@@ -119,7 +130,7 @@ class _EnVocabPaneState extends State<EnVocabPane> {
   void _openThemes(BuildContext ctx) => EnFxSheet.show(ctx, title: 'Pilih tema', builder: _sheet);
 
   void _newQuestion() {
-    final int n = th.words.length;
+    final int n = pt.words.length;
     if (n != _deckN) {
       _deck.reset();
       _deckN = n;
@@ -131,7 +142,7 @@ class _EnVocabPaneState extends State<EnVocabPane> {
     }
     _spell.clear();
     _q.value = _VQ(qi, s.toList()..shuffle(_rnd));
-    if (_code == 1) EnglishVoice.instance.speak(th.words[qi].word);
+    if (_code == 1) EnglishVoice.instance.speak(pt.words[qi].word);
   }
 
   void _setMode(String id) {
@@ -164,17 +175,17 @@ class _EnVocabPaneState extends State<EnVocabPane> {
     _q.value = _VQ(q.qi, q.opts, picked: o);
     _score.value = (_score.value.$1 + (ok ? 1 : 0), _score.value.$2 + 1);
     _report();
-    EnglishVoice.instance.speak(th.words[q.qi].word);
+    EnglishVoice.instance.speak(pt.words[q.qi].word);
   }
 
   void _checkSpell() {
     final _VQ? q = _q.value;
     if (q == null || q.answered) return;
-    final bool ok = EnglishGrammar.norm(_spell.text) == EnglishGrammar.norm(th.words[q.qi].word);
+    final bool ok = EnglishGrammar.norm(_spell.text) == EnglishGrammar.norm(pt.words[q.qi].word);
     _q.value = _VQ(q.qi, q.opts, spellOk: ok);
     _score.value = (_score.value.$1 + (ok ? 1 : 0), _score.value.$2 + 1);
     _report();
-    EnglishVoice.instance.speak(th.words[q.qi].word);
+    EnglishVoice.instance.speak(pt.words[q.qi].word);
   }
 
   @override
@@ -188,9 +199,9 @@ class _EnVocabPaneState extends State<EnVocabPane> {
         final int code = _code;
         final Widget body = switch (code) {
           0 => CustomScrollView(slivers: _cards()),
-          4 => Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: EnRainGame(key: ValueKey<String>('rain_${th.id}'), theme: th, onScore: (s, t) => widget.onScore?.call(th.id, 'falling_pictures', s, t))),
-          5 => Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: EnGuessGame(key: ValueKey<String>('guess_${th.id}'), theme: th, onScore: (s, t) => widget.onScore?.call(th.id, 'guess_picture', s, t))),
-          6 => Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: EnMemoryGame(key: ValueKey<String>('mem_${th.id}'), theme: th, onScore: (s, t) => widget.onScore?.call(th.id, 'memory_match', s, t))),
+          4 => Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: EnRainGame(key: ValueKey<String>('rain_${th.id}'), theme: pt, onScore: (s, t) => widget.onScore?.call(th.id, 'falling_pictures', s, t))),
+          5 => Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: EnGuessGame(key: ValueKey<String>('guess_${th.id}'), theme: pt, onScore: (s, t) => widget.onScore?.call(th.id, 'guess_picture', s, t))),
+          6 => Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: EnMemoryGame(key: ValueKey<String>('mem_${th.id}'), theme: pt, onScore: (s, t) => widget.onScore?.call(th.id, 'memory_match', s, t))),
           _ => ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 24), children: [Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: _quiz()))]),
         };
         return EnFxStage(
@@ -284,7 +295,7 @@ class _EnVocabPaneState extends State<EnVocabPane> {
       valueListenable: _q,
       builder: (_, q, __) {
         if (q == null) return const SizedBox.shrink();
-        final EnWord w = th.words[q.qi];
+        final EnWord w = pt.words[q.qi];
         final int mode = _code;
         final Widget prompt = mode == 1
             ? Column(children: [
@@ -311,8 +322,8 @@ class _EnVocabPaneState extends State<EnVocabPane> {
                   SizedBox(
                     width: cw,
                     child: mode == 1
-                        ? _PictureOption(th.words[o].emoji, image: th.words[o].image, state: q.picked == o ? o == q.qi : null, reveal: q.picked != null && o == q.qi, onTap: () => _answer(o))
-                        : EnFxOption(th.words[o].word, state: q.picked == o ? o == q.qi : null, reveal: q.picked != null && o == q.qi, onTap: q.answered ? null : () => _answer(o)),
+                        ? _PictureOption(pt.words[o].emoji, image: pt.words[o].image, state: q.picked == o ? o == q.qi : null, reveal: q.picked != null && o == q.qi, onTap: () => _answer(o))
+                        : EnFxOption(pt.words[o].word, state: q.picked == o ? o == q.qi : null, reveal: q.picked != null && o == q.qi, onTap: q.answered ? null : () => _answer(o)),
                   ),
               ]);
             }),

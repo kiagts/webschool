@@ -109,10 +109,6 @@
                 android:name="io.flutter.embedding.android.NormalTheme"
                 android:resource="@style/NormalTheme" />
 
-            <meta-data
-                android:name="io.flutter.embedding.android.EnableFlutterGPU"
-                android:value="true" />
-
             <!-- Launcher -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -141,6 +137,11 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+
+        <!-- Flutter GPU (3D flutter_scene): WAJIB di dalam <application>, bukan <activity> -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableFlutterGPU"
+            android:value="true" />
 
         <!-- ================== LOCAL NOTIFICATIONS ================== -->
 

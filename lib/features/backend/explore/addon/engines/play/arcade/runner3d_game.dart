@@ -1,16 +1,24 @@
 // ============================================================================
-// LARI 3D (runner3d) — 3 jalur, gerbang jawaban datang dari depan
+// LARI 3D (runner3d) — jalan setapak hutan, 3 jalur, gerbang jawaban
 // ----------------------------------------------------------------------------
-// Dunia: pemain diam di z = 0 menghadap +Z; jalan, pohon, koin, rintangan,
-// dan gerbang bergerak ke arah kamera (−Z). Kamera di belakang & atas pemain
-// (sisi −Z), sehingga +X dunia = kanan layar.
-//   • geser/ketuk kiri–kanan = pindah jalur · geser atas / ketuk tengah = lompat
+// Dunia: pemain diam di z = 0 menghadap +Z; potongan jalan (chunk), pagar,
+// pohon, rintangan, kristal, dan gerbang bergerak ke arah kamera (−Z).
+// Kamera di belakang & atas pemain (sisi −Z), sehingga +X dunia = kanan layar.
+//   • geser/ketuk kiri–kanan atau ← → / A D = pindah jalur
+//   • geser atas / ketuk tengah / ↑ W Spasi = lompat
 //   • lewati gerbang berisi jawaban benar → bintang + konfeti
-//   • koin = bonus · tabrak rintangan = nyawa berkurang
-// Model .glb opsional dari paket: data.models.player (skala: data.model_scale).
+//   • kristal = bonus · tabrak tong/peti/batu = energi berkurang
+//
+// Karakter: model .glb dari paket (data.models.player) dengan klip animasi
+// (data.anim: {"run": "Running", "jump": "Jump", "idle": "Idle",
+// "win": "Dance", "wave": "Wave", "hit": "No"}). Tanpa model → karakter
+// bentuk dasar dengan lutut & siku yang menekuk.
+// Kualitas otomatis (data.quality: low | medium | high untuk memaksa).
 // ============================================================================
 
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter_scene/scene.dart' as fs;
 import 'package:material_ui/material_ui.dart';
@@ -20,19 +28,124 @@ import 'package:vector_math/vector_math.dart' as vm;
 import 'arcade3d.dart';
 import 'arcade_core.dart';
 
+/// Suasana dunia (data.world): "hutan" (bawaan), "senja", "salju".
+class _World {
+  const _World({
+    required this.zenith,
+    required this.horizon,
+    required this.ground,
+    required this.haze,
+    required this.sun,
+    required this.light,
+    required this.lightDir,
+    required this.intensity,
+    required this.dirtA,
+    required this.dirtB,
+    required this.dirtDark,
+    required this.dirtTrack,
+    required this.grassA,
+    required this.grassB,
+    required this.grassLight,
+    required this.grassDark,
+    required this.greens,
+    required this.pines,
+    this.snowCaps = false,
+    this.flowers = true,
+  });
+  final Color zenith, horizon, ground, haze;
+  final vm.Vector3 sun, light, lightDir;
+  final double intensity;
+  final Color dirtA, dirtB, dirtDark, dirtTrack, grassA, grassB, grassLight, grassDark;
+  final List<Color> greens, pines;
+  final bool snowCaps, flowers;
+
+  static final Map<String, _World> all = {
+    'hutan': _World(
+      zenith: const Color(0xFF9CC3E6),
+      horizon: const Color(0xFFEAF0DC),
+      ground: const Color(0xFF6F8E57),
+      haze: const Color(0xFFDDE7D3),
+      sun: vm.Vector3(0.45, 0.6, 0.65),
+      light: vm.Vector3(1.0, 0.94, 0.84),
+      lightDir: vm.Vector3(-0.45, -1.0, -0.55),
+      intensity: 2.7,
+      dirtA: const Color(0xFFA6835B),
+      dirtB: const Color(0xFFCDB087),
+      dirtDark: const Color(0xFF8D6C4A),
+      dirtTrack: const Color(0xFFD3B98F),
+      grassA: const Color(0xFF6A9449),
+      grassB: const Color(0xFF9DC36A),
+      grassLight: const Color(0xFFB5D27F),
+      grassDark: const Color(0xFF4E7438),
+      greens: const [Color(0xFF5E8F45), Color(0xFF79A957), Color(0xFF6B9C4C), Color(0xFF8DBA63)],
+      pines: const [Color(0xFF3F6B47), Color(0xFF4C7A50), Color(0xFF56865A), Color(0xFF466F4E)],
+    ),
+    // matahari rendah di depan pemain: langit lavender–peach, cahaya keemasan
+    'senja': _World(
+      zenith: const Color(0xFF8F92D8),
+      horizon: const Color(0xFFFFCBA6),
+      ground: const Color(0xFF6E6A55),
+      haze: const Color(0xFFF2D3C2),
+      sun: vm.Vector3(0.25, 0.22, 0.95),
+      light: vm.Vector3(1.0, 0.76, 0.56),
+      lightDir: vm.Vector3(-0.25, -0.55, -0.9),
+      intensity: 2.5,
+      dirtA: const Color(0xFFA67A58),
+      dirtB: const Color(0xFFD6A982),
+      dirtDark: const Color(0xFF86624A),
+      dirtTrack: const Color(0xFFE0BC95),
+      grassA: const Color(0xFF7D9447),
+      grassB: const Color(0xFFB9BE6A),
+      grassLight: const Color(0xFFD6C784),
+      grassDark: const Color(0xFF5B6E37),
+      greens: const [Color(0xFF6F8F3F), Color(0xFF8AA650), Color(0xFF7C9B48), Color(0xFFA2B460)],
+      pines: const [Color(0xFF3F5E45), Color(0xFF4E6B4B), Color(0xFF5A7650), Color(0xFF465F48)],
+    ),
+    // jalan setapak bersalju: tanah putih, pucuk cemara bertopi salju, tanpa bunga
+    'salju': _World(
+      zenith: const Color(0xFFA6C6EC),
+      horizon: const Color(0xFFEFF3FA),
+      ground: const Color(0xFFDCE5EF),
+      haze: const Color(0xFFE7EEF6),
+      sun: vm.Vector3(0.4, 0.5, 0.7),
+      light: vm.Vector3(0.96, 0.97, 1.0),
+      lightDir: vm.Vector3(-0.4, -1.0, -0.6),
+      intensity: 2.3,
+      dirtA: const Color(0xFFB6A592),
+      dirtB: const Color(0xFFDCD3C7),
+      dirtDark: const Color(0xFF948472),
+      dirtTrack: const Color(0xFFE9E3DA),
+      grassA: const Color(0xFFE6EDF5),
+      grassB: const Color(0xFFFFFFFF),
+      grassLight: const Color(0xFFFFFFFF),
+      grassDark: const Color(0xFFC9D5E4),
+      greens: const [Color(0xFFE9EFF6), Color(0xFFDDE6F0), Color(0xFFF5F8FC), Color(0xFF6E8F6A)],
+      pines: const [Color(0xFF3E5F55), Color(0xFF4A6B5E), Color(0xFF557566), Color(0xFF42645A)],
+      snowCaps: true,
+      flowers: false,
+    ),
+  };
+}
+
 class _Gate3D {
-  _Gate3D(this.root, this.board, this.boardMat);
+  _Gate3D(this.root, this.board, this.boardMat, this.face, this.faceMat);
   final fs.Node root;
   final fs.Node board;
   final fs.PhysicallyBasedMaterial boardMat;
+
+  /// Permukaan papan bertulisan (tekstur dicetak per ronde).
+  final fs.Node face;
+  final fs.PhysicallyBasedMaterial faceMat;
+  fs.Texture2D? texResult;
   int lane = 1;
   ArcadeOption? option;
   bool used = false;
 }
 
 class _Thing3D {
-  _Thing3D(this.node);
+  _Thing3D(this.node, {this.height = 0.8});
   final fs.Node node;
+  final double height;
   int lane = 1;
   double z = -100;
   bool active = false;
@@ -42,9 +155,20 @@ class Runner3DGame extends Arcade3DGame {
   Runner3DGame({required super.allRounds, required super.rules, required super.state, required super.accent, super.sprites = const {}, super.data = const {}});
 
   static const List<double> laneX = [-1.7, 0, 1.7];
-  static const double spawnZ = 46, tileLen = 4, treeGap = 6;
-  static const int nTiles = 16, nTrees = 18;
-  static const List<Color> boardColors = [Color(0xFF8FB8F2), Color(0xFFF2AFC8), Color(0xFF9FD9AE)];
+  static const double spawnZ = 46, chunkLen = 12, pathW = 7.6;
+  static const int nChunks = 7;
+  static const double boardY = 2.35;
+  static const List<Color> boardColors = [Color(0xFFDCE3FF), Color(0xFFFFE0E8), Color(0xFFD9F2E4)];
+
+  /// Nama klip yang dicoba per peran bila data.anim tidak menyebutkan.
+  static const Map<String, List<String>> clipNames = {
+    'run': ['Running', 'Run', 'run', 'running', 'Sprint', 'Run_Forward', 'RunFast'],
+    'jump': ['Jump', 'jump', 'Jump_Start', 'Jumping', 'WalkJump'],
+    'idle': ['Idle', 'idle', 'Idle_Neutral', 'Breathing', 'Stand'],
+    'win': ['Dance', 'Victory', 'Cheer', 'Celebrate', 'ThumbsUp', 'Yes'],
+    'wave': ['Wave', 'wave', 'Hello', 'Greeting'],
+    'hit': ['No', 'Hit', 'HitReact', 'Hit_React', 'HitRecieve'],
+  };
 
   // ------------------------------------------------------------------ status logika
   int lane = 1;
@@ -54,219 +178,517 @@ class Runner3DGame extends Arcade3DGame {
   double rowZ = -100;
   bool rowActive = false, rowResolved = false;
   double resolveT = 0;
-  double shakeT = 0;
+  double shakeT = 0, hurtT = 0;
   int? chosen;
 
   double get speed => 8.5 * speedMul;
 
   // ------------------------------------------------------------------ node
-  late final fs.Node player, legL, legR, armL, armR, body;
-  final List<fs.Node> tiles = <fs.Node>[];
-  final List<fs.Node> trees = <fs.Node>[];
+  late final Quality3D q;
+  late final _World w = _World.all['${data['world'] ?? ''}'] ?? _World.all['hutan']!;
+  late final fs.Node player, body, torso, head, armL, armR, foreL, foreR, legL, legR, shinL, shinR;
+  fs.Node? holder;
+  AnimRig? rig;
+  final List<fs.Node> chunks = <fs.Node>[];
   final List<_Gate3D> gates = <_Gate3D>[];
-  final List<_Thing3D> coins = <_Thing3D>[];
+  final List<_Thing3D> gems = <_Thing3D>[];
   final List<_Thing3D> blocks = <_Thing3D>[];
   late final Burst3D burst;
   late final fs.PhysicallyBasedMaterial goodMat, badMat;
 
+  // kamera halus
+  final vm.Vector3 _camPos = vm.Vector3(2.0, 1.8, 5.2);
+  final vm.Vector3 _camTgt = vm.Vector3(0, 1.0, 0);
+  ArcadeStatus _seen = ArcadeStatus.ready;
+  double _waveT = 0;
+
+  // ================================================================== BANGUN
   @override
   Future<void> build3D(AddonPack pack) async {
-    // langit pastel, kabut di cakrawala, cahaya matahari dengan bayangan
-    final Color horizon = const Color(0xFFFBE7D6);
-    scene.skybox = fs.Skybox(fs.GradientSkySource(
-      zenithColor: Arcade3D.lin3(const Color(0xFF8DBDF0)),
-      horizonColor: Arcade3D.lin3(horizon),
-      groundColor: Arcade3D.lin3(const Color(0xFF9FC79A)),
-      sunDirection: vm.Vector3(0.35, 0.55, 0.75),
-      sunColor: vm.Vector3(2.2, 2.0, 1.7),
-    ));
-    scene.directionalLight = fs.DirectionalLight(
-      direction: vm.Vector3(-0.35, -1.0, 0.45),
-      intensity: 2.4,
-      castsShadow: true,
-      shadowCascadeCount: 2,
-      shadowMaxDistance: 45,
-      shadowMapResolution: 1024,
-      shadowSoftness: 0.12,
-    );
-    scene.fog
-      ..enabled = true
-      ..mode = fs.FogMode.linear
-      ..start = 26
-      ..end = 58
-      ..maxOpacity = 1
-      ..color = Arcade3D.lin3(horizon);
-
-    // rumput (statis) + ubin jalan yang digulir
-    final fs.Node grass = Arcade3D.mesh(fs.PlaneGeometry(width: 80, depth: 160), Arcade3D.mat(const Color(0xFF9CCB8E), rough: 0.95));
-    grass.position = vm.Vector3(0, -0.02, 50);
-    scene.add(grass);
-    final fs.Geometry roadG = fs.PlaneGeometry(width: 5.6, depth: tileLen);
-    final fs.Geometry dashG = fs.CuboidGeometry(vm.Vector3(0.09, 0.02, 1.5));
-    final fs.Geometry curbG = fs.CuboidGeometry(vm.Vector3(0.22, 0.14, tileLen));
-    final List<fs.PhysicallyBasedMaterial> roadM = [Arcade3D.mat(const Color(0xFF7E8796), rough: 0.9), Arcade3D.mat(const Color(0xFF758090), rough: 0.9)];
-    final fs.PhysicallyBasedMaterial dashM = Arcade3D.mat(const Color(0xFFF4F1EA), rough: 0.7);
-    final List<fs.PhysicallyBasedMaterial> curbM = [Arcade3D.mat(const Color(0xFFEDEDED)), Arcade3D.mat(const Color(0xFFE58C8C))];
-    for (int i = 0; i < nTiles; i++) {
-      final fs.Node t = fs.Node(name: 'tile$i');
-      t.add(Arcade3D.mesh(roadG, roadM[i % 2]));
-      for (final double dx in const [-0.85, 0.85]) {
-        final fs.Node d = Arcade3D.mesh(dashG, dashM);
-        d.position = vm.Vector3(dx, 0.01, 0);
-        t.add(d);
-      }
-      for (final double dx in const [-2.9, 2.9]) {
-        final fs.Node cb = Arcade3D.mesh(curbG, curbM[i % 2]);
-        cb.position = vm.Vector3(dx, 0.07, 0);
-        t.add(cb);
-      }
-      scene.add(t);
-      tiles.add(t);
+    q = quality;
+    applyQuality(q);
+    _sky();
+    _textures();
+    final math.Random r = math.Random(11);
+    for (int i = 0; i < nChunks; i++) {
+      final fs.Node c = _chunk(i, r);
+      scene.add(c);
+      chunks.add(c);
     }
-
-    // pohon di kiri–kanan
-    final fs.Geometry trunkG = fs.CylinderGeometry(bottomRadius: 0.16, topRadius: 0.12, height: 1.0, radialSegments: 10);
-    final fs.Geometry crownG = fs.CylinderGeometry(bottomRadius: 0.85, topRadius: 0.0, height: 1.9, radialSegments: 12);
-    final fs.Geometry bushG = fs.IcosphereGeometry(radius: 0.75, subdivisions: 1);
-    final fs.PhysicallyBasedMaterial trunkM = Arcade3D.mat(const Color(0xFF9A6B47), rough: 0.9);
-    final List<fs.PhysicallyBasedMaterial> leafM = [Arcade3D.mat(const Color(0xFF6DB67A), rough: 0.85), Arcade3D.mat(const Color(0xFF86C58C), rough: 0.85), Arcade3D.mat(const Color(0xFF5FA57E), rough: 0.85)];
-    final math.Random tr = math.Random(3);
-    for (int i = 0; i < nTrees; i++) {
-      final fs.Node tree = fs.Node(name: 'tree$i');
-      final double s = 0.8 + tr.nextDouble() * 0.6;
-      final fs.Node trunk = Arcade3D.mesh(trunkG, trunkM);
-      trunk.position = vm.Vector3(0, 0.5, 0);
-      tree.add(trunk);
-      if (i % 3 == 2) {
-        final fs.Node bush = Arcade3D.mesh(bushG, leafM[i % 3]);
-        bush.position = vm.Vector3(0, 1.3, 0);
-        tree.add(bush);
-      } else {
-        final fs.Node crown = Arcade3D.mesh(crownG, leafM[i % 3]);
-        crown.position = vm.Vector3(0, 1.85, 0);
-        tree.add(crown);
-      }
-      tree.scale = vm.Vector3(s, s, s);
-      tree.position = vm.Vector3((i.isEven ? -1 : 1) * (4.2 + tr.nextDouble() * 2.4), 0, i * treeGap / 2);
-      scene.add(tree);
-      trees.add(tree);
-    }
-
-    // pemain: badan, kepala, tas, lengan & kaki berayun (atau model .glb)
-    player = fs.Node(name: 'player');
-    body = fs.Node(name: 'body');
-    final Color shirt = Color.alphaBlend(Colors.white.withOpacity(0.25), accent);
-    final fs.PhysicallyBasedMaterial shirtM = Arcade3D.mat(shirt, rough: 0.55);
-    final fs.PhysicallyBasedMaterial skinM = Arcade3D.mat(const Color(0xFFF2C9A5), rough: 0.6);
-    final fs.PhysicallyBasedMaterial pantsM = Arcade3D.mat(const Color(0xFF4B5B7A), rough: 0.7);
-    final fs.Node torso = Arcade3D.mesh(fs.CapsuleGeometry(radius: 0.27, height: 0.42), shirtM);
-    torso.position = vm.Vector3(0, 1.0, 0);
-    body.add(torso);
-    final fs.Node head = Arcade3D.mesh(fs.SphereGeometry(radius: 0.23), skinM);
-    head.position = vm.Vector3(0, 1.62, 0);
-    body.add(head);
-    final fs.Node hair = Arcade3D.mesh(fs.SphereGeometry(radius: 0.245, segments: 24, rings: 12), Arcade3D.mat(const Color(0xFF3B2A22), rough: 0.8));
-    hair.position = vm.Vector3(0, 1.67, -0.03);
-    hair.scale = vm.Vector3(1, 0.85, 1);
-    body.add(hair);
-    final fs.Node bag = Arcade3D.mesh(fs.CuboidGeometry(vm.Vector3(0.42, 0.46, 0.2)), Arcade3D.mat(const Color(0xFFF2B84B), rough: 0.6));
-    bag.position = vm.Vector3(0, 1.05, -0.27);
-    body.add(bag);
-    fs.Node limb(double x, double y, double r, double h, fs.Material m) {
-      final fs.Node pivot = fs.Node();
-      pivot.position = vm.Vector3(x, y, 0);
-      final fs.Node part = Arcade3D.mesh(fs.CapsuleGeometry(radius: r, height: h), m);
-      part.position = vm.Vector3(0, -(h / 2 + r * 0.6), 0);
-      pivot.add(part);
-      body.add(pivot);
-      return pivot;
-    }
-
-    legL = limb(-0.13, 0.66, 0.1, 0.38, pantsM);
-    legR = limb(0.13, 0.66, 0.1, 0.38, pantsM);
-    armL = limb(-0.36, 1.22, 0.075, 0.36, shirtM);
-    armR = limb(0.36, 1.22, 0.075, 0.36, shirtM);
-    player.add(body);
-    final fs.Node? model = await loadModel(pack, 'player');
-    if (model != null) {
-      body.visible = false;
-      final double ms = (data['model_scale'] is num) ? (data['model_scale'] as num).toDouble() : 1.0;
-      // Transformasi dipasang di node pembungkus, bukan di akar model (akar hasil
-      // impor glTF bisa membawa konversi sumbu sendiri).
-      final fs.Node holder = fs.Node(name: 'model');
-      holder.scale = vm.Vector3(ms, ms, ms);
-      // glTF menghadap +Z, setelah diimpor menghadap kamera (−Z) → putar agar
-      // pemain membelakangi kamera dan berlari ke depan. "model_turn": false = tanpa putar.
-      if (data['model_turn'] != false) holder.rotation = Arcade3D.rotY(math.pi);
-      holder.add(model);
-      player.add(holder);
-    }
-    // bayangan kontak lembut di bawah kaki
-    final fs.PhysicallyBasedMaterial blobM = Arcade3D.mat(const Color(0xFF000000), rough: 1)..baseColorFactor = vm.Vector4(0, 0, 0, 0.22);
-    blobM.alphaMode = fs.AlphaMode.blend;
-    blobM.depthLayer = 1; // menempel di jalan tanpa berkedip (z-fighting)
-    final fs.Node blob = Arcade3D.mesh(fs.DiscGeometry(radius: 0.38), blobM);
-    blob.position = vm.Vector3(0, 0.012, 0);
-    player.add(blob);
-    scene.add(player);
-
-    // gerbang jawaban (3 buah, dipakai ulang tiap ronde)
-    final fs.Geometry postG = fs.CylinderGeometry(bottomRadius: 0.09, topRadius: 0.09, height: 2.9, radialSegments: 12);
-    final fs.Geometry boardG = fs.CuboidGeometry(vm.Vector3(1.46, 0.8, 0.1));
-    final fs.Geometry capG = fs.SphereGeometry(radius: 0.13);
-    final fs.PhysicallyBasedMaterial postM = Arcade3D.mat(const Color(0xFFF4F1EA), rough: 0.45);
-    for (int i = 0; i < 3; i++) {
-      final fs.Node root = fs.Node(name: 'gate$i');
-      for (final double dx in const [-0.74, 0.74]) {
-        final fs.Node post = Arcade3D.mesh(postG, postM);
-        post.position = vm.Vector3(dx, 1.45, 0);
-        root.add(post);
-        final fs.Node cap = Arcade3D.mesh(capG, postM);
-        cap.position = vm.Vector3(dx, 2.95, 0);
-        root.add(cap);
-      }
-      final fs.PhysicallyBasedMaterial bm = Arcade3D.mat(boardColors[i], rough: 0.5);
-      final fs.Node board = Arcade3D.mesh(boardG, bm);
-      board.position = vm.Vector3(0, 2.55, 0);
-      root.add(board);
-      root.visible = false;
-      scene.add(root);
-      gates.add(_Gate3D(root, board, bm));
-    }
-    goodMat = Arcade3D.mat(const Color(0xFF6CD08C), rough: 0.45, glow: 0.6);
-    badMat = Arcade3D.mat(const Color(0xFFF08A8A), rough: 0.5, glow: 0.3);
-
-    // koin emas & rintangan
-    final fs.Geometry coinG = fs.CylinderGeometry(bottomRadius: 0.3, topRadius: 0.3, height: 0.07, radialSegments: 24);
-    final fs.PhysicallyBasedMaterial coinM = Arcade3D.mat(const Color(0xFFF5C542), rough: 0.28, metal: 1.0, glow: 0.15);
-    for (int i = 0; i < 14; i++) {
-      final fs.Node n = Arcade3D.mesh(coinG, coinM);
-      n.visible = false;
-      scene.add(n);
-      coins.add(_Thing3D(n));
-    }
-    final fs.Geometry blockG = fs.CuboidGeometry(vm.Vector3(1.25, 0.55, 0.45));
-    final fs.Geometry stripeG = fs.CuboidGeometry(vm.Vector3(1.27, 0.12, 0.47));
-    final fs.PhysicallyBasedMaterial blockM = Arcade3D.mat(const Color(0xFFF29E6B), rough: 0.55);
-    final fs.PhysicallyBasedMaterial stripeM = Arcade3D.mat(const Color(0xFFF7F3EC), rough: 0.5);
-    for (int i = 0; i < 4; i++) {
-      final fs.Node n = fs.Node(name: 'block$i');
-      final fs.Node b = Arcade3D.mesh(blockG, blockM);
-      b.position = vm.Vector3(0, 0.275, 0);
-      n.add(b);
-      final fs.Node st = Arcade3D.mesh(stripeG, stripeM);
-      st.position = vm.Vector3(0, 0.4, 0);
-      n.add(st);
-      n.visible = false;
-      scene.add(n);
-      blocks.add(_Thing3D(n));
-    }
-    burst = Burst3D(scene, const [Color(0xFFF6C454), Color(0xFF7EC8F2), Color(0xFFF29BC1), Color(0xFF8FD9A1)]);
+    await _player(pack);
+    _gates();
+    _pickups();
+    burst = Burst3D(scene, const [Color(0xFFF6C77A), Color(0xFFAAB6FF), Color(0xFFF5A8C8), Color(0xFF9FDDB8)]);
     built = true;
     sync3D(0);
   }
 
-  // ------------------------------------------------------------------ siklus
+  // ------------------------------------------------------------------ langit, cahaya, efek
+  void _sky() {
+    final Color haze = w.haze;
+    final fs.GradientSkySource sky = fs.GradientSkySource(
+      zenithColor: Arcade3D.lin3(w.zenith),
+      horizonColor: Arcade3D.lin3(w.horizon),
+      groundColor: Arcade3D.lin3(w.ground),
+      sunDirection: w.sun.normalized(),
+      sunColor: w.light * 2.4,
+    );
+    scene.skybox = fs.Skybox(sky);
+    // langit yang sama menerangi semua benda (pantulan & cahaya lingkungan)
+    if (q != Quality3D.low) scene.skyEnvironment = fs.SkyEnvironment(sky);
+    scene.directionalLight = fs.DirectionalLight(
+      direction: w.lightDir,
+      color: w.light,
+      intensity: w.intensity,
+      castsShadow: true,
+      shadowCascadeCount: q == Quality3D.high ? 3 : (q == Quality3D.medium ? 2 : 1),
+      shadowMaxDistance: q == Quality3D.low ? 26 : 46,
+      shadowMapResolution: q == Quality3D.high ? 2048 : 1024,
+      shadowSoftness: 0.16,
+    );
+    scene.fog
+      ..enabled = true
+      ..mode = fs.FogMode.linear
+      ..start = 20
+      ..end = 64
+      ..maxOpacity = 1
+      ..color = Arcade3D.lin3(haze);
+    if (q == Quality3D.low) return; // HP: tanpa efek layar tambahan (ringan untuk GPU)
+    final pp = scene.postProcess;
+    pp.colorGrading
+      ..enabled = true
+      ..saturation = 1.06
+      ..temperature = 0.06
+      ..contrast = 1.04;
+    pp.vignette
+      ..enabled = true
+      ..intensity = 0.22
+      ..radius = 0.82;
+    if (q != Quality3D.low) {
+      pp.bloom
+        ..enabled = true
+        ..threshold = 1.0
+        ..intensity = 0.12;
+    }
+    if (q == Quality3D.high) {
+      scene.ambientOcclusion
+        ..enabled = true
+        ..radius = 0.45
+        ..intensity = 0.8;
+    }
+  }
+
+  // ------------------------------------------------------------------ tekstur jalan & rumput
+  late final fs.Texture2D _dirtTex, _grassTex;
+
+  Color _grass(double u, double v, {int seed = 5}) {
+    final double n = Tex3D.fbm(u, v, base: 8, octaves: 4, seed: seed);
+    Color c = Tex3D.mix(w.grassA, w.grassB, n);
+    final double s = Tex3D.noise(u, v, 64, seed + 40);
+    if (s > 0.78) c = Tex3D.mix(c, w.grassLight, (s - 0.78) * 3);
+    if (s < 0.16) c = Tex3D.mix(c, w.grassDark, (0.16 - s) * 3);
+    return c;
+  }
+
+  void _textures() {
+    final int res = q == Quality3D.low ? 128 : 256;
+    final double l1 = 0.5 - 1.7 / pathW, l2 = 0.5 + 1.7 / pathW;
+    _dirtTex = Tex3D.build(res, res, (u, v) {
+      final double n = Tex3D.fbm(u, v, base: 4, octaves: 5, seed: 3);
+      final double n2 = Tex3D.fbm(u, v, base: 16, octaves: 3, seed: 7);
+      Color c = Tex3D.mix(w.dirtA, w.dirtB, n);
+      if (n2 > 0.62) c = Tex3D.mix(c, w.dirtDark, (n2 - 0.62) * 2.2);
+      // jejak padat di tengah tiap jalur (petunjuk jalur yang halus)
+      final double dl = math.min((u - 0.5).abs(), math.min((u - l1).abs(), (u - l2).abs()));
+      c = Tex3D.mix(c, w.dirtTrack, math.exp(-math.pow(dl / 0.045, 2).toDouble()) * 0.35);
+      // kerikil
+      final double p = Tex3D.noise(u, v, 96, 21);
+      if (p > 0.84) c = Tex3D.mix(c, const Color(0xFFE8DCC4), (p - 0.84) * 5);
+      if (p < 0.1) c = Tex3D.mix(c, const Color(0xFF7A5E43), (0.1 - p) * 5);
+      // tepi berumput yang tidak rata
+      final double d = (u - 0.5).abs();
+      final double edge = 0.37 + (Tex3D.noise(0.37, v, 10, 11) - 0.5) * 0.07 + (n2 - 0.5) * 0.04;
+      final double t = ((d - edge + 0.02) / 0.05).clamp(0.0, 1.0);
+      if (t <= 0) return c;
+      return Tex3D.mix(c, _grass(u, v), t * t * (3 - 2 * t));
+    });
+    _grassTex = Tex3D.build(res ~/ 2, res ~/ 2, (u, v) => _grass(u, v, seed: 9));
+  }
+
+  // ------------------------------------------------------------------ satu potong jalan + hiasan
+  fs.Node _chunk(int index, math.Random r) {
+    final fs.Node c = fs.Node(name: 'chunk$index');
+    for (final double z in const [-3.0, 3.0]) {
+      final fs.Node p = Arcade3D.mesh(_pathG, _dirtM);
+      p.position = vm.Vector3(0, 0, z);
+      c.add(p);
+    }
+    for (final int s in const [-1, 1]) {
+      final fs.Node g = Arcade3D.mesh(_sideG, _grassM);
+      g.position = vm.Vector3(s * (pathW / 2 + 17), 0, 0);
+      c.add(g);
+    }
+
+    final List<(vm.Matrix4, Color?)> posts = [], rails = [], tufts = [], leaves = [], rocks = [], caps = [], stems = [], flowers = [], trunks = [], cones = [], blobs = [];
+    double rr(double a, double b) => a + r.nextDouble() * (b - a);
+    Color pick(List<Color> l) => l[r.nextInt(l.length)];
+    const List<Color> woods = [Color(0xFF8A6442), Color(0xFF7B5A3C), Color(0xFF9A7350)];
+    final List<Color> greens = w.greens;
+    final List<Color> pines = w.pines;
+    final int dense = switch (q) {
+      Quality3D.low => 1,
+      Quality3D.medium => 2,
+      Quality3D.high => 3,
+    };
+
+    for (final int s in const [-1, 1]) {
+      // pagar kayu di tepi jalan (tidak di setiap potong)
+      if (r.nextDouble() < 0.6) {
+        final double fx = s * (pathW / 2 + 0.25);
+        for (double z = -6; z <= 6; z += 2) {
+          posts.add((Arcade3D.place(vm.Vector3(fx, 0.5, z), r: Arcade3D.rotZ(rr(-0.06, 0.06)), s: vm.Vector3(1, rr(0.9, 1.1), 1)), pick(woods)));
+          if (z < 6) {
+            for (final double y in const [0.45, 0.82]) {
+              rails.add((Arcade3D.place(vm.Vector3(fx, y + rr(-0.03, 0.03), z + 1), r: Arcade3D.rotX(rr(-0.04, 0.04))), pick(woods)));
+            }
+          }
+        }
+      }
+      // rumput
+      for (int i = 0; i < 18 * dense; i++) {
+        final double x = s * rr(pathW / 2 - 0.15, pathW / 2 + 9);
+        tufts.add((Arcade3D.place(vm.Vector3(x, 0.16, rr(-6, 6)), r: Arcade3D.rotY(rr(0, 6.28)) * Arcade3D.rotZ(rr(-0.25, 0.25)), s: vm.Vector3.all(rr(0.6, 1.5))), pick(greens)));
+      }
+      // pakis (daun memanjang yang mekar dari tengah)
+      if (q != Quality3D.low) {
+        for (int i = 0; i < 2 + dense; i++) {
+          final vm.Vector3 at = vm.Vector3(s * rr(pathW / 2 + 0.4, pathW / 2 + 4), 0.05, rr(-5.5, 5.5));
+          final double k = rr(0.8, 1.3);
+          final Color col = pick(greens);
+          for (int j = 0; j < 7; j++) {
+            final vm.Quaternion rot = Arcade3D.rotY(j * math.pi * 2 / 7 + rr(-0.2, 0.2)) * Arcade3D.rotX(-rr(0.45, 0.75));
+            final vm.Vector3 off = rot.rotated(vm.Vector3(0, 0, 0.28 * k));
+            leaves.add((Arcade3D.place(at + off, r: rot, s: vm.Vector3(0.17 * k, 0.05 * k, 0.6 * k)), col));
+          }
+        }
+      }
+      // batu
+      for (int i = 0; i < 1 + dense; i++) {
+        final double x = s * rr(pathW / 2 - 0.1, pathW / 2 + 7);
+        final double k = rr(0.25, 0.8);
+        rocks.add((Arcade3D.place(vm.Vector3(x, k * 0.12, rr(-6, 6)), r: Arcade3D.rotY(rr(0, 6.28)) * Arcade3D.rotX(rr(-0.3, 0.3)), s: vm.Vector3(k * rr(0.8, 1.4), k * rr(0.45, 0.7), k)), pick(const [Color(0xFF9C978D), Color(0xFFB1AA9C), Color(0xFF8C887F)])));
+      }
+      // jamur & bunga kecil di tepi jalan
+      if (q != Quality3D.low && w.flowers) {
+        for (int i = 0; i < dense - 1 + r.nextInt(2); i++) {
+          final vm.Vector3 at = vm.Vector3(s * rr(pathW / 2 + 0.3, pathW / 2 + 3), 0, rr(-5.5, 5.5));
+          for (int j = 0; j < 3; j++) {
+            final vm.Vector3 p = at + vm.Vector3(rr(-0.25, 0.25), 0, rr(-0.25, 0.25));
+            final double k = rr(0.7, 1.3);
+            stems.add((Arcade3D.place(p + vm.Vector3(0, 0.07 * k, 0), s: vm.Vector3.all(k)), const Color(0xFFF3EEE4)));
+            caps.add((Arcade3D.place(p + vm.Vector3(0, 0.15 * k, 0), s: vm.Vector3(0.17 * k, 0.09 * k, 0.17 * k)), pick(const [Color(0xFFE47B79), Color(0xFFD9685F), Color(0xFFE9A15F)])));
+          }
+        }
+        for (int i = 0; i < 6 * dense; i++) {
+          flowers.add((Arcade3D.place(vm.Vector3(s * rr(pathW / 2 - 0.05, pathW / 2 + 3.5), rr(0.08, 0.18), rr(-6, 6)), s: vm.Vector3.all(rr(0.06, 0.09))), pick(const [Color(0xFF8FB3F2), Color(0xFFF4F1F8), Color(0xFFF2D36B), Color(0xFFC9A3F0)])));
+        }
+      }
+      // semak
+      for (int i = 0; i < 2 + dense; i++) {
+        final double k = rr(0.6, 1.3);
+        blobs.add((Arcade3D.place(vm.Vector3(s * rr(pathW / 2 + 1.0, pathW / 2 + 5), k * 0.45, rr(-6, 6)), r: Arcade3D.rotY(rr(0, 6.28)), s: vm.Vector3(k * 1.2, k * 0.85, k)), pick(greens)));
+      }
+      // pohon cemara (dekat & jauh) dan pohon rindang
+      final int nPine = 2 + dense + (q == Quality3D.low ? 0 : 2);
+      for (int i = 0; i < nPine; i++) {
+        final bool far = i >= 2 + dense;
+        final double h = far ? rr(9, 14) : rr(5, 8.5);
+        final vm.Vector3 at = vm.Vector3(s * (far ? rr(13, 26) : rr(pathW / 2 + 2.2, pathW / 2 + 8)), 0, rr(-6, 6));
+        trunks.add((Arcade3D.place(at + vm.Vector3(0, h * 0.15, 0), s: vm.Vector3(h * 0.09, h * 0.3, h * 0.09)), pick(woods)));
+        final Color col = pick(pines);
+        for (int t = 0; t < 4; t++) {
+          final double rad = h * (0.3 - t * 0.055);
+          // dunia salju: tingkat teratas bertopi salju
+          final Color tc = w.snowCaps && t == 3 ? const Color(0xFFF2F6FA) : col;
+          cones.add((Arcade3D.place(at + vm.Vector3(0, h * (0.3 + t * 0.17), 0), r: Arcade3D.rotY(rr(0, 6.28)), s: vm.Vector3(rad * 2, h * 0.36, rad * 2)), tc));
+        }
+      }
+      if (r.nextDouble() < 0.7) {
+        final double h = rr(4, 6);
+        final vm.Vector3 at = vm.Vector3(s * rr(pathW / 2 + 3, pathW / 2 + 9), 0, rr(-5, 5));
+        trunks.add((Arcade3D.place(at + vm.Vector3(0, h * 0.25, 0), s: vm.Vector3(h * 0.07, h * 0.5, h * 0.07)), pick(woods)));
+        final Color col = pick(greens);
+        for (int t = 0; t < 3; t++) {
+          final double k = h * rr(0.28, 0.4);
+          blobs.add((Arcade3D.place(at + vm.Vector3(rr(-0.6, 0.6), h * rr(0.62, 0.82), rr(-0.6, 0.6)), r: Arcade3D.rotY(rr(0, 6.28)), s: vm.Vector3(k * 1.15, k * 0.9, k)), col));
+        }
+      }
+    }
+
+    void add(List<(vm.Matrix4, Color?)> items, fs.Geometry g, fs.Material m) {
+      if (items.isNotEmpty) c.add(Arcade3D.instances(g, m, items));
+    }
+
+    add(posts, _postG, _woodM);
+    add(rails, _railG, _woodM);
+    add(trunks, _trunkG, _woodM);
+    add(tufts, _tuftG, _leafM);
+    add(leaves, _leafG, _leafM);
+    add(rocks, _rockG, _rockM);
+    add(blobs, _blobG, _leafM);
+    add(cones, _coneG, _leafM);
+    add(stems, _stemG, _leafM);
+    add(caps, _capG, _capM);
+    add(flowers, _flowerG, _capM);
+    return c;
+  }
+
+  // geometri & material bersama (dibuat sekali, dipakai semua potong jalan)
+  late final fs.Geometry _pathG = fs.PlaneGeometry(width: pathW, depth: chunkLen / 2);
+  late final fs.Geometry _sideG = fs.PlaneGeometry(width: 34, depth: chunkLen);
+  late final fs.PhysicallyBasedMaterial _dirtM = Arcade3D.mat(Colors.white, rough: 0.96)..baseColorTexture = _dirtTex;
+  late final fs.PhysicallyBasedMaterial _grassM = Arcade3D.mat(Colors.white, rough: 0.98)
+    ..baseColorTexture = _grassTex
+    ..baseColorTextureTransform = fs.TextureTransform(scale: vm.Vector2(6, 2));
+  late final fs.Geometry _postG = fs.CuboidGeometry(vm.Vector3(0.13, 1.0, 0.13));
+  late final fs.Geometry _railG = fs.CuboidGeometry(vm.Vector3(0.07, 0.09, 2.04));
+  late final fs.Geometry _trunkG = fs.CylinderGeometry(bottomRadius: 0.5, topRadius: 0.38, height: 1, radialSegments: 8);
+  late final fs.Geometry _tuftG = fs.CylinderGeometry(bottomRadius: 0.07, topRadius: 0, height: 0.34, radialSegments: 4);
+  late final fs.Geometry _leafG = fs.IcosphereGeometry(radius: 0.5, subdivisions: 1);
+  late final fs.Geometry _rockG = fs.IcosphereGeometry(radius: 0.5, subdivisions: 1);
+  late final fs.Geometry _blobG = fs.IcosphereGeometry(radius: 0.5, subdivisions: 2);
+  late final fs.Geometry _coneG = fs.CylinderGeometry(bottomRadius: 0.5, topRadius: 0, height: 1, radialSegments: 9);
+  late final fs.Geometry _stemG = fs.CylinderGeometry(bottomRadius: 0.035, topRadius: 0.03, height: 0.14, radialSegments: 6);
+  late final fs.Geometry _capG = fs.SphereGeometry(radius: 0.5, segments: 12, rings: 8);
+  late final fs.Geometry _flowerG = fs.IcosphereGeometry(radius: 0.5, subdivisions: 0);
+  late final fs.PhysicallyBasedMaterial _woodM = Arcade3D.mat(Colors.white, rough: 0.85);
+  late final fs.PhysicallyBasedMaterial _leafM = Arcade3D.mat(Colors.white, rough: 0.8);
+  late final fs.PhysicallyBasedMaterial _rockM = Arcade3D.mat(Colors.white, rough: 0.9);
+  late final fs.PhysicallyBasedMaterial _capM = Arcade3D.mat(Colors.white, rough: 0.55);
+
+  // ------------------------------------------------------------------ pemain
+  Future<void> _player(AddonPack pack) async {
+    player = fs.Node(name: 'player');
+    body = fs.Node(name: 'body');
+    final Color shirt = Color.lerp(accent, const Color(0xFFAAB6FF), 0.55)!;
+    final fs.PhysicallyBasedMaterial shirtM = Arcade3D.mat(shirt, rough: 0.6);
+    final fs.PhysicallyBasedMaterial skinM = Arcade3D.mat(const Color(0xFFF2C9A5), rough: 0.6);
+    final fs.PhysicallyBasedMaterial pantsM = Arcade3D.mat(const Color(0xFF46557A), rough: 0.75);
+    final fs.PhysicallyBasedMaterial shoeM = Arcade3D.mat(const Color(0xFFF7F5F0), rough: 0.5);
+    torso = fs.Node(name: 'torso');
+    torso.position = vm.Vector3(0, 0.95, 0);
+    body.add(torso);
+    final fs.Node chest = Arcade3D.mesh(fs.CapsuleGeometry(radius: 0.26, height: 0.36), shirtM);
+    chest.position = vm.Vector3(0, 0.12, 0);
+    torso.add(chest);
+    head = fs.Node(name: 'head');
+    head.position = vm.Vector3(0, 0.62, 0);
+    torso.add(head);
+    head.add(Arcade3D.mesh(fs.SphereGeometry(radius: 0.22), skinM));
+    final fs.Node hair = Arcade3D.mesh(fs.SphereGeometry(radius: 0.235, segments: 24, rings: 12), Arcade3D.mat(const Color(0xFF3B2A22), rough: 0.8));
+    hair.position = vm.Vector3(0, 0.05, -0.03);
+    hair.scale = vm.Vector3(1, 0.85, 1);
+    head.add(hair);
+    final fs.Node bag = Arcade3D.mesh(fs.CuboidGeometry(vm.Vector3(0.4, 0.44, 0.18)), Arcade3D.mat(const Color(0xFFF2C46B), rough: 0.6));
+    bag.position = vm.Vector3(0, 0.12, -0.26);
+    torso.add(bag);
+
+    // anggota tubuh 2 ruas: pangkal (bahu/pinggul) → ujung (siku/lutut)
+    (fs.Node, fs.Node) limb(fs.Node parent, double x, double y, double r, double h1, double h2, fs.Material m1, fs.Material m2, {fs.Material? tip}) {
+      final fs.Node top = fs.Node()..position = vm.Vector3(x, y, 0);
+      final fs.Node a = Arcade3D.mesh(fs.CapsuleGeometry(radius: r, height: h1), m1);
+      a.position = vm.Vector3(0, -(h1 / 2 + r * 0.5), 0);
+      top.add(a);
+      final fs.Node joint = fs.Node()..position = vm.Vector3(0, -(h1 + r), 0);
+      final fs.Node b = Arcade3D.mesh(fs.CapsuleGeometry(radius: r * 0.9, height: h2), m2);
+      b.position = vm.Vector3(0, -(h2 / 2 + r * 0.4), 0);
+      joint.add(b);
+      if (tip != null) {
+        final fs.Node shoe = Arcade3D.mesh(fs.CuboidGeometry(vm.Vector3(r * 2.1, r * 1.1, r * 3.2)), tip);
+        shoe.position = vm.Vector3(0, -(h2 + r * 1.2), r * 0.7);
+        joint.add(shoe);
+      }
+      top.add(joint);
+      parent.add(top);
+      return (top, joint);
+    }
+
+    final (fs.Node, fs.Node) aL = limb(torso, -0.34, 0.3, 0.075, 0.2, 0.2, shirtM, skinM);
+    final (fs.Node, fs.Node) aR = limb(torso, 0.34, 0.3, 0.075, 0.2, 0.2, shirtM, skinM);
+    final (fs.Node, fs.Node) lL = limb(body, -0.13, 0.72, 0.1, 0.22, 0.24, pantsM, pantsM, tip: shoeM);
+    final (fs.Node, fs.Node) lR = limb(body, 0.13, 0.72, 0.1, 0.22, 0.24, pantsM, pantsM, tip: shoeM);
+    armL = aL.$1;
+    foreL = aL.$2;
+    armR = aR.$1;
+    foreR = aR.$2;
+    legL = lL.$1;
+    shinL = lL.$2;
+    legR = lR.$1;
+    shinR = lR.$2;
+    player.add(body);
+
+    final fs.Node? model = await loadModel(pack, 'player');
+    if (model != null) {
+      body.visible = false;
+      double ms = (data['model_scale'] is num) ? (data['model_scale'] as num).toDouble() : 0;
+      if (ms <= 0) {
+        // skala otomatis: tinggi model ≈ 1,75 m
+        final vm.Aabb3? b = model.combinedLocalBounds;
+        final double h = b == null ? 0 : (b.max.y - b.min.y);
+        ms = h > 0.01 ? 1.75 / h : 1;
+      }
+      // Transformasi di node pembungkus, bukan akar model (akar glTF bisa membawa
+      // konversi sumbu sendiri). glTF menghadap kamera setelah diimpor → putar
+      // agar membelakangi kamera. "model_turn": false = tanpa putar.
+      final fs.Node hold = fs.Node(name: 'model');
+      hold.scale = vm.Vector3(ms, ms, ms);
+      if (data['model_turn'] != false) hold.rotation = Arcade3D.rotY(math.pi);
+      hold.add(model);
+      player.add(hold);
+      holder = hold;
+      final Map<String, String> names = <String, String>{};
+      final dynamic custom = data['anim'];
+      for (final MapEntry<String, List<String>> e in clipNames.entries) {
+        final String? want = custom is Map ? custom[e.key]?.toString() : null;
+        for (final String n in [if (want != null && want.isNotEmpty) want, ...e.value]) {
+          if (model.findAnimationByName(n) != null) {
+            names[e.key] = n;
+            break;
+          }
+        }
+      }
+      final AnimRig rg = AnimRig(model, names);
+      if (!rg.isEmpty) {
+        rig = rg;
+        rg.loop(rg.has('idle') ? 'idle' : (rg.has('run') ? 'run' : rg.clips.keys.first));
+      }
+    }
+    // bayangan kontak lembut di bawah kaki (menempel di tanah tanpa berkedip)
+    final fs.PhysicallyBasedMaterial blobM = Arcade3D.mat(const Color(0xFF000000), rough: 1)..baseColorFactor = vm.Vector4(0, 0, 0, 0.24);
+    blobM.alphaMode = fs.AlphaMode.blend;
+    blobM.depthLayer = 1;
+    final fs.Node blob = Arcade3D.mesh(fs.DiscGeometry(radius: 0.4), blobM);
+    blob.position = vm.Vector3(0, 0.012, 0);
+    player.add(blob);
+    scene.add(player);
+  }
+
+  // ------------------------------------------------------------------ gerbang kayu (3, dipakai ulang)
+  void _gates() {
+    final fs.Geometry postG = fs.CylinderGeometry(bottomRadius: 0.1, topRadius: 0.09, height: 3.0, radialSegments: 10);
+    final fs.Geometry beamG = fs.CuboidGeometry(vm.Vector3(1.8, 0.16, 0.18));
+    final fs.Geometry ropeG = fs.CylinderGeometry(bottomRadius: 0.018, topRadius: 0.018, height: 0.26, radialSegments: 5);
+    final fs.Geometry boardG = fs.CuboidGeometry(vm.Vector3(1.42, 0.76, 0.08));
+    final fs.Geometry frameG = fs.CuboidGeometry(vm.Vector3(1.5, 0.84, 0.06));
+    final fs.Geometry faceG = fs.PlaneGeometry(width: 1.34, depth: 0.70);
+    final fs.PhysicallyBasedMaterial woodM = Arcade3D.mat(const Color(0xFF7E5A3C), rough: 0.8);
+    final fs.PhysicallyBasedMaterial ropeM = Arcade3D.mat(const Color(0xFFD8C7A6), rough: 0.9);
+    for (int i = 0; i < 3; i++) {
+      final fs.Node root = fs.Node(name: 'gate$i');
+      for (final double dx in const [-0.78, 0.78]) {
+        final fs.Node post = Arcade3D.mesh(postG, woodM);
+        post.position = vm.Vector3(dx, 1.5, 0);
+        root.add(post);
+      }
+      final fs.Node beam = Arcade3D.mesh(beamG, woodM);
+      beam.position = vm.Vector3(0, 2.98, 0);
+      root.add(beam);
+      for (final double dx in const [-0.5, 0.5]) {
+        final fs.Node rope = Arcade3D.mesh(ropeG, ropeM);
+        rope.position = vm.Vector3(dx, 2.8, 0);
+        root.add(rope);
+      }
+      final fs.Node frame = Arcade3D.mesh(frameG, woodM);
+      frame.position = vm.Vector3(0, boardY, 0.03);
+      root.add(frame);
+      final fs.PhysicallyBasedMaterial bm = Arcade3D.mat(boardColors[i], rough: 0.7);
+      final fs.Node board = Arcade3D.mesh(boardG, bm);
+      board.position = vm.Vector3(0, boardY, 0);
+      root.add(board);
+      // muka papan menghadap kamera (−Z): bidang +Y diputar −90° pada sumbu X
+      final fs.PhysicallyBasedMaterial fm = Arcade3D.mat(Colors.white, rough: 0.85, glow: 0.12);
+      final fs.Node face = Arcade3D.mesh(faceG, fm);
+      face
+        ..position = vm.Vector3(0, boardY, -0.05)
+        ..rotation = Arcade3D.rotX(-math.pi / 2)
+        ..visible = false;
+      root.add(face);
+      root.visible = false;
+      scene.add(root);
+      gates.add(_Gate3D(root, board, bm, face, fm));
+    }
+    goodMat = Arcade3D.mat(const Color(0xFFBDEFD6), rough: 0.6, glow: 0.35);
+    badMat = Arcade3D.mat(const Color(0xFFFFC9D2), rough: 0.6, glow: 0.2);
+  }
+
+  // ------------------------------------------------------------------ kristal & rintangan
+  void _pickups() {
+    final fs.Geometry gemG = fs.IcosphereGeometry(radius: 0.2, subdivisions: 0);
+    final fs.PhysicallyBasedMaterial gemM = Arcade3D.mat(const Color(0xFFF4A6C8), rough: 0.22, glow: 0.55);
+    for (int i = 0; i < 16; i++) {
+      final fs.Node n = Arcade3D.mesh(gemG, gemM);
+      n.visible = false;
+      scene.add(n);
+      gems.add(_Thing3D(n));
+    }
+    final fs.PhysicallyBasedMaterial woodM = Arcade3D.mat(const Color(0xFFA9773F), rough: 0.75);
+    final fs.PhysicallyBasedMaterial darkWoodM = Arcade3D.mat(const Color(0xFF7D5631), rough: 0.8);
+    final fs.PhysicallyBasedMaterial hoopM = Arcade3D.mat(const Color(0xFF6B6863), rough: 0.45, metal: 0.6);
+    final fs.PhysicallyBasedMaterial stoneM = Arcade3D.mat(const Color(0xFF9D978C), rough: 0.9);
+    final fs.PhysicallyBasedMaterial spikeM = Arcade3D.mat(const Color(0xFFCBC5B8), rough: 0.7);
+    for (int i = 0; i < 6; i++) {
+      final fs.Node n = fs.Node(name: 'block$i');
+      double h = 0.8;
+      switch (i % 3) {
+        case 0: // tong rebah
+          {
+          final vm.Quaternion side = Arcade3D.rotZ(math.pi / 2);
+          final fs.Node b = Arcade3D.mesh(fs.CylinderGeometry(bottomRadius: 0.38, topRadius: 0.38, height: 1.0, radialSegments: 16), woodM);
+          b
+            ..position = vm.Vector3(0, 0.38, 0)
+            ..rotation = side;
+          n.add(b);
+          for (final double dx in const [-0.32, 0.32]) {
+            final fs.Node hp = Arcade3D.mesh(fs.CylinderGeometry(bottomRadius: 0.395, topRadius: 0.395, height: 0.06, radialSegments: 16), hoopM);
+            hp
+              ..position = vm.Vector3(dx, 0.38, 0)
+              ..rotation = side;
+            n.add(hp);
+          }
+          h = 0.76;
+          }
+        case 1: // peti kayu
+          {
+          final fs.Node b = Arcade3D.mesh(fs.CuboidGeometry(vm.Vector3(0.9, 0.74, 0.74)), woodM);
+          b.position = vm.Vector3(0, 0.37, 0);
+          n.add(b);
+          for (final double y in const [0.06, 0.68]) {
+            final fs.Node st = Arcade3D.mesh(fs.CuboidGeometry(vm.Vector3(0.93, 0.08, 0.77)), darkWoodM);
+            st.position = vm.Vector3(0, y, 0);
+            n.add(st);
+          }
+          h = 0.74;
+          }
+        default: // pagar batu berduri
+          {
+          final fs.Node b = Arcade3D.mesh(fs.CuboidGeometry(vm.Vector3(1.3, 0.34, 0.5)), stoneM);
+          b.position = vm.Vector3(0, 0.17, 0);
+          n.add(b);
+          for (final double dx in const [-0.42, 0.0, 0.42]) {
+            final fs.Node sp = Arcade3D.mesh(fs.CylinderGeometry(bottomRadius: 0.14, topRadius: 0, height: 0.48, radialSegments: 6), spikeM);
+            sp.position = vm.Vector3(dx, 0.58, 0);
+            n.add(sp);
+          }
+          h = 0.82;
+          }
+      }
+      n.visible = false;
+      scene.add(n);
+      blocks.add(_Thing3D(n, height: h));
+    }
+  }
+
+  // ================================================================== SIKLUS
   @override
   void reset() {
     lane = 1;
@@ -278,8 +700,9 @@ class Runner3DGame extends Arcade3DGame {
     rowActive = false;
     rowResolved = false;
     shakeT = 0;
+    hurtT = 0;
     chosen = null;
-    for (final _Thing3D c in [...coins, ...blocks]) {
+    for (final _Thing3D c in [...gems, ...blocks]) {
       c.active = false;
     }
   }
@@ -290,6 +713,7 @@ class Runner3DGame extends Arcade3DGame {
     rowActive = true;
     rowResolved = false;
     chosen = null;
+    state.clock.value = 1;
     final List<ArcadeOption> opts = r.options.take(3).toList();
     final List<int> lanes = opts.length == 3 ? const [0, 1, 2] : (opts.length == 2 ? const [0, 2] : const [1]);
     for (int i = 0; i < gates.length; i++) {
@@ -298,30 +722,36 @@ class Runner3DGame extends Arcade3DGame {
       g.option = g.used ? opts[i] : null;
       g.lane = g.used ? lanes[i] : 1;
       g.board.mesh?.primitives.first.material = g.boardMat;
+      g.face.visible = false;
+      g.texResult = null;
     }
-    // koin berderet di satu jalur, rintangan sesuai tingkat kesulitan
-    final int coinLane = rnd.nextInt(3);
+    final int token = ++_signToken;
+    unawaited(_prepareSigns(token));
+    // kristal berderet di satu jalur, rintangan sesuai tingkat kesulitan
+    final int gemLane = rnd.nextInt(3);
     int ci = 0;
-    for (final _Thing3D c in coins) {
+    for (final _Thing3D c in gems) {
       c.active = false;
     }
-    for (double z = 12; z < rowZ - 9 && ci < coins.length; z += 2.2) {
-      final _Thing3D c = coins[ci++];
+    for (double z = 12; z < rowZ - 9 && ci < gems.length; z += 2.0) {
+      final _Thing3D c = gems[ci++];
       c
         ..active = true
-        ..lane = coinLane
+        ..lane = gemLane
         ..z = z;
     }
-    final int nBlocks = (rules.difficulty * 2.5 + roundIx * 0.15).round().clamp(0, blocks.length);
-    for (int i = 0; i < blocks.length; i++) {
-      final _Thing3D b = blocks[i];
-      b.active = i < nBlocks;
-      if (!b.active) continue;
+    final int nBlocks = (rules.difficulty * 2.5 + roundIx * 0.15).round().clamp(0, 4);
+    final List<_Thing3D> pool = List<_Thing3D>.from(blocks)..shuffle(rnd);
+    for (final _Thing3D b in blocks) {
+      b.active = false;
+    }
+    for (int i = 0; i < nBlocks; i++) {
+      final _Thing3D b = pool[i];
       b.lane = rnd.nextInt(3);
       b.z = 16 + i * 7.0 + rnd.nextDouble() * 3;
-      if (b.z > rowZ - 10) b.active = false;
-      // jangan menutup seluruh deret koin
-      if (b.lane == coinLane) b.lane = (coinLane + 1 + rnd.nextInt(2)) % 3;
+      b.active = b.z <= rowZ - 10;
+      // jangan menutup seluruh deret kristal
+      if (b.lane == gemLane) b.lane = (gemLane + 1 + rnd.nextInt(2)) % 3;
     }
   }
 
@@ -329,6 +759,7 @@ class Runner3DGame extends Arcade3DGame {
   void tick(double dt) {
     final double v = speed;
     dist += v * dt;
+    if (dist - state.meter.value >= 1) state.meter.value = dist.floorToDouble();
     if (jumping) {
       vy -= 24 * dt;
       py += vy * dt;
@@ -339,8 +770,10 @@ class Runner3DGame extends Arcade3DGame {
       }
     }
     if (shakeT > 0) shakeT -= dt;
+    if (hurtT > 0) hurtT -= dt;
     if (rowActive) {
       rowZ -= v * dt;
+      if (!rowResolved) state.clock.value = ((rowZ - 0.2) / (spawnZ - 0.2)).clamp(0.0, 1.0);
       if (!rowResolved && rowZ <= 0.2) _resolve();
       if (rowResolved) {
         resolveT -= dt;
@@ -351,7 +784,7 @@ class Runner3DGame extends Arcade3DGame {
         }
       }
     }
-    for (final _Thing3D c in coins) {
+    for (final _Thing3D c in gems) {
       if (!c.active) continue;
       c.z -= v * dt;
       if (c.z.abs() < 0.55 && c.lane == lane && py < 1.3) {
@@ -364,10 +797,11 @@ class Runner3DGame extends Arcade3DGame {
     for (final _Thing3D b in blocks) {
       if (!b.active) continue;
       b.z -= v * dt;
-      if (b.z.abs() < 0.45 && b.lane == lane && py < 0.6) {
+      if (b.z.abs() < 0.45 && b.lane == lane && py < b.height) {
         b.active = false;
-        shakeT = 0.35;
+        _hurt();
         miss();
+        state.pulse.value = ArcadePulse(false, 'aduh, tertabrak');
         if (!running) return;
       } else if (b.z < -4) {
         b.active = false;
@@ -375,30 +809,56 @@ class Runner3DGame extends Arcade3DGame {
     }
   }
 
+  static String _labelOf(ArcadeOption? o) {
+    if (o == null) return '';
+    if (o.label.isNotEmpty) return o.label;
+    if (o.emoji.isNotEmpty) return o.emoji;
+    return 'gambar';
+  }
+
   void _resolve() {
     rowResolved = true;
     resolveT = 0.55;
+    state.clock.value = 0;
     countAttempt();
     _Gate3D? picked;
     for (final _Gate3D g in gates) {
       if (g.used && g.lane == lane) picked = g;
     }
     chosen = picked == null ? null : gates.indexOf(picked);
+    ArcadeOption? right;
     for (final _Gate3D g in gates) {
       if (!g.used) continue;
       if (g.option!.correct) {
+        right ??= g.option;
         g.board.mesh?.primitives.first.material = goodMat;
+        if (g.texResult != null) g.faceMat.baseColorTexture = g.texResult;
       } else if (identical(g, picked)) {
         g.board.mesh?.primitives.first.material = badMat;
+        if (g.texResult != null) g.faceMat.baseColorTexture = g.texResult;
       }
     }
-    if (picked != null && picked.option!.correct) {
+    final bool ok = picked != null && picked.option!.correct;
+    final ArcadeRound? r = round;
+    if (r != null) state.answers.add(ArcadeAnswer(r.prompt, _labelOf(picked?.option), _labelOf(right), ok));
+    if (ok) {
       hit();
-      burst.fire(vm.Vector3(laneX[picked.lane], 2.2, 1.5));
+      burst.fire(vm.Vector3(laneX[picked!.lane], 2.2, 1.5));
+      final int c = state.combo.value;
+      state.pulse.value = ArcadePulse(true, c >= 2 ? 'benar · combo x$c' : 'benar');
     } else {
       shakeT = 0.3;
+      _hurt();
       miss();
+      state.pulse.value = ArcadePulse(false, right == null ? 'belum tepat' : 'jawabannya ${_labelOf(right)}');
     }
+  }
+
+  void _hurt() {
+    shakeT = 0.35;
+    hurtT = 0.4;
+    final AnimRig? rg = rig;
+    if (rg != null && rg.has('hit') && !jumping) rg.once('hit', speed: 2.2, then: 'run', hold: 0.4);
   }
 
   // ------------------------------------------------------------------ input
@@ -408,6 +868,11 @@ class Runner3DGame extends Arcade3DGame {
     if (jumping) return;
     jumping = true;
     vy = 8.6;
+    final AnimRig? rg = rig;
+    if (rg != null && rg.has('jump')) {
+      const double air = 2 * 8.6 / 24; // lama di udara (detik)
+      rg.once('jump', speed: (rg.lengthOf('jump') / air).clamp(0.4, 2.5), then: 'run', hold: air * 0.95);
+    }
   }
 
   @override
@@ -435,91 +900,271 @@ class Runner3DGame extends Arcade3DGame {
     }
   }
 
-  // ------------------------------------------------------------------ visual 60 fps
+  // ================================================================== VISUAL 60 FPS
   double _vis(double z) => z - (running ? speed * lerpT * ArcadeGame.step : 0);
+
+  /// Pergantian status → animasi karakter yang sesuai.
+  void _onStatusChange(ArcadeStatus s) {
+    final AnimRig? rg = rig;
+    if (rg == null) return;
+    rg.freeze(s == ArcadeStatus.paused);
+    switch (s) {
+      case ArcadeStatus.ready:
+        rg.has('wave') ? rg.once('wave', then: 'idle') : rg.loop('idle');
+      case ArcadeStatus.playing:
+        // lanjut dari jeda: klip yang sedang diputar (mis. lompat) dibiarkan
+        if (rg.current != 'jump' && rg.current != 'hit') rg.loop('run', speed: speedMul * 1.05);
+      case ArcadeStatus.paused:
+        break;
+      case ArcadeStatus.over:
+        final bool good = state.score.value * 2 >= math.max(1, state.total.value);
+        if (good && rg.has('win')) {
+          rg.loop('win');
+        } else {
+          rg.loop('idle');
+        }
+    }
+  }
 
   @override
   void sync3D(double dt) {
+    final ArcadeStatus st = state.status.value;
+    if (st != _seen) {
+      _seen = st;
+      _onStatusChange(st);
+    }
+    final bool showcase = st == ArcadeStatus.ready || st == ArcadeStatus.over;
     final double ahead = running ? speed * lerpT * ArcadeGame.step : 0;
     final double d = dist + ahead;
-    // pemain: geser jalur halus, lompat, ayunan langkah
+
+    // ---- pemain
     px += (laneX[lane] - px) * (1 - math.exp(-dt * 14));
-    final double run = running ? d * 2.4 : elapsed * 2;
-    final double bob = jumping ? 0 : (math.sin(run * 2).abs() * 0.06);
-    player.position = vm.Vector3(px, py + bob, 0);
-    player.rotation = Arcade3D.rotY((laneX[lane] - px) * 0.18) * Arcade3D.rotZ(-(laneX[lane] - px) * 0.08);
-    final double sw = jumping ? 0.5 : math.sin(run) * 0.75;
-    legL.rotation = Arcade3D.rotX(sw);
-    legR.rotation = Arcade3D.rotX(-sw);
-    armL.rotation = Arcade3D.rotX(-sw * 0.8);
-    armR.rotation = Arcade3D.rotX(sw * 0.8);
-    // jalan & pohon digulir
-    final double loop = nTiles * tileLen;
-    for (int i = 0; i < tiles.length; i++) {
-      double z = (i * tileLen - d) % loop;
+    final double lean = laneX[lane] - px;
+    player.position = vm.Vector3(px, py, 0);
+    player.rotation = Arcade3D.rotY(showcase ? 0 : lean * 0.16) * Arcade3D.rotZ(-lean * 0.07);
+    final AnimRig? rg = rig;
+    if (rg != null) {
+      if (st != ArcadeStatus.paused) {
+        if (st == ArcadeStatus.playing && rg.current == 'run') rg.clips['run']?.playbackTimeScale = speedMul * 1.05;
+        rg.update(dt);
+      }
+      // melambai lagi sesekali saat menunggu
+      if (st == ArcadeStatus.ready) {
+        _waveT += dt;
+        if (_waveT > 6 && rg.has('wave')) {
+          _waveT = 0;
+          rg.once('wave', then: 'idle');
+        }
+      }
+    } else if (holder == null) {
+      _poseBody(st, d);
+    } else {
+      // model tanpa klip: ayun & condong sederhana
+      final double ph = d * 2.2;
+      holder!.position = vm.Vector3(0, running && !jumping ? math.sin(ph * 2).abs() * 0.06 : 0, 0);
+    }
+
+    // ---- potongan jalan bergulir
+    final double loop = nChunks * chunkLen;
+    for (int i = 0; i < chunks.length; i++) {
+      double z = (i * chunkLen - d) % loop;
       if (z < 0) z += loop;
-      tiles[i].position = vm.Vector3(0, 0, z - tileLen * 2);
+      chunks[i].position = vm.Vector3(0, 0, z - chunkLen * 1.5);
     }
-    final double tLoop = nTrees * treeGap / 2;
-    for (int i = 0; i < trees.length; i++) {
-      final vm.Vector3 p0 = trees[i].position;
-      double z = (i * treeGap / 2 - d) % tLoop;
-      if (z < 0) z += tLoop;
-      trees[i].position = vm.Vector3(p0.x, 0, z - 6);
-    }
-    // gerbang
+
+    // ---- gerbang
     final double gz = _vis(rowZ);
+    final bool live = st == ArcadeStatus.playing || st == ArcadeStatus.paused;
     for (final _Gate3D g in gates) {
-      g.root.visible = rowActive && g.used;
+      g.root.visible = live && rowActive && g.used;
       if (g.root.visible) g.root.position = vm.Vector3(laneX[g.lane], 0, gz);
     }
-    // koin berputar & rintangan
-    final double spin = elapsed * 3;
-    for (final _Thing3D c in coins) {
-      c.node.visible = c.active;
-      if (!c.active) continue;
-      c.node.position = vm.Vector3(laneX[c.lane], 0.75 + math.sin(elapsed * 4 + c.z) * 0.08, _vis(c.z));
-      c.node.rotation = Arcade3D.rotY(spin) * Arcade3D.rotX(math.pi / 2);
+
+    // ---- kristal berputar & rintangan
+    final double spin = elapsed * 2.6;
+    for (final _Thing3D c in gems) {
+      c.node.visible = live && c.active;
+      if (!c.node.visible) continue;
+      c.node.position = vm.Vector3(laneX[c.lane], 0.85 + math.sin(elapsed * 4 + c.z) * 0.08, _vis(c.z));
+      c.node.rotation = Arcade3D.rotY(spin);
+      c.node.scale = vm.Vector3(1, 1.5, 1);
     }
     for (final _Thing3D b in blocks) {
-      b.node.visible = b.active;
-      if (b.active) b.node.position = vm.Vector3(laneX[b.lane], 0, _vis(b.z));
+      b.node.visible = live && b.active;
+      if (b.node.visible) b.node.position = vm.Vector3(laneX[b.lane], 0, _vis(b.z));
     }
     burst.update(dt, scroll: running ? speed * dt : 0);
-    // kamera mengikuti dari belakang; goyang saat salah/tabrak
+
+    // ---- kamera: depan (menunggu / hasil) ↔ belakang (bermain)
+    final bool portrait = hasLayout && gh > gw;
+    final vm.Vector3 wantPos, wantTgt;
+    if (showcase) {
+      wantPos = vm.Vector3(px + 1.1, portrait ? 1.9 : 1.7, portrait ? 5.4 : 4.6);
+      wantTgt = vm.Vector3(px, portrait ? 0.75 : 1.0, 0);
+    } else if (portrait) {
+      wantPos = vm.Vector3(px * 0.45, 3.5 + py * 0.3, -6.6);
+      wantTgt = vm.Vector3(px * 0.25, 0.95 + py * 0.15, 9);
+    } else {
+      wantPos = vm.Vector3(px * 0.55, 3.0 + py * 0.3, -6.2);
+      wantTgt = vm.Vector3(px * 0.3, 1.2 + py * 0.15, 8);
+    }
+    final double k = 1 - math.exp(-dt * (showcase ? 2.2 : 3.2));
+    _camPos.setFrom(_camPos + (wantPos - _camPos) * k);
+    _camTgt.setFrom(_camTgt + (wantTgt - _camTgt) * k);
     final double sk = shakeT > 0 ? shakeT * 0.6 : 0;
     final double jx = sk > 0 ? math.sin(elapsed * 90) * sk * 0.3 : 0;
     final double jy = sk > 0 ? math.cos(elapsed * 77) * sk * 0.2 : 0;
-    camera.position = vm.Vector3(px * 0.55 + jx, 3.1 + py * 0.3 + jy, -6.4);
-    camera.target = vm.Vector3(px * 0.3, 1.15 + py * 0.15, 7);
+    camera.position = _camPos + vm.Vector3(jx, jy, 0);
+    camera.target = _camTgt.clone();
+    final double baseFov = (portrait ? 64 : 55) * math.pi / 180;
+    final double boost = running ? ((speedMul - 1) * 0.12).clamp(0.0, 0.12) : 0;
+    camera.fovRadiansY += (baseFov + boost - camera.fovRadiansY) * k;
   }
 
-  // ------------------------------------------------------------------ label jawaban (Flame)
-  @override
-  void renderScene(Canvas c) {
-    if (!built || !rowActive) return;
-    final double gz = _vis(rowZ);
-    if (gz < 1.2) return;
+  /// Karakter bentuk dasar: siklus lari dengan lutut & siku menekuk.
+  void _poseBody(ArcadeStatus st, double d) {
+    if (st == ArcadeStatus.paused) return;
+    final double t = elapsed;
+    if (st == ArcadeStatus.playing && !jumping) {
+      final double ph = d * 1.55;
+      final double s = math.sin(ph);
+      body.position = vm.Vector3(0, math.sin(ph * 2).abs() * 0.07, 0);
+      torso.rotation = Arcade3D.rotX(0.16 + (hurtT > 0 ? -0.25 : 0));
+      legL.rotation = Arcade3D.rotX(-s * 0.85);
+      legR.rotation = Arcade3D.rotX(s * 0.85);
+      shinL.rotation = Arcade3D.rotX(math.max(0.0, math.cos(ph)) * 1.25 + 0.1);
+      shinR.rotation = Arcade3D.rotX(math.max(0.0, -math.cos(ph)) * 1.25 + 0.1);
+      armL.rotation = Arcade3D.rotX(s * 0.9);
+      armR.rotation = Arcade3D.rotX(-s * 0.9);
+      foreL.rotation = Arcade3D.rotX(-1.2);
+      foreR.rotation = Arcade3D.rotX(-1.2);
+      head.rotation = Arcade3D.rotX(-0.1);
+    } else if (st == ArcadeStatus.playing) {
+      // pose lompat: lutut ditekuk, lengan terangkat
+      body.position = vm.Vector3.zero();
+      torso.rotation = Arcade3D.rotX(0.08);
+      legL.rotation = Arcade3D.rotX(-0.75);
+      legR.rotation = Arcade3D.rotX(-0.2);
+      shinL.rotation = Arcade3D.rotX(1.3);
+      shinR.rotation = Arcade3D.rotX(0.6);
+      armL.rotation = Arcade3D.rotX(-2.3) * Arcade3D.rotZ(-0.3);
+      armR.rotation = Arcade3D.rotX(-2.3) * Arcade3D.rotZ(0.3);
+      foreL.rotation = Arcade3D.rotX(-0.3);
+      foreR.rotation = Arcade3D.rotX(-0.3);
+    } else if (st == ArcadeStatus.over) {
+      // gembira: melompat kecil, kedua tangan ke atas
+      final double b = math.sin(t * 7).abs();
+      body.position = vm.Vector3(0, b * 0.18, 0);
+      torso.rotation = Arcade3D.rotX(0);
+      legL.rotation = Arcade3D.rotX(-b * 0.3);
+      legR.rotation = Arcade3D.rotX(-b * 0.3);
+      shinL.rotation = Arcade3D.rotX(b * 0.6);
+      shinR.rotation = Arcade3D.rotX(b * 0.6);
+      armL.rotation = Arcade3D.rotZ(-2.6 + math.sin(t * 7) * 0.2);
+      armR.rotation = Arcade3D.rotZ(2.6 - math.sin(t * 7) * 0.2);
+      foreL.rotation = Arcade3D.rotX(0);
+      foreR.rotation = Arcade3D.rotX(0);
+    } else {
+      // menunggu: bernapas & melambai
+      final double br = math.sin(t * 2) * 0.02;
+      body.position = vm.Vector3(0, br, 0);
+      torso.rotation = Arcade3D.rotX(0);
+      legL.rotation = Arcade3D.rotX(0);
+      legR.rotation = Arcade3D.rotX(0);
+      shinL.rotation = Arcade3D.rotX(0.05);
+      shinR.rotation = Arcade3D.rotX(0.05);
+      armL.rotation = Arcade3D.rotZ(-0.12);
+      foreL.rotation = Arcade3D.rotX(-0.2);
+      armR.rotation = Arcade3D.rotZ(2.5);
+      foreR.rotation = Arcade3D.rotZ(math.sin(t * 6) * 0.45);
+      head.rotation = Arcade3D.rotY(math.sin(t * 0.8) * 0.15);
+    }
+  }
+
+  // ------------------------------------------------------------------ tulisan papan (tekstur)
+  // Teks/gambar jawaban dicetak ke tekstur lalu dipasang di muka papan 3D,
+  // sehingga mengecil wajar bersama papan (tidak terpencar dari jauh).
+  int _signToken = 0;
+  static const Color _goodBg = Color(0xFFCDEEDD), _badBg = Color(0xFFFFD3DB);
+
+  Future<void> _prepareSigns(int token) async {
     for (int i = 0; i < gates.length; i++) {
       final _Gate3D g = gates[i];
-      if (!g.used || g.option == null) continue;
-      final double gx = laneX[g.lane];
-      final Offset? mid = project(vm.Vector3(gx, 2.55, gz - 0.06));
-      final Offset? left = project(vm.Vector3(gx - 0.73, 2.55, gz - 0.06));
-      final Offset? right = project(vm.Vector3(gx + 0.73, 2.55, gz - 0.06));
-      if (mid == null || left == null || right == null) continue;
-      final double w = (right.dx - left.dx).abs();
-      if (w < 22) continue;
-      final double h = w * 0.55;
-      final Rect r = Rect.fromCenter(center: mid, width: w * 0.9, height: h * 0.86);
-      final double fade = ((spawnZ - gz) / 6).clamp(0.0, 1.0);
-      if (fade < 1) {
-        c.saveLayer(r.inflate(4), Paint()..color = Color.fromRGBO(255, 255, 255, fade));
-        paintOption(c, g.option!, r, ink: const Color(0xFF1F2937), fontSize: (w * 0.2).clamp(9.0, 22.0));
-        c.restore();
-      } else {
-        paintOption(c, g.option!, r, ink: const Color(0xFF1F2937), fontSize: (w * 0.2).clamp(9.0, 22.0));
+      final ArcadeOption? o = g.option;
+      if (!g.used || o == null) continue;
+      final fs.Texture2D? normal = await _signTexture(o, boardColors[i]);
+      final fs.Texture2D? result = await _signTexture(o, o.correct ? _goodBg : _badBg);
+      if (token != _signToken) return; // ronde sudah berganti
+      if (normal != null) {
+        g.faceMat.baseColorTexture = normal;
+        g.face.visible = true;
       }
+      g.texResult = result;
     }
+  }
+
+  Future<fs.Texture2D?> _signTexture(ArcadeOption o, Color bg) async {
+    try {
+      const int w = 512, h = 268;
+      final ui.PictureRecorder rec = ui.PictureRecorder();
+      final Canvas c = Canvas(rec);
+      // bidang papan: v bertambah ke ATAS, jadi gambar dibalik vertikal
+      c.translate(0, h.toDouble());
+      c.scale(1, -1);
+      const Rect all = Rect.fromLTWH(0, 0, w + 0.0, h + 0.0);
+      c.drawRect(all, Paint()..color = const Color(0xFF8A6442));
+      final RRect panel = RRect.fromRectAndRadius(all.deflate(12), const Radius.circular(34));
+      c.drawRRect(panel, Paint()..shader = ui.Gradient.linear(const Offset(0, 0), const Offset(0, h + 0.0), [Color.lerp(bg, Colors.white, 0.55)!, bg]));
+      // kilap lembut di bagian atas papan
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(30, 22, w - 60.0, 10), const Radius.circular(5)), Paint()..color = const Color(0x59FFFFFF));
+      final Rect content = Rect.fromLTWH(40, 34, w - 80.0, h - 68.0);
+      if (o.hasPicture) {
+        paintOption(c, o, content);
+      } else {
+        _fitText(c, o.label, content);
+      }
+      final ui.Picture pic = rec.endRecording();
+      final ui.Image img = await pic.toImage(w, h);
+      pic.dispose();
+      final fs.Texture2D tex = await fs.Texture2D.fromImage(img);
+      img.dispose();
+      return tex;
+    } catch (e) {
+      debugPrint('[Runner3D] tulisan papan gagal dibuat: $e');
+      return null;
+    }
+  }
+
+  /// Teks sebesar mungkin: satu baris, atau dua baris yang hanya dipecah di
+  /// spasi (kata tidak pernah dipotong di tengah).
+  static void _fitText(Canvas c, String s, Rect r) {
+    final List<String> words = s.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    TextPainter? tp;
+    for (double size = 96; size >= 30; size -= 6) {
+      final TextStyle st = TextStyle(fontSize: size, color: const Color(0xFF2B3150), fontWeight: FontWeight.w500, height: 1.08);
+      bool fits = true;
+      for (final String w in words) {
+        final TextPainter m = TextPainter(text: TextSpan(text: w, style: st), textDirection: TextDirection.ltr)..layout();
+        if (m.width > r.width) fits = false;
+        m.dispose();
+        if (!fits) break;
+      }
+      if (!fits) continue;
+      final TextPainter t = TextPainter(text: TextSpan(text: s, style: st), textAlign: TextAlign.center, textDirection: TextDirection.ltr, maxLines: 2)..layout(maxWidth: r.width);
+      if (!t.didExceedMaxLines && t.height <= r.height) {
+        tp = t;
+        break;
+      }
+      t.dispose();
+    }
+    tp ??= TextPainter(
+      text: TextSpan(text: s, style: const TextStyle(fontSize: 30, color: Color(0xFF2B3150), fontWeight: FontWeight.w500, height: 1.08)),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+      maxLines: 2,
+      ellipsis: '…',
+    )..layout(maxWidth: r.width);
+    tp.paint(c, Offset(r.center.dx - tp.width / 2, r.center.dy - tp.height / 2));
+    tp.dispose();
   }
 }

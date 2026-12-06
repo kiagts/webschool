@@ -22,6 +22,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
 import 'package:flutter_scene/scene.dart' as fs;
 import 'package:material_ui/material_ui.dart';
 import 'package:skulhub/models/marketplace/addon/addon_pack.dart';
@@ -31,11 +32,14 @@ import 'arcade_core.dart';
 
 class Arcade3D {
   /// Template 3D → template 2D pengganti.
-  static const Map<String, String> fallback = {'runner3d': 'runner', 'shooter3d': 'shooter'};
+  static const Map<String, String> fallback = {'runner3d': 'runner', 'shooter3d': 'shooter', 'explorer3d': 'maze'};
 
   static bool is3D(String template) => fallback.containsKey(template);
 
   static Future<bool>? _ready;
+
+  /// Alasan terakhir 3D gagal disiapkan (untuk ditampilkan saat jatuh ke 2D).
+  static String? lastError;
 
   /// Siapkan sumber daya GPU sekali. false = perangkat/peramban belum mendukung.
   static Future<bool> ensureReady() => _ready ??= _init();
@@ -45,6 +49,7 @@ class Arcade3D {
       await fs.Scene.initializeStaticResources().timeout(const Duration(seconds: 25));
       return true;
     } catch (e) {
+      lastError = '$e';
       debugPrint('[Arcade3D] Flutter GPU tidak tersedia: $e');
       _ready = null; // boleh dicoba lagi lain kali
       return false;
@@ -71,6 +76,173 @@ class Arcade3D {
   static vm.Quaternion rotX(double a) => vm.Quaternion.axisAngle(vm.Vector3(1, 0, 0), a);
   static vm.Quaternion rotY(double a) => vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), a);
   static vm.Quaternion rotZ(double a) => vm.Quaternion.axisAngle(vm.Vector3(0, 0, 1), a);
+
+  /// Matriks posisi + putaran + skala untuk satu instans.
+  static vm.Matrix4 place(vm.Vector3 p, {vm.Quaternion? r, vm.Vector3? s}) => vm.Matrix4.compose(p, r ?? vm.Quaternion.identity(), s ?? vm.Vector3.all(1));
+
+  /// Node berisi banyak salinan [g] (satu draw call). [items] = (matriks, warna kali).
+  static fs.Node instances(fs.Geometry g, fs.Material m, List<(vm.Matrix4, Color?)> items, {String name = ''}) {
+    final fs.InstancedMesh im = fs.InstancedMesh(geometry: g, material: m);
+    for (final (vm.Matrix4, Color?) it in items) {
+      im.addInstance(it.$1, color: it.$2 == null ? null : lin(it.$2!));
+    }
+    return fs.Node(name: name)..addComponent(fs.InstancedMeshComponent(im));
+  }
+}
+
+/// Tingkat kualitas gambar (otomatis dari perangkat, bisa dipaksa data.quality).
+enum Quality3D { low, medium, high }
+
+// ============================================================================
+// TEKSTUR PROSEDURAL — dibuat saat jalan (tanpa file gambar), mulus berulang
+// ============================================================================
+class Tex3D {
+  // tabel permutasi (aman di web: tanpa perkalian bilangan besar)
+  static final List<int> _perm = List<int>.generate(256, (i) => i)..shuffle(math.Random(1337));
+  static final List<double> _val = () {
+    final math.Random r = math.Random(7);
+    return List<double>.generate(256, (_) => r.nextDouble());
+  }();
+
+  static double _r(int x, int y, int s) => _val[_perm[(_perm[(x + s * 37) & 255] + y) & 255]];
+
+  /// Noise nilai periodik: kisi [p]×[p] yang membungkus (u, v ∈ 0..1).
+  static double noise(double u, double v, int p, int seed) {
+    final double x = u * p, y = v * p;
+    final int x0 = x.floor(), y0 = y.floor();
+    final double fx = x - x0, fy = y - y0;
+    final double sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    final int xa = x0 % p, ya = y0 % p; // Dart: % selalu ≥ 0 untuk p > 0
+    final int xb = (xa + 1) % p, yb = (ya + 1) % p;
+    final double a = _r(xa, ya, seed), b = _r(xb, ya, seed);
+    final double c = _r(xa, yb, seed), d = _r(xb, yb, seed);
+    return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy;
+  }
+
+  /// Fractal noise 0..1 (beberapa oktaf, tetap periodik).
+  static double fbm(double u, double v, {int base = 4, int octaves = 4, int seed = 1}) {
+    double sum = 0, amp = 0.5, norm = 0;
+    int p = base;
+    for (int i = 0; i < octaves; i++) {
+      sum += noise(u, v, p, seed + i * 17) * amp;
+      norm += amp;
+      amp *= 0.5;
+      p *= 2;
+    }
+    return sum / norm;
+  }
+
+  static Color mix(Color a, Color b, double t) => Color.lerp(a, b, t.clamp(0.0, 1.0))!;
+
+  /// Bangun tekstur [w]×[h] dari fungsi warna per piksel (u, v = 0..1).
+  static fs.Texture2D build(int w, int h, Color Function(double u, double v) f) {
+    final Uint8List px = Uint8List(w * h * 4);
+    int k = 0;
+    for (int y = 0; y < h; y++) {
+      final double v = y / h;
+      for (int x = 0; x < w; x++) {
+        final Color c = f(x / w, v);
+        px[k++] = (c.r * 255).round();
+        px[k++] = (c.g * 255).round();
+        px[k++] = (c.b * 255).round();
+        px[k++] = 255;
+      }
+    }
+    return fs.Texture2D.fromPixels(px, w, h);
+  }
+}
+
+// ============================================================================
+// ANIMASI MODEL (.glb) — klip dicampur halus (crossfade) berdasarkan bobot
+// ============================================================================
+class AnimRig {
+  /// [names]: kunci peran (run, jump, idle, win, wave, hit) → nama klip di file.
+  AnimRig(fs.Node model, Map<String, String> names) {
+    for (final MapEntry<String, String> e in names.entries) {
+      final fs.Animation? a = model.findAnimationByName(e.value);
+      if (a == null) continue;
+      final fs.AnimationClip c = model.createAnimationClip(a)
+        ..loop = true
+        ..playing = true
+        ..weight = 0;
+      clips[e.key] = c;
+      _len[e.key] = a.endTime;
+      _target[e.key] = 0;
+    }
+  }
+
+  final Map<String, fs.AnimationClip> clips = <String, fs.AnimationClip>{};
+  final Map<String, double> _target = <String, double>{};
+  final Map<String, double> _len = <String, double>{};
+  String current = '';
+  double _hold = 0;
+  String _after = '';
+
+  bool get isEmpty => clips.isEmpty;
+  bool has(String k) => clips.containsKey(k);
+  double lengthOf(String k) => _len[k] ?? 0;
+
+  /// Putar klip berulang (lari, diam, menari).
+  void loop(String k, {double speed = 1}) {
+    if (!has(k)) return;
+    final fs.AnimationClip c = clips[k]!;
+    c.playbackTimeScale = speed;
+    if (current == k && _hold <= 0) return;
+    if (current != k) {
+      c
+        ..loop = true
+        ..playing = true;
+    }
+    _hold = 0;
+    _focus(k);
+  }
+
+  /// Putar sekali dari awal (lompat, melambai), lalu kembali ke [then].
+  void once(String k, {double speed = 1, required String then, double? hold}) {
+    if (!has(k)) return;
+    final fs.AnimationClip c = clips[k]!;
+    c
+      ..loop = false
+      ..playbackTimeScale = speed
+      ..replay();
+    _hold = hold ?? (lengthOf(k) / math.max(speed, 0.01)) * 0.92;
+    _after = then;
+    _focus(k);
+  }
+
+  /// Hentikan / lanjutkan semua klip (saat permainan dijeda).
+  void freeze(bool f) {
+    for (final fs.AnimationClip c in clips.values) {
+      c.playing = !f;
+    }
+  }
+
+  void _focus(String k) {
+    current = k;
+    for (final String key in _target.keys) {
+      _target[key] = key == k ? 1 : 0;
+    }
+  }
+
+  /// Dipanggil tiap frame: bobot bergerak halus ke target (jumlah tetap 1).
+  void update(double dt, {double fade = 10}) {
+    if (clips.isEmpty) return;
+    if (_hold > 0) {
+      _hold -= dt;
+      if (_hold <= 0 && _after.isNotEmpty) loop(_after, speed: clips[_after]?.playbackTimeScale ?? 1);
+    }
+    final double a = 1 - math.exp(-dt * fade);
+    double sum = 0;
+    final Map<String, double> w = <String, double>{};
+    for (final MapEntry<String, fs.AnimationClip> e in clips.entries) {
+      final double v = e.value.weight + ((_target[e.key] ?? 0) - e.value.weight) * a;
+      w[e.key] = v;
+      sum += v;
+    }
+    for (final MapEntry<String, fs.AnimationClip> e in clips.entries) {
+      e.value.weight = sum > 0.0001 ? w[e.key]! / sum : (e.key == current ? 1 : 0);
+    }
+  }
 }
 
 /// Dasar game 3D: memiliki [scene] & [camera]; turunan mengisi [build3D] dan
@@ -82,11 +254,58 @@ abstract class Arcade3DGame extends ArcadeGame {
   final fs.PerspectiveCamera camera = fs.PerspectiveCamera(fovRadiansY: 55 * math.pi / 180, position: vm.Vector3(0, 3, -6), target: vm.Vector3(0, 1, 6), fovFar: 400);
   bool built = false;
 
+  /// Kilatan benar/salah digambar HUD Flutter, bukan bingkai Flame.
+  @override
+  bool get drawsFlash => false;
+
+  /// Kualitas: data.quality ("low" | "medium" | "high") atau otomatis dari
+  /// tingkat perangkat (web & HP kelas bawah biasanya rendah/sedang).
+  Quality3D get quality {
+    switch ('${data['quality'] ?? ''}') {
+      case 'low':
+      case 'rendah':
+        return Quality3D.low;
+      case 'medium':
+      case 'sedang':
+        return Quality3D.medium;
+      case 'high':
+      case 'tinggi':
+        return Quality3D.high;
+    }
+    // Android: banyak GPU (Adreno/Mali) bisa macet bila beban berat → mulai rendah.
+    if (defaultTargetPlatform == TargetPlatform.android && !kIsWeb) return Quality3D.low;
+    if (kIsWeb) return Quality3D.medium;
+    return switch (scene.effectiveRenderQualityTier) {
+      fs.RenderQualityTier.low => Quality3D.low,
+      fs.RenderQualityTier.medium => Quality3D.medium,
+      fs.RenderQualityTier.high => Quality3D.high,
+    };
+  }
+
+  /// Terapkan tingkat kualitas ke renderer: skala render adaptif agar tetap
+  /// lancar, efek berat (AO, bloom) hanya di kualitas yang cukup.
+  void applyQuality(Quality3D q) {
+    scene.renderQuality
+      ..tier = switch (q) {
+        Quality3D.low => fs.RenderQualityTier.low,
+        Quality3D.medium => fs.RenderQualityTier.medium,
+        Quality3D.high => fs.RenderQualityTier.high,
+      }
+      ..adaptive = true
+      ..minRenderScale = q == Quality3D.low ? 0.6 : 0.5;
+    if (q == Quality3D.low) scene.renderScale = 0.85;
+  }
+
   /// Bangun isi adegan (dipanggil setelah [Arcade3D.ensureReady] berhasil).
   Future<void> build3D(AddonPack pack);
 
   /// Perbarui posisi node visual (tiap frame render).
   void sync3D(double dt);
+
+  /// Game 3D digambar oleh SceneView (flutter_scene), bukan kanvas Flame.
+  /// Template 3D boleh menimpa ini untuk gambar 2D tambahan.
+  @override
+  void renderScene(Canvas c) {}
 
   /// Proyeksi titik dunia → koordinat layar arena (null = di belakang kamera).
   Offset? project(vm.Vector3 p) => hasLayout ? camera.worldToScreen(p, Size(gw, gh)) : null;
@@ -100,7 +319,7 @@ abstract class Arcade3DGame extends ArcadeGame {
     final Uint8List? bytes = pack.asset(path);
     if (bytes == null) return null;
     try {
-      return await fs.Node.fromGlbBytes(bytes, maxTextureSize: 1024);
+      return await fs.Node.fromGlbBytes(bytes, maxTextureSize: quality == Quality3D.high ? 2048 : 1024);
     } catch (e) {
       debugPrint('[Arcade3D] model "$name" gagal dimuat: $e');
       return null;

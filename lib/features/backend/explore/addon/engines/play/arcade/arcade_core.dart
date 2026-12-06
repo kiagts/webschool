@@ -176,11 +176,41 @@ class ArcadeState {
   final ValueNotifier<int> coins = ValueNotifier<int>(0);
   final ValueNotifier<ArcadeRound?> question = ValueNotifier<ArcadeRound?>(null);
 
+  /// Benar berturut-turut (combo) & rekor combo satu permainan.
+  final ValueNotifier<int> combo = ValueNotifier<int>(0);
+  int bestCombo = 0;
+
+  /// Denyut umpan balik terakhir (benar / salah) → kilatan & label di HUD.
+  final ValueNotifier<ArcadePulse?> pulse = ValueNotifier<ArcadePulse?>(null);
+
+  /// Game 3D: jarak tempuh (m) & sisa waktu menuju gerbang soal (1 → 0).
+  final ValueNotifier<double> meter = ValueNotifier<double>(0);
+  final ValueNotifier<double> clock = ValueNotifier<double>(1);
+
+  /// Rekap jawaban (diisi template yang tahu pilihan pemain, mis. runner3d).
+  final List<ArcadeAnswer> answers = <ArcadeAnswer>[];
+
   void dispose() {
-    for (final ValueNotifier<Object?> n in [status, score, total, lives, time, round, roundNo, legend, coins, question]) {
+    for (final ValueNotifier<Object?> n in [status, score, total, lives, time, round, roundNo, legend, coins, question, combo, pulse, meter, clock]) {
       n.dispose();
     }
   }
+}
+
+/// Satu kejadian benar/salah untuk HUD. [label] opsional (mis. "jawabannya Mars").
+class ArcadePulse {
+  ArcadePulse(this.good, [this.label = '']);
+  final bool good;
+  final String label;
+}
+
+/// Satu baris rekap: soal, jawaban pemain (kosong = tidak memilih), jawaban benar.
+class ArcadeAnswer {
+  const ArcadeAnswer(this.prompt, this.picked, this.right, this.ok);
+  final String prompt;
+  final String picked;
+  final String right;
+  final bool ok;
 }
 
 // ============================================================================
@@ -286,7 +316,13 @@ abstract class ArcadeGame with Game {
       ..time.value = rules.timeLimit.ceil()
       ..legend.value = const []
       ..coins.value = 0
-      ..question.value = null;
+      ..question.value = null
+      ..combo.value = 0
+      ..bestCombo = 0
+      ..pulse.value = null
+      ..meter.value = 0
+      ..clock.value = 1
+      ..answers.clear();
     reset();
     state.status.value = ArcadeStatus.playing;
     _enterRound();
@@ -333,6 +369,9 @@ abstract class ArcadeGame with Game {
   /// Jawaban / tangkapan benar.
   void hit() {
     state.score.value++;
+    state.combo.value++;
+    state.bestCombo = math.max(state.bestCombo, state.combo.value);
+    state.pulse.value = ArcadePulse(true);
     _flash = 0.35;
     _flashGood = true;
     HapticFeedback.lightImpact();
@@ -340,6 +379,8 @@ abstract class ArcadeGame with Game {
 
   /// Salah: nyawa berkurang; habis → selesai.
   void miss() {
+    state.combo.value = 0;
+    state.pulse.value = ArcadePulse(false);
     _flash = 0.45;
     _flashGood = false;
     HapticFeedback.mediumImpact();
@@ -355,6 +396,12 @@ abstract class ArcadeGame with Game {
   /// true = waktu & logika berhenti sementara (tanpa status "jeda").
   bool get frozen => false;
 
+  /// false = kilatan bingkai benar/salah digambar HUD Flutter (game 3D).
+  bool get drawsFlash => !flashByHud;
+
+  /// Diset layar arcade bila HUD layar penuh yang menggambar kilatan.
+  bool flashByHud = false;
+
   void reset();
   void startRound(ArcadeRound r);
   void tick(double dt);
@@ -362,6 +409,9 @@ abstract class ArcadeGame with Game {
 
   void onTapAt(Offset p) {}
   void onDragTo(Offset p) {}
+
+  /// Jari/mouse dilepas setelah menggeser (mis. putar kamera Jelajah 3D).
+  void onDragEnd() {}
   void onSwipe(AxisDirection d) {}
   void onDirection(AxisDirection d) => onSwipe(d);
 
@@ -400,7 +450,7 @@ abstract class ArcadeGame with Game {
     }
     if (state.status.value == ArcadeStatus.ready) return; // arena baru digambar setelah "Mulai"
     renderScene(canvas);
-    if (_flash > 0) {
+    if (_flash > 0 && drawsFlash) {
       final Paint p = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 6

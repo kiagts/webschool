@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../labs/wb/modules/whiteboard/widgets/english_fx.dart';
 import 'arcade_core.dart';
 import 'platformer_game.dart';
+import 'explorer3d_game.dart';
 import 'runner3d_game.dart';
 
 typedef ArcadeFactory = ArcadeGame Function({required List<ArcadeRound> allRounds, required ArcadeRules rules, required ArcadeState state, required Color accent, Map<String, ui.Image> sprites, Map<String, dynamic> data});
@@ -30,17 +31,19 @@ class ArcadeTemplates {
     'balloon_pop': BalloonGame.new,
     'platformer': PlatformerGame.new,
     'runner3d': Runner3DGame.new,
+    'explorer3d': Explorer3DGame.new,
   };
 
   /// Petunjuk singkat di layar "Siap?".
   static const Map<String, String> howTo = {
-    'runner3d': 'Geser kiri–kanan (atau ketuk sisi layar) untuk pindah jalur, geser ke atas atau ketuk tengah untuk melompat. Lewati gerbang berisi jawaban yang benar, kumpulkan koin, hindari rintangan.',
-    'runner': 'Baca soal, lalu geser (atau ketuk jalur) ke gerbang berisi jawaban yang benar sebelum gerbang sampai.',
+    'explorer3d': 'Jelajahi tiap area dengan joystick (WASD). Dekati papan benda lalu tekan ambil (E). Selesaikan misi, buka peti soal untuk mendapat kunci gerbang, dan lompati penjaga.',
+    'runner3d': 'Lari di jalan setapak hutan dan masuki gerbang berisi jawaban yang benar. Kumpulkan kristal, lompati tong, peti, dan batu.',
+    'runner': 'Baca soal, lalu pindah jalur (geser atau tombol ◀ ▶) ke gerbang berisi jawaban yang benar sebelum gerbang sampai.',
     'shooter': 'Jawaban berjatuhan. Ketuk jawaban yang benar untuk menembaknya. Jangan biarkan jawaban benar lolos!',
-    'catcher': 'Geser keranjang ke kiri–kanan. Tangkap hanya benda yang sesuai perintah.',
+    'catcher': 'Geser keranjang (atau tombol ◀ ▶) ke kiri–kanan. Tangkap hanya benda yang sesuai perintah.',
     'maze': 'Geser layar atau pakai tombol arah. Jalan ke pintu huruf yang jawabannya benar.',
     'balloon_pop': 'Balon beterbangan. Ketuk balon yang cocok dengan soal atau kata yang diucapkan.',
-    'platformer': 'Tahan ← → untuk berjalan, tekan Lompat (atau spasi). Sundul blok "?" dari bawah untuk menjawab soal, injak musuh, hindari duri & jurang, lalu capai bendera.',
+    'platformer': 'Tahan ◀ ▶ untuk berjalan, tekan tombol lompat. Sundul blok "?" dari bawah untuk menjawab soal, injak musuh, hindari duri dan jurang, lalu capai bendera.',
   };
 
   /// Template yang butuh tombol arah di layar.
@@ -425,6 +428,13 @@ class CatcherGame extends ArcadeGame {
 
   @override
   void onTapAt(Offset p) => onDragTo(p);
+
+  /// Tombol ◀ ▶ / keyboard: geser keranjang per langkah.
+  @override
+  void onSwipe(AxisDirection d) {
+    if (d == AxisDirection.left) onDragTo(Offset(_bx - gw * 0.22, 0));
+    if (d == AxisDirection.right) onDragTo(Offset(_bx + gw * 0.22, 0));
+  }
 
   @override
   void renderScene(Canvas c) {

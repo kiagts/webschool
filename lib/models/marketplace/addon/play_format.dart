@@ -130,6 +130,9 @@ class PlayFormat {
     PlayTemplate('runner3d', 'Lari 3D', catArcade, PlayKind.flame, bank: 'questions', field: 'questions', minItems: 1, blurb: 'Versi 3D: lari di 3 jalur, lewati gerbang jawaban benar, kumpulkan koin.'),
     PlayTemplate('shooter', 'Tembak Jawaban', catArcade, PlayKind.flame, bank: 'questions', field: 'questions', minItems: 1, blurb: 'Ketuk jawaban benar yang berjatuhan untuk menembaknya.'),
     PlayTemplate('catcher', 'Keranjang Jawaban', catArcade, PlayKind.flame, bank: 'catch', field: 'rounds', minItems: 1, blurb: 'Geser keranjang, tangkap yang sesuai perintah.'),
+    // Jelajah 3D: "rooms": [{title, world: hutan|senja|salju|museum, source: "words:tag",
+    //   enemies 0–3, chests 0|1}], "mode": pameran|misi, "chest_source": "questions:tag"
+    PlayTemplate('explorer3d', 'Jelajah 3D', catAdventure, PlayKind.flame, bank: 'words', field: 'words', minItems: 3, blurb: 'Jelajahi hutan 3D, temukan benda, buka peti soal & gerbang, hindari penjaga.'),
     PlayTemplate('maze', 'Labirin Soal', catArcade, PlayKind.flame, bank: 'questions', field: 'questions', minItems: 1, blurb: 'Jalan di labirin menuju pintu jawaban yang benar.'),
     PlayTemplate('balloon_pop', 'Letus Balon', catArcade, PlayKind.flame, bank: 'words', field: 'words', minItems: 4, blurb: 'Letuskan balon yang cocok dengan arti atau ucapan.'),
     // ---- platformer (Fase 3): "map" (peta teks) / "tiled" (assets/…tmj) / "length" (otomatis)
@@ -155,14 +158,17 @@ class PlayFormat {
     });
     final List<Map<String, dynamic>> words = pp.banks['words'] ?? const [];
     final Set<String> seen = <String>{};
+    int noPic = 0;
     for (int i = 0; i < words.length; i++) {
       final Map<String, dynamic> w = words[i];
       final String word = _s(w['word']);
       if (word.isEmpty) out.add(AddonIssue('content.words[$i].word', 'wajib diisi'));
       if (_s(w['meaning']).isEmpty) out.add(AddonIssue('content.words[$i].meaning', 'arti wajib diisi', error: false));
-      if (_s(w['emoji']).isEmpty && _s(w['image']).isEmpty) out.add(AddonIssue('content.words[$i]', 'isi "emoji" atau "image" agar bisa dipakai di game gambar', error: false));
+      if (_s(w['emoji']).isEmpty && _s(w['image']).isEmpty) noPic++;
       if (word.isNotEmpty && !seen.add('${word.toLowerCase()}|${_tags(w).join(',')}')) out.add(AddonIssue('content.words[$i].word', 'kata "$word" ganda', error: false));
     }
+    // satu catatan saja (paket kosakata besar wajar punya kata tanpa gambar)
+    if (noPic > 0) out.add(AddonIssue('content.words', '$noPic kata tanpa "emoji"/"image" — kata itu tidak ikut game gambar (kartu, eja, teka-teki tetap bisa)', error: false));
     final List<Map<String, dynamic>> qs = pp.banks['questions'] ?? const [];
     for (int i = 0; i < qs.length; i++) {
       final Map<String, dynamic> q = qs[i];
@@ -244,10 +250,33 @@ class PlayFormat {
       if (!ok) out.add(AddonIssue('$p.source', 'Keranjang Jawaban butuh ronde berisi "correct" dan "wrong" (atau bank "categories" / kata bertag minimal 2 kelompok)'));
     }
     if (g.template == 'platformer') checkPlatformer(d, p, out);
+    if (g.template == 'explorer3d') checkExplorer(d, p, out);
     if (g.template == 'balloon_pop') {
       final String mode = _s(d['mode']);
       if (mode.isNotEmpty && !const {'read', 'listen', 'picture'}.contains(mode)) out.add(AddonIssue('$p.rules.mode', 'pilih "read", "listen", atau "picture"', error: false));
     }
+  }
+
+  /// Cek Jelajah 3D (dipakai juga oleh superadmin lewat salinan logika).
+  static void checkExplorer(Map<String, dynamic> d, String p, List<AddonIssue> out) {
+    const Set<String> worlds = {'hutan', 'senja', 'salju', 'museum'};
+    final String mode = _s(d['mode']);
+    if (mode.isNotEmpty && mode != 'pameran' && mode != 'misi') out.add(AddonIssue('$p.mode', 'pilih "pameran" (kenali benda dulu) atau "misi" (langsung misi)', error: false));
+    final dynamic raw = d['rooms'];
+    if (raw != null && raw is! List) out.add(AddonIssue('$p.rooms', 'harus berupa daftar area [ { "title", "world", "source" } ]'));
+    final List<Map<String, dynamic>> rooms = _maps(raw);
+    if (rooms.length > 6) out.add(AddonIssue('$p.rooms', 'maksimal 6 area agar tetap ringan di HP', error: false));
+    for (int i = 0; i < rooms.length; i++) {
+      final Map<String, dynamic> r = rooms[i];
+      final String w = _s(r['world']);
+      if (w.isNotEmpty && !worlds.contains(w)) out.add(AddonIssue('$p.rooms[$i].world', 'tema: ${worlds.join(', ')}', error: false));
+      final int n = _len(r['items']);
+      if (n == 0) out.add(AddonIssue('$p.rooms[$i]', 'area belum berisi benda — isi "source" (mis. "words:jelajah_tumbuhan") atau "items"'));
+      if (n > 6) out.add(AddonIssue('$p.rooms[$i].items', 'hanya 6 benda pertama yang ditampilkan per area', error: false));
+      final dynamic e = r['enemies'];
+      if (e != null && (e is! num || e < 0 || e > 3)) out.add(AddonIssue('$p.rooms[$i].enemies', 'isi 0 sampai 3', error: false));
+    }
+    if (_len(d['questions']) == 0) out.add(AddonIssue('$p.chest_source', 'belum ada soal peti — peti akan langsung terbuka tanpa soal', error: false));
   }
 
   /// Cek level platformer (dipakai juga oleh superadmin lewat salinan logika).
@@ -591,7 +620,49 @@ class PlayPack {
       final List<Map<String, dynamic>> src = select(g.source, want);
       out[t.field] = _convert(from, want, t, src);
     }
-    return <String, dynamic>{...out, ...g.data, ...g.rules, 'id': g.id, 'title': g.title, 'type': t?.id ?? g.template};
+    final Map<String, dynamic> r = <String, dynamic>{...out, ...g.data, ...g.rules, 'id': g.id, 'title': g.title, 'type': t?.id ?? g.template};
+    if (t != null && t.id == 'explorer3d') _resolveExplorer(g, t, r);
+    return r;
+  }
+
+  /// Jelajah 3D: isi benda tiap area dari "source"-nya sendiri, dan soal peti
+  /// dari "chest_source" (bawaan: bank "questions").
+  void _resolveExplorer(PlayGame g, PlayTemplate t, Map<String, dynamic> r) {
+    final List<Map<String, dynamic>> rooms = PlayFormat._maps(r['rooms']);
+    if (rooms.isNotEmpty) {
+      final List<Map<String, dynamic>> filled = [
+        for (final Map<String, dynamic> m in rooms)
+          <String, dynamic>{
+            ...m,
+            if (m['items'] is! List && m['source'] != null) 'items': select(m['source'], 'words'),
+          },
+      ];
+      r['rooms'] = filled;
+      r['words'] = [for (final Map<String, dynamic> m in filled) ...PlayFormat._maps(m['items'])];
+    }
+    if (r['questions'] is! List) {
+      final dynamic src = r['chest_source'] ?? 'questions';
+      final String from = _bankOf(src, 'questions');
+      final List<dynamic> qs = _convert(from, 'questions', t, select(src, 'questions'));
+      // bank soal kosong → buat dari kata di area
+      if (qs.isNotEmpty) {
+        r['questions'] = qs;
+      } else {
+        // bank soal kosong → soal tebak benda dari petunjuk benda di area
+        final List<Map<String, dynamic>> w = PlayFormat._maps(r['words']).where((x) => PlayFormat._s(x['word']).isNotEmpty && PlayFormat._s(x['clue'], PlayFormat._s(x['meaning'])).isNotEmpty).toList();
+        final math.Random rnd = math.Random(w.length * 17 + 3);
+        r['questions'] = w.length < 2
+            ? const []
+            : [
+                for (final Map<String, dynamic> x in w)
+                  () {
+                    final String word = PlayFormat._s(x['word']);
+                    final List<String> opts = <String>{word, ...(w.where((y) => y != x).toList()..shuffle(rnd)).take(3).map((y) => PlayFormat._s(y['word']))}.toList()..shuffle(rnd);
+                    return <String, dynamic>{'q': '${PlayFormat._s(x['clue'], PlayFormat._s(x['meaning']))} — benda apakah ini?', 'options': opts, 'answer': opts.indexOf(word)};
+                  }(),
+              ];
+      }
+    }
   }
 
   List<dynamic> _convert(String from, String want, PlayTemplate t, List<Map<String, dynamic>> src) {

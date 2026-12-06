@@ -128,6 +128,10 @@ class _PlayEngineState extends State<PlayEngine> {
     }
     if (_loading.value != null) return;
     HapticFeedback.selectionClick();
+    await _launch(g, t);
+  }
+
+  Future<void> _launch(PlayGame g, PlayTemplate t) async {
 
     // aset game ini (termasuk game lain yang dipanggil petualangan)
     final Set<String> need = <String>{..._pp.assetsFor(g)};
@@ -383,6 +387,7 @@ class _PlayEngineState extends State<PlayEngine> {
       'guess_picture' => Icons.blur_on_rounded,
       'memory_match' => Icons.grid_view_rounded,
       'runner' || 'runner3d' => Icons.directions_run_rounded,
+      'explorer3d' => Icons.explore_rounded,
       'shooter' => Icons.gps_fixed_rounded,
       'catcher' => Icons.shopping_basket_rounded,
       'maze' => Icons.route_rounded,

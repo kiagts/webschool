@@ -8,6 +8,7 @@ import 'package:skulhub/reference/firebase_reference.dart';
 
 import '../engines/engine_api.dart';
 import '../engines/engine_registry.dart';
+import '../services/addon_audio.dart';
 import '../services/addon_manager.dart';
 import '../widgets/addon_card.dart';
 
@@ -114,6 +115,8 @@ class _AddonHostScreenState extends State<AddonHostScreen> {
                       ],
                     ),
                   ),
+                  // pengaturan suara global (musik, efek, bacaan) — berlaku di semua materi
+                  AddonAudioButton(size: 40, color: ui.sub),
                 ],
               ),
             ),

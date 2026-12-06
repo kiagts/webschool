@@ -16,8 +16,12 @@
 // Data (lihat README):
 //   "rooms": [{ "title", "world": hutan|senja|salju|museum|kota|pantai|taman|sekolah,
 //               "size": kecil|sedang|besar, "source": "words:…", "items": [...],
-//               "chests": 0|1, "enemies": 0–3, "enemy": jamur|kumbang|bola|robot|kepiting }],
-//   "mode": "pameran" (bawaan) | "misi"
+//               "chests": 0|1, "enemies": 0–3, "enemy": jamur|kumbang|bola|robot|kepiting
+//               atau id karakter dari Pustaka Karakter 3D (mis. "mushnub", "glub"),
+//               "kit": id kit dari Pustaka Dunia 3D (mis. "hutan_sakura") }],
+//   "mode": "pameran" (bawaan) | "misi",
+//   "kit": kit dunia untuk semua area, "character": id karakter pemain (mis. "bunny"),
+//   "pets": ["cat", …] hewan dari pustaka yang berkeliaran ([] = tanpa hewan)
 // ============================================================================
 
 import 'dart:async';
@@ -30,10 +34,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:skulhub/models/marketplace/addon/addon_pack.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
+import '../../../services/addon_sfx.dart';
 import '../../games/game_kit.dart';
 import 'arcade3d.dart';
 import 'arcade_core.dart';
+import 'character_kit.dart';
 import 'explorer3d_world.dart';
+import 'world_kit.dart';
 
 // ---------------------------------------------------------------------------
 // Data untuk HUD
@@ -106,15 +113,32 @@ class _ExChest {
 }
 
 class _ExEnemy {
-  _ExEnemy(this.area, this.root, this.a, this.b, this.speed, this.kind);
+  _ExEnemy(this.area, this.root, this.a, this.b, this.speed, this.kind, {this.rig, this.flyer = false});
   final int area;
   final fs.Node root;
   final vm.Vector3 a, b;
   final double speed;
   final String kind;
-  double t = 0;
+
+  /// Monster beranimasi dari Pustaka Karakter (null = penjaga bentuk dasar).
+  final AnimRig? rig;
+  final bool flyer;
+  double t = 0, face = 0;
   int dir = 1;
   vm.Vector3 pos = vm.Vector3.zero();
+  bool get model => rig != null;
+}
+
+/// Hewan peliharaan dari pustaka yang berkeliaran (hiasan, tidak menyerang).
+class _ExPet {
+  _ExPet(this.area, this.root, this.rig, this.pos, this.speed);
+  final int area;
+  final fs.Node root;
+  final AnimRig rig;
+  vm.Vector3 pos;
+  final double speed;
+  vm.Vector3? goal;
+  double wait = 1, face = 0;
 }
 
 /// Benda tinggi di dalam area yang bisa disembunyikan bila menghalangi kamera.
@@ -132,6 +156,7 @@ class _ExArea {
   final List<_ExItem> items;
   _ExChest? chest;
   final List<_ExEnemy> enemies = <_ExEnemy>[];
+  final List<_ExPet> pets = <_ExPet>[];
   late fs.Node door, root;
   late fs.PhysicallyBasedMaterial lockMat;
   List<vm.Vector2> path = const [];
@@ -139,6 +164,9 @@ class _ExArea {
   final List<(double, double, double)> solids = <(double, double, double)>[]; // x, z, r
   final List<Rect> water = <Rect>[];
   final List<fs.Node> flags = <fs.Node>[];
+
+  /// Kit dunia dari pustaka (model & tekstur realistis). null = tema bawaan.
+  WorldKit? kit;
 
   /// Sungai melintang: z tengah, setengah lebar, x jembatan.
   (double, double, double)? stream;
@@ -213,6 +241,24 @@ class Explorer3DGame extends Arcade3DGame {
   double camYaw = 0, _camSpin = 0;
   Offset? _lastDrag;
 
+  /// Kemiringan kamera 0 (rendah) … 1 (tinggi, hampir dari atas) — geser naik/turun.
+  double _camLift = 0.35;
+
+  /// Detik sejak kamera terakhir diputar manual (kamera ikut otomatis setelah ±1,4 dtk).
+  double _manualT = 9;
+  bool _recenter = false;
+  double _shake = 0;
+
+  // gerak dengan percepatan (mulai & berhenti tidak kaku)
+  double _vx = 0, _vz = 0, _stepPh = 0;
+  bool _wasAir = false;
+
+  // penanda tujuan & debu langkah
+  late final fs.Node _marker;
+  final List<(fs.Node, vm.Vector3, double)> _dust = <(fs.Node, vm.Vector3, double)>[];
+  int _dustIx = 0;
+  double _dustT = 0;
+
   // node
   late final fs.Node player, body;
   fs.Node? holder;
@@ -244,6 +290,7 @@ class Explorer3DGame extends Arcade3DGame {
     _pack = pack;
     q = quality;
     applyQuality(q);
+    await _loadKits();
     _parseAreas();
     double z = 0;
     for (int i = 0; i < areas.length; i++) {
@@ -259,11 +306,67 @@ class Explorer3DGame extends Arcade3DGame {
     scene.add(ring);
     burst = Burst3D(scene, const [Color(0xFFF6C77A), Color(0xFFAAB6FF), Color(0xFFF5A8C8), Color(0xFF9FDDB8)]);
     _buildAmbient();
+    _buildGuides();
     pos = vm.Vector3(areas.first.path.first.x, 0, areas.first.z0 + 1.6);
     _applyWorld(0);
     built = true;
     debugPrint('[Explorer3D] ${areas.length} area, panjang ${z.toStringAsFixed(0)} m');
     sync3D(0);
+  }
+
+  // ------------------------------------------------------------------ kit dunia (pustaka server)
+  final Map<String, WorldKit> _kitById = <String, WorldKit>{};
+
+  /// Id kit untuk satu area: "kit" eksplisit, atau "world" yang bukan tema bawaan.
+  String _kitIdOf(Map<String, dynamic> r) {
+    final String k = gStr(r['kit']);
+    if (k.isNotEmpty) return k;
+    final String w = gStr(r['world']);
+    return w.isEmpty || ExWorld.all.containsKey(w) ? gStr(data['kit']) : w;
+  }
+
+  Future<void> _loadKits() async {
+    final Set<String> ids = {for (final Map<String, dynamic> r in gMaps(data['rooms'])) _kitIdOf(r)}..remove('');
+    if (gStr(data['kit']).isNotEmpty) ids.add(gStr(data['kit']));
+    for (final String id in ids) {
+      try {
+        final WorldKit? k = await WorldLibrary.instance.load(id, maxTexture: q == Quality3D.high ? 2048 : 1024).timeout(const Duration(seconds: 90));
+        if (k != null) _kitById[id] = k;
+      } catch (e) {
+        debugPrint('[Explorer3D] kit "$id" dilewati: $e');
+      }
+    }
+    // karakter: pemain, penjaga (id bukan bentuk dasar), hewan
+    final Set<String> chars = <String>{
+      gStr(data['character']),
+      for (final Map<String, dynamic> r in gMaps(data['rooms'])) gStr(r['enemy']),
+      for (final WorldKit k in _kitById.values) ...[k.enemy ?? '', ...k.pets],
+      for (final dynamic p in (data['pets'] is List ? data['pets'] as List : const [])) '$p',
+    }..removeWhere((c) => c.isEmpty || _builtinEnemies.contains(c) || !CharacterLibrary.validId(c));
+    for (final String id in chars) {
+      try {
+        final CharacterKit? c = await CharacterLibrary.instance.load(id).timeout(const Duration(seconds: 60));
+        if (c != null) _charById[id] = c;
+      } catch (e) {
+        debugPrint('[Explorer3D] karakter "$id" dilewati: $e');
+      }
+    }
+  }
+
+  static const Set<String> _builtinEnemies = {'jamur', 'kumbang', 'bola', 'robot', 'kepiting'};
+  final Map<String, CharacterKit> _charById = <String, CharacterKit>{};
+
+  /// Suasana tema dasar ditimpa pengaturan kit (partikel, kupu-kupu, burung, kabut).
+  ExWorld _withKit(ExWorld w, WorldKit? k) {
+    if (k == null) return w;
+    return w.copyWith(fx: k.fx, fxColor: k.fxColor, butterflies: k.butterflies, birds: k.birds, haze: k.fog);
+  }
+
+  /// Hewan untuk area: data.pets (paket) atau pets dari kit.
+  List<String> _petsFor(WorldKit? k) {
+    final dynamic p = data['pets'];
+    final List<String> ids = p is List ? [for (final dynamic x in p) '$x'] : (k?.pets ?? const []);
+    return [for (final String id in ids) if (_charById.containsKey(id)) id];
   }
 
   // ------------------------------------------------------------------ data area
@@ -292,8 +395,11 @@ class Explorer3DGame extends Arcade3DGame {
     double z0 = 0;
     for (int i = 0; i < plan.length; i++) {
       final Map<String, dynamic> r = plan[i];
-      final String wk = ExWorld.all.containsKey('${r['world']}') ? '${r['world']}' : cycle[i % cycle.length];
-      final ExWorld w = ExWorld.all[wk]!;
+      final WorldKit? kit = _kitById[_kitIdOf(r)];
+      final String wk = ExWorld.all.containsKey('${r['world']}')
+          ? '${r['world']}'
+          : (kit != null && ExWorld.all.containsKey(kit.base) ? kit.base : cycle[i % cycle.length]);
+      final ExWorld w = _withKit(ExWorld.all[wk]!, kit);
       final (double, double) sz = _sizeOf(r['size'] ?? data['size']);
       final List<_ExItem> items = [
         for (final Map<String, dynamic> m in itemsOf(r, i, plan.length).take(6))
@@ -307,7 +413,8 @@ class Explorer3DGame extends Arcade3DGame {
               area: i,
             ),
       ];
-      final _ExArea a = _ExArea(title: gStr(r['title'], 'Area ${i + 1}'), worldKey: wk, world: w, z0: z0, w: sz.$1, l: sz.$2, items: items, enemyKind: gStr(r['enemy'], w.enemy));
+      final _ExArea a = _ExArea(title: gStr(r['title'], 'Area ${i + 1}'), worldKey: wk, world: w, z0: z0, w: sz.$1, l: sz.$2, items: items, enemyKind: gStr(r['enemy'], kit?.enemy ?? w.enemy));
+      a.kit = kit;
       areas.add(a);
       z0 += sz.$2;
       final int chests = r['chests'] is num ? (r['chests'] as num).toInt() : 1;
@@ -529,8 +636,26 @@ class Explorer3DGame extends Arcade3DGame {
     // ---- tanah
     final double gw = a.w + 40;
     final int res = q == Quality3D.low ? 192 : 288;
-    final fs.PhysicallyBasedMaterial groundM = Arcade3D.mat(Colors.white, rough: 0.95)..baseColorTexture = _groundTex(a, gw, res);
-    root.add(Arcade3D.mesh(fs.PlaneGeometry(width: gw, depth: a.l + 0.05), groundM)..position = vm.Vector3(0, 0, cz));
+    final WorldKit? wkit = a.kit;
+    final fs.Texture2D? kitGround = wkit?.ground;
+    if (wkit != null && kitGround != null) {
+      // tanah realistis dari kit (diulang) + jalan setapak berupa pita bertekstur
+      final fs.PhysicallyBasedMaterial gm = Arcade3D.mat(wkit.groundTint, rough: 0.95)
+        ..baseColorTexture = kitGround
+        ..baseColorTextureTransform = fs.TextureTransform(scale: vm.Vector2(gw / wkit.groundTile, a.l / wkit.groundTile));
+      root.add(Arcade3D.mesh(fs.PlaneGeometry(width: gw, depth: a.l + 0.05), gm)..position = vm.Vector3(0, 0, cz));
+      final fs.Texture2D? pt = wkit.path;
+      final fs.PhysicallyBasedMaterial pm = Arcade3D.mat(pt == null ? w.pathA : Colors.white, rough: 0.95)..depthLayer = 1;
+      if (pt != null) {
+        pm.baseColorTexture = pt;
+        // tepi jalan tak beraturan (alpha tekstur) → menyatu dengan tanah
+        if (wkit.pathMask) pm.alphaMode = fs.AlphaMode.mask;
+      }
+      root.add(Arcade3D.mesh(_ribbon(a.path, (wkit.pathWidth ?? 2.7) / 2, wkit.pathTile), pm));
+    } else {
+      final fs.PhysicallyBasedMaterial groundM = Arcade3D.mat(Colors.white, rough: 0.95)..baseColorTexture = _groundTex(a, gw, res);
+      root.add(Arcade3D.mesh(fs.PlaneGeometry(width: gw, depth: a.l + 0.05), groundM)..position = vm.Vector3(0, 0, cz));
+    }
     if (i == 0) {
       // tanah di depan area pertama (di belakang kamera)
       final fs.PhysicallyBasedMaterial fm = Arcade3D.mat(w.groundA, rough: 0.95);
@@ -585,7 +710,8 @@ class Explorer3DGame extends Arcade3DGame {
       root.add(_waterPlane(gw, st.$2 * 2, vm.Vector3(0, 0.03, st.$1), tint: const Color(0xFFDDF1FF), speed: 1.4));
       a.water.add(Rect.fromLTRB(-a.w / 2, st.$1 - st.$2, a.w / 2, st.$1 + st.$2));
       root.add(kit.node(kit.bridge(st.$2 * 2 + 1.6), ExKit.at(st.$3, st.$1)));
-      for (double x = -gw / 2; x < gw / 2; x += 1.3) {
+      // tepi sungai: batu kit (bila ada) dipasang di _kitDecor
+      for (double x = -gw / 2; x < gw / 2 && (wkit == null || wkit.role('shore').isEmpty); x += 1.3) {
         if ((x - st.$3).abs() < 1.8) continue;
         for (final double s in const [-1, 1]) {
           deco(kit.boulder(rr(0.25, 0.5), pick(const [Color(0xFFA39C90), Color(0xFFB7AFA2)])), x + rr(-0.4, 0.4), st.$1 + s * (st.$2 + 0.1));
@@ -602,217 +728,226 @@ class Explorer3DGame extends Arcade3DGame {
       a.water.add(Rect.fromLTRB(sea, a.z0, a.w / 2 + 10, a.z0 + a.l));
     }
 
-    // ---- landmark & hiasan per tema
-    final double area2 = a.w * a.l / (36 * 42); // relatif ukuran sedang
-    int cnt(num base) => math.max(1, (base * area2).round());
-    switch (a.worldKey) {
-      case 'hutan':
-        final vm.Vector2? pond = spot(3.6);
-        if (pond != null) {
-          root.add(_waterPlane(6.6, 6.6, vm.Vector3(pond.x, 0.03, pond.y), tint: const Color(0xFFDDF1FF), round: true, tile: 3));
-          for (int k = 0; k < 12; k++) {
-            final double an = k / 12 * math.pi * 2;
-            deco(kit.boulder(rr(0.3, 0.55), const Color(0xFFA39C90)), pond.x + math.cos(an) * 3.3, pond.y + math.sin(an) * 3.3);
+    if (wkit != null && wkit.props.isNotEmpty) {
+      _kitDecor(a, i, wkit, r, gw, root, spot, solid);
+    } else {
+      // ---- landmark & hiasan per tema
+      final double area2 = a.w * a.l / (36 * 42); // relatif ukuran sedang
+      int cnt(num base) => math.max(1, (base * area2).round());
+      switch (a.worldKey) {
+        case 'hutan':
+          final vm.Vector2? pond = spot(3.6);
+          if (pond != null) {
+            root.add(_waterPlane(6.6, 6.6, vm.Vector3(pond.x, 0.03, pond.y), tint: const Color(0xFFDDF1FF), round: true, tile: 3));
+            for (int k = 0; k < 12; k++) {
+              final double an = k / 12 * math.pi * 2;
+              deco(kit.boulder(rr(0.3, 0.55), const Color(0xFFA39C90)), pond.x + math.cos(an) * 3.3, pond.y + math.sin(an) * 3.3);
+            }
+            a.water.add(Rect.fromCircle(center: Offset(pond.x, pond.y), radius: 3.2));
+            solid(pond.x, pond.y, 3.3);
           }
-          a.water.add(Rect.fromCircle(center: Offset(pond.x, pond.y), radius: 3.2));
-          solid(pond.x, pond.y, 3.3);
-        }
-        for (int k = 0; k < cnt(3 + dense * 2); k++) {
-          final vm.Vector2? p = spot(1.2);
-          if (p == null) break;
-          final double h = rr(4.5, 7.5);
-          occluder(r.nextBool() ? kit.pine(h, pick(w.trees)) : kit.roundTree(h * 0.8, pick(w.greens)), p.x, p.y, 1.4, rot: rr(0, 6.28));
-        }
-        for (int k = 0; k < cnt(3); k++) {
-          final vm.Vector2? p = spot(0.6);
-          if (p != null) deco(kit.mushrooms(pick(const [Color(0xFFE76F6A), Color(0xFFF2A65A), Color(0xFFB98ADB)])), p.x, p.y, rot: rr(0, 6.28));
-        }
-        for (int k = 0; k < cnt(2); k++) {
-          final vm.Vector2? p = spot(1.3);
-          if (p != null) {
-            deco(kit.log(), p.x, p.y, rot: rr(0, 6.28));
-            solid(p.x, p.y, 0.9);
+          for (int k = 0; k < cnt(3 + dense * 2); k++) {
+            final vm.Vector2? p = spot(1.2);
+            if (p == null) break;
+            final double h = rr(4.5, 7.5);
+            occluder(r.nextBool() ? kit.pine(h, pick(w.trees)) : kit.roundTree(h * 0.8, pick(w.greens)), p.x, p.y, 1.4, rot: rr(0, 6.28));
           }
-        }
-      case 'senja':
-        for (int k = 0; k < cnt(3 + dense); k++) {
-          final vm.Vector2? p = spot(1.2);
-          if (p == null) break;
-          occluder(kit.roundTree(rr(4, 6), pick(w.trees)), p.x, p.y, 1.4, rot: rr(0, 6.28));
-        }
-        for (int k = 0; k < cnt(4); k++) {
-          final vm.Vector2 p = _pathAt(a.path, 0.08 + k * 0.24);
-          final vm.Vector2 d = _pathDir(a.path, 0.08 + k * 0.24);
-          final double s = k.isEven ? 1 : -1;
-          root.add(kit.node(kit.lamp(glow: const Color(0xFFFFD39A)), ExKit.at(p.x + d.y * s * 2.1, p.y - d.x * s * 2.1)));
-        }
-        for (int k = 0; k < cnt(4); k++) {
-          final vm.Vector2? p = spot(1.0);
-          if (p != null) {
-            deco(kit.boulder(rr(0.7, 1.3), pick(const [Color(0xFFB39E86), Color(0xFFA48E78)])), p.x, p.y);
-            solid(p.x, p.y, 0.9);
+          for (int k = 0; k < cnt(3); k++) {
+            final vm.Vector2? p = spot(0.6);
+            if (p != null) deco(kit.mushrooms(pick(const [Color(0xFFE76F6A), Color(0xFFF2A65A), Color(0xFFB98ADB)])), p.x, p.y, rot: rr(0, 6.28));
           }
-        }
-      case 'salju':
-        final vm.Vector2? frozen = spot(3.8);
-        if (frozen != null) {
-          final fs.PhysicallyBasedMaterial ice = Arcade3D.mat(const Color(0xFFD8ECFA), rough: 0.08, glow: 0.06)..depthLayer = 1;
-          root.add(Arcade3D.mesh(fs.CylinderGeometry(bottomRadius: 3.6, topRadius: 3.6, height: 0.04, radialSegments: 28), ice)..position = vm.Vector3(frozen.x, 0.02, frozen.y));
-          a.water.add(Rect.fromCircle(center: Offset(frozen.x, frozen.y), radius: 3.6));
-        }
-        for (int k = 0; k < cnt(4 + dense * 2); k++) {
-          final vm.Vector2? p = spot(1.2);
-          if (p == null) break;
-          occluder(kit.pine(rr(4.5, 7.5), pick(w.trees), snowy: true), p.x, p.y, 1.4, rot: rr(0, 6.28));
-        }
-        for (int k = 0; k < cnt(2 + dense); k++) {
-          final vm.Vector2? p = spot(0.8);
-          if (p != null) {
-            root.add(kit.node(kit.snowman(), ExKit.at(p.x, p.y, rotY: rr(-0.6, 0.6) + math.pi)));
-            solid(p.x, p.y, 0.6);
+          for (int k = 0; k < cnt(2); k++) {
+            final vm.Vector2? p = spot(1.3);
+            if (p != null) {
+              deco(kit.log(), p.x, p.y, rot: rr(0, 6.28));
+              solid(p.x, p.y, 0.9);
+            }
           }
-        }
-        for (int k = 0; k < cnt(4); k++) {
-          final vm.Vector2? p = spot(1.0);
-          if (p != null) {
-            deco(kit.boulder(rr(0.6, 1.2), const Color(0xFFAEB6C4), snowy: true), p.x, p.y);
-            solid(p.x, p.y, 0.8);
+        case 'senja':
+          for (int k = 0; k < cnt(3 + dense); k++) {
+            final vm.Vector2? p = spot(1.2);
+            if (p == null) break;
+            occluder(kit.roundTree(rr(4, 6), pick(w.trees)), p.x, p.y, 1.4, rot: rr(0, 6.28));
           }
-        }
-      case 'museum':
-        for (double z = a.z0 + 5; z < a.z0 + a.l - 4; z += 7) {
-          for (final double x in [a.minX + 1.5, a.maxX - 1.5]) {
-            if (free(x, z, 0.8, nearPath: true)) occluder(kit.column(), x, z, 0.8);
+          for (int k = 0; k < cnt(4); k++) {
+            final vm.Vector2 p = _pathAt(a.path, 0.08 + k * 0.24);
+            final vm.Vector2 d = _pathDir(a.path, 0.08 + k * 0.24);
+            final double s = k.isEven ? 1 : -1;
+            root.add(kit.node(kit.lamp(glow: const Color(0xFFFFD39A)), ExKit.at(p.x + d.y * s * 2.1, p.y - d.x * s * 2.1)));
           }
-        }
-        for (int k = 0; k < cnt(5); k++) {
-          final vm.Vector2? p = spot(0.8);
-          if (p != null) {
-            root.add(kit.node(kit.artPlinth(pick(const [Color(0xFFF5A8C8), Color(0xFFAAB6FF), Color(0xFF9FDDB8), Color(0xFFF6C77A)])), ExKit.at(p.x, p.y)));
-            solid(p.x, p.y, 0.7);
+          for (int k = 0; k < cnt(4); k++) {
+            final vm.Vector2? p = spot(1.0);
+            if (p != null) {
+              deco(kit.boulder(rr(0.7, 1.3), pick(const [Color(0xFFB39E86), Color(0xFFA48E78)])), p.x, p.y);
+              solid(p.x, p.y, 0.9);
+            }
           }
-        }
-      case 'kota':
-        final vm.Vector2? plaza = spot(2.8);
-        if (plaza != null) {
-          root.add(kit.node(kit.fountain(), ExKit.at(plaza.x, plaza.y)));
-          root.add(_waterPlane(3.9, 3.9, vm.Vector3(plaza.x, 0.52, plaza.y), tint: const Color(0xFFE6F6FF), round: true, tile: 2));
-          solid(plaza.x, plaza.y, 2.4);
-          a.water.add(Rect.fromCircle(center: Offset(plaza.x, plaza.y), radius: 2.2));
-        }
-        for (double t = 0.06; t < 0.97; t += 0.12) {
-          final vm.Vector2 p = _pathAt(a.path, t);
-          final vm.Vector2 d = _pathDir(a.path, t);
-          final double s = ((t * 100).round() ~/ 12).isEven ? 1 : -1;
-          final double x = p.x + d.y * s * 2.2, z = p.y - d.x * s * 2.2;
-          root.add(kit.node(kit.lamp(), ExKit.at(x, z)));
-          solid(x, z, 0.2);
-        }
-        for (int k = 0; k < cnt(3 + dense); k++) {
-          final vm.Vector2? p = spot(1.1);
-          if (p == null) break;
-          occluder([...kit.roundTree(rr(3.2, 4.2), pick(w.trees)), (kit.cyl, ExKit.m(0, 0.25, 0, sx: 1.6, sy: 0.5, sz: 1.6), const Color(0xFFE3D7C6), 0.0)], p.x, p.y, 1.2);
-        }
-        for (int k = 0; k < cnt(3); k++) {
-          final vm.Vector2? p = spot(0.9, nearPath: true);
-          if (p != null) {
-            deco(kit.bench(const Color(0xFF8AA7E0)), p.x, p.y, rot: rr(0, 6.28));
-            solid(p.x, p.y, 0.7);
+        case 'salju':
+          final vm.Vector2? frozen = spot(3.8);
+          if (frozen != null) {
+            final fs.PhysicallyBasedMaterial ice = Arcade3D.mat(const Color(0xFFD8ECFA), rough: 0.08, glow: 0.06)..depthLayer = 1;
+            root.add(Arcade3D.mesh(fs.CylinderGeometry(bottomRadius: 3.6, topRadius: 3.6, height: 0.04, radialSegments: 28), ice)..position = vm.Vector3(frozen.x, 0.02, frozen.y));
+            a.water.add(Rect.fromCircle(center: Offset(frozen.x, frozen.y), radius: 3.6));
           }
-        }
-      case 'pantai':
-        for (int k = 0; k < cnt(3 + dense * 2); k++) {
-          final vm.Vector2? p = spot(1.0);
-          if (p == null) break;
-          occluder(kit.palm(rr(4.5, 6.5)), p.x, p.y, 1.2, rot: rr(0, 6.28));
-        }
-        for (int k = 0; k < cnt(3); k++) {
-          final vm.Vector2? p = spot(1.4);
-          if (p != null) occluder(kit.umbrella(pick(const [Color(0xFFF5A8C8), Color(0xFF8FD3E8), Color(0xFFF6C77A), Color(0xFFAAB6FF)])), p.x, p.y, 1.3);
-        }
-        final vm.Vector2? castle = spot(1.2);
-        if (castle != null) {
-          deco(kit.sandcastle(), castle.x, castle.y, rot: rr(0, 6.28));
-          solid(castle.x, castle.y, 1.0);
-        }
-        for (int k = 0; k < 14; k++) {
-          deco([(kit.ball, ExKit.m(0, 0.04, 0, sx: 0.2, sy: 0.08, sz: 0.16), pick(const [Color(0xFFF7D6C8), Color(0xFFF2E6D8), Color(0xFFE9B7B0)]), 0.0)], rr(a.minX, a.maxX), rr(a.z0 + 1, a.z0 + a.l - 1));
-        }
-        for (double z = a.z0 + 2; z < a.z0 + a.l; z += rr(4, 7)) {
-          deco(kit.boulder(rr(0.6, 1.1), const Color(0xFFA9A195)), sea! + rr(0.6, 1.6), z);
-        }
-      case 'taman':
-        final vm.Vector2? f = spot(2.8);
-        if (f != null) {
-          root.add(kit.node(kit.fountain(), ExKit.at(f.x, f.y)));
-          root.add(_waterPlane(3.9, 3.9, vm.Vector3(f.x, 0.52, f.y), tint: const Color(0xFFE6F6FF), round: true, tile: 2));
-          solid(f.x, f.y, 2.4);
-          a.water.add(Rect.fromCircle(center: Offset(f.x, f.y), radius: 2.2));
-        }
-        final vm.Vector2? sw = spot(2.2);
-        if (sw != null) occluder(kit.swing(), sw.x, sw.y, 1.6, rot: rr(-0.5, 0.5));
-        for (int k = 0; k < cnt(3 + dense * 2); k++) {
-          final vm.Vector2? p = spot(1.2);
-          if (p == null) break;
-          occluder(kit.roundTree(rr(3.8, 5.4), pick(w.trees)), p.x, p.y, 1.3, rot: rr(0, 6.28));
-        }
-        for (int k = 0; k < cnt(4 + dense); k++) {
-          final vm.Vector2? p = spot(1.0);
-          if (p != null) deco(kit.flowers(r, const Color(0xFF6FAE55), const [Color(0xFFF5A8C8), Color(0xFFF6C77A), Color(0xFFAAB6FF), Color(0xFFFFFFFF)], n: 9), p.x, p.y);
-        }
-        for (int k = 0; k < cnt(3); k++) {
-          final vm.Vector2? p = spot(0.9, nearPath: true);
-          if (p != null) {
-            deco(kit.bench(const Color(0xFFE08A6E)), p.x, p.y, rot: rr(0, 6.28));
-            solid(p.x, p.y, 0.7);
+          for (int k = 0; k < cnt(4 + dense * 2); k++) {
+            final vm.Vector2? p = spot(1.2);
+            if (p == null) break;
+            occluder(kit.pine(rr(4.5, 7.5), pick(w.trees), snowy: true), p.x, p.y, 1.4, rot: rr(0, 6.28));
           }
-        }
-      case 'sekolah':
-        final vm.Vector2? fp = spot(1.2);
-        if (fp != null) {
-          root.add(kit.node(kit.flagPole(), ExKit.at(fp.x, fp.y)));
-          final fs.Node fl = kit.node(kit.flag(), ExKit.at(fp.x + 0.06, fp.y, y: 5.8));
-          root.add(fl);
-          a.flags.add(fl);
-          solid(fp.x, fp.y, 0.8);
-        }
-        final vm.Vector2? hp = spot(1.2);
-        if (hp != null) occluder(kit.hoop(), hp.x, hp.y, 0.9, rot: rr(0, 6.28));
-        for (int k = 0; k < cnt(3 + dense); k++) {
-          final vm.Vector2? p = spot(1.2);
-          if (p == null) break;
-          occluder(kit.roundTree(rr(4, 5.5), pick(w.trees)), p.x, p.y, 1.3, rot: rr(0, 6.28));
-        }
-        for (int k = 0; k < cnt(3); k++) {
-          final vm.Vector2? p = spot(0.9, nearPath: true);
-          if (p != null) {
-            deco(kit.bench(const Color(0xFF8AA7E0)), p.x, p.y, rot: rr(0, 6.28));
-            solid(p.x, p.y, 0.7);
+          for (int k = 0; k < cnt(2 + dense); k++) {
+            final vm.Vector2? p = spot(0.8);
+            if (p != null) {
+              root.add(kit.node(kit.snowman(), ExKit.at(p.x, p.y, rotY: rr(-0.6, 0.6) + math.pi)));
+              solid(p.x, p.y, 0.6);
+            }
           }
-        }
-    }
-    // rumput & bunga kecil di alam
-    if (w.floor == 'grass' || w.floor == 'field') {
-      for (int k = 0; k < cnt(16 * dense); k++) {
-        final double x = rr(a.minX, a.maxX), z = rr(a.z0 + 0.5, a.z0 + a.l - 0.5);
-        if (_pathDist(a.path, x, z) < 1.8) continue;
-        deco(kit.tuft(pick(w.greens)), x, z, rot: rr(0, 6.28), s: rr(0.8, 1.5));
+          for (int k = 0; k < cnt(4); k++) {
+            final vm.Vector2? p = spot(1.0);
+            if (p != null) {
+              deco(kit.boulder(rr(0.6, 1.2), const Color(0xFFAEB6C4), snowy: true), p.x, p.y);
+              solid(p.x, p.y, 0.8);
+            }
+          }
+        case 'museum':
+          for (double z = a.z0 + 5; z < a.z0 + a.l - 4; z += 7) {
+            for (final double x in [a.minX + 1.5, a.maxX - 1.5]) {
+              if (free(x, z, 0.8, nearPath: true)) occluder(kit.column(), x, z, 0.8);
+            }
+          }
+          for (int k = 0; k < cnt(5); k++) {
+            final vm.Vector2? p = spot(0.8);
+            if (p != null) {
+              root.add(kit.node(kit.artPlinth(pick(const [Color(0xFFF5A8C8), Color(0xFFAAB6FF), Color(0xFF9FDDB8), Color(0xFFF6C77A)])), ExKit.at(p.x, p.y)));
+              solid(p.x, p.y, 0.7);
+            }
+          }
+        case 'kota':
+          final vm.Vector2? plaza = spot(2.8);
+          if (plaza != null) {
+            root.add(kit.node(kit.fountain(), ExKit.at(plaza.x, plaza.y)));
+            root.add(_waterPlane(3.9, 3.9, vm.Vector3(plaza.x, 0.52, plaza.y), tint: const Color(0xFFE6F6FF), round: true, tile: 2));
+            solid(plaza.x, plaza.y, 2.4);
+            a.water.add(Rect.fromCircle(center: Offset(plaza.x, plaza.y), radius: 2.2));
+          }
+          for (double t = 0.06; t < 0.97; t += 0.12) {
+            final vm.Vector2 p = _pathAt(a.path, t);
+            final vm.Vector2 d = _pathDir(a.path, t);
+            final double s = ((t * 100).round() ~/ 12).isEven ? 1 : -1;
+            final double x = p.x + d.y * s * 2.2, z = p.y - d.x * s * 2.2;
+            root.add(kit.node(kit.lamp(), ExKit.at(x, z)));
+            solid(x, z, 0.2);
+          }
+          for (int k = 0; k < cnt(3 + dense); k++) {
+            final vm.Vector2? p = spot(1.1);
+            if (p == null) break;
+            occluder([...kit.roundTree(rr(3.2, 4.2), pick(w.trees)), (kit.cyl, ExKit.m(0, 0.25, 0, sx: 1.6, sy: 0.5, sz: 1.6), const Color(0xFFE3D7C6), 0.0)], p.x, p.y, 1.2);
+          }
+          for (int k = 0; k < cnt(3); k++) {
+            final vm.Vector2? p = spot(0.9, nearPath: true);
+            if (p != null) {
+              deco(kit.bench(const Color(0xFF8AA7E0)), p.x, p.y, rot: rr(0, 6.28));
+              solid(p.x, p.y, 0.7);
+            }
+          }
+        case 'pantai':
+          for (int k = 0; k < cnt(3 + dense * 2); k++) {
+            final vm.Vector2? p = spot(1.0);
+            if (p == null) break;
+            occluder(kit.palm(rr(4.5, 6.5)), p.x, p.y, 1.2, rot: rr(0, 6.28));
+          }
+          for (int k = 0; k < cnt(3); k++) {
+            final vm.Vector2? p = spot(1.4);
+            if (p != null) occluder(kit.umbrella(pick(const [Color(0xFFF5A8C8), Color(0xFF8FD3E8), Color(0xFFF6C77A), Color(0xFFAAB6FF)])), p.x, p.y, 1.3);
+          }
+          final vm.Vector2? castle = spot(1.2);
+          if (castle != null) {
+            deco(kit.sandcastle(), castle.x, castle.y, rot: rr(0, 6.28));
+            solid(castle.x, castle.y, 1.0);
+          }
+          for (int k = 0; k < 14; k++) {
+            deco([(kit.ball, ExKit.m(0, 0.04, 0, sx: 0.2, sy: 0.08, sz: 0.16), pick(const [Color(0xFFF7D6C8), Color(0xFFF2E6D8), Color(0xFFE9B7B0)]), 0.0)], rr(a.minX, a.maxX), rr(a.z0 + 1, a.z0 + a.l - 1));
+          }
+          for (double z = a.z0 + 2; z < a.z0 + a.l; z += rr(4, 7)) {
+            deco(kit.boulder(rr(0.6, 1.1), const Color(0xFFA9A195)), sea! + rr(0.6, 1.6), z);
+          }
+        case 'taman':
+          final vm.Vector2? f = spot(2.8);
+          if (f != null) {
+            root.add(kit.node(kit.fountain(), ExKit.at(f.x, f.y)));
+            root.add(_waterPlane(3.9, 3.9, vm.Vector3(f.x, 0.52, f.y), tint: const Color(0xFFE6F6FF), round: true, tile: 2));
+            solid(f.x, f.y, 2.4);
+            a.water.add(Rect.fromCircle(center: Offset(f.x, f.y), radius: 2.2));
+          }
+          final vm.Vector2? sw = spot(2.2);
+          if (sw != null) occluder(kit.swing(), sw.x, sw.y, 1.6, rot: rr(-0.5, 0.5));
+          for (int k = 0; k < cnt(3 + dense * 2); k++) {
+            final vm.Vector2? p = spot(1.2);
+            if (p == null) break;
+            occluder(kit.roundTree(rr(3.8, 5.4), pick(w.trees)), p.x, p.y, 1.3, rot: rr(0, 6.28));
+          }
+          for (int k = 0; k < cnt(4 + dense); k++) {
+            final vm.Vector2? p = spot(1.0);
+            if (p != null) deco(kit.flowers(r, const Color(0xFF6FAE55), const [Color(0xFFF5A8C8), Color(0xFFF6C77A), Color(0xFFAAB6FF), Color(0xFFFFFFFF)], n: 9), p.x, p.y);
+          }
+          for (int k = 0; k < cnt(3); k++) {
+            final vm.Vector2? p = spot(0.9, nearPath: true);
+            if (p != null) {
+              deco(kit.bench(const Color(0xFFE08A6E)), p.x, p.y, rot: rr(0, 6.28));
+              solid(p.x, p.y, 0.7);
+            }
+          }
+        case 'sekolah':
+          final vm.Vector2? fp = spot(1.2);
+          if (fp != null) {
+            root.add(kit.node(kit.flagPole(), ExKit.at(fp.x, fp.y)));
+            final fs.Node fl = kit.node(kit.flag(), ExKit.at(fp.x + 0.06, fp.y, y: 5.8));
+            root.add(fl);
+            a.flags.add(fl);
+            solid(fp.x, fp.y, 0.8);
+          }
+          final vm.Vector2? hp = spot(1.2);
+          if (hp != null) occluder(kit.hoop(), hp.x, hp.y, 0.9, rot: rr(0, 6.28));
+          for (int k = 0; k < cnt(3 + dense); k++) {
+            final vm.Vector2? p = spot(1.2);
+            if (p == null) break;
+            occluder(kit.roundTree(rr(4, 5.5), pick(w.trees)), p.x, p.y, 1.3, rot: rr(0, 6.28));
+          }
+          for (int k = 0; k < cnt(3); k++) {
+            final vm.Vector2? p = spot(0.9, nearPath: true);
+            if (p != null) {
+              deco(kit.bench(const Color(0xFF8AA7E0)), p.x, p.y, rot: rr(0, 6.28));
+              solid(p.x, p.y, 0.7);
+            }
+          }
       }
-      if (q != Quality3D.low && w.floor == 'grass') {
-        for (int k = 0; k < cnt(6 * dense); k++) {
+      // rumput & bunga kecil di alam
+      if (w.floor == 'grass' || w.floor == 'field') {
+        for (int k = 0; k < cnt(16 * dense); k++) {
           final double x = rr(a.minX, a.maxX), z = rr(a.z0 + 0.5, a.z0 + a.l - 0.5);
           if (_pathDist(a.path, x, z) < 1.8) continue;
-          deco(kit.flowers(r, pick(w.greens), const [Color(0xFF8FB3F2), Color(0xFFF4F1F8), Color(0xFFF2D36B), Color(0xFFF5A8C8)], n: 4, spread: 0.5), x, z);
+          deco(kit.tuft(pick(w.greens)), x, z, rot: rr(0, 6.28), s: rr(0.8, 1.5));
+        }
+        if (q != Quality3D.low && w.floor == 'grass') {
+          for (int k = 0; k < cnt(6 * dense); k++) {
+            final double x = rr(a.minX, a.maxX), z = rr(a.z0 + 0.5, a.z0 + a.l - 0.5);
+            if (_pathDist(a.path, x, z) < 1.8) continue;
+            deco(kit.flowers(r, pick(w.greens), const [Color(0xFF8FB3F2), Color(0xFFF4F1F8), Color(0xFFF2D36B), Color(0xFFF5A8C8)], n: 4, spread: 0.5), x, z);
+          }
         }
       }
-    }
 
-    // ---- tepi area: rendah di sisi dalam, tinggi jauh di luar (kamera tak pernah di belakangnya)
-    _boundary(a, i, r, gw, deco);
+      // ---- tepi area: rendah di sisi dalam, tinggi jauh di luar (kamera tak pernah di belakangnya)
+      _boundary(a, i, r, gw, deco);
+    }
 
     // ---- tiang benda
     for (final _ExItem it in a.items) {
-      root.add(kit.node(kit.pedestal(w.pedestal), ExKit.at(it.pos.x, it.pos.z, rotY: rr(-0.3, 0.3))));
+      final WorldProp? ped = a.kit?.pedestal;
+      if (ped != null) {
+        root.add(_propNode(ped, ExKit.at(it.pos.x, it.pos.z, rotY: rr(-0.3, 0.3))));
+      } else {
+        root.add(kit.node(kit.pedestal(w.pedestal), ExKit.at(it.pos.x, it.pos.z, rotY: rr(-0.3, 0.3))));
+      }
       solid(it.pos.x, it.pos.z, 1.05);
       it.signMat = Arcade3D.mat(Colors.white, rough: 0.85, glow: 0.12);
       it.sign = Arcade3D.mesh(fs.PlaneGeometry(width: 1.5, depth: 1.08), it.signMat)
@@ -852,14 +987,263 @@ class Explorer3DGame extends Arcade3DGame {
     root.add(door);
     a.door = door;
 
-    // ---- musuh
+    // ---- musuh (monster beranimasi dari pustaka, atau bentuk dasar)
+    final CharacterKit? ek = _charById[a.enemyKind];
+    final int tex = q == Quality3D.high ? 1024 : 512;
     for (int k = 0; k < laneZ.length; k++) {
       final double z = laneZ[k];
-      final fs.Node e = _enemyNode(a.enemyKind, w);
+      fs.Node e;
+      AnimRig? erg;
+      if (ek != null) {
+        e = fs.Node(name: 'enemy');
+        try {
+          final (fs.Node hold, fs.Node model) = await ek.build(maxTexture: tex, extraScale: 1 + k * 0.06);
+          e.add(hold);
+          erg = ek.rig(model, fallback: _monsterClips);
+          erg.loop(erg.has('walk') ? 'walk' : (erg.has('run') ? 'run' : 'idle'));
+          erg.update(1);
+        } catch (err) {
+          debugPrint('[Explorer3D] monster "${a.enemyKind}" gagal: $err');
+          e = _enemyNode('', w);
+          erg = null;
+        }
+      } else {
+        e = _enemyNode(a.enemyKind, w);
+      }
       scene.add(e);
-      a.enemies.add(_ExEnemy(i, e, vm.Vector3(a.minX + 1.0, 0, z), vm.Vector3(a.maxX - 1.0, 0, z), 1.5 + k * 0.35 + rules.difficulty * 0.9, a.enemyKind)..t = k * 0.37);
+      a.enemies.add(_ExEnemy(i, e, vm.Vector3(a.minX + 1.0, 0, z), vm.Vector3(a.maxX - 1.0, 0, z), 1.5 + k * 0.35 + rules.difficulty * 0.9, a.enemyKind, rig: erg, flyer: ek?.flyer ?? false)..t = k * 0.37);
+    }
+    // ---- hewan peliharaan (hiasan)
+    final List<String> pets = _petsFor(a.kit);
+    for (int k = 0; k < math.min(2, pets.length * 2) && pets.isNotEmpty; k++) {
+      final CharacterKit pk = _charById[pets[k % pets.length]]!;
+      final vm.Vector2? at = spot(0.8, nearPath: true);
+      if (at == null) break;
+      try {
+        final (fs.Node hold, fs.Node model) = await pk.build(maxTexture: tex);
+        final fs.Node n = fs.Node(name: 'pet')..add(hold);
+        final AnimRig rg = pk.rig(model, fallback: _monsterClips);
+        rg.loop('idle');
+        rg.update(1);
+        scene.add(n);
+        a.pets.add(_ExPet(i, n, rg, vm.Vector3(at.x, 0, at.y), rr(0.9, 1.3))..wait = rr(0.5, 3));
+      } catch (err) {
+        debugPrint('[Explorer3D] hewan "${pk.id}" gagal: $err');
+      }
     }
     root.add(kit.flush('decor$i'));
+  }
+
+  final math.Random _petRnd = math.Random(23);
+
+  /// Putar sudut [a] ke [b] lewat jalur terpendek.
+  static double _turnTo(double a, double b, double k) {
+    double d = b - a;
+    while (d > math.pi) {
+      d -= math.pi * 2;
+    }
+    while (d < -math.pi) {
+      d += math.pi * 2;
+    }
+    return a + d * math.min(1.0, k);
+  }
+
+  static const Map<String, List<String>> _playerClips = {
+    'run': ['Running_A', 'Running', 'Run', 'run'],
+    'jump': ['Jump_Full_Short', 'Jump', 'jump'],
+    'idle': ['Idle', 'idle'],
+    'win': ['Cheer', 'Dance', 'Victory', 'Wave'],
+    'hit': ['Hit_A', 'HitReact', 'HitRecieve', 'No', 'Hit'],
+    'use': ['Interact', 'PickUp', 'Use_Item', 'ThumbsUp', 'Yes'],
+  };
+
+  static const Map<String, List<String>> _monsterClips = {
+    'idle': ['Idle', 'Flying_Idle'],
+    'walk': ['Walk', 'Flying_Idle', 'Run'],
+    'run': ['Run', 'Fast_Flying', 'Walk'],
+    'hit': ['HitReact', 'HitRecieve', 'Hit'],
+    'win': ['Dance', 'Yes', 'Wave'],
+  };
+
+  // ------------------------------------------------------------------ kit dunia: penempatan benda
+  /// Pita jalan setapak bertekstur mengikuti garis [p] (lebar 2·[hw], tekstur diulang tiap [tile] m).
+  fs.Geometry _ribbon(List<vm.Vector2> p, double hw, double tile) {
+    final int n = p.length;
+    final Float32List pos = Float32List(n * 2 * 3), nor = Float32List(n * 2 * 3), uv = Float32List(n * 2 * 2);
+    final List<int> idx = <int>[];
+    double len = 0;
+    for (int i = 0; i < n; i++) {
+      if (i > 0) len += (p[i] - p[i - 1]).length;
+      final vm.Vector2 d = (p[math.min(n - 1, i + 1)] - p[math.max(0, i - 1)]);
+      final vm.Vector2 t = d.length < 1e-6 ? vm.Vector2(0, 1) : d.normalized();
+      final vm.Vector2 nm = vm.Vector2(t.y, -t.x);
+      for (int s = 0; s < 2; s++) {
+        final double side = s == 0 ? -1 : 1;
+        final int k = i * 2 + s;
+        pos[k * 3] = p[i].x + nm.x * hw * side;
+        pos[k * 3 + 1] = 0.012;
+        pos[k * 3 + 2] = p[i].y + nm.y * hw * side;
+        nor[k * 3 + 1] = 1;
+        uv[k * 2] = s.toDouble();
+        uv[k * 2 + 1] = len / tile;
+      }
+      if (i > 0) {
+        final int a0 = (i - 1) * 2, b0 = i * 2;
+        idx.addAll([a0, b0, a0 + 1, a0 + 1, b0, b0 + 1]);
+      }
+    }
+    return fs.MeshGeometry.fromArrays(positions: pos, normals: nor, texCoords: uv, indices: idx);
+  }
+
+  /// Satu benda kit sebagai node (bisa disembunyikan bila menghalangi kamera).
+  fs.Node _propNode(WorldProp p, vm.Matrix4 where) {
+    final fs.Node n = fs.Node(name: p.node)..localTransform = where;
+    for (final (fs.Geometry, fs.Material, vm.Matrix4) part in p.parts) {
+      n.add(fs.Node(mesh: fs.Mesh(part.$1, part.$2))..localTransform = part.$3);
+    }
+    return n;
+  }
+
+  /// Hiasan area dari kit: pembatas rendah (edge), pohon tinggi di luar (tall),
+  /// latar jauh (far), benda besar di dalam (interior / landmark), benda padat
+  /// kecil (scatter), dan detail rumput/bunga (detail). Satu draw call per bagian
+  /// untuk benda yang diinstans.
+  void _kitDecor(_ExArea a, int i, WorldKit k, math.Random r, double gw, fs.Node root, vm.Vector2? Function(double rad, {int tries, bool nearPath}) spot, void Function(double x, double z, double rad) solid) {
+    double rr(double x, double y) => x + r.nextDouble() * (y - x);
+    final Map<(fs.Geometry, fs.Material), List<(vm.Matrix4, Color?)>> bk = <(fs.Geometry, fs.Material), List<(vm.Matrix4, Color?)>>{};
+    final int dense = switch (q) {
+      Quality3D.low => 1,
+      Quality3D.medium => 2,
+      Quality3D.high => 3,
+    };
+    final double area2 = a.w * a.l / (36 * 42);
+    double scl(WorldProp p) => rr(p.scaleMin, p.scaleMax);
+    void inst(WorldProp p, double x, double z, {double? s, double y = 0}) {
+      final vm.Matrix4 m = ExKit.at(x, z, rotY: rr(0, math.pi * 2), s: s ?? scl(p), y: y);
+      for (final (fs.Geometry, fs.Material, vm.Matrix4) part in p.parts) {
+        (bk[(part.$1, part.$2)] ??= <(vm.Matrix4, Color?)>[]).add((m * part.$3, null));
+      }
+    }
+
+    void node(WorldProp p, double x, double z) {
+      final double s = scl(p);
+      final fs.Node n = _propNode(p, ExKit.at(x, z, rotY: rr(0, math.pi * 2), s: s));
+      root.add(n);
+      if (p.isOccluder) a.occ.add(_Occ(n, x, z, p.radius * s));
+      if (p.isSolid) solid(x, z, p.radius * s * 0.7);
+    }
+
+    WorldProp? pick(List<WorldProp> l) => l.isEmpty ? null : l[r.nextInt(l.length)];
+    final double z0 = a.z0, z1 = a.z0 + a.l, hw = a.w / 2;
+    final List<WorldProp> edge = k.role('edge'), tall = k.role('tall'), far = k.role('far');
+
+    // ---- pembatas rendah di tepi (kamera tak pernah di belakangnya)
+    final WorldProp? e0 = pick(edge);
+    if (e0 != null) {
+      final double step = e0.spacing ?? math.max(1.2, e0.radius * 1.8);
+      for (final int sd in const [-1, 1]) {
+        if (sd > 0 && a.seaX != null) continue;
+        for (double z = z0 + 0.6; z < z1; z += step) {
+          inst(pick(edge)!, sd * (hw + 0.4), z);
+        }
+      }
+      for (double x = -hw - 0.4; x <= hw + 0.4; x += step) {
+        if (x.abs() < 2.6 || (a.seaX != null && x > a.seaX!)) continue;
+        inst(pick(edge)!, x, z1);
+        if (i == 0) inst(pick(edge)!, x, z0 - 0.6);
+      }
+    }
+    // ---- pohon / gedung tinggi di luar area
+    if (tall.isNotEmpty) {
+      final double tStep = tall.first.spacing ?? 3.1;
+      for (final int sd in const [-1, 1]) {
+        if (sd > 0 && a.seaX != null) continue;
+        for (double z = z0 + 1; z < z1; z += rr(tStep * 0.85, tStep * 1.15)) {
+          inst(pick(tall)!, sd * (hw + rr(2.4, 4.2)), z);
+          if (q != Quality3D.low) inst(pick(tall)!, sd * (hw + rr(6, 11)), z + rr(-1, 1));
+        }
+      }
+      if (i == 0) {
+        for (double x = -hw - 8; x <= hw + 8; x += 3.2) {
+          inst(pick(tall)!, x + rr(-0.5, 0.5), z0 - rr(5, 9));
+        }
+      }
+    }
+    for (final int sd in const [-1, 1]) {
+      if (far.isEmpty) break;
+      for (double z = z0; z < z1; z += 14) {
+        inst(pick(far)!, sd * (hw + rr(16, 24)), z + rr(-3, 3));
+      }
+    }
+    // ---- tepi sungai & kolam (batu, kerikil, alang-alang dari kit)
+    final List<WorldProp> shore = k.role('shore'), floats = k.role('float');
+    final (double, double, double)? st = a.stream;
+    if (st != null && shore.isNotEmpty) {
+      for (double x = -gw / 2; x < gw / 2; x += rr(0.9, 1.5)) {
+        if ((x - st.$3).abs() < 1.8) continue;
+        for (final int sd in const [-1, 1]) {
+          inst(pick(shore)!, x + rr(-0.3, 0.3), st.$1 + sd * (st.$2 + rr(0.0, 0.35)));
+        }
+      }
+    }
+    for (int pi = 0; pi < k.ponds; pi++) {
+      final double rad = rr(2.4, 3.3);
+      final vm.Vector2? at = spot(rad + 0.6);
+      if (at == null) break;
+      root.add(_waterPlane(rad * 2, rad * 2, vm.Vector3(at.x, 0.03, at.y), tint: const Color(0xFFDDF1FF), round: true, tile: 3));
+      a.water.add(Rect.fromCircle(center: Offset(at.x, at.y), radius: rad - 0.2));
+      solid(at.x, at.y, rad + 0.1);
+      final int ring = (rad * 2 * math.pi / 0.85).round();
+      for (int c = 0; c < ring; c++) {
+        final double an = c / ring * math.pi * 2 + rr(-0.08, 0.08);
+        final WorldProp? sp = pick(shore);
+        if (sp == null) break;
+        final double rr0 = rad + rr(-0.05, 0.3);
+        inst(sp, at.x + math.cos(an) * rr0, at.y + math.sin(an) * rr0);
+      }
+      for (final WorldProp f in floats) {
+        for (int c = 0; c < (f.count ?? 5); c++) {
+          final double an = rr(0, math.pi * 2), d = math.sqrt(r.nextDouble()) * rad * 0.75;
+          inst(f, at.x + math.cos(an) * d, at.y + math.sin(an) * d, y: 0.045);
+        }
+      }
+    }
+
+    // ---- di dalam area
+    for (final WorldProp p in k.role('landmark')) {
+      final vm.Vector2? at = spot(p.radius * p.scaleMax + 0.6);
+      if (at != null) node(p, at.x, at.y);
+    }
+    for (final WorldProp p in k.role('interior')) {
+      final int n = ((p.count ?? 4) * area2 * (0.6 + dense * 0.2)).round();
+      for (int c = 0; c < n; c++) {
+        final vm.Vector2? at = spot(p.radius * p.scaleMax);
+        if (at == null) break;
+        node(p, at.x, at.y);
+      }
+    }
+    for (final WorldProp p in k.role('scatter')) {
+      final int n = ((p.count ?? 5) * area2).round();
+      for (int c = 0; c < n; c++) {
+        final vm.Vector2? at = spot(p.radius * p.scaleMax);
+        if (at == null) break;
+        final double s = scl(p);
+        inst(p, at.x, at.y, s: s);
+        if (p.isSolid) solid(at.x, at.y, p.radius * s * 0.7);
+      }
+    }
+    for (final WorldProp p in k.role('detail')) {
+      final int n = ((p.count ?? 20) * area2 * dense).round();
+      for (int c = 0; c < n; c++) {
+        final double x = rr(a.minX, a.maxX), z = rr(z0 + 0.5, z1 - 0.5);
+        if (_pathDist(a.path, x, z) < 1.7) continue;
+        if (a.water.any((Rect wr) => wr.inflate(0.3).contains(Offset(x, z)))) continue;
+        inst(p, x, z);
+      }
+    }
+    final fs.Node group = fs.Node(name: 'kit$i');
+    bk.forEach((key, items) => group.add(Arcade3D.instances(key.$1, key.$2, items)));
+    root.add(group);
   }
 
   void _boundary(_ExArea a, int i, math.Random r, double gw, void Function(List<ExPart>, double, double, {double rot, double s, double y}) deco) {
@@ -1091,7 +1475,24 @@ class Explorer3DGame extends Arcade3DGame {
     head.position = vm.Vector3(0, 1.42, 0);
     body.add(head);
     player.add(body);
-    final fs.Node? model = await loadModel(pack, 'player');
+    // karakter dari Pustaka Karakter 3D ("character": "bunny") lebih diutamakan
+    final CharacterKit? ck = _charById[gStr(data['character'])];
+    if (ck != null) {
+      try {
+        final (fs.Node hold, fs.Node model) = await ck.build(maxTexture: q == Quality3D.high ? 2048 : 1024);
+        final AnimRig rg = ck.rig(model, fallback: _playerClips);
+        body.visible = false;
+        player.add(hold);
+        holder = hold;
+        if (!rg.isEmpty) {
+          rig = rg;
+          rg.loop(rg.has('idle') ? 'idle' : rg.clips.keys.first);
+        }
+      } catch (e) {
+        debugPrint('[Explorer3D] karakter "${ck.id}" gagal dimuat: $e');
+      }
+    }
+    final fs.Node? model = holder != null ? null : await loadModel(pack, 'player');
     if (model != null) {
       body.visible = false;
       double ms = (data['model_scale'] is num) ? (data['model_scale'] as num).toDouble() : 0;
@@ -1106,14 +1507,7 @@ class Explorer3DGame extends Arcade3DGame {
       hold.add(model);
       player.add(hold);
       holder = hold;
-      const Map<String, List<String>> roles = {
-        'run': ['Running_A', 'Running', 'Run', 'run'],
-        'jump': ['Jump_Full_Short', 'Jump', 'jump'],
-        'idle': ['Idle', 'idle'],
-        'win': ['Cheer', 'Dance', 'Victory'],
-        'hit': ['Hit_A', 'No', 'Hit'],
-        'use': ['Interact', 'PickUp', 'Use_Item', 'ThumbsUp', 'Yes'],
-      };
+      const Map<String, List<String>> roles = _playerClips;
       final Map<String, String> names = <String, String>{};
       final dynamic custom = data['anim'];
       for (final MapEntry<String, List<String>> e in roles.entries) {
@@ -1201,6 +1595,7 @@ class Explorer3DGame extends Arcade3DGame {
     if (_worldShown == i) return;
     _worldShown = i;
     final ExWorld w = areas[i].world;
+    final WorldKit? k = areas[i].kit;
     final fs.GradientSkySource sky = fs.GradientSkySource(
       zenithColor: Arcade3D.lin3(w.zenith),
       horizonColor: Arcade3D.lin3(w.horizon),
@@ -1208,12 +1603,24 @@ class Explorer3DGame extends Arcade3DGame {
       sunDirection: (-w.lightDir).normalized(),
       sunColor: w.light * 2.4,
     );
-    scene.skybox = fs.Skybox(sky);
-    if (q != Quality3D.low) scene.skyEnvironment = fs.SkyEnvironment(sky);
+    final fs.EnvironmentMap? env = k?.environment;
+    if (env != null) {
+      // langit foto (HDRI) dari kit: latar + pencahayaan sekitar yang realistis
+      scene.skyEnvironment = null;
+      scene.environment = env;
+      scene.environmentIntensity = k!.envIntensity;
+      scene.skybox = fs.Skybox(fs.EnvironmentSkySource(), intensity: k.envIntensity);
+    } else {
+      scene.environment = null;
+      scene.environmentIntensity = 1;
+      scene.skybox = fs.Skybox(sky);
+      scene.skyEnvironment = q != Quality3D.low ? fs.SkyEnvironment(sky) : null;
+    }
+    final Color? sc = k?.sunColor;
     scene.directionalLight = fs.DirectionalLight(
-      direction: w.lightDir,
-      color: w.light,
-      intensity: w.intensity,
+      direction: k?.sunDir ?? w.lightDir,
+      color: sc == null ? w.light : Arcade3D.lin3(sc),
+      intensity: k?.sunIntensity ?? w.intensity,
       castsShadow: true,
       shadowCascadeCount: q == Quality3D.high ? 3 : (q == Quality3D.medium ? 2 : 1),
       shadowMaxDistance: q == Quality3D.low ? 28 : 48,
@@ -1223,10 +1630,10 @@ class Explorer3DGame extends Arcade3DGame {
     scene.fog
       ..enabled = true
       ..mode = fs.FogMode.linear
-      ..start = 30
-      ..end = 85
+      ..start = k?.fogStart ?? 30.0
+      ..end = k?.fogEnd ?? 85.0
       ..maxOpacity = 1
-      ..color = Arcade3D.lin3(w.haze);
+      ..color = Arcade3D.lin3(k?.fog ?? w.haze);
     _bitMat.baseColorFactor = Arcade3D.lin(w.fxColor);
     _birdMat.baseColorFactor = Arcade3D.lin(w.birdColor);
     if (q == Quality3D.low) return;
@@ -1261,6 +1668,11 @@ class Explorer3DGame extends Arcade3DGame {
     yaw = 0;
     camYaw = 0;
     _camSpin = 0;
+    _camLift = 0.35;
+    _manualT = 9;
+    _recenter = false;
+    _vx = 0;
+    _vz = 0;
     jumping = false;
     _invuln = 0;
     _knock = 0;
@@ -1333,6 +1745,7 @@ class Explorer3DGame extends Arcade3DGame {
     }
     area.unlocked = true;
     phase = 'gate';
+    Future<void>.delayed(const Duration(milliseconds: 700), () => AddonSfx.instance.play('open'));
   }
 
   void _finish() {
@@ -1382,6 +1795,7 @@ class Explorer3DGame extends Arcade3DGame {
   void jump() {
     if (!running || jumping || frozen) return;
     jumping = true;
+    AddonSfx.instance.play('jump', gain: 0.8);
     vy = 6.4;
     final AnimRig? rg = rig;
     if (rg != null && rg.has('jump')) {
@@ -1405,6 +1819,7 @@ class Explorer3DGame extends Arcade3DGame {
     }
     final AnimRig? rg = rig;
     if (rg != null && rg.has('use')) rg.once('use', speed: 1.6, then: 'idle', hold: 0.5);
+    AddonSfx.instance.play('pick');
     if (n.startsWith('item:')) {
       final _ExItem it = area.items[int.parse(n.substring(5))];
       _useItem(it);
@@ -1505,6 +1920,7 @@ class Explorer3DGame extends Arcade3DGame {
     if (c != null) {
       c.open = true;
       burst.fire(c.pos + vm.Vector3(0, 1.4, 0), power: c.treasure ? 1.5 : 1);
+      AddonSfx.instance.play('chest');
     }
     state.coins.value++;
     _unlockGate();
@@ -1626,13 +2042,31 @@ class Explorer3DGame extends Arcade3DGame {
 
   // ------------------------------------------------------------------ masukan kamera
   /// Putar kamera terus (tombol Z/C): −1 kiri, 0 berhenti, 1 kanan.
-  void spinCamera(double dir) => _camSpin = dir;
+  void spinCamera(double dir) {
+    _camSpin = dir;
+    if (dir != 0) {
+      _manualT = 0;
+      _recenter = false;
+    }
+  }
 
   @override
   void onDragTo(Offset p) {
     final Offset? last = _lastDrag;
-    if (last != null) camYaw += (p.dx - last.dx) * 0.0085;
+    if (last != null) {
+      camYaw += (p.dx - last.dx) * 0.0085;
+      _camLift = (_camLift + (p.dy - last.dy) * 0.004).clamp(0.0, 1.0);
+      _manualT = 0;
+      _recenter = false;
+    }
     _lastDrag = p;
+  }
+
+  /// Kamera kembali ke belakang karakter (tombol pusatkan / Q).
+  void recenter() {
+    _recenter = true;
+    _manualT = 9;
+    AddonSfx.instance.play('click');
   }
 
   @override
@@ -1648,7 +2082,12 @@ class Explorer3DGame extends Arcade3DGame {
     if (v.distance > 1) v = v / v.distance;
     const double sp = 4.8;
     final double fx = math.sin(camYaw), fz = math.cos(camYaw);
-    double vx = (fx * -v.dy + fz * v.dx) * sp, vz = (fz * -v.dy - fx * v.dx) * sp;
+    final double tx = (fx * -v.dy + fz * v.dx) * sp, tz = (fz * -v.dy - fx * v.dx) * sp;
+    // percepatan lembut: mulai berlari ±0,15 dtk, berhenti ±0,1 dtk
+    final double acc = (tx * tx + tz * tz) > _vx * _vx + _vz * _vz ? 9.0 : 13.0;
+    _vx += (tx - _vx) * math.min(1, dt * acc);
+    _vz += (tz - _vz) * math.min(1, dt * acc);
+    double vx = _vx, vz = _vz;
     if (_knock > 0) {
       _knock -= dt;
       vx = _knockDir.x * 6;
@@ -1710,7 +2149,12 @@ class Explorer3DGame extends Arcade3DGame {
         py = 0;
         vy = 0;
         jumping = false;
+        AddonSfx.instance.play('land', gain: 0.7);
       }
+    } else if (_speedNow > 0.6) {
+      final double prev = _stepPh;
+      _stepPh += _speedNow * dt / 1.25;
+      if (_stepPh.floor() != prev.floor()) AddonSfx.instance.play('step', gain: 0.5, minGapMs: 140);
     }
     // ---- musuh
     if (_invuln > 0) _invuln -= dt;
@@ -1734,6 +2178,8 @@ class Explorer3DGame extends Arcade3DGame {
         caught++;
         _knockDir = d > 0.01 ? vm.Vector3(dx / d, 0, dz / d) : vm.Vector3(0, 0, -1);
         _knock = 0.28;
+        _shake = 0.35;
+        AddonSfx.instance.play('hit');
         rig?.once('hit', speed: 1.8, then: 'idle', hold: 0.45);
         miss();
         state.pulse.value = ArcadePulse(false, 'tertangkap penjaga!');
@@ -1775,7 +2221,8 @@ class Explorer3DGame extends Arcade3DGame {
     if (_mapT <= 0) {
       _mapT = 0.1;
       Offset norm(double x, double z) => Offset(((x + b.w / 2) / b.w).clamp(0.0, 1.0), (1 - (z - b.z0) / b.l).clamp(0.0, 1.0));
-      final vm.Vector3? tg = phase == 'find' && target != null ? target!.pos : ((phase == 'chest' || phase == 'treasure') && ch != null ? ch.pos : null);
+      // misi "temukan" tidak ditandai (itu soalnya) — yang ditandai: pameran, peti, gerbang
+      final vm.Vector3? tg = guideTarget();
       map.value = ExplorerMap(
         area: areaIx,
         areas: areas.length,
@@ -1846,17 +2293,39 @@ class Explorer3DGame extends Arcade3DGame {
     final _ExArea cur = area;
     final bool portrait = hasLayout && gh > gw;
     final bool showcase = st == ArcadeStatus.ready || st == ArcadeStatus.over;
-    final double full = showcase ? (portrait ? 5.2 : 4.6) : (portrait ? 7.8 : 7.0);
+    // kamera ikut otomatis: saat berlari & tidak diputar manual ±1,4 dtk, kamera
+    // pelan-pelan berayun ke belakang karakter (tidak saat berlari ke arah kamera)
+    if (st == ArcadeStatus.playing) {
+      _manualT += dt;
+      double dy = yaw - camYaw;
+      while (dy > math.pi) {
+        dy -= math.pi * 2;
+      }
+      while (dy < -math.pi) {
+        dy += math.pi * 2;
+      }
+      if (_recenter) {
+        camYaw += dy * math.min(1, dt * 7);
+        if (dy.abs() < 0.02) _recenter = false;
+      } else if (_manualT > 1.4 && _speedNow > 1.2 && dy.abs() < 2.5) {
+        camYaw += dy * math.min(1, dt * 1.3 * (_speedNow / 4.8));
+      }
+    }
+    final double full = showcase ? (portrait ? 5.2 : 4.6) : (portrait ? 7.8 : 7.0) - _camLift * 1.2;
     // arah pandang kamera (kamera berada di pos − f·d)
     final double fx = showcase ? -math.sin(yaw) : math.sin(camYaw), fz = showcase ? -math.cos(yaw) : math.cos(camYaw);
     final double d = _rayRoom(cur, fx, fz, full);
-    final double h = (showcase ? 1.9 : (portrait ? 4.6 : 4.0)) + (full - d) * 0.55;
+    final double baseH = showcase ? 1.9 : (portrait ? 3.4 : 2.9) + _camLift * 4.6;
+    final double h = baseH + (full - d) * 0.55;
     final vm.Vector3 wantPos = vm.Vector3(pos.x - fx * d, h, pos.z - fz * d);
-    final vm.Vector3 wantTgt = showcase ? vm.Vector3(pos.x, portrait ? 0.85 : 1.0, pos.z) : vm.Vector3(pos.x + fx * 2.6, 1.0, pos.z + fz * 2.6);
-    final double k = 1 - math.exp(-dt * (showcase ? 2.4 : 5.0));
+    final double look = 2.6 - _camLift * 1.6;
+    final vm.Vector3 wantTgt = showcase ? vm.Vector3(pos.x, portrait ? 0.85 : 1.0, pos.z) : vm.Vector3(pos.x + fx * look, 1.0, pos.z + fz * look);
+    final double k = 1 - math.exp(-dt * (showcase ? 2.4 : 6.0));
     _camPos.setFrom(_camPos + (wantPos - _camPos) * k);
     _camTgt.setFrom(_camTgt + (wantTgt - _camTgt) * k);
-    camera.position = _camPos.clone();
+    if (_shake > 0) _shake -= dt;
+    final double sk = _shake > 0 ? _shake * 0.25 : 0;
+    camera.position = _camPos + vm.Vector3(math.sin(_clock * 83) * sk, math.cos(_clock * 71) * sk * 0.6, 0);
     camera.target = _camTgt.clone();
     camera.fovRadiansY += ((portrait ? 62 : 54) * math.pi / 180 - camera.fovRadiansY) * k;
 
@@ -1902,6 +2371,16 @@ class Explorer3DGame extends Arcade3DGame {
       for (final _ExEnemy e in a.enemies) {
         e.root.visible = close;
         if (!close) continue;
+        final AnimRig? erg = e.rig;
+        if (erg != null) {
+          // monster pustaka: berbalik halus di ujung lintasan, terbang = naik-turun pelan
+          e.face = _turnTo(e.face, e.dir > 0 ? math.pi / 2 : -math.pi / 2, dt * 7);
+          final double hover = e.flyer ? math.sin(_clock * 2.4 + e.t * 5) * 0.12 : 0;
+          e.root.position = e.pos + vm.Vector3(0, hover, 0);
+          e.root.rotation = Arcade3D.rotY(e.face);
+          if (st != ArcadeStatus.paused) erg.update(dt);
+          continue;
+        }
         final double bob = e.kind == 'kumbang' || e.kind == 'kepiting' ? math.sin(_clock * 14) * 0.03 : math.sin(_clock * 8 + e.t * 9).abs() * 0.08;
         e.root.position = e.pos + vm.Vector3(0, bob, 0);
         final double face = e.dir > 0 ? math.pi / 2 : -math.pi / 2;
@@ -1910,6 +2389,40 @@ class Explorer3DGame extends Arcade3DGame {
           'kepiting' => Arcade3D.rotY(math.sin(_clock * 3) * 0.15),
           _ => Arcade3D.rotY(face + math.pi),
         };
+      }
+      // hewan: diam sebentar lalu berjalan ke titik dekat jalan setapak
+      for (final _ExPet p in a.pets) {
+        p.root.visible = close;
+        if (!close) continue;
+        if (st != ArcadeStatus.paused) {
+          final vm.Vector3? g = p.goal;
+          if (g == null) {
+            p.wait -= dt;
+            p.rig.loop('idle');
+            if (p.wait <= 0) {
+              final vm.Vector2 c = _pathAt(a.path, _petRnd.nextDouble() * 0.9 + 0.05);
+              p.goal = vm.Vector3(
+                (c.x + (_petRnd.nextDouble() - 0.5) * 6).clamp(a.minX + 1, a.maxX - 1),
+                0,
+                (p.pos.z + (c.y - p.pos.z).clamp(-6.0, 6.0) + (_petRnd.nextDouble() - 0.5) * 3).clamp(a.z0 + 2.5, a.z0 + a.l - 3),
+              );
+            }
+          } else {
+            final vm.Vector3 d = g - p.pos;
+            final double len = d.length;
+            if (len < 0.25) {
+              p.goal = null;
+              p.wait = 1.5 + _petRnd.nextDouble() * 3.5;
+            } else {
+              p.pos += d * (p.speed * dt / len);
+              p.face = _turnTo(p.face, math.atan2(d.x, d.z), dt * 6);
+              p.rig.loop(p.rig.has('walk') ? 'walk' : 'run', speed: p.speed);
+            }
+          }
+          p.rig.update(dt);
+        }
+        p.root.position = p.pos;
+        p.root.rotation = Arcade3D.rotY(p.face);
       }
     }
 
@@ -1931,8 +2444,164 @@ class Explorer3DGame extends Arcade3DGame {
     }
     burst.update(dt);
     _syncAmbient(dt);
+    _syncGuides(dt, st);
   }
 
   @override
   void renderScene(Canvas c) {}
+
+  // ================================================================== PENUNJUK & DEBU
+  /// Tujuan yang boleh ditunjukkan: benda pameran berikutnya, peti, atau gerbang.
+  /// Misi "temukan" sengaja tidak ditunjukkan (itu soalnya).
+  vm.Vector3? guideTarget() {
+    final _ExArea a = area;
+    switch (phase) {
+      case 'learn':
+        _ExItem? best;
+        double bd = 1e9;
+        for (final _ExItem it in a.items) {
+          if (it.learned) continue;
+          final double d = (it.pos.x - pos.x) * (it.pos.x - pos.x) + (it.pos.z - pos.z) * (it.pos.z - pos.z);
+          if (d < bd) {
+            bd = d;
+            best = it;
+          }
+        }
+        return best?.pos;
+      case 'chest' || 'treasure':
+        return a.chest?.pos;
+      case 'gate':
+        return vm.Vector3(0, 0, a.z0 + a.l);
+    }
+    return null;
+  }
+
+  void _buildGuides() {
+    final fs.PhysicallyBasedMaterial gold = Arcade3D.mat(const Color(0xFFFFD27A), rough: 0.35, glow: 0.7);
+    _marker = fs.Node(name: 'penanda');
+    _marker.add(Arcade3D.mesh(fs.CylinderGeometry(bottomRadius: 0, topRadius: 0.32, height: 0.55, radialSegments: 4), gold)..position = vm.Vector3(0, 0, 0));
+    _marker.add(Arcade3D.mesh(fs.CylinderGeometry(bottomRadius: 0.32, topRadius: 0, height: 0.22, radialSegments: 4), gold)..position = vm.Vector3(0, 0.38, 0));
+    _marker.visible = false;
+    scene.add(_marker);
+    final fs.PhysicallyBasedMaterial dm = Arcade3D.mat(const Color(0xFFF4EBDD), rough: 1)
+      ..baseColorFactor = vm.Vector4(0.92, 0.88, 0.8, 0.55)
+      ..alphaMode = fs.AlphaMode.blend
+      ..depthLayer = 2;
+    final fs.Geometry g = fs.IcosphereGeometry(radius: 0.5, subdivisions: 1);
+    for (int i = 0; i < (q == Quality3D.low ? 6 : 12); i++) {
+      final fs.Node n = Arcade3D.mesh(g, dm)..visible = false;
+      scene.add(n);
+      _dust.add((n, vm.Vector3.zero(), 0));
+    }
+  }
+
+  void _syncGuides(double dt, ArcadeStatus st) {
+    // penanda emas berputar & memantul di atas tujuan
+    final vm.Vector3? t = st == ArcadeStatus.playing ? guideTarget() : null;
+    _marker.visible = t != null;
+    if (t != null) {
+      final double top = phase == 'gate' ? 4.4 : 3.3;
+      _marker.position = vm.Vector3(t.x, top + math.sin(_clock * 3) * 0.18, t.z);
+      _marker.rotation = Arcade3D.rotY(_clock * 1.8);
+    }
+    // debu kecil di kaki saat berlari (tidak di salju/museum yang berlantai keras tetap tipis)
+    final bool run = st == ArcadeStatus.playing && !jumping && _speedNow > 2.6;
+    _dustT -= dt;
+    if (run && _dustT <= 0 && _dust.isNotEmpty) {
+      _dustT = 0.11;
+      final (fs.Node, vm.Vector3, double) d = _dust[_dustIx % _dust.length];
+      _dustIx++;
+      _dust[(_dustIx - 1) % _dust.length] = (d.$1, vm.Vector3(pos.x - math.sin(yaw) * 0.25 + (_dustIx.isEven ? 0.12 : -0.12), 0.08, pos.z - math.cos(yaw) * 0.25), 0.55);
+    }
+    for (int i = 0; i < _dust.length; i++) {
+      final (fs.Node, vm.Vector3, double) d = _dust[i];
+      final double life = d.$3 - dt;
+      if (life <= 0) {
+        d.$1.visible = false;
+        if (d.$3 > 0) _dust[i] = (d.$1, d.$2, 0);
+        continue;
+      }
+      final double k = 1 - life / 0.55;
+      d.$1
+        ..visible = area.world.indoor ? false : true
+        ..position = d.$2 + vm.Vector3(0, k * 0.35, 0)
+        ..scale = vm.Vector3.all(0.12 + k * 0.32) * (1 - k * 0.6);
+      _dust[i] = (d.$1, d.$2, life);
+    }
+  }
+
+  // ------------------------------------------------------------------ panah tujuan di tepi layar
+  late final Widget _guideOverlay = RepaintBoundary(child: CustomPaint(painter: _GuidePainter(this), size: Size.infinite));
+
+  @override
+  Widget? overlay() => _guideOverlay;
+
+  /// (titik layar, di belakang kamera?, jarak meter) — null bila tidak ada tujuan.
+  (Offset?, bool, double)? guideScreen() {
+    if (state.status.value != ArcadeStatus.playing || frozen) return null;
+    final vm.Vector3? t = guideTarget();
+    if (t == null) return null;
+    final double dist = math.sqrt((t.x - pos.x) * (t.x - pos.x) + (t.z - pos.z) * (t.z - pos.z));
+    if (dist < 3) return null;
+    final vm.Vector3 p = vm.Vector3(t.x, 2.6, t.z);
+    final vm.Vector3 toT = p - _camPos;
+    final vm.Vector3 fwd = (_camTgt - _camPos).normalized();
+    final bool behind = toT.dot(fwd) < 0;
+    return (project(p), behind, dist);
+  }
+}
+
+/// Panah di tepi layar menuju tujuan bila tujuan di luar pandangan.
+class _GuidePainter extends CustomPainter {
+  _GuidePainter(this.game) : super(repaint: game.frame);
+  final Explorer3DGame game;
+
+  @override
+  void paint(Canvas c, Size size) {
+    final (Offset?, bool, double)? g = game.guideScreen();
+    if (g == null) return;
+    final Offset center = size.center(Offset.zero);
+    Offset? p = g.$1;
+    final bool behind = g.$2;
+    const double m = 46;
+    final Rect safe = Rect.fromLTRB(m, m + 120, size.width - m, size.height - m - 150);
+    if (!behind && p != null && safe.contains(p)) return; // tujuan terlihat: penanda 3D sudah cukup
+    Offset dir = p == null ? const Offset(0, -1) : (p - center);
+    if (behind) dir = -dir;
+    if (dir.distance < 1e-3) dir = const Offset(0, -1);
+    dir = dir / dir.distance;
+    // titik di tepi kotak aman
+    final double sx = dir.dx.abs() < 1e-4 ? 1e9 : ((dir.dx > 0 ? safe.right : safe.left) - center.dx) / dir.dx;
+    final double sy = dir.dy.abs() < 1e-4 ? 1e9 : ((dir.dy > 0 ? safe.bottom : safe.top) - center.dy) / dir.dy;
+    final Offset at = center + dir * math.min(sx.abs(), sy.abs());
+    final double ang = math.atan2(dir.dy, dir.dx);
+    c.save();
+    c.translate(at.dx, at.dy);
+    // lingkaran lembut + panah
+    c.drawCircle(const Offset(0, 3), 21, Paint()
+      ..color = const Color(0x332B3150)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+    c.drawCircle(Offset.zero, 21, Paint()..shader = ui.Gradient.linear(const Offset(0, -21), const Offset(0, 21), const [Color(0xFFFFF4D6), Color(0xFFFFD27A)]));
+    c.rotate(ang);
+    final Path arrow = Path()
+      ..moveTo(11, 0)
+      ..lineTo(-6, -8)
+      ..lineTo(-2, 0)
+      ..lineTo(-6, 8)
+      ..close();
+    c.drawPath(arrow, Paint()..color = const Color(0xFF8A5A1C));
+    c.restore();
+    final TextPainter tp = TextPainter(
+      text: TextSpan(text: '${g.$3.round()} m', style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A5A1C), fontWeight: FontWeight.w600)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final Offset tpos = at - dir * 36 - Offset(tp.width / 2, tp.height / 2);
+    final RRect bg = RRect.fromRectAndRadius(Rect.fromLTWH(tpos.dx - 7, tpos.dy - 3, tp.width + 14, tp.height + 6), const Radius.circular(99));
+    c.drawRRect(bg, Paint()..color = const Color(0xEEFFFFFF));
+    tp.paint(c, tpos);
+    tp.dispose();
+  }
+
+  @override
+  bool shouldRepaint(_GuidePainter o) => false;
 }

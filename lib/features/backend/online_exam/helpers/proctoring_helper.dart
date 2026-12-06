@@ -1602,36 +1602,57 @@ class ProctoringHelper {
 
   Future<String?> _uploadEvidenceBytes(Uint8List? imageBytes) async {
     if (imageBytes == null) return null;
+    File? rawFile;
+    File? compFile;
     try {
       final Directory tempDir = await getTemporaryDirectory();
       final int nowMs = DateTime.now().millisecondsSinceEpoch;
       final String rawPath = '${tempDir.path}/raw_violation_$nowMs.jpg';
-      final File rawFile = File(rawPath);
+      rawFile = File(rawPath);
       await rawFile.writeAsBytes(imageBytes, flush: true);
 
-      final String targetPath = '${tempDir.path}/violation_$nowMs.jpg';
-      final XFile? compressedImage = await FlutterImageCompress.compressAndGetFile(
-        rawFile.path,
-        targetPath,
-        quality: 35,
-        minWidth: 480,
-        minHeight: 640,
-      );
+      // Target ukuran ultra-hemat ~3-5 KB menggunakan WebP 240x320 (quality 24).
+      String ext = 'webp';
+      XFile? compressedImage;
+      try {
+        final String webpTargetPath = '${tempDir.path}/violation_$nowMs.webp';
+        compressedImage = await FlutterImageCompress.compressAndGetFile(
+          rawFile.path,
+          webpTargetPath,
+          format: CompressFormat.webp,
+          quality: 24,
+          minWidth: 240,
+          minHeight: 320,
+        );
+      } catch (e) {
+        debugPrint('ProctoringHelper: WebP compress unavailable, falling back to JPEG - $e');
+        compressedImage = null;
+      }
+
+      // Fallback otomatis ke JPEG jika perangkat (mis. iOS lama) tidak mendukung encode WebP.
+      if (compressedImage == null) {
+        ext = 'jpg';
+        final String jpgTargetPath = '${tempDir.path}/violation_$nowMs.jpg';
+        compressedImage = await FlutterImageCompress.compressAndGetFile(
+          rawFile.path,
+          jpgTargetPath,
+          format: CompressFormat.jpeg,
+          quality: 22,
+          minWidth: 240,
+          minHeight: 320,
+        );
+      }
 
       if (compressedImage == null) {
-        if (rawFile.existsSync()) rawFile.deleteSync();
         return null;
       }
 
-      final String uploadPath = 'exam_violations/$schoolId/$examId/${examResultId}_$nowMs.jpg';
+      compFile = File(compressedImage.path);
+      final String uploadPath = 'exam_violations/$schoolId/$examId/${examResultId}_$nowMs.$ext';
       final TaskSnapshot? snapshot = await StorageService.uploadFileData(
         path: uploadPath,
-        file: File(compressedImage.path),
+        file: compFile,
       );
-
-      if (rawFile.existsSync()) rawFile.deleteSync();
-      final File compFile = File(compressedImage.path);
-      if (compFile.existsSync()) compFile.deleteSync();
 
       if (snapshot != null) {
         return await snapshot.ref.getDownloadURL();
@@ -1640,6 +1661,11 @@ class ProctoringHelper {
     } catch (e) {
       debugPrint('ProctoringHelper: Failed to upload evidence photo - $e');
       return null;
+    } finally {
+      try {
+        if (rawFile != null && rawFile.existsSync()) rawFile.deleteSync();
+        if (compFile != null && compFile.existsSync()) compFile.deleteSync();
+      } catch (_) {}
     }
   }
 

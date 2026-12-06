@@ -20,6 +20,7 @@ import 'package:skulhub/models/marketplace/addon/addon_pack.dart';
 import 'package:skulhub/models/marketplace/addon/roadmap_format.dart';
 
 import '../../services/addon_assets.dart';
+import '../../services/addon_audio.dart';
 import '../../widgets/addon_notify.dart';
 import '../../widgets/addon_ui.dart';
 import '../engine_api.dart';
@@ -186,7 +187,9 @@ class _RoadmapEngineState extends State<RoadmapEngine> {
 
   Future<void> _afterStep(BuildContext context, RoadmapStep s, RoadmapChapter? ch, bool chWasDone, bool allWasDone) async {
     final Map<String, dynamic> sc0 = _scores.value;
-    if (s.markByButton && !s.done(sc0)) {
+    if (s.doneOnView && !s.done(sc0)) {
+      _mark(s); // materi tanpa kuis: cukup dibuka
+    } else if (s.markByButton && !s.done(sc0)) {
       final bool ok = await AddonDialog.confirm(
         context,
         title: 'Sudah selesai?',
@@ -670,6 +673,7 @@ class _StepPage extends StatelessWidget {
                   Text('$place · ${RoadmapStyle.label(step.kind)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: ui.sub)),
                 ]),
               ),
+              AddonAudioButton(size: 38, color: ui.sub),
             ]),
           ),
           Expanded(child: SafeArea(top: false, child: AddonSoftTheme(accent: kc, child: child))),

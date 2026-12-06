@@ -68,6 +68,9 @@ class ArcadePad extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             _Joystick(size: compact ? 116 : 132, onChanged: onStick ?? (_) {}),
+            const SizedBox(width: 10),
+            // pusatkan kamera ke belakang karakter
+            _PadBtn(id: 'cam', icon: Icons.videocam_rounded, keyLabel: 'Q', size: s * 0.78, pressed: pressed, onDown: onDown, onUp: onUp),
             const Spacer(),
             Padding(
               padding: EdgeInsets.only(bottom: s * 0.55),

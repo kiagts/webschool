@@ -14,13 +14,23 @@ import 'package:skulhub/models/marketplace/addon/addon_pack.dart';
 
 import '../labs/wb/modules/whiteboard/widgets/english_audio_file_stub.dart' if (dart.library.io) '../labs/wb/modules/whiteboard/widgets/english_audio_file_io.dart';
 import '../labs/wb/modules/whiteboard/widgets/english_fx.dart';
+import '../../services/addon_audio.dart';
 
 class PlayMusic with WidgetsBindingObserver {
-  PlayMusic._();
+  PlayMusic._() {
+    // ikut pengaturan suara global (berlaku di semua materi, tersimpan)
+    AddonAudio.instance.changes.addListener(_syncGlobal);
+    _syncGlobal();
+  }
   static final PlayMusic instance = PlayMusic._();
 
-  /// Bisu bertahan selama aplikasi berjalan.
+  /// true = musik dibisukan (mengikuti AddonAudio: saklar utama & musik).
   final ValueNotifier<bool> muted = ValueNotifier<bool>(false);
+
+  void _syncGlobal() {
+    muted.value = !AddonAudio.instance.musicOn;
+    _applyMute();
+  }
 
   /// true bila paket punya musik yang sedang dimuat/diputar.
   final ValueNotifier<bool> active = ValueNotifier<bool>(false);
@@ -29,7 +39,8 @@ class PlayMusic with WidgetsBindingObserver {
   String? _key;
   int _users = 0;
 
-  static const double volume = 0.32;
+  /// Volume efektif (dikali pengaturan volume musik global).
+  double get volume => 0.55 * AddonAudio.instance.musicVolume.value;
 
   /// Mulai musik [asset] dari [pack] (aman dipanggil berkali-kali).
   Future<void> start(AddonPack pack, String? asset) async {
@@ -104,20 +115,15 @@ class PlayMusic with WidgetsBindingObserver {
   }
 }
 
-/// Tombol bisu kecil — tampil hanya bila paket punya musik.
+/// Tombol pengaturan suara (musik, efek, bacaan) — berlaku di semua materi.
 class PlayMuteButton extends StatelessWidget {
   final double size;
   const PlayMuteButton({super.key, this.size = 40});
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
-      valueListenable: PlayMusic.instance.active,
-      builder: (_, on, __) => !on
-          ? const SizedBox.shrink()
-          : ValueListenableBuilder<bool>(
-              valueListenable: PlayMusic.instance.muted,
-              builder: (_, m, __) => EnFxIconBtn(m ? Icons.music_off_rounded : Icons.music_note_rounded, tooltip: m ? 'Nyalakan musik' : 'Bisukan musik', size: size, onTap: () => PlayMusic.instance.muted.value = !m),
-            ),
+      valueListenable: AddonAudio.instance.all,
+      builder: (_, on, __) => EnFxIconBtn(on ? Icons.volume_up_rounded : Icons.volume_off_rounded, tooltip: 'Pengaturan suara', size: size, onTap: () => AddonAudioSheet.show(context)),
     );
   }
 }

@@ -79,7 +79,10 @@ class RoadmapStep {
       case 'quiz_set':
         return RoadmapKind.quiz;
     }
-    return _s(module['template']) == 'quiz' ? RoadmapKind.quiz : RoadmapKind.game;
+    final String tpl = _s(module['template']);
+    // kartu & kamus kosakata = materi baca (tanpa nilai), bukan game
+    if (tpl == 'cards' || tpl == 'vocab_set') return RoadmapKind.cards;
+    return tpl == 'quiz' ? RoadmapKind.quiz : RoadmapKind.game;
   }
 
   /// true = selesai lewat tombol "Tandai selesai" (bukan skor).
@@ -90,8 +93,13 @@ class RoadmapStep {
     return kind == RoadmapKind.lab;
   }
 
-  /// Langkah bernilai (punya skor & bintang).
-  bool get scored => kind == RoadmapKind.game || kind == RoadmapKind.quiz || kind == RoadmapKind.cards;
+  /// Langkah bernilai (punya skor & bintang). Materi tanpa kuis (bacaan,
+  /// kartu, tutorial) tidak bernilai: selesai setelah dibuka.
+  bool get scored => kind == RoadmapKind.game || kind == RoadmapKind.quiz;
+
+  /// Selesai otomatis setelah dibuka & ditutup (materi tanpa kuis).
+  /// E-course tetap per pelajaran; lab tetap lewat tombol "Tandai selesai".
+  bool get doneOnView => !scored && !markByButton && !(kind == RoadmapKind.read && engine == 'ecourse');
 
   /// Item yang langsung dibuka engine (initialItem).
   String get openItem => kind == RoadmapKind.lab && labItem.isNotEmpty ? labItem : id;

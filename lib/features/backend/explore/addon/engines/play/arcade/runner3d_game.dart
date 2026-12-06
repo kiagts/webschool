@@ -14,6 +14,11 @@
 // "win": "Dance", "wave": "Wave", "hit": "No"}). Tanpa model → karakter
 // bentuk dasar dengan lutut & siku yang menekuk.
 // Kualitas otomatis (data.quality: low | medium | high untuk memaksa).
+//
+// Pustaka (server, diunduh sekali lalu disimpan di perangkat):
+//   "character": "bunny"      karakter dari Pustaka Karakter 3D (mengalahkan models.player)
+//   "kit": "hutan_sakura"     kit dari Pustaka Dunia 3D: langit, tanah, pohon & semak asli
+//                             (boleh juga "world": "<id kit>")
 // ============================================================================
 
 import 'dart:async';
@@ -25,8 +30,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:skulhub/models/marketplace/addon/addon_pack.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
+import '../../../services/addon_sfx.dart';
 import 'arcade3d.dart';
 import 'arcade_core.dart';
+import 'character_kit.dart';
+import 'world_kit.dart';
 
 /// Suasana dunia (data.world): "hutan" (bawaan), "senja", "salju".
 class _World {
@@ -58,6 +66,32 @@ class _World {
   final Color dirtA, dirtB, dirtDark, dirtTrack, grassA, grassB, grassLight, grassDark;
   final List<Color> greens, pines;
   final bool snowCaps, flowers;
+
+  static Color _shift(Color c, double k) => k >= 0 ? Color.lerp(c, const Color(0xFFFFFFFF), k)! : Color.lerp(c, const Color(0xFF000000), -k)!;
+
+  /// Warna jalan & rumput diselaraskan dengan kit dunia (tepi jalan menyatu dengan tanah kit).
+  _World tinted({Color? ground, Color? path, Color? haze}) => _World(
+        zenith: zenith,
+        horizon: horizon,
+        ground: this.ground,
+        haze: haze ?? this.haze,
+        sun: sun,
+        light: light,
+        lightDir: lightDir,
+        intensity: intensity,
+        dirtA: path == null ? dirtA : _shift(path, -0.1),
+        dirtB: path == null ? dirtB : _shift(path, 0.12),
+        dirtDark: path == null ? dirtDark : _shift(path, -0.28),
+        dirtTrack: path == null ? dirtTrack : _shift(path, 0.2),
+        grassA: ground == null ? grassA : _shift(ground, -0.12),
+        grassB: ground == null ? grassB : _shift(ground, 0.08),
+        grassLight: ground == null ? grassLight : _shift(ground, 0.22),
+        grassDark: ground == null ? grassDark : _shift(ground, -0.3),
+        greens: greens,
+        pines: pines,
+        snowCaps: snowCaps,
+        flowers: flowers,
+      );
 
   static final Map<String, _World> all = {
     'hutan': _World(
@@ -156,7 +190,7 @@ class Runner3DGame extends Arcade3DGame {
 
   static const List<double> laneX = [-1.7, 0, 1.7];
   static const double spawnZ = 46, chunkLen = 12, pathW = 7.6;
-  static const int nChunks = 7;
+  static const int nChunks = 9;
   static const double boardY = 2.35;
   static const List<Color> boardColors = [Color(0xFFDCE3FF), Color(0xFFFFE0E8), Color(0xFFD9F2E4)];
 
@@ -181,11 +215,47 @@ class Runner3DGame extends Arcade3DGame {
   double shakeT = 0, hurtT = 0;
   int? chosen;
 
-  double get speed => 8.5 * speedMul;
+  // ---- kecepatan & waktu reaksi
+  /// Kecepatan dasar dari rules.speed (1 pelan · 2 normal · 3 cepat).
+  double get _base => 6.5 + (rules.speed - 1).clamp(0.0, 2.0) * 2.0;
+
+  /// Laju adaptif: pelan di awal, naik saat benar, turun saat salah.
+  double _pace = 0.8;
+
+  /// Sedikit melambat menjelang gerbang (bisa dimatikan: data.slow_gate = false).
+  double _slow = 1;
+  double get speed => _base * _pace * _slow;
+
+  /// Waktu (detik) dari gerbang muncul sampai tiba — data.lead_time.
+  double get _lead => (data['lead_time'] is num ? (data['lead_time'] as num).toDouble() : 5.4 - rules.difficulty * 1.2).clamp(3.0, 8.0);
+  double _spawnNow = spawnZ;
+
+  /// Perbandingan laju terhadap normal (untuk animasi lari & FOV).
+  double get _runRate => speed / 8.5;
+
+  // ---- gerak halus
+  double _laneFromX = 0, _laneT = 1, _jumpBuf = 0, _stepPh = 0, _lean = 0;
 
   // ------------------------------------------------------------------ node
   late final Quality3D q;
-  late final _World w = _World.all['${data['world'] ?? ''}'] ?? _World.all['hutan']!;
+  late final _World w = _resolveWorld();
+
+  /// Kit dunia & karakter dari pustaka (null = bentuk dasar bawaan).
+  WorldKit? _kit;
+  CharacterKit? _char;
+
+  String get _kitId {
+    final String k = '${data['kit'] ?? ''}';
+    if (k.isNotEmpty) return k;
+    final String wd = '${data['world'] ?? ''}';
+    return wd.isEmpty || _World.all.containsKey(wd) ? '' : wd;
+  }
+
+  _World _resolveWorld() {
+    final WorldKit? k = _kit;
+    final _World base = _World.all['${data['world'] ?? ''}'] ?? _World.all[k?.base ?? ''] ?? _World.all['hutan']!;
+    return k == null ? base : base.tinted(ground: k.groundColor, path: k.pathColor, haze: k.fog);
+  }
   late final fs.Node player, body, torso, head, armL, armR, foreL, foreR, legL, legR, shinL, shinR;
   fs.Node? holder;
   AnimRig? rig;
@@ -207,8 +277,32 @@ class Runner3DGame extends Arcade3DGame {
   Future<void> build3D(AddonPack pack) async {
     q = quality;
     applyQuality(q);
+    final String kid = _kitId;
+    if (kid.isNotEmpty) {
+      try {
+        _kit = await WorldLibrary.instance.load(kid, maxTexture: q == Quality3D.high ? 2048 : 1024).timeout(const Duration(seconds: 90));
+      } catch (e) {
+        debugPrint('[Runner3D] kit "$kid" dilewati: $e');
+      }
+    }
+    final String cid = '${data['character'] ?? ''}';
+    if (cid.isNotEmpty) {
+      try {
+        _char = await CharacterLibrary.instance.load(cid).timeout(const Duration(seconds: 60));
+      } catch (e) {
+        debugPrint('[Runner3D] karakter "$cid" dilewati: $e');
+      }
+    }
     _sky();
     _textures();
+    final WorldKit? k = _kit;
+    final fs.Texture2D? kg = k?.ground;
+    if (k != null && kg != null) {
+      _grassM
+        ..baseColorTexture = kg
+        ..baseColorTextureTransform = fs.TextureTransform(scale: vm.Vector2(34 / k.groundTile, chunkLen / k.groundTile));
+      _grassM.baseColorFactor = Arcade3D.lin(k.groundTint);
+    }
     final math.Random r = math.Random(11);
     for (int i = 0; i < nChunks; i++) {
       final fs.Node c = _chunk(i, r);
@@ -249,10 +343,36 @@ class Runner3DGame extends Arcade3DGame {
     scene.fog
       ..enabled = true
       ..mode = fs.FogMode.linear
-      ..start = 20
-      ..end = 64
+      ..start = 38
+      ..end = 96
       ..maxOpacity = 1
       ..color = Arcade3D.lin3(haze);
+    final WorldKit? k = _kit;
+    if (k != null) {
+      final fs.EnvironmentMap? env = k.environment;
+      if (env != null) {
+        // langit kit (foto equirect) sebagai latar & cahaya sekitar
+        scene.skyEnvironment = null;
+        scene.environment = env;
+        scene.environmentIntensity = k.envIntensity;
+        scene.skybox = fs.Skybox(fs.EnvironmentSkySource(), intensity: k.envIntensity);
+      }
+      final Color? sc = k.sunColor;
+      scene.directionalLight = fs.DirectionalLight(
+        direction: k.sunDir ?? w.lightDir,
+        color: sc == null ? w.light : Arcade3D.lin3(sc),
+        intensity: k.sunIntensity ?? w.intensity,
+        castsShadow: true,
+        shadowCascadeCount: q == Quality3D.high ? 3 : (q == Quality3D.medium ? 2 : 1),
+        shadowMaxDistance: q == Quality3D.low ? 26 : 46,
+        shadowMapResolution: q == Quality3D.high ? 2048 : 1024,
+        shadowSoftness: 0.16,
+      );
+      // gerbang muncul ±25–70 m di depan → kabut tidak boleh terlalu dekat
+      scene.fog
+        ..start = math.max(k.fogStart ?? 38.0, 22.0)
+        ..end = math.max(k.fogEnd ?? 96.0, 72.0);
+    }
     if (q == Quality3D.low) return; // HP: tanpa efek layar tambahan (ringan untuk GPU)
     final pp = scene.postProcess;
     pp.colorGrading
@@ -327,6 +447,11 @@ class Runner3DGame extends Arcade3DGame {
       final fs.Node g = Arcade3D.mesh(_sideG, _grassM);
       g.position = vm.Vector3(s * (pathW / 2 + 17), 0, 0);
       c.add(g);
+    }
+    final WorldKit? kit = _kit;
+    if (kit != null && kit.props.isNotEmpty) {
+      _kitChunk(c, r, kit);
+      return c;
     }
 
     final List<(vm.Matrix4, Color?)> posts = [], rails = [], tufts = [], leaves = [], rocks = [], caps = [], stems = [], flowers = [], trunks = [], cones = [], blobs = [];
@@ -443,6 +568,60 @@ class Runner3DGame extends Arcade3DGame {
     return c;
   }
 
+  /// Hiasan satu potong jalan dari kit dunia: semak di tepi jalan, dua baris
+  /// pohon, latar jauh, batu/pakis, rumput & bunga. Satu draw call per bagian.
+  void _kitChunk(fs.Node c, math.Random r, WorldKit k) {
+    final Map<(fs.Geometry, fs.Material), List<(vm.Matrix4, Color?)>> bk = <(fs.Geometry, fs.Material), List<(vm.Matrix4, Color?)>>{};
+    double rr(double a, double b) => a + r.nextDouble() * (b - a);
+    WorldProp? pick(List<WorldProp> l) => l.isEmpty ? null : l[r.nextInt(l.length)];
+    void inst(WorldProp p, double x, double z) {
+      final double s = rr(p.scaleMin, p.scaleMax);
+      final vm.Matrix4 m = Arcade3D.place(vm.Vector3(x, 0, z), r: Arcade3D.rotY(rr(0, math.pi * 2)), s: vm.Vector3.all(s));
+      for (final (fs.Geometry, fs.Material, vm.Matrix4) part in p.parts) {
+        (bk[(part.$1, part.$2)] ??= <(vm.Matrix4, Color?)>[]).add((m * part.$3, null));
+      }
+    }
+
+    final int dense = switch (q) {
+      Quality3D.low => 1,
+      Quality3D.medium => 2,
+      Quality3D.high => 3,
+    };
+    const double half = chunkLen / 2, edgeX = pathW / 2;
+    final List<WorldProp> edge = k.role('edge'), tall = k.role('tall'), far = k.role('far'), mark = k.role('landmark');
+    for (final int sd in const [-1, 1]) {
+      final WorldProp? e0 = pick(edge);
+      if (e0 != null) {
+        final double step = e0.spacing ?? 1.5;
+        for (double z = -half + rr(0, step); z < half; z += step) {
+          inst(pick(edge)!, sd * (edgeX + 0.7 + rr(0, 0.35)), z);
+        }
+      }
+      if (tall.isNotEmpty) {
+        final double step = tall.first.spacing ?? 4.2;
+        for (double z = -half + rr(0, step); z < half; z += rr(step * 0.85, step * 1.2)) {
+          inst(pick(tall)!, sd * rr(edgeX + 2.6, edgeX + 5.2), z);
+          if (q != Quality3D.low) inst(pick(tall)!, sd * rr(edgeX + 7.5, edgeX + 12), z + rr(-1.5, 1.5));
+        }
+      }
+      if (far.isNotEmpty && q == Quality3D.high) inst(pick(far)!, sd * rr(19, 27), rr(-half, half));
+      if (mark.isNotEmpty && r.nextDouble() < 0.12) inst(pick(mark)!, sd * rr(edgeX + 9, edgeX + 14), rr(-half + 2, half - 2));
+      for (final WorldProp p in k.role('scatter')) {
+        final int n = ((p.count ?? 3) * 0.35 + r.nextDouble()).floor();
+        for (int i = 0; i < n; i++) {
+          inst(p, sd * rr(edgeX + 1.3, edgeX + 8), rr(-half, half));
+        }
+      }
+      for (final WorldProp p in k.role('detail')) {
+        final int n = ((p.count ?? 10) * 0.22 * dense + r.nextDouble()).floor();
+        for (int i = 0; i < n; i++) {
+          inst(p, sd * rr(edgeX + 0.2, edgeX + 9), rr(-half, half));
+        }
+      }
+    }
+    bk.forEach((key, items) => c.add(Arcade3D.instances(key.$1, key.$2, items)));
+  }
+
   // geometri & material bersama (dibuat sekali, dipakai semua potong jalan)
   late final fs.Geometry _pathG = fs.PlaneGeometry(width: pathW, depth: chunkLen / 2);
   late final fs.Geometry _sideG = fs.PlaneGeometry(width: 34, depth: chunkLen);
@@ -527,7 +706,23 @@ class Runner3DGame extends Arcade3DGame {
     shinR = lR.$2;
     player.add(body);
 
-    final fs.Node? model = await loadModel(pack, 'player');
+    final CharacterKit? ck = _char;
+    if (ck != null) {
+      try {
+        final (fs.Node hold, fs.Node cm) = await ck.build(maxTexture: q == Quality3D.high ? 2048 : 1024);
+        final AnimRig rg = ck.rig(cm, fallback: clipNames);
+        body.visible = false;
+        player.add(hold);
+        holder = hold;
+        if (!rg.isEmpty) {
+          rig = rg;
+          rg.loop(rg.has('idle') ? 'idle' : (rg.has('run') ? 'run' : rg.clips.keys.first));
+        }
+      } catch (e) {
+        debugPrint('[Runner3D] karakter "${ck.id}" gagal dimuat: $e');
+      }
+    }
+    final fs.Node? model = holder != null ? null : await loadModel(pack, 'player');
     if (model != null) {
       body.visible = false;
       double ms = (data['model_scale'] is num) ? (data['model_scale'] as num).toDouble() : 0;
@@ -692,6 +887,11 @@ class Runner3DGame extends Arcade3DGame {
   @override
   void reset() {
     lane = 1;
+    _pace = 0.8;
+    _slow = 1;
+    _laneFromX = 0;
+    _laneT = 1;
+    _jumpBuf = 0;
     px = 0;
     py = 0;
     vy = 0;
@@ -709,7 +909,10 @@ class Runner3DGame extends Arcade3DGame {
 
   @override
   void startRound(ArcadeRound r) {
-    rowZ = spawnZ;
+    // gerbang selalu muncul ±_lead detik sebelum tiba, berapa pun kecepatannya
+    _slow = 1;
+    _spawnNow = (_base * _pace * _lead).clamp(24.0, 70.0);
+    rowZ = _spawnNow;
     rowActive = true;
     rowResolved = false;
     chosen = null;
@@ -725,6 +928,10 @@ class Runner3DGame extends Arcade3DGame {
       g.face.visible = false;
       g.texResult = null;
     }
+    // pilihan jawaban tampil di kartu soal sesuai urutan jalur (kiri · tengah · kanan)
+    const List<String> arrows = ['◀', '▲', '▶'];
+    final List<(int, String)> byLane = [for (int i = 0; i < opts.length; i++) (lanes[i], _labelOf(opts[i]))]..sort((a, b) => a.$1.compareTo(b.$1));
+    state.legend.value = [for (final (int, String) x in byLane) '${arrows[x.$1]}  ${x.$2}'];
     final int token = ++_signToken;
     unawaited(_prepareSigns(token));
     // kristal berderet di satu jalur, rintangan sesuai tingkat kesulitan
@@ -757,9 +964,15 @@ class Runner3DGame extends Arcade3DGame {
 
   @override
   void tick(double dt) {
+    // melambat halus ±1 detik sebelum gerbang (lebih banyak waktu memilih)
+    final bool slowGate = data['slow_gate'] != false;
+    final double tGate = rowActive && !rowResolved ? rowZ / math.max(0.1, _base * _pace) : 99;
+    final double wantSlow = slowGate && tGate < 1.1 ? 0.78 : 1.0;
+    _slow += (wantSlow - _slow) * math.min(1, dt * 6);
     final double v = speed;
     dist += v * dt;
     if (dist - state.meter.value >= 1) state.meter.value = dist.floorToDouble();
+    if (_jumpBuf > 0) _jumpBuf -= dt;
     if (jumping) {
       vy -= 24 * dt;
       py += vy * dt;
@@ -767,13 +980,23 @@ class Runner3DGame extends Arcade3DGame {
         py = 0;
         vy = 0;
         jumping = false;
+        AddonSfx.instance.play('land', gain: 0.7);
+        if (_jumpBuf > 0) {
+          _jumpBuf = 0;
+          _jump(); // lompat yang ditekan sesaat sebelum mendarat tidak hilang
+        }
       }
+    } else {
+      // langkah kaki mengikuti jarak tempuh
+      final double prev = _stepPh;
+      _stepPh += v * dt / 1.35;
+      if (_stepPh.floor() != prev.floor()) AddonSfx.instance.play('step', gain: 0.55, minGapMs: 120);
     }
     if (shakeT > 0) shakeT -= dt;
     if (hurtT > 0) hurtT -= dt;
     if (rowActive) {
       rowZ -= v * dt;
-      if (!rowResolved) state.clock.value = ((rowZ - 0.2) / (spawnZ - 0.2)).clamp(0.0, 1.0);
+      if (!rowResolved) state.clock.value = ((rowZ - 0.2) / (_spawnNow - 0.2)).clamp(0.0, 1.0);
       if (!rowResolved && rowZ <= 0.2) _resolve();
       if (rowResolved) {
         resolveT -= dt;
@@ -790,6 +1013,7 @@ class Runner3DGame extends Arcade3DGame {
       if (c.z.abs() < 0.55 && c.lane == lane && py < 1.3) {
         c.active = false;
         state.coins.value++;
+        AddonSfx.instance.play('coin', gain: 0.8);
       } else if (c.z < -4) {
         c.active = false;
       }
@@ -799,6 +1023,7 @@ class Runner3DGame extends Arcade3DGame {
       b.z -= v * dt;
       if (b.z.abs() < 0.45 && b.lane == lane && py < b.height) {
         b.active = false;
+        AddonSfx.instance.play('hit');
         _hurt();
         miss();
         state.pulse.value = ArcadePulse(false, 'aduh, tertabrak');
@@ -842,11 +1067,13 @@ class Runner3DGame extends Arcade3DGame {
     final ArcadeRound? r = round;
     if (r != null) state.answers.add(ArcadeAnswer(r.prompt, _labelOf(picked?.option), _labelOf(right), ok));
     if (ok) {
+      if (roundIx >= 2) _pace = math.min(1.25, _pace + 0.05);
       hit();
       burst.fire(vm.Vector3(laneX[picked!.lane], 2.2, 1.5));
       final int c = state.combo.value;
       state.pulse.value = ArcadePulse(true, c >= 2 ? 'benar · combo x$c' : 'benar');
     } else {
+      _pace = math.max(0.72, _pace - 0.1);
       shakeT = 0.3;
       _hurt();
       miss();
@@ -862,11 +1089,22 @@ class Runner3DGame extends Arcade3DGame {
   }
 
   // ------------------------------------------------------------------ input
-  void _move(int d) => lane = (lane + d).clamp(0, 2);
+  void _move(int d) {
+    final int to = (lane + d).clamp(0, 2);
+    if (to == lane) return;
+    _laneFromX = px;
+    _laneT = 0;
+    lane = to;
+    AddonSfx.instance.play('swish', gain: 0.7);
+  }
 
   void _jump() {
-    if (jumping) return;
+    if (jumping) {
+      _jumpBuf = 0.22; // ditekan saat di udara → lompat lagi begitu mendarat
+      return;
+    }
     jumping = true;
+    AddonSfx.instance.play('jump', gain: 0.8);
     vy = 8.6;
     final AnimRig? rg = rig;
     if (rg != null && rg.has('jump')) {
@@ -913,7 +1151,7 @@ class Runner3DGame extends Arcade3DGame {
         rg.has('wave') ? rg.once('wave', then: 'idle') : rg.loop('idle');
       case ArcadeStatus.playing:
         // lanjut dari jeda: klip yang sedang diputar (mis. lompat) dibiarkan
-        if (rg.current != 'jump' && rg.current != 'hit') rg.loop('run', speed: speedMul * 1.05);
+        if (rg.current != 'jump' && rg.current != 'hit') rg.loop('run', speed: (_runRate * 1.05).clamp(0.7, 1.6));
       case ArcadeStatus.paused:
         break;
       case ArcadeStatus.over:
@@ -938,14 +1176,22 @@ class Runner3DGame extends Arcade3DGame {
     final double d = dist + ahead;
 
     // ---- pemain
-    px += (laneX[lane] - px) * (1 - math.exp(-dt * 14));
-    final double lean = laneX[lane] - px;
-    player.position = vm.Vector3(px, py, 0);
-    player.rotation = Arcade3D.rotY(showcase ? 0 : lean * 0.16) * Arcade3D.rotZ(-lean * 0.07);
+    // pindah jalur: meluncur 0,22 dtk dengan percepatan lembut (smootherstep)
+    if (_laneT < 1) _laneT = math.min(1, _laneT + dt / 0.22);
+    final double e = _laneT * _laneT * _laneT * (_laneT * (_laneT * 6 - 15) + 10);
+    final double nx = _laneFromX + (laneX[lane] - _laneFromX) * e;
+    final double vx = dt > 0 ? (nx - px) / dt : 0;
+    px = nx;
+    // badan condong ke arah gerak, kembali tegak saat lurus
+    _lean += ((vx * 0.045).clamp(-0.32, 0.32) - _lean) * (1 - math.exp(-dt * 12));
+    // tinggi lompatan dihaluskan di antara langkah logika (30 Hz → 60 fps)
+    final double vpy = jumping && running ? math.max(0.0, py + vy * lerpT * ArcadeGame.step - 12 * math.pow(lerpT * ArcadeGame.step, 2)) : py;
+    player.position = vm.Vector3(px, vpy, 0);
+    player.rotation = Arcade3D.rotY(showcase ? 0 : _lean * 0.7) * Arcade3D.rotZ(-_lean * 0.5);
     final AnimRig? rg = rig;
     if (rg != null) {
       if (st != ArcadeStatus.paused) {
-        if (st == ArcadeStatus.playing && rg.current == 'run') rg.clips['run']?.playbackTimeScale = speedMul * 1.05;
+        if (st == ArcadeStatus.playing && rg.current == 'run') rg.clips['run']?.playbackTimeScale = (_runRate * 1.05).clamp(0.7, 1.6);
         rg.update(dt);
       }
       // melambai lagi sesekali saat menunggu
@@ -1017,7 +1263,7 @@ class Runner3DGame extends Arcade3DGame {
     camera.position = _camPos + vm.Vector3(jx, jy, 0);
     camera.target = _camTgt.clone();
     final double baseFov = (portrait ? 64 : 55) * math.pi / 180;
-    final double boost = running ? ((speedMul - 1) * 0.12).clamp(0.0, 0.12) : 0;
+    final double boost = running ? ((_runRate - 1) * 0.12).clamp(0.0, 0.1) : 0;
     camera.fovRadiansY += (baseFov + boost - camera.fovRadiansY) * k;
   }
 
@@ -1079,6 +1325,36 @@ class Runner3DGame extends Arcade3DGame {
       foreR.rotation = Arcade3D.rotZ(math.sin(t * 6) * 0.45);
       head.rotation = Arcade3D.rotY(math.sin(t * 0.8) * 0.15);
     }
+  }
+
+  // ------------------------------------------------------------------ label tajam di atas gerbang
+  // Teks digambar Flutter (bukan tekstur 3D) di posisi proyeksi gerbang:
+  // selalu tajam & cukup besar walau gerbang masih jauh. Memudar saat gerbang
+  // sudah dekat (tulisan di papan kayu sendiri sudah terbaca).
+  late final Widget _labels = RepaintBoundary(child: CustomPaint(painter: _GateLabelPainter(this), size: Size.infinite));
+
+  @override
+  Widget? overlay() => _labels;
+
+  /// Data label per frame: (titik layar, ukuran huruf, teks, 0 biasa / 1 benar / 2 salah, keburaman).
+  List<(Offset, double, String, int, double)> gateLabels() {
+    final List<(Offset, double, String, int, double)> out = [];
+    if (!rowActive || state.status.value == ArcadeStatus.ready || state.status.value == ArcadeStatus.over) return out;
+    final double gz = _vis(rowZ);
+    final double fadeIn = ((_spawnNow - gz) / 5).clamp(0.0, 1.0);
+    final double fadeOut = rowResolved ? 0 : ((gz - 3.5) / 5).clamp(0.0, 1.0);
+    final double a = fadeIn * fadeOut;
+    if (a <= 0.01) return out;
+    for (final _Gate3D g in gates) {
+      if (!g.used) continue;
+      final double x = laneX[g.lane];
+      final Offset? p0 = project(vm.Vector3(x, boardY + 0.95, gz));
+      final Offset? p1 = project(vm.Vector3(x + 0.8, boardY + 0.95, gz));
+      if (p0 == null || p1 == null) continue;
+      final double half = (p1 - p0).distance;
+      out.add((p0, (half * 0.42).clamp(13.0, 22.0), _labelOf(g.option), 0, a));
+    }
+    return out;
   }
 
   // ------------------------------------------------------------------ tulisan papan (tekstur)
@@ -1167,4 +1443,69 @@ class Runner3DGame extends Arcade3DGame {
     tp.paint(c, Offset(r.center.dx - tp.width / 2, r.center.dy - tp.height / 2));
     tp.dispose();
   }
+}
+
+
+/// Pelukis label gerbang (pil lembut, tidak saling tumpuk, tetap di dalam layar).
+class _GateLabelPainter extends CustomPainter {
+  _GateLabelPainter(this.game) : super(repaint: game.frame);
+  final Runner3DGame game;
+
+  static const List<Color> _tints = [Color(0xFFEEF1FF), Color(0xFFFFEEF2), Color(0xFFE9F7EF)];
+
+  @override
+  void paint(Canvas c, Size size) {
+    final List<(Offset, double, String, int, double)> ls = game.gateLabels();
+    if (ls.isEmpty) return;
+    final List<(Rect, TextPainter, double, int)> boxes = [];
+    for (int i = 0; i < ls.length; i++) {
+      final (Offset p, double sz, String text, int _, double a) = ls[i];
+      final TextPainter tp = TextPainter(
+        text: TextSpan(text: text, style: TextStyle(fontSize: sz, color: const Color(0xFF2B3150), fontWeight: FontWeight.w600, height: 1.1)),
+        textDirection: TextDirection.ltr,
+        maxLines: 2,
+        textAlign: TextAlign.center,
+      )..layout(maxWidth: math.min(220, size.width * 0.3));
+      final double w = tp.width + sz * 1.3, h = tp.height + sz * 0.75;
+      boxes.add((Rect.fromCenter(center: p.translate(0, -h / 2), width: w, height: h), tp, a, i));
+    }
+    // dorong ke samping bila bertumpuk (gerbang jauh berdekatan di layar)
+    boxes.sort((x, y) => x.$1.center.dx.compareTo(y.$1.center.dx));
+    for (int i = 1; i < boxes.length; i++) {
+      final Rect prev = boxes[i - 1].$1, cur = boxes[i].$1;
+      final double over = prev.right + 8 - cur.left;
+      if (over > 0) {
+        boxes[i - 1] = (prev.shift(Offset(-over / 2, 0)), boxes[i - 1].$2, boxes[i - 1].$3, boxes[i - 1].$4);
+        boxes[i] = (cur.shift(Offset(over / 2, 0)), boxes[i].$2, boxes[i].$3, boxes[i].$4);
+      }
+    }
+    for (final (Rect r0, TextPainter tp, double a, int i) in boxes) {
+      Rect r = r0;
+      if (r.left < 8) r = r.shift(Offset(8 - r.left, 0));
+      if (r.right > size.width - 8) r = r.shift(Offset(size.width - 8 - r.right, 0));
+      final RRect rr = RRect.fromRectAndRadius(r, Radius.circular(r.height / 2));
+      c.drawRRect(rr.shift(const Offset(0, 4)), Paint()
+        ..color = Color.fromRGBO(43, 49, 80, 0.16 * a)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+      c.drawRRect(
+        rr,
+        Paint()
+          ..shader = ui.Gradient.linear(r.topCenter, r.bottomCenter, [Colors.white.withValues(alpha: a), _tints[i % 3].withValues(alpha: a)]),
+      );
+      // ekor kecil menunjuk ke gerbang
+      final Path tail = Path()
+        ..moveTo(r.center.dx - 6, r.bottom - 1)
+        ..lineTo(r.center.dx, r.bottom + 6)
+        ..lineTo(r.center.dx + 6, r.bottom - 1)
+        ..close();
+      c.drawPath(tail, Paint()..color = _tints[i % 3].withValues(alpha: a));
+      c.saveLayer(r.inflate(4), Paint()..color = Color.fromRGBO(0, 0, 0, a));
+      tp.paint(c, Offset(r.center.dx - tp.width / 2, r.center.dy - tp.height / 2));
+      c.restore();
+      tp.dispose();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GateLabelPainter o) => false;
 }

@@ -454,6 +454,7 @@ class ArcadeHud extends StatelessWidget {
         if (padKind == PadKind.lanesJump || padKind == PadKind.stick) item(['spasi'], 'lompat'),
         if (padKind == PadKind.stick) item(['E'], 'ambil / buka'),
         if (padKind == PadKind.stick) item(['Z', 'C'], 'putar kamera'),
+        if (padKind == PadKind.stick) item(['Q'], 'pusatkan kamera'),
         if (padKind == PadKind.stick) item(['1', '4'], 'jawab peti'),
         item(['esc'], 'jeda'),
       ],

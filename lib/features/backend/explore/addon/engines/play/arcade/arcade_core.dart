@@ -18,6 +18,7 @@ import 'package:flame/game.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../../services/addon_sfx.dart';
 import '../../games/game_kit.dart';
 import '../../labs/wb/modules/whiteboard/widgets/english_emoji.dart';
 import '../../labs/wb/modules/whiteboard/widgets/english_fx.dart';
@@ -368,6 +369,7 @@ abstract class ArcadeGame with Game {
 
   /// Jawaban / tangkapan benar.
   void hit() {
+    AddonSfx.instance.play('good');
     state.score.value++;
     state.combo.value++;
     state.bestCombo = math.max(state.bestCombo, state.combo.value);
@@ -379,6 +381,7 @@ abstract class ArcadeGame with Game {
 
   /// Salah: nyawa berkurang; habis → selesai.
   void miss() {
+    AddonSfx.instance.play('bad');
     state.combo.value = 0;
     state.pulse.value = ArcadePulse(false);
     _flash = 0.45;

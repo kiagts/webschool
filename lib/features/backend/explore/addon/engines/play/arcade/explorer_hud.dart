@@ -168,6 +168,12 @@ class _MapPainter extends CustomPainter {
     final RRect clip = RRect.fromRectAndRadius(Offset.zero & s, const Radius.circular(8));
     c.save();
     c.clipRRect(clip);
+    // peta berputar mengikuti kamera: arah pandang selalu ke atas
+    final Offset mid = s.center(Offset.zero);
+    c.save();
+    c.translate(mid.dx, mid.dy);
+    c.rotate(-m.heading);
+    c.translate(-mid.dx, -mid.dy);
     for (final Rect w in m.water ?? const <Rect>[]) {
       c.drawRRect(RRect.fromRectAndRadius(Rect.fromPoints(at(w.topLeft), at(w.bottomRight)), const Radius.circular(4)), Paint()..color = const Color(0xFFAED8F0));
     }
@@ -196,10 +202,11 @@ class _MapPainter extends CustomPainter {
     for (final Offset e in m.enemies) {
       c.drawCircle(at(e), 3, Paint()..color = const Color(0xFFE0647A));
     }
-    // pemain + panah arah kamera (atas peta = arah gerbang)
-    final Offset pp = at(m.player);
-    final double a = m.heading;
-    final Offset dir = Offset(math.sin(a), -math.cos(a));
+    final Offset pp0 = at(m.player);
+    c.restore();
+    // pemain + panah arah pandang (selalu ke atas karena peta ikut berputar)
+    final Offset pp = mid + _rot(pp0 - mid, -m.heading);
+    const Offset dir = Offset(0, -1);
     final Offset side = Offset(-dir.dy, dir.dx);
     final Path arrow = Path()
       ..moveTo(pp.dx + dir.dx * 8, pp.dy + dir.dy * 8)
@@ -211,6 +218,8 @@ class _MapPainter extends CustomPainter {
     c.drawCircle(pp, 3, Paint()..color = Fx.periText);
     c.restore();
   }
+
+  static Offset _rot(Offset v, double a) => Offset(v.dx * math.cos(a) - v.dy * math.sin(a), v.dx * math.sin(a) + v.dy * math.cos(a));
 
   @override
   bool shouldRepaint(_MapPainter o) => !identical(o.m, m);

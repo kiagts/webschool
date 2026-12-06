@@ -307,6 +307,13 @@ abstract class Arcade3DGame extends ArcadeGame {
   @override
   void renderScene(Canvas c) {}
 
+  /// Lapisan 2D tajam di atas adegan (label gerbang, penanda tujuan). null = tidak ada.
+  /// Digambar ulang tiap frame lewat [frame].
+  Widget? overlay() => null;
+
+  /// Naik setiap frame 3D selesai disinkronkan (untuk CustomPaint overlay).
+  final ValueNotifier<int> frame = ValueNotifier<int>(0);
+
   /// Proyeksi titik dunia → koordinat layar arena (null = di belakang kamera).
   Offset? project(vm.Vector3 p) => hasLayout ? camera.worldToScreen(p, Size(gw, gh)) : null;
 
@@ -331,7 +338,10 @@ abstract class Arcade3DGame extends ArcadeGame {
         scene,
         camera: camera,
         onTick: (_, dt) {
-          if (built) sync3D(math.min(dt, 0.1));
+          if (built) {
+            sync3D(math.min(dt, 0.1));
+            frame.value++;
+          }
         },
         errorBuilder: (context, error, retry) => Center(
           child: Padding(

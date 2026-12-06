@@ -19,6 +19,7 @@ import '../../games/game_kit.dart';
 import '../../labs/wb/modules/whiteboard/widgets/english_fx.dart';
 import '../../labs/wb/utils/english/english_voice.dart';
 import '../../../services/addon_assets.dart';
+import '../../../services/addon_sfx.dart';
 import '../../../widgets/addon_notify.dart';
 import 'arcade3d.dart';
 import 'arcade_controls.dart';
@@ -66,6 +67,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
   bool get _is3D => Arcade3D.is3D(widget.template);
   ArcadeGame? _game;
   Offset? _panStart, _panLast;
+  bool _swiped = false; // geser sudah dikenali di tengah gerakan
   bool _reported = false;
 
   @override
@@ -74,7 +76,8 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
     WidgetsBinding.instance.addObserver(this);
     _st.status.addListener(_onStatus);
     _st.round.addListener(_onRound);
-    if (_rounds.isNotEmpty) unawaited(_load());
+    unawaited(AddonSfx.instance.warmUp());
+    if (_rounds.isNotEmpty || widget.template == 'explorer3d') unawaited(_load());
   }
 
   @override
@@ -186,6 +189,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
       behavior: HitTestBehavior.opaque,
       onTapUp: (d) => _ifRunning((g) => g.onTapAt(d.localPosition)),
       onPanStart: (d) {
+        _swiped = false;
         _panStart = d.localPosition;
         _panLast = d.localPosition;
         _ifRunning((g) => g.onDragTo(d.localPosition));
@@ -193,19 +197,29 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
       onPanUpdate: (d) {
         _panLast = d.localPosition;
         _ifRunning((g) => g.onDragTo(d.localPosition));
+        // geser dikenali langsung saat jari melewati ambang (terasa sigap, tidak menunggu dilepas)
+        final Offset? a = _panStart;
+        if (!_swiped && a != null) {
+          final Offset m = d.localPosition - a;
+          if (m.distance >= 26) {
+            _swiped = true;
+            final AxisDirection dir = m.dx.abs() > m.dy.abs() ? (m.dx > 0 ? AxisDirection.right : AxisDirection.left) : (m.dy > 0 ? AxisDirection.down : AxisDirection.up);
+            _ifRunning((g) => g.onSwipe(dir));
+          }
+        }
       },
       onPanEnd: (_) {
         _game?.onDragEnd();
         final Offset? a = _panStart, b = _panLast;
         _panStart = null;
-        if (a == null || b == null) return;
+        if (_swiped || a == null || b == null) return;
         final Offset d = b - a;
         if (d.distance < 28) return;
         final AxisDirection dir = d.dx.abs() > d.dy.abs() ? (d.dx > 0 ? AxisDirection.right : AxisDirection.left) : (d.dy > 0 ? AxisDirection.down : AxisDirection.up);
         _ifRunning((g) => g.onSwipe(dir));
       },
       child: g is Arcade3DGame
-          ? Stack(fit: StackFit.expand, children: [g.sceneView(), GameWidget<ArcadeGame>(game: g)])
+          ? Stack(fit: StackFit.expand, children: [g.sceneView(), GameWidget<ArcadeGame>(game: g), if (g.overlay() case final Widget ov) IgnorePointer(child: ov)])
           : GameWidget<ArcadeGame>(game: g),
     );
   }
@@ -407,6 +421,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
     if (_padKind == PadKind.stick) {
       if (k == LogicalKeyboardKey.space) return 'jump';
       if (k == LogicalKeyboardKey.keyE) return 'use';
+      if (k == LogicalKeyboardKey.keyQ) return 'cam';
     }
     if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.keyA) return 'left';
     if (k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.keyD) return 'right';
@@ -530,6 +545,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
     if (ex != null) {
       if (id == 'jump') ex.jump();
       if (id == 'use') ex.interact();
+      if (id == 'cam') ex.recenter();
       _syncKeys(ex);
       return;
     }

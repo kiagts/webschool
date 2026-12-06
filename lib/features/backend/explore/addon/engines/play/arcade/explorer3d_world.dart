@@ -63,6 +63,34 @@ class ExWorld {
   final String fx;
   final bool butterflies, birds, snow, indoor;
 
+  /// Salinan dengan suasana dari kit dunia (partikel, kupu-kupu, burung, kabut).
+  ExWorld copyWith({String? fx, Color? fxColor, bool? butterflies, bool? birds, Color? haze, String? enemy}) => ExWorld(
+        zenith: zenith,
+        horizon: horizon,
+        ground: ground,
+        haze: haze ?? this.haze,
+        light: light,
+        lightDir: lightDir,
+        intensity: intensity,
+        groundA: groundA,
+        groundB: groundB,
+        pathA: pathA,
+        pathB: pathB,
+        greens: greens,
+        trees: trees,
+        enemy: enemy ?? this.enemy,
+        pedestal: pedestal,
+        floor: floor,
+        pathKind: pathKind,
+        fx: fx ?? this.fx,
+        fxColor: fxColor ?? this.fxColor,
+        butterflies: butterflies ?? this.butterflies,
+        birds: birds ?? this.birds,
+        birdColor: birdColor,
+        snow: snow,
+        indoor: indoor,
+      );
+
   static const List<String> keys = ['hutan', 'senja', 'salju', 'museum', 'kota', 'pantai', 'taman', 'sekolah'];
 
   static final Map<String, ExWorld> all = {

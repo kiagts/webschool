@@ -243,6 +243,8 @@ class PlayFormat {
         if (!'${e.value}'.toLowerCase().endsWith('.glb')) out.add(AddonIssue('$p.models.${e.key}', 'isi path file .glb (glTF biner)', error: false));
       }
     }
+    // pustaka 3D (server): karakter, kit dunia, hewan
+    if (g.template.endsWith('3d')) checkLibraryRefs(d, p, out);
     final dynamic speed = d['speed'];
     if (speed != null && (speed is! num || speed < 1 || speed > 3)) out.add(AddonIssue('$p.rules.speed', 'isi angka 1 (pelan) sampai 3 (cepat)', error: false));
     if (g.template == 'catcher') {
@@ -257,9 +259,21 @@ class PlayFormat {
     }
   }
 
+  static final RegExp _libId = RegExp(r'^[a-z0-9_]{3,40}$');
+
+  /// "character", "kit", "pets" → id dari Pustaka Karakter 3D / Dunia 3D.
+  static void checkLibraryRefs(Map<String, dynamic> d, String p, List<AddonIssue> out) {
+    final String c = _s(d['character']);
+    if (c.isNotEmpty && !_libId.hasMatch(c)) out.add(AddonIssue('$p.character', 'id karakter dari Pustaka Karakter 3D: huruf kecil/angka/garis bawah, mis. "bunny"', error: false));
+    final String k = _s(d['kit']);
+    if (k.isNotEmpty && !_libId.hasMatch(k)) out.add(AddonIssue('$p.kit', 'id kit dari Pustaka Dunia 3D, mis. "hutan_pagi"', error: false));
+    final dynamic pets = d['pets'];
+    if (pets != null && (pets is! List || pets.any((x) => !_libId.hasMatch('$x')))) out.add(AddonIssue('$p.pets', 'daftar id karakter, mis. ["cat", "dog"]', error: false));
+  }
+
   /// Cek Jelajah 3D (dipakai juga oleh superadmin lewat salinan logika).
   static void checkExplorer(Map<String, dynamic> d, String p, List<AddonIssue> out) {
-    const Set<String> worlds = {'hutan', 'senja', 'salju', 'museum'};
+    const Set<String> worlds = {'hutan', 'senja', 'salju', 'museum', 'kota', 'pantai', 'taman', 'sekolah'};
     final String mode = _s(d['mode']);
     if (mode.isNotEmpty && mode != 'pameran' && mode != 'misi') out.add(AddonIssue('$p.mode', 'pilih "pameran" (kenali benda dulu) atau "misi" (langsung misi)', error: false));
     final dynamic raw = d['rooms'];
@@ -269,12 +283,17 @@ class PlayFormat {
     for (int i = 0; i < rooms.length; i++) {
       final Map<String, dynamic> r = rooms[i];
       final String w = _s(r['world']);
-      if (w.isNotEmpty && !worlds.contains(w)) out.add(AddonIssue('$p.rooms[$i].world', 'tema: ${worlds.join(', ')}', error: false));
+      // selain 8 tema bawaan, "world" boleh berisi id kit dari Pustaka Dunia 3D
+      if (w.isNotEmpty && !worlds.contains(w) && !RegExp(r'^[a-z0-9_]{3,40}$').hasMatch(w)) out.add(AddonIssue('$p.rooms[$i].world', 'tema: ${worlds.join(', ')}, atau id kit dari Pustaka Dunia 3D', error: false));
       final int n = _len(r['items']);
       if (n == 0) out.add(AddonIssue('$p.rooms[$i]', 'area belum berisi benda — isi "source" (mis. "words:jelajah_tumbuhan") atau "items"'));
       if (n > 6) out.add(AddonIssue('$p.rooms[$i].items', 'hanya 6 benda pertama yang ditampilkan per area', error: false));
       final dynamic e = r['enemies'];
       if (e != null && (e is! num || e < 0 || e > 3)) out.add(AddonIssue('$p.rooms[$i].enemies', 'isi 0 sampai 3', error: false));
+      final String en = _s(r['enemy']);
+      if (en.isNotEmpty && !_libId.hasMatch(en)) out.add(AddonIssue('$p.rooms[$i].enemy', 'jamur, kumbang, bola, robot, kepiting, atau id monster dari Pustaka Karakter 3D', error: false));
+      final String kt = _s(r['kit']);
+      if (kt.isNotEmpty && !_libId.hasMatch(kt)) out.add(AddonIssue('$p.rooms[$i].kit', 'id kit dari Pustaka Dunia 3D, mis. "hutan_sakura"', error: false));
     }
     if (_len(d['questions']) == 0) out.add(AddonIssue('$p.chest_source', 'belum ada soal peti — peti akan langsung terbuka tanpa soal', error: false));
   }

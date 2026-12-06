@@ -20,6 +20,8 @@ import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../../../../../services/addon_audio.dart';
+
 class EnVoiceInfo {
   final String name, locale;
   final int score;
@@ -203,7 +205,7 @@ class EnglishVoice {
   /// platform), dan bila suara ternyata tidak mulai, dicoba ulang sekali.
   Future<void> speak(String text, {double? speed}) async {
     final String t = text.trim();
-    if (t.isEmpty) return;
+    if (t.isEmpty || !AddonAudio.instance.voiceOn) return; // dibisukan di pengaturan suara
     final int session = ++_session;
     try {
       await _initTts();

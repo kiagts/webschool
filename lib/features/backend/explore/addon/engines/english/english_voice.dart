@@ -16,6 +16,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
+import '../../services/addon_audio.dart';
+
 class AddonEnglishVoice {
   AddonEnglishVoice._();
   static final AddonEnglishVoice instance = AddonEnglishVoice._();
@@ -124,7 +126,7 @@ class AddonEnglishVoice {
   /// [queue] = true → tunggu kalimat sebelumnya selesai dulu (tidak memotong).
   Future<void> speak(String text, {bool queue = false}) {
     final String t = text.trim();
-    if (t.isEmpty) return Future<void>.value();
+    if (t.isEmpty || !AddonAudio.instance.voiceOn) return Future<void>.value(); // dibisukan di pengaturan suara
     final Future<void>? prev = _current;
     final Future<void> f;
     if (queue && prev != null) {

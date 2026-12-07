@@ -1331,15 +1331,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveBuilder.isDesktop(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final mediaQuery = MediaQuery.of(context);
-    if (UniversalPlatform.isAndroid || UniversalPlatform.isIOS) {
-      final Size screenSize = mediaQuery.size;
-      final bool isKeyboardOpen = mediaQuery.viewInsets.bottom > 80;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        controller.reportScreenSize(screenSize, isKeyboardOpen: isKeyboardOpen);
-      });
-    }
 
     final Widget mainScaffold = Scaffold(
       backgroundColor: isDark ? const Color(0xFF111318) : const Color(0xFFF4F6FA),
@@ -1399,6 +1390,8 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
       onWillPop: () async => false,
       child: Stack(
         children: [
+          _SplitScreenMetricsObserver(controller: controller),
+
           Obx(
             () => LoadingOverlay(
               isLoading: controller.loading.value || controller.isSubmitting.value,
@@ -1773,71 +1766,77 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
   // --- KOMPONEN OVERLAY (3D ANIMATED CANVAS FOCUS SHIELD, KAMERA, PAUSE) ---
   // =======================================================================
   Widget _buildFocusBlurShield(bool isDark) {
+    final Widget warningContent = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Animated3DWarningOverlayCanvas(
+          color: AppTheme.red,
+          size: 112,
+          isPauseMode: false,
+        ),
+        const SizedBox(height: 18),
+        Text(
+          AppHelper.translate("screen_focus_interrupted"),
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: isDark ? Colors.white : Colors.black87,
+            decoration: TextDecoration.none,
+            letterSpacing: 0.5,
+          ),
+        ),
+        const SizedBox(height: 12),
+        ValueListenableBuilder<String>(
+          valueListenable: controller.focusWarningReasonNotifier,
+          builder: (context, reason, _) {
+            if (reason.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 40),
+              child: Text(
+                reason,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.5,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white70 : Colors.black54,
+                  decoration: TextDecoration.none,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            );
+          },
+        ),
+      ],
+    );
+
     return ValueListenableBuilder<bool>(
       valueListenable: controller.isUserFocusedNotifier,
-      builder: (context, isFocused, _) {
+      child: warningContent,
+      builder: (context, isFocused, cachedWarning) {
         return TweenAnimationBuilder<double>(
           tween: Tween<double>(begin: 0.0, end: isFocused ? 0.0 : 1.0),
-          duration: Duration(milliseconds: isFocused ? 280 : 380),
+          duration: Duration(milliseconds: isFocused ? 200 : 110),
           curve: isFocused ? Curves.easeInCubic : Curves.easeOutCubic,
-          builder: (context, animValue, _) {
+          child: cachedWarning,
+          builder: (context, animValue, staticChild) {
             if (animValue <= 0.001) return const SizedBox.shrink();
 
-            final double blurSigma = 12.0 * animValue;
+            final double blurSigma = 13.0 * animValue;
             final double bgOpacity = (isDark ? 0.30 : 0.40) * animValue;
 
             return Positioned.fill(
-              child: AbsorbPointer(
-                absorbing: !isFocused,
-                child: ClipRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-                    child: Container(
-                      color: (isDark ? Colors.black : Colors.white).withOpacity(bgOpacity),
-                      alignment: Alignment.center,
-                      child: Opacity(
-                        opacity: animValue.clamp(0.0, 1.0),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _Animated3DWarningOverlayCanvas(
-                              color: AppTheme.red,
-                              size: 112,
-                              isPauseMode: false,
-                            ),
-                            const SizedBox(height: 18),
-                            Text(
-                              AppHelper.translate("screen_focus_interrupted"),
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: isDark ? Colors.white : Colors.black87,
-                                decoration: TextDecoration.none,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            ValueListenableBuilder<String>(
-                              valueListenable: controller.focusWarningReasonNotifier,
-                              builder: (context, reason, _) {
-                                if (reason.isEmpty) return const SizedBox.shrink();
-                                return Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 40),
-                                  child: Text(
-                                    reason,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      height: 1.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: isDark ? Colors.white70 : Colors.black54,
-                                      decoration: TextDecoration.none,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
+              child: RepaintBoundary(
+                child: AbsorbPointer(
+                  absorbing: !isFocused,
+                  child: ClipRect(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+                      child: Container(
+                        color: (isDark ? Colors.black : Colors.white).withOpacity(bgOpacity),
+                        alignment: Alignment.center,
+                        child: Opacity(
+                          opacity: animValue.clamp(0.0, 1.0),
+                          child: staticChild,
                         ),
                       ),
                     ),
@@ -1884,76 +1883,97 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
         ),
       );
 
-      return ValueListenableBuilder<Offset>(
-        valueListenable: controller.camPosNotifier,
-        child: GestureDetector(
-          onPanUpdate: (details) {
-            controller.camPosNotifier.value += details.delta;
+      return Positioned.fill(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return Stack(
+              children: [
+                ValueListenableBuilder<bool>(
+                  valueListenable: controller.isCameraExpandedNotifier,
+                  child: cachedCameraCore,
+                  builder: (context, isExpanded, cameraChild) {
+                    final double camW = isExpanded ? 120.0 : 44.0;
+                    final double camH = isExpanded ? 180.0 : 64.0;
+                    final double maxLeft = math.max(8.0, constraints.maxWidth - camW - 8.0);
+                    final double maxTop = math.max(8.0, constraints.maxHeight - camH - 8.0);
+
+                    final Widget cameraBox = GestureDetector(
+                      onPanUpdate: (details) {
+                        final Offset current = controller.camPosNotifier.value;
+                        final double nextLeft = (current.dx.clamp(8.0, maxLeft) + details.delta.dx).clamp(8.0, maxLeft);
+                        final double nextTop = (current.dy.clamp(8.0, maxTop) + details.delta.dy).clamp(8.0, maxTop);
+                        controller.camPosNotifier.value = Offset(nextLeft, nextTop);
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeInOut,
+                        width: camW,
+                        height: camH,
+                        decoration: BoxDecoration(
+                          color: Colors.black,
+                          borderRadius: BorderRadius.circular(isExpanded ? 14 : 8),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.3),
+                              blurRadius: 10,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(isExpanded ? 14 : 8),
+                                child: FittedBox(
+                                  fit: BoxFit.cover,
+                                  child: cameraChild,
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: controller.toggleCameraExpanded,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 300),
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withOpacity(0.5),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    isExpanded ? Icons.close_fullscreen : Icons.open_in_full,
+                                    color: Colors.white,
+                                    size: isExpanded ? 18 : 12,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+
+                    return ValueListenableBuilder<Offset>(
+                      valueListenable: controller.camPosNotifier,
+                      child: cameraBox,
+                      builder: (context, pos, draggableCameraWidget) {
+                        return Positioned(
+                          left: pos.dx.clamp(8.0, maxLeft),
+                          top: pos.dy.clamp(8.0, maxTop),
+                          child: draggableCameraWidget!,
+                        );
+                      },
+                    );
+                  },
+                ),
+              ],
+            );
           },
-          child: ValueListenableBuilder<bool>(
-            valueListenable: controller.isCameraExpandedNotifier,
-            child: cachedCameraCore,
-            builder: (context, isExpanded, cameraChild) {
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeInOut,
-                width: isExpanded ? 120.0 : 44.0,
-                height: isExpanded ? 180.0 : 64.0,
-                decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(isExpanded ? 14 : 8),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.3),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(isExpanded ? 14 : 8),
-                        child: FittedBox(
-                          fit: BoxFit.cover,
-                          child: cameraChild,
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: GestureDetector(
-                        onTap: () => controller.isCameraExpandedNotifier.value = !isExpanded,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 300),
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.5),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            isExpanded ? Icons.close_fullscreen : Icons.open_in_full,
-                            color: Colors.white,
-                            size: isExpanded ? 18 : 12,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
         ),
-        builder: (context, pos, draggableCameraWidget) {
-          return Positioned(
-            left: pos.dx,
-            top: pos.dy,
-            child: draggableCameraWidget!,
-          );
-        },
       );
     });
   }
@@ -2134,12 +2154,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
       final primaryColor = actionGradient.colors.first;
 
       return Container(
-        padding: EdgeInsets.only(
-          left: isDesktop ? desktopContentPadding : 16,
-          right: isDesktop ? desktopContentPadding : 16,
-          top: 10,
-          bottom: 10 + MediaQuery.of(context).padding.bottom,
-        ),
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
           border: Border(
@@ -2148,181 +2162,204 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with SingleTickerPr
             ),
           ),
         ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // Left tools: Review Flag + Overview Grid with answered badge
-              Row(
-                mainAxisSize: MainAxisSize.min,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: isDesktop ? desktopContentPadding : 16,
+              vertical: 10,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Obx(() {
-                    final page = controller.activePage.value;
-                    final questions = controller.questionIds;
-                    final _ = controller.listAnswer.length;
-                    final activeQuestionId = (page >= 0 && page < questions.length) ? questions[page] : '';
-                    final answer = controller.getAnswerForQuestion(activeQuestionId);
-                    final isReviewing = answer?.inReview ?? false;
-
-                    return _buildToolButton(
-                      icon: isReviewing ? EvaIcons.flag : EvaIcons.flagOutline,
-                      label: isDesktop ? AppHelper.translate("mark_for_review") : null,
-                      isActive: isReviewing,
-                      activeColor: AppTheme.orange,
-                      onTap: controller.review,
-                      tooltip: AppHelper.translate("mark_for_review"),
-                    );
-                  }),
-                  const SizedBox(width: 8),
-                  Obx(() {
-                    final int answered = controller.answeredCountRx.value;
-                    final int total = controller.questionIds.length;
-
-                    return _buildToolButton(
-                      icon: EvaIcons.gridOutline,
-                      label: '$answered/$total',
-                      isActive: false,
-                      activeColor: primaryColor,
-                      onTap: () => SideSheet.right(
-                        context: context,
-                        width: 340,
-                        body: (sheetContext) => _buildQuestionsSideSheet(sheetContext),
-                      ),
-                      tooltip: AppHelper.translate("question_overview"),
-                    );
-                  }),
-                ],
-              ),
-              const SizedBox(width: 8),
-
-              // Right controls: Previous + Next / Finish
-              Flexible(
-                child: Obx(() {
-                  final page = controller.activePage.value;
-                  final totalQuestions = controller.questionIds.length;
-                  final isFirstPage = page == 0;
-                  final isLast = page + 1 >= totalQuestions;
-
-                  return Row(
+                  // Left tools: Review Flag + Overview Grid with answered badge
+                  Row(
                     mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      if (!isFirstPage)
-                        isDesktop
-                            ? OutlinedButton.icon(
-                                onPressed: () => _animateCardSwapTo(page - 1, isForward: false),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: isDark ? Colors.grey.shade200 : Colors.grey.shade800,
-                                  side: BorderSide(
-                                    color: isDark ? Colors.white.withOpacity(0.12) : Colors.grey.shade300,
+                      Obx(() {
+                        final page = controller.activePage.value;
+                        final questions = controller.questionIds;
+                        final _ = controller.listAnswer.length;
+                        final activeQuestionId = (page >= 0 && page < questions.length) ? questions[page] : '';
+                        final answer = controller.getAnswerForQuestion(activeQuestionId);
+                        final isReviewing = answer?.inReview ?? false;
+
+                        return _buildToolButton(
+                          icon: isReviewing ? EvaIcons.flag : EvaIcons.flagOutline,
+                          label: isDesktop ? AppHelper.translate("mark_for_review") : null,
+                          isActive: isReviewing,
+                          activeColor: AppTheme.orange,
+                          onTap: controller.review,
+                          tooltip: AppHelper.translate("mark_for_review"),
+                        );
+                      }),
+                      const SizedBox(width: 8),
+                      Obx(() {
+                        final int answered = controller.answeredCountRx.value;
+                        final int total = controller.questionIds.length;
+
+                        return _buildToolButton(
+                          icon: EvaIcons.gridOutline,
+                          label: '$answered/$total',
+                          isActive: false,
+                          activeColor: primaryColor,
+                          onTap: () => SideSheet.right(
+                            context: context,
+                            width: 340,
+                            body: (sheetContext) => _buildQuestionsSideSheet(sheetContext),
+                          ),
+                          tooltip: AppHelper.translate("question_overview"),
+                        );
+                      }),
+                    ],
+                  ),
+                  const SizedBox(width: 8),
+
+                  // Right controls: Previous + Next / Finish
+                  Flexible(
+                    child: Obx(() {
+                      final page = controller.activePage.value;
+                      final totalQuestions = controller.questionIds.length;
+                      final isFirstPage = page == 0;
+                      final isLast = page + 1 >= totalQuestions;
+
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (!isFirstPage)
+                            isDesktop
+                                ? OutlinedButton.icon(
+                                    onPressed: () => _animateCardSwapTo(page - 1, isForward: false),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: isDark ? Colors.grey.shade200 : Colors.grey.shade800,
+                                      side: BorderSide(
+                                        color: isDark ? Colors.white.withOpacity(0.12) : Colors.grey.shade300,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 11,
+                                      ),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    ),
+                                    icon: const Icon(EvaIcons.arrowIosBack, size: 16),
+                                    label: Text(
+                                      AppHelper.translate("previous_label"),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                    ),
+                                  )
+                                : _buildToolButton(
+                                    icon: EvaIcons.arrowIosBack,
+                                    isActive: false,
+                                    activeColor: primaryColor,
+                                    onTap: () => _animateCardSwapTo(page - 1, isForward: false),
+                                    tooltip: AppHelper.translate("previous_label"),
                                   ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 11,
-                                  ),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          if (!isFirstPage) const SizedBox(width: 8),
+                          if (!isLast)
+                            _Clean3DFeelButton(
+                              onTap: () => _animateCardSwapTo(page + 1, isForward: true),
+                              child: Container(
+                                height: 42,
+                                width: isDesktop ? null : 42,
+                                padding: isDesktop ? const EdgeInsets.symmetric(horizontal: 18) : EdgeInsets.zero,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  gradient: actionGradient,
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
-                                icon: const Icon(EvaIcons.arrowIosBack, size: 16),
-                                label: Text(
-                                  AppHelper.translate("previous_label"),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                                ),
-                              )
-                            : _buildToolButton(
-                                icon: EvaIcons.arrowIosBack,
-                                isActive: false,
-                                activeColor: primaryColor,
-                                onTap: () => _animateCardSwapTo(page - 1, isForward: false),
-                                tooltip: AppHelper.translate("previous_label"),
+                                child: isDesktop
+                                    ? Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            AppHelper.translate("next_label"),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          const Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 16),
+                                        ],
+                                      )
+                                    : const Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 18),
                               ),
-                      if (!isFirstPage) const SizedBox(width: 8),
-                      if (!isLast)
-                        _Clean3DFeelButton(
-                          onTap: () => _animateCardSwapTo(page + 1, isForward: true),
-                          child: Container(
-                            height: 42,
-                            width: isDesktop ? null : 42,
-                            padding: isDesktop ? const EdgeInsets.symmetric(horizontal: 18) : EdgeInsets.zero,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              gradient: actionGradient,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: isDesktop
-                                ? Row(
+                            )
+                          else
+                            Obx(() {
+                              final canSubmit = controller.isSubmitUnlockedRx.value;
+                              final isSubmitting = controller.isSubmitting.value;
+                              return _Clean3DFeelButton(
+                                onTap: (canSubmit && !isSubmitting) ? _showSubmitDialog : null,
+                                child: Container(
+                                  height: 42,
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: isDesktop ? 18 : 14,
+                                  ),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: canSubmit ? AppTheme.green : Colors.grey.shade400,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text(
-                                        AppHelper.translate("next_label"),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      const Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 16),
-                                    ],
-                                  )
-                                : const Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 18),
-                          ),
-                        )
-                      else
-                        Obx(() {
-                          final canSubmit = controller.canSubmit;
-                          final isSubmitting = controller.isSubmitting.value;
-                          return _Clean3DFeelButton(
-                            onTap: (canSubmit && !isSubmitting) ? _showSubmitDialog : null,
-                            child: Container(
-                              height: 42,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: isDesktop ? 18 : 14,
-                              ),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: canSubmit ? AppTheme.green : Colors.grey.shade400,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    canSubmit
-                                        ? AppHelper.translate("submit")
-                                        : AppHelper.formatCountDown(
-                                            controller.secondsUntilSubmitAllowed,
+                                      if (canSubmit) ...[
+                                        Text(
+                                          AppHelper.translate("submit"),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 13,
                                           ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13,
-                                    ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        const Icon(
+                                          EvaIcons.checkmarkCircle2,
+                                          color: Colors.white,
+                                          size: 16,
+                                        ),
+                                      ] else
+                                        ValueListenableBuilder<int>(
+                                          valueListenable: controller.durationNotifier,
+                                          builder: (_, __, ___) {
+                                            return Text(
+                                              AppHelper.formatCountDown(
+                                                controller.secondsUntilSubmitAllowed,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 13,
+                                                fontFeatures: [FontFeature.tabularFigures()],
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                    ],
                                   ),
-                                  if (canSubmit) ...[
-                                    const SizedBox(width: 6),
-                                    const Icon(
-                                      EvaIcons.checkmarkCircle2,
-                                      color: Colors.white,
-                                      size: 16,
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          );
-                        }),
-                    ],
-                  );
-                }),
+                                ),
+                              );
+                            }),
+                        ],
+                      );
+                    }),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       );
@@ -2899,5 +2936,33 @@ class _ExamSubmitConfirmationDialogState extends State<_ExamSubmitConfirmationDi
         ),
       ],
     );
+  }
+}
+
+/// Mengisolasi langganan `MediaQuery` untuk deteksi Split-Screen/Floating Window
+/// agar animasi keyboard (Essay / End Token) hanya me-rebuild widget kosong ini,
+/// bukan seluruh Scaffold ujian.
+class _SplitScreenMetricsObserver extends StatefulWidget {
+  final ExamPlayerController controller;
+
+  const _SplitScreenMetricsObserver({required this.controller});
+
+  @override
+  State<_SplitScreenMetricsObserver> createState() => _SplitScreenMetricsObserverState();
+}
+
+class _SplitScreenMetricsObserverState extends State<_SplitScreenMetricsObserver> {
+  @override
+  Widget build(BuildContext context) {
+    if (UniversalPlatform.isAndroid || UniversalPlatform.isIOS) {
+      final mediaQuery = MediaQuery.of(context);
+      final Size screenSize = mediaQuery.size;
+      final bool isKeyboardOpen = mediaQuery.viewInsets.bottom > 80;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        widget.controller.reportScreenSize(screenSize, isKeyboardOpen: isKeyboardOpen);
+      });
+    }
+    return const SizedBox.shrink();
   }
 }

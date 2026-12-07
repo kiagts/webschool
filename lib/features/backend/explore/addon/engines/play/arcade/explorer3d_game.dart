@@ -282,6 +282,8 @@ class Explorer3DGame extends Arcade3DGame {
   final List<(fs.PhysicallyBasedMaterial, fs.TextureTransform, double)> _waters = <(fs.PhysicallyBasedMaterial, fs.TextureTransform, double)>[];
   fs.Texture2D? _waterTex;
 
+  bool _disposed = false;
+
   _ExArea get area => areas[areaIx];
 
   // ================================================================== BANGUN
@@ -291,12 +293,16 @@ class Explorer3DGame extends Arcade3DGame {
     q = quality;
     applyQuality(q);
     await _loadKits();
+    if (_disposed) return;
     _parseAreas();
     double z = 0;
     for (int i = 0; i < areas.length; i++) {
+      if (i > 0) await Future<void>.delayed(Duration.zero);
+      if (_disposed) return;
       await _buildArea(i);
       z += areas[i].l;
     }
+    if (_disposed) return;
     await _buildPlayer(pack);
     ringMat = Arcade3D.mat(const Color(0xFFAAB6FF), rough: 0.5, glow: 0.6)
       ..baseColorFactor = vm.Vector4(0.55, 0.6, 1.0, 0.55)
@@ -312,6 +318,13 @@ class Explorer3DGame extends Arcade3DGame {
     built = true;
     debugPrint('[Explorer3D] ${areas.length} area, panjang ${z.toStringAsFixed(0)} m');
     sync3D(0);
+    unawaited(_paintAllSigns());
+  }
+
+  @override
+  void onRemove() {
+    _disposed = true;
+    super.onRemove();
   }
 
   // ------------------------------------------------------------------ kit dunia (pustaka server)
@@ -470,19 +483,31 @@ class Explorer3DGame extends Arcade3DGame {
     return d.length < 1e-6 ? vm.Vector2(0, 1) : d.normalized();
   }
 
-  static double _segDist(double px, double pz, vm.Vector2 a, vm.Vector2 b) {
+  static double _segDist2(double px, double pz, vm.Vector2 a, vm.Vector2 b) {
     final double dx = b.x - a.x, dz = b.y - a.y;
     final double l2 = dx * dx + dz * dz;
     double t = l2 <= 1e-9 ? 0 : ((px - a.x) * dx + (pz - a.y) * dz) / l2;
     t = t.clamp(0.0, 1.0);
     final double ex = a.x + dx * t - px, ez = a.y + dz * t - pz;
-    return math.sqrt(ex * ex + ez * ez);
+    return ex * ex + ez * ez;
+  }
+
+  static double _segDist(double px, double pz, vm.Vector2 a, vm.Vector2 b) => math.sqrt(_segDist2(px, pz, a, b));
+
+  static double _pathDist2(List<vm.Vector2> p, double x, double z) {
+    double best = 1e9;
+    for (int i = 0; i < p.length - 1; i++) {
+      // lewati ruas yang jelas jauh (hemat saat membuat tekstur)
+      if ((p[i].y - z).abs() > 3.5 && (p[i + 1].y - z).abs() > 3.5) continue;
+      final double d2 = _segDist2(x, z, p[i], p[i + 1]);
+      if (d2 < best) best = d2;
+    }
+    return best;
   }
 
   static double _pathDist(List<vm.Vector2> p, double x, double z) {
     double best = 1e9;
     for (int i = 0; i < p.length - 1; i++) {
-      // lewati ruas yang jelas jauh (hemat saat membuat tekstur)
       if ((p[i].y - z).abs() > 8 && (p[i + 1].y - z).abs() > 8) continue;
       final double d = _segDist(x, z, p[i], p[i + 1]);
       if (d < best) best = d;
@@ -494,11 +519,12 @@ class Explorer3DGame extends Arcade3DGame {
   fs.Texture2D _groundTex(_ExArea a, double gw, int res) {
     final ExWorld w = a.world;
     final int seed = a.z0.round() + 3;
-    final double hw = 1.35;
+    const double hw = 1.35;
+    const double pathCheck2 = (hw + 0.5) * (hw + 0.5);
     final (double, double, double)? st = a.stream;
     return Tex3D.build(res, (res * a.l / gw).round().clamp(64, 512), (u, v) {
       final double x = (u - 0.5) * gw, z = a.z0 + v * a.l;
-      final double n = Tex3D.fbm(u, v, base: 6, octaves: 4, seed: seed);
+      final double n = Tex3D.fbm(u, v, base: 6, octaves: 3, seed: seed);
       final double fine = Tex3D.noise(u * 3 % 1, v * 3 % 1, 32, seed + 9);
       Color c;
       switch (w.floor) {
@@ -529,9 +555,10 @@ class Explorer3DGame extends Arcade3DGame {
           if (fine < 0.14) c = Tex3D.mix(c, Colors.black, (0.14 - fine) * 0.6);
       }
       // jalan setapak
-      final double d = _pathDist(a.path, x, z);
-      if (d < hw + 0.5) {
-        final double pn = Tex3D.fbm(u, v, base: 10, octaves: 3, seed: seed + 5);
+      final double d2 = _pathDist2(a.path, x, z);
+      if (d2 < pathCheck2) {
+        final double d = math.sqrt(d2);
+        final double pn = Tex3D.fbm(u, v, base: 10, octaves: 2, seed: seed + 5);
         Color pc = Tex3D.mix(w.pathA, w.pathB, pn);
         switch (w.pathKind) {
           case 'brick':
@@ -604,7 +631,7 @@ class Explorer3DGame extends Arcade3DGame {
 
     // ---- posisi benda di tepi jalan, peti, sungai, jalur penjaga
     final int n = a.items.length;
-    final List<double> ts = [for (int k = 0; k < n; k++) n == 1 ? 0.45 : 0.14 + k * (0.62 / (n - 1))];
+    final List<double> ts = [for (int k = 0; k < n; k++) n == 1 ? 0.45 : 0.20 + k * (0.58 / (n - 1))];
     for (int k = 0; k < n; k++) {
       final vm.Vector2 p = _pathAt(a.path, ts[k]);
       final vm.Vector2 d = _pathDir(a.path, ts[k]);
@@ -635,7 +662,7 @@ class Explorer3DGame extends Arcade3DGame {
 
     // ---- tanah
     final double gw = a.w + 40;
-    final int res = q == Quality3D.low ? 192 : 288;
+    final int res = q == Quality3D.high ? 224 : (q == Quality3D.medium ? 160 : 128);
     final WorldKit? wkit = a.kit;
     final fs.Texture2D? kitGround = wkit?.ground;
     if (wkit != null && kitGround != null) {
@@ -955,7 +982,6 @@ class Explorer3DGame extends Arcade3DGame {
         ..rotation = Arcade3D.rotX(-math.pi / 2)
         ..visible = false;
       scene.add(it.sign);
-      unawaited(_paintSign(it));
     }
     final _ExChest? ch = a.chest;
     if (ch != null) solid(ch.pos.x, ch.pos.z, ch.treasure ? 1.35 : 1.15);
@@ -1536,22 +1562,37 @@ class Explorer3DGame extends Arcade3DGame {
   }
 
   // ------------------------------------------------------------------ papan nama benda
+  Future<void> _paintAllSigns() async {
+    for (int i = 0; i < areas.length; i++) {
+      for (final _ExItem it in areas[i].items) {
+        if (_disposed) return;
+        await _paintSign(it);
+        if (_disposed) return;
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+  }
+
   Future<void> _paintSign(_ExItem it) async {
     try {
-      const int w = 384, h = 276;
+      const int w = 384, h = 276, outW = 256, outH = 184;
       ui.Image? pic;
       final String? path = it.image;
       if (path != null) {
         final Uint8List? b = _pack.asset(path);
         if (b != null) {
-          final ui.Codec codec = await ui.instantiateImageCodec(b, targetWidth: 256);
+          final ui.Codec codec = await ui.instantiateImageCodec(b, targetWidth: 160);
           pic = (await codec.getNextFrame()).image;
         }
       }
+      if (_disposed) {
+        pic?.dispose();
+        return;
+      }
       final ui.PictureRecorder rec = ui.PictureRecorder();
       final Canvas c = Canvas(rec);
-      c.translate(0, h.toDouble()); // bidang: v naik ke atas → balik vertikal
-      c.scale(1, -1);
+      c.translate(0, outH.toDouble()); // bidang: v naik ke atas → balik vertikal
+      c.scale(outW / w, -outH / h);
       const Rect all = Rect.fromLTWH(0, 0, w + 0.0, h + 0.0);
       c.drawRect(all, Paint()..color = const Color(0xFF8A6442));
       c.drawRRect(RRect.fromRectAndRadius(all.deflate(10), const Radius.circular(30)), Paint()..shader = ui.Gradient.linear(Offset.zero, const Offset(0, h + 0.0), const [Color(0xFFFFFFFF), Color(0xFFEFF0FB)]));
@@ -1579,10 +1620,15 @@ class Explorer3DGame extends Arcade3DGame {
       t.paint(c, Offset((w - t.width) / 2, 196 + (60 - t.height) / 2));
       t.dispose();
       final ui.Picture p = rec.endRecording();
-      final ui.Image img = await p.toImage(w, h);
+      final ui.Image img = await p.toImage(outW, outH);
       p.dispose();
+      if (_disposed) {
+        img.dispose();
+        return;
+      }
       final fs.Texture2D tex = await fs.Texture2D.fromImage(img);
       img.dispose();
+      if (_disposed) return;
       it.signMat.baseColorTexture = tex;
       it.painted = true;
     } catch (e) {
@@ -1621,8 +1667,8 @@ class Explorer3DGame extends Arcade3DGame {
       direction: k?.sunDir ?? w.lightDir,
       color: sc == null ? w.light : Arcade3D.lin3(sc),
       intensity: k?.sunIntensity ?? w.intensity,
-      castsShadow: true,
-      shadowCascadeCount: q == Quality3D.high ? 3 : (q == Quality3D.medium ? 2 : 1),
+      castsShadow: q != Quality3D.low,
+      shadowCascadeCount: q == Quality3D.high ? 2 : 1,
       shadowMaxDistance: q == Quality3D.low ? 28 : 48,
       shadowMapResolution: q == Quality3D.high ? 2048 : 1024,
       shadowSoftness: 0.16,
@@ -1646,11 +1692,11 @@ class Explorer3DGame extends Arcade3DGame {
       ..enabled = true
       ..intensity = 0.2
       ..radius = 0.84;
-    pp.bloom
-      ..enabled = true
-      ..threshold = 1.0
-      ..intensity = 0.12;
     if (q == Quality3D.high) {
+      pp.bloom
+        ..enabled = true
+        ..threshold = 1.0
+        ..intensity = 0.12;
       scene.ambientOcclusion
         ..enabled = true
         ..radius = 0.45
@@ -2329,17 +2375,18 @@ class Explorer3DGame extends Arcade3DGame {
     camera.target = _camTgt.clone();
     camera.fovRadiansY += ((portrait ? 62 : 54) * math.pi / 180 - camera.fovRadiansY) * k;
 
-    // ---- area: gambar hanya area aktif & tetangga; sembunyikan penghalang kamera
+    // ---- area: gambar hanya area aktif (serta tanah tetangga dekat); sembunyikan penghalang kamera
     final double cx = _camPos.x, cz = _camPos.z;
     final double sx = pos.x - cx, sz = pos.z - cz;
     final double sl2 = math.max(1e-6, sx * sx + sz * sz);
     for (int ai = 0; ai < areas.length; ai++) {
       final _ExArea a = areas[ai];
-      final bool close = (ai - areaIx).abs() <= 1;
-      a.root.visible = close;
+      final bool activeArea = ai == areaIx;
+      final bool showRoot = activeArea || (ai == areaIx - 1 && pos.z - cur.z0 < 16) || (ai == areaIx + 1 && (cur.unlocked || cur.z0 + cur.l - pos.z < 20));
+      a.root.visible = showRoot;
       final _ExChest? cv = a.chest;
-      if (cv != null) cv.root.visible = close;
-      if (close) {
+      if (cv != null) cv.root.visible = showRoot;
+      if (activeArea) {
         for (final _Occ o in a.occ) {
           final double t = ((o.x - cx) * sx + (o.z - cz) * sz) / sl2;
           bool hide = false;
@@ -2351,28 +2398,34 @@ class Explorer3DGame extends Arcade3DGame {
         }
       }
       for (final _ExItem it in a.items) {
-        it.sign.visible = close && it.painted;
-        if (!close) continue;
+        it.sign.visible = activeArea && it.painted;
+        if (!activeArea) continue;
         final double dx = _camPos.x - it.pos.x, dz = _camPos.z - it.pos.z;
         it.sign.rotation = Arcade3D.rotY(math.atan2(-dx, -dz)) * Arcade3D.rotX(-math.pi / 2);
       }
-      // pintu gerbang turun saat terbuka
-      if (a.unlocked && a.doorT < 1) a.doorT = math.min(1, a.doorT + dt * 1.4);
-      a.door.position = vm.Vector3(0, 1.5 - a.doorT * 3.2, a.z0 + a.l);
-      a.lockMat.emissiveFactor = Arcade3D.lin(const Color(0xFFFFE7A8)) * (a.unlocked ? 0.1 : 0.35 + 0.25 * math.sin(_clock * 3));
-      final _ExChest? c = a.chest;
-      if (c != null) {
-        if (c.open && c.lidT < 1) c.lidT = math.min(1, c.lidT + dt * 2.2);
-        c.lid.rotation = Arcade3D.rotX(c.lidT * 1.9);
-        final bool active = identical(a, area) && (phase == 'chest' || phase == 'treasure');
-        c.glowMat.emissiveFactor = Arcade3D.lin(const Color(0xFFFFE7A8)) * (active ? 0.5 + 0.4 * math.sin(_clock * 4) : 0.15);
+      if (showRoot) {
+        // pintu gerbang turun saat terbuka
+        if (a.unlocked && a.doorT < 1) a.doorT = math.min(1, a.doorT + dt * 1.4);
+        a.door.position = vm.Vector3(0, 1.5 - a.doorT * 3.2, a.z0 + a.l);
+        a.lockMat.emissiveFactor = Arcade3D.lin(const Color(0xFFFFE7A8)) * (a.unlocked ? 0.1 : 0.35 + 0.25 * math.sin(_clock * 3));
+        final _ExChest? c = a.chest;
+        if (c != null) {
+          if (c.open && c.lidT < 1) c.lidT = math.min(1, c.lidT + dt * 2.2);
+          c.lid.rotation = Arcade3D.rotX(c.lidT * 1.9);
+          final bool active = identical(a, area) && (phase == 'chest' || phase == 'treasure');
+          c.glowMat.emissiveFactor = Arcade3D.lin(const Color(0xFFFFE7A8)) * (active ? 0.5 + 0.4 * math.sin(_clock * 4) : 0.15);
+        }
       }
-      // musuh: posisi, hadap, goyang
+      // musuh: posisi, hadap, goyang (hanya di area aktif)
       for (final _ExEnemy e in a.enemies) {
-        e.root.visible = close;
-        if (!close) continue;
+        e.root.visible = activeArea;
         final AnimRig? erg = e.rig;
+        if (!activeArea) {
+          erg?.freeze(true);
+          continue;
+        }
         if (erg != null) {
+          erg.freeze(st == ArcadeStatus.paused);
           // monster pustaka: berbalik halus di ujung lintasan, terbang = naik-turun pelan
           e.face = _turnTo(e.face, e.dir > 0 ? math.pi / 2 : -math.pi / 2, dt * 7);
           final double hover = e.flyer ? math.sin(_clock * 2.4 + e.t * 5) * 0.12 : 0;
@@ -2390,10 +2443,14 @@ class Explorer3DGame extends Arcade3DGame {
           _ => Arcade3D.rotY(face + math.pi),
         };
       }
-      // hewan: diam sebentar lalu berjalan ke titik dekat jalan setapak
+      // hewan: diam sebentar lalu berjalan ke titik dekat jalan setapak (hanya di area aktif)
       for (final _ExPet p in a.pets) {
-        p.root.visible = close;
-        if (!close) continue;
+        p.root.visible = activeArea;
+        if (!activeArea) {
+          p.rig.freeze(true);
+          continue;
+        }
+        p.rig.freeze(st == ArcadeStatus.paused);
         if (st != ArcadeStatus.paused) {
           final vm.Vector3? g = p.goal;
           if (g == null) {
@@ -2534,6 +2591,9 @@ class Explorer3DGame extends Arcade3DGame {
   late final Widget _guideOverlay = RepaintBoundary(child: CustomPaint(painter: _GuidePainter(this), size: Size.infinite));
 
   @override
+  bool get shouldRepaintOverlay => state.status.value == ArcadeStatus.playing && !frozen && guideTarget() != null;
+
+  @override
   Widget? overlay() => _guideOverlay;
 
   /// (titik layar, di belakang kamera?, jarak meter) — null bila tidak ada tujuan.
@@ -2578,9 +2638,7 @@ class _GuidePainter extends CustomPainter {
     c.save();
     c.translate(at.dx, at.dy);
     // lingkaran lembut + panah
-    c.drawCircle(const Offset(0, 3), 21, Paint()
-      ..color = const Color(0x332B3150)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+    c.drawCircle(const Offset(0, 3), 21, Paint()..color = const Color(0x242B3150));
     c.drawCircle(Offset.zero, 21, Paint()..shader = ui.Gradient.linear(const Offset(0, -21), const Offset(0, 21), const [Color(0xFFFFF4D6), Color(0xFFFFD27A)]));
     c.rotate(ang);
     final Path arrow = Path()
@@ -2591,15 +2649,11 @@ class _GuidePainter extends CustomPainter {
       ..close();
     c.drawPath(arrow, Paint()..color = const Color(0xFF8A5A1C));
     c.restore();
-    final TextPainter tp = TextPainter(
-      text: TextSpan(text: '${g.$3.round()} m', style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A5A1C), fontWeight: FontWeight.w600)),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    final TextPainter tp = game.text.get('${g.$3.round()} m', 120, 11.5, const Color(0xFF8A5A1C), weight: FontWeight.w600, maxLines: 1);
     final Offset tpos = at - dir * 36 - Offset(tp.width / 2, tp.height / 2);
     final RRect bg = RRect.fromRectAndRadius(Rect.fromLTWH(tpos.dx - 7, tpos.dy - 3, tp.width + 14, tp.height + 6), const Radius.circular(99));
     c.drawRRect(bg, Paint()..color = const Color(0xEEFFFFFF));
     tp.paint(c, tpos);
-    tp.dispose();
   }
 
   @override

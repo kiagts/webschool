@@ -20,6 +20,7 @@
 // game memakai tema bawaan (bentuk dasar) sehingga tetap bisa dimainkan.
 // ============================================================================
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -236,6 +237,8 @@ class WorldKit {
 /// perangkat dengan kunci [cacheKey]. Versi dibaca dari berkas [manifest] di zip.
 class AddonLibraryZip {
   static final AddonStorage _store = AddonStorage.create();
+  static final Map<String, Uint8List> _mem = <String, Uint8List>{};
+  static final Set<String> _refreshing = <String>{};
 
   static int _versionOf(Uint8List zip, String manifest) {
     try {
@@ -246,23 +249,47 @@ class AddonLibraryZip {
     return -1;
   }
 
+  static Future<void> _refresh(String collection, String id, String cacheKey, String manifest, Uint8List cached) async {
+    if (!_refreshing.add(cacheKey)) return;
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> doc = await FirebaseFirestore.instance.collection(collection).doc(id).get().timeout(const Duration(seconds: 5));
+      final Map<String, dynamic>? m = doc.data();
+      if (m == null || m['active'] == false) return;
+      final int ver = (m['version'] as num?)?.toInt() ?? 1;
+      final int cachedVer = ver > 1 ? _versionOf(cached, manifest) : 1;
+      if (cachedVer >= ver) return;
+      final String path = '${m['path'] ?? ''}';
+      if (path.isEmpty) return;
+      final Uint8List b = await _store.download(FirebaseStorage.instance.ref(path), maxSize: 40 * 1024 * 1024);
+      await _store.write(cacheKey, b);
+      _mem[cacheKey] = b;
+    } catch (e) {
+      debugPrint('[AddonLibrary] pembaruan latar $collection/$id dilewati: $e');
+    } finally {
+      _refreshing.remove(cacheKey);
+    }
+  }
+
   static Future<Uint8List?> fetch({required String collection, required String id, required String cacheKey, required String manifest, void Function(double p)? onProgress}) async {
-    final Uint8List? cached = await _store.read(cacheKey);
-    final int cachedVer = cached == null ? -1 : _versionOf(cached, manifest);
+    final Uint8List? cached = _mem[cacheKey] ?? await _store.read(cacheKey);
+    if (cached != null) {
+      _mem[cacheKey] = cached;
+      unawaited(_refresh(collection, id, cacheKey, manifest, cached));
+      return cached;
+    }
     try {
       final DocumentSnapshot<Map<String, dynamic>> doc = await FirebaseFirestore.instance.collection(collection).doc(id).get().timeout(const Duration(seconds: 6));
       final Map<String, dynamic>? m = doc.data();
-      if (m == null || m['active'] == false) return cached;
-      final int ver = (m['version'] as num?)?.toInt() ?? 1;
-      if (cached != null && cachedVer >= ver) return cached;
+      if (m == null || m['active'] == false) return null;
       final String path = '${m['path'] ?? ''}';
-      if (path.isEmpty) return cached;
+      if (path.isEmpty) return null;
       final Uint8List b = await _store.download(FirebaseStorage.instance.ref(path), maxSize: 40 * 1024 * 1024, onProgress: onProgress);
       await _store.write(cacheKey, b);
+      _mem[cacheKey] = b;
       return b;
     } catch (e) {
       debugPrint('[AddonLibrary] $collection/$id tidak bisa diambil dari server: $e');
-      return cached;
+      return null;
     }
   }
 }

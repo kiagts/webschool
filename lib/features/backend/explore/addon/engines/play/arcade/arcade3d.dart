@@ -163,7 +163,7 @@ class AnimRig {
       if (a == null) continue;
       final fs.AnimationClip c = model.createAnimationClip(a)
         ..loop = true
-        ..playing = true
+        ..playing = false
         ..weight = 0;
       clips[e.key] = c;
       _len[e.key] = a.endTime;
@@ -174,9 +174,11 @@ class AnimRig {
   final Map<String, fs.AnimationClip> clips = <String, fs.AnimationClip>{};
   final Map<String, double> _target = <String, double>{};
   final Map<String, double> _len = <String, double>{};
+  final Map<String, double> _scratch = <String, double>{};
   String current = '';
   double _hold = 0;
   String _after = '';
+  bool _frozen = false;
 
   bool get isEmpty => clips.isEmpty;
   bool has(String k) => clips.containsKey(k);
@@ -187,11 +189,14 @@ class AnimRig {
     if (!has(k)) return;
     final fs.AnimationClip c = clips[k]!;
     c.playbackTimeScale = speed;
-    if (current == k && _hold <= 0) return;
+    if (current == k && _hold <= 0) {
+      if (!_frozen && !c.playing) c.playing = true;
+      return;
+    }
     if (current != k) {
       c
         ..loop = true
-        ..playing = true;
+        ..playing = !_frozen;
     }
     _hold = 0;
     _focus(k);
@@ -205,15 +210,19 @@ class AnimRig {
       ..loop = false
       ..playbackTimeScale = speed
       ..replay();
+    if (_frozen) c.playing = false;
     _hold = hold ?? (lengthOf(k) / math.max(speed, 0.01)) * 0.92;
     _after = then;
     _focus(k);
   }
 
-  /// Hentikan / lanjutkan semua klip (saat permainan dijeda).
+  /// Hentikan / lanjutkan klip aktif (saat permainan dijeda atau area tidak terlihat).
   void freeze(bool f) {
-    for (final fs.AnimationClip c in clips.values) {
-      c.playing = !f;
+    if (_frozen == f) return;
+    _frozen = f;
+    for (final MapEntry<String, fs.AnimationClip> e in clips.entries) {
+      final bool active = e.value.weight > 0.001 || (_target[e.key] ?? 0) > 0;
+      e.value.playing = !f && active;
     }
   }
 
@@ -222,6 +231,8 @@ class AnimRig {
     for (final String key in _target.keys) {
       _target[key] = key == k ? 1 : 0;
     }
+    final fs.AnimationClip? active = clips[k];
+    if (active != null && !_frozen && !active.playing) active.playing = true;
   }
 
   /// Dipanggil tiap frame: bobot bergerak halus ke target (jumlah tetap 1).
@@ -231,16 +242,42 @@ class AnimRig {
       _hold -= dt;
       if (_hold <= 0 && _after.isNotEmpty) loop(_after, speed: clips[_after]?.playbackTimeScale ?? 1);
     }
+    // Jalur cepat: bila transisi crossfade sudah selesai, lewati alokasi & loop bobot.
+    final fs.AnimationClip? cur = clips[current];
+    if (cur != null && cur.weight >= 0.999) {
+      bool settled = true;
+      for (final MapEntry<String, fs.AnimationClip> e in clips.entries) {
+        if (e.key != current && (e.value.weight > 0 || (_target[e.key] ?? 0) > 0)) {
+          settled = false;
+          break;
+        }
+      }
+      if (settled) {
+        if (cur.weight != 1) cur.weight = 1;
+        if (cur.playing != !_frozen) cur.playing = !_frozen;
+        for (final MapEntry<String, fs.AnimationClip> e in clips.entries) {
+          if (e.key != current && e.value.playing) e.value.playing = false;
+        }
+        return;
+      }
+    }
     final double a = 1 - math.exp(-dt * fade);
     double sum = 0;
-    final Map<String, double> w = <String, double>{};
     for (final MapEntry<String, fs.AnimationClip> e in clips.entries) {
-      final double v = e.value.weight + ((_target[e.key] ?? 0) - e.value.weight) * a;
-      w[e.key] = v;
+      double v = e.value.weight + ((_target[e.key] ?? 0) - e.value.weight) * a;
+      if ((_target[e.key] ?? 0) == 0 && v < 0.005) v = 0;
+      _scratch[e.key] = v;
       sum += v;
     }
     for (final MapEntry<String, fs.AnimationClip> e in clips.entries) {
-      e.value.weight = sum > 0.0001 ? w[e.key]! / sum : (e.key == current ? 1 : 0);
+      final double nw = sum > 0.0001 ? _scratch[e.key]! / sum : (e.key == current ? 1 : 0);
+      if (nw <= 0.001 && (_target[e.key] ?? 0) == 0) {
+        e.value.weight = 0;
+        if (e.value.playing) e.value.playing = false;
+      } else {
+        e.value.weight = nw;
+        if (!_frozen && !e.value.playing) e.value.playing = true;
+      }
     }
   }
 }
@@ -253,6 +290,23 @@ abstract class Arcade3DGame extends ArcadeGame {
   final fs.Scene scene = fs.Scene();
   final fs.PerspectiveCamera camera = fs.PerspectiveCamera(fovRadiansY: 55 * math.pi / 180, position: vm.Vector3(0, 3, -6), target: vm.Vector3(0, 1, 6), fovFar: 400);
   bool built = false;
+  Size _viewSize = Size.zero;
+  bool _overlayDirty = false;
+
+  @override
+  bool get usesFlameEngine => false;
+
+  @override
+  bool get hasLayout => _viewSize.width > 0 && _viewSize.height > 0;
+
+  @override
+  double get gw => _viewSize.width;
+
+  @override
+  double get gh => _viewSize.height;
+
+  /// false = hentikan repaint overlay 2D sementara ketika tidak ada yang perlu digambar.
+  bool get shouldRepaintOverlay => true;
 
   /// Kilatan benar/salah digambar HUD Flutter, bukan bingkai Flame.
   @override
@@ -292,8 +346,12 @@ abstract class Arcade3DGame extends ArcadeGame {
         Quality3D.high => fs.RenderQualityTier.high,
       }
       ..adaptive = true
-      ..minRenderScale = q == Quality3D.low ? 0.6 : 0.5;
-    if (q == Quality3D.low) scene.renderScale = 0.85;
+      ..minRenderScale = 0.5;
+    if (q == Quality3D.low) {
+      scene.renderScale = 0.78;
+    } else if (q == Quality3D.medium) {
+      scene.renderScale = 0.9;
+    }
   }
 
   /// Bangun isi adegan (dipanggil setelah [Arcade3D.ensureReady] berhasil).
@@ -333,22 +391,34 @@ abstract class Arcade3DGame extends ArcadeGame {
     }
   }
 
-  /// Lapisan 3D (di bawah GameWidget).
-  Widget sceneView() => fs.SceneView(
-        scene,
-        camera: camera,
-        onTick: (_, dt) {
-          if (built) {
-            sync3D(math.min(dt, 0.1));
-            frame.value++;
-          }
+  /// Lapisan 3D (satu loop bersama: logika 30 Hz + render 60 fps tanpa GameWidget).
+  Widget sceneView() => LayoutBuilder(
+        builder: (context, box) {
+          final Size sz = box.biggest;
+          if (sz.width > 0 && sz.height > 0) _viewSize = sz;
+          return fs.SceneView(
+            scene,
+            camera: camera,
+            onTick: (_, dt) {
+              final double cdt = math.min(dt, 0.1);
+              update(cdt);
+              if (built) {
+                sync3D(cdt);
+                final bool paint = shouldRepaintOverlay;
+                if (paint || _overlayDirty) {
+                  _overlayDirty = paint;
+                  frame.value++;
+                }
+              }
+            },
+            errorBuilder: (context, error, retry) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text('Tampilan 3D gagal dimulai.\n$error', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+              ),
+            ),
+          );
         },
-        errorBuilder: (context, error, retry) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('Tampilan 3D gagal dimulai.\n$error', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
-          ),
-        ),
       );
 
   @override

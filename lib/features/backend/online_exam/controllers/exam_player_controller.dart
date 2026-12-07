@@ -330,9 +330,10 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   /// High-frequency ValueNotifier for 3D Animated Canvas Timer & Progress Bar (0 widget rebuilds per second).
   final ValueNotifier<int> durationNotifier = ValueNotifier<int>(0);
 
-  /// Precomputed counts so UI badges never run O(N^2) loops during frame build.
+  /// Precomputed counts & flags so UI badges/buttons never rebuild on every timer tick.
   final RxInt answeredCountRx = 0.obs;
   final RxInt reviewCountRx = 0.obs;
+  final RxBool isSubmitUnlockedRx = true.obs;
 
   final qDuration = RxInt(0);
   final qProgressValue = RxDouble(0);
@@ -376,6 +377,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   bool _hasUploadedSessionFaceProof = false;
   DateTime? _lastFrameProcessedAt;
   bool _cameraPosInitialized = false;
+  bool _isCameraManuallyExpanded = false;
 
   final ValueNotifier<Offset> camPosNotifier = ValueNotifier<Offset>(Offset.zero);
   final ValueNotifier<bool> isCameraExpandedNotifier = ValueNotifier<bool>(false);
@@ -487,11 +489,43 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     return Colors.grey.shade500;
   }
 
+  bool _computeCanSubmitForRemaining(int remainingSeconds) {
+    final allowedMinutes = exam.value?.submissionAllowedInLastMinutes;
+    if (allowedMinutes == null || allowedMinutes == 0) return true;
+    return remainingSeconds <= (allowedMinutes * 60);
+  }
+
   void _updateDurationSeconds(int seconds) {
     final int clamped = seconds >= 0 ? seconds : 0;
     duration.value = clamped;
     if (durationNotifier.value != clamped) {
       durationNotifier.value = clamped;
+    }
+    final bool unlocked = _computeCanSubmitForRemaining(clamped);
+    if (isSubmitUnlockedRx.value != unlocked) {
+      isSubmitUnlockedRx.value = unlocked;
+    }
+  }
+
+  void toggleCameraExpanded() {
+    final bool next = !isCameraExpandedNotifier.value;
+    _isCameraManuallyExpanded = next;
+    isCameraExpandedNotifier.value = next;
+  }
+
+  void _setFocusShieldState(bool isFocused, String reason) {
+    if (focusWarningReasonNotifier.value != reason) {
+      focusWarningReasonNotifier.value = reason;
+    }
+    if (isUserFocusedNotifier.value != isFocused) {
+      isUserFocusedNotifier.value = isFocused;
+      // Saat layar blur (!isFocused), otomatis perbesar kamera agar siswa melihat posisinya.
+      // Saat kembali fokus (isFocused), kembalikan ke pilihan manual siswa (_isCameraManuallyExpanded)
+      // sehingga kamera yang sudah diperbesar siswa TIDAK mengecil sendiri.
+      final bool targetExpanded = isFocused ? _isCameraManuallyExpanded : true;
+      if (isCameraExpandedNotifier.value != targetExpanded) {
+        isCameraExpandedNotifier.value = targetExpanded;
+      }
     }
   }
 
@@ -739,15 +773,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       },
       onFocusStateChanged: (isFocused, reason) {
         if (_isSplitScreenActive && isFocused) return;
-        if (focusWarningReasonNotifier.value != reason) {
-          focusWarningReasonNotifier.value = reason;
-        }
-        if (isUserFocusedNotifier.value != isFocused) {
-          isUserFocusedNotifier.value = isFocused;
-          // Otomatis perbesar preview kamera saat layar blur (tidak fokus / re-verifikasi wajah)
-          // agar siswa dapat melihat posisi wajahnya sendiri dengan jelas.
-          isCameraExpandedNotifier.value = !isFocused;
-        }
+        _setFocusShieldState(isFocused, reason);
       },
       onDetectionsUpdated: (detections) {
         if (detections.isNotEmpty || detectionsNotifier.value.isNotEmpty) {
@@ -757,10 +783,9 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       capturePhotoCallback: () async {
         try {
           if (cameraController != null && cameraController!.value.isInitialized) {
-            await WidgetsBinding.instance.endOfFrame;
             return await screenshotController.capture(
               delay: Duration.zero,
-              pixelRatio: 1.2,
+              pixelRatio: 1.0,
             );
           }
         } catch (e) {
@@ -796,8 +821,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     if (!isClosed && !isSubmitting.value && context.mounted) {
       isProctoringActive.value = true;
       if (!_isSplitScreenActive) {
-        isUserFocusedNotifier.value = true;
-        focusWarningReasonNotifier.value = '';
+        _setFocusShieldState(true, '');
       }
       _startAiStream();
     }
@@ -806,8 +830,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   /// FAIL-CLOSED: buramkan layar soal & tampilkan dialog wajib saat kamera/AI Proctoring gagal aktif.
   void _handleProctoringInitFailed(String reason) {
     isProctoringActive.value = false;
-    isUserFocusedNotifier.value = false;
-    focusWarningReasonNotifier.value = reason;
+    _setFocusShieldState(false, reason);
 
     if (!context.mounted || isSubmitting.value || isClosed) return;
     showDialog(
@@ -881,8 +904,10 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
     if (shrunkSignificantly) {
       _isSplitScreenActive = true;
-      isUserFocusedNotifier.value = false;
-      focusWarningReasonNotifier.value = 'Mode layar terbagi (Split-Screen / Floating App) tidak diperbolehkan saat ujian. Kembalikan ke layar penuh.';
+      _setFocusShieldState(
+        false,
+        'Mode layar terbagi (Split-Screen / Floating App) tidak diperbolehkan saat ujian. Kembalikan ke layar penuh.',
+      );
 
       final now = DateTime.now();
       if (_lastSplitScreenViolationAt == null || now.difference(_lastSplitScreenViolationAt!).inSeconds >= 4) {
@@ -906,8 +931,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       }
     } else if (_isSplitScreenActive && shortSide >= (_baselineShortSide * 0.85) && longSide >= (_baselineLongSide * 0.85)) {
       _isSplitScreenActive = false;
-      isUserFocusedNotifier.value = true;
-      focusWarningReasonNotifier.value = '';
+      _setFocusShieldState(true, '');
     }
   }
 
@@ -920,7 +944,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       }
 
       final now = DateTime.now();
-      final int minIntervalMs = (proctoringHelper?.isElevatedWatchActive == true) ? 250 : 450;
+      final int minIntervalMs = (proctoringHelper?.isElevatedWatchActive == true) ? 150 : 300;
       if (_lastFrameProcessedAt != null && now.difference(_lastFrameProcessedAt!).inMilliseconds < minIntervalMs) {
         return;
       }

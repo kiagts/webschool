@@ -301,6 +301,9 @@ abstract class ArcadeGame with Game {
   /// Kecepatan naik perlahan tiap ronde (maks ×1,8).
   double get speedMul => rules.speed * (1 + rules.difficulty * roundIx * 0.06).clamp(1.0, 1.8);
 
+  /// true = memakai loop GameWidget Flame; false = digerakkan SceneView (game 3D).
+  bool get usesFlameEngine => true;
+
   // ------------------------------------------------------------------ siklus
   /// Mulai (atau ulangi) permainan.
   void start() {
@@ -332,14 +335,14 @@ abstract class ArcadeGame with Game {
   void pause() {
     if (state.status.value != ArcadeStatus.playing) return;
     state.status.value = ArcadeStatus.paused;
-    pauseEngine();
+    if (usesFlameEngine) pauseEngine();
   }
 
   void resume() {
     if (state.status.value != ArcadeStatus.paused) return;
     _acc = 0;
     state.status.value = ArcadeStatus.playing;
-    resumeEngine();
+    if (usesFlameEngine) resumeEngine();
   }
 
   void end() {
@@ -425,7 +428,7 @@ abstract class ArcadeGame with Game {
   @override
   void update(double dt) {
     if (!running || !hasLayout) return;
-    _acc += math.min(dt, 0.25);
+    _acc += math.min(dt, 0.1);
     while (_acc >= step) {
       _acc -= step;
       if (frozen) continue; // mis. kartu soal terbuka: waktu & logika berhenti

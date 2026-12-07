@@ -29,6 +29,8 @@ import 'arcade_fx.dart';
 class _Ring extends CustomPainter {
   _Ring(this.v);
   final double v;
+  static const SweepGradient _grad = SweepGradient(colors: [Fx.peri, Fx.pink, Fx.mintLine, Fx.peri], transform: GradientRotation(-math.pi / 2));
+
   @override
   void paint(Canvas c, Size s) {
     final Rect r = (Offset.zero & s).deflate(2.5);
@@ -38,7 +40,7 @@ class _Ring extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     c.drawArc(r, 0, math.pi * 2, false, p..color = Fx.track);
     if (v > 0) {
-      p.shader = const SweepGradient(colors: [Fx.peri, Fx.pink, Fx.mintLine, Fx.peri], transform: GradientRotation(-math.pi / 2)).createShader(r);
+      p.shader = _grad.createShader(r);
       c.drawArc(r, -math.pi / 2, math.pi * 2 * v, false, p);
     }
   }
@@ -352,9 +354,11 @@ class ArcadeHud extends StatelessWidget {
                     SizedBox(
                       width: 32,
                       height: 32,
-                      child: ValueListenableBuilder<double>(
-                        valueListenable: state.clock,
-                        builder: (_, v, __) => CustomPaint(painter: _Ring(v)),
+                      child: RepaintBoundary(
+                        child: ValueListenableBuilder<double>(
+                          valueListenable: state.clock,
+                          builder: (_, v, __) => CustomPaint(painter: _Ring(v)),
+                        ),
                       ),
                     ),
                   ],
@@ -364,13 +368,15 @@ class ArcadeHud extends StatelessWidget {
               if (_counted)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 9),
-                  child: ValueListenableBuilder<double>(
-                    valueListenable: state.clock,
-                    builder: (_, c, __) {
-                      final double part = is3D ? (1 - c) : 0;
-                      final double f = rounds <= 0 ? 0 : (((n - 1).clamp(0, rounds) + part) / rounds).clamp(0.0, 1.0);
-                      return FxGlowLine(value: f);
-                    },
+                  child: RepaintBoundary(
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: state.clock,
+                      builder: (_, c, __) {
+                        final double part = is3D ? (1 - c) : 0;
+                        final double f = rounds <= 0 ? 0 : (((n - 1).clamp(0, rounds) + part) / rounds).clamp(0.0, 1.0);
+                        return FxGlowLine(value: f);
+                      },
+                    ),
                   ),
                 )
               else

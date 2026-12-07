@@ -84,6 +84,8 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
   void dispose() {
     _pressed.dispose();
     if (_live3D) _mark3D(false);
+    final ArcadeGame? g = _game;
+    if (g is Arcade3DGame) g.onRemove();
     WidgetsBinding.instance.removeObserver(this);
     _st.status.removeListener(_onStatus);
     _st.round.removeListener(_onRound);
@@ -219,7 +221,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
         _ifRunning((g) => g.onSwipe(dir));
       },
       child: g is Arcade3DGame
-          ? Stack(fit: StackFit.expand, children: [g.sceneView(), GameWidget<ArcadeGame>(game: g), if (g.overlay() case final Widget ov) IgnorePointer(child: ov)])
+          ? Stack(fit: StackFit.expand, children: [g.sceneView(), if (g.overlay() case final Widget ov) IgnorePointer(child: ov)])
           : GameWidget<ArcadeGame>(game: g),
     );
   }

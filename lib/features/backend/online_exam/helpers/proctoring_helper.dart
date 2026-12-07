@@ -24,13 +24,13 @@ import 'package:universal_platform/universal_platform.dart';
 // =======================================================================
 enum EfficientDetModelVariant {
   /// Custom YOLO26n Phone INT8 (w8a32, Input [1,3,320,320] NCHW, Output [1,300,6] NMS-free, ~2.6MB)
-  /// Classes hasil training Roboflow: {0: '6', 1: 'phone', 2: 'undefined'} -> hanya kelas 1 yang dihitung HP.
+  /// Model bersih 1 kelas hasil training COCO Subset (Positives + Hard Negatives) + Roboflow: {0: 'phone'}.
   yolo26nPhone(
     assetPath: 'assets/models/yolo26n_phone_int8.tflite',
     inputSize: 320,
     displayName: 'YOLO26n Custom Phone INT8 (320x320)',
     isYolo: true,
-    customPhoneClassId: 1,
+    customPhoneClassId: 0,
   ),
 
   /// YOLO26n COCO INT8 (Input 320x320, 80 kelas COCO: 0=person, 67=cell phone)
@@ -84,25 +84,49 @@ const List<String> kForbiddenDeviceLabels = [
 ];
 
 // Kalibrasi lapangan anti false-positive (Two-Tier, 320x320 INT8 agar HP tetap dingin):
-// - Tier 1 (Soft Blur Instan): confidence >= 0.35 cukup 1 frame -> langsung buramkan layar (anti-jepret), TANPA catat pelanggaran.
-// - Tier 2 (Pelanggaran Resmi): confidence >= 0.55 (sliding window 2 dari 4 frame) atau >= 0.72 (2 frame) -> catat DEVICE_DETECTED.
-const double kSoftDeviceBlurConfidence = 0.35;
+// - Tier 1 (Soft Blur Instan): confidence >= 0.45 cukup 1 frame -> langsung buramkan layar (anti-jepret), TANPA catat pelanggaran.
+// - Tier 2 (Pelanggaran Resmi): confidence >= 0.78 langsung picu di frame ke-1 (HP jelas!), atau >= 0.60 konsisten 2 dari 4 frame.
+const double kSoftDeviceBlurConfidence = 0.45;
 const double kSoftDeviceMinBoxArea = 0.015; // Min ~1.5% luas layar untuk pemicu blur instan (lebih peka HP pinggir/samping)
 const double kSoftDeviceMinDimension = 0.09; // Min 9% sisi terpanjang frame untuk pemicu blur instan
 
-const double kMinDeviceConfidence = 0.55;
-const double kHighDeviceConfidence = 0.72;
+const double kMinDeviceConfidence = 0.60;
+const double kHighDeviceConfidence = 0.78; // HP terlihat jelas -> langsung jepret & penalti tanpa tunggu frame ke-2
 const int kDeviceSlidingWindowSize = 4; // Jendela 4 frame terakhir
-const int kDeviceHitsRequiredInWindow = 2; // Cukup 2 deteksi dalam 4 frame (tangkap jepret cepat 0.6s!)
+const int kDeviceHitsRequiredInWindow = 2; // Skor sedang (0.60-0.77) tetap wajib 2 dari 4 frame agar anti false-positive
 const double kMinPersonConfidence = 0.55;
 
 const double kMinDeviceBoxArea = 0.025; // Min ~2.5% luas layar (HP dekat/samping kamera)
 const double kMinDeviceDimension = 0.12; // Min 12% sisi terpanjang frame
 const double kMinPersonBoxArea = 0.22; // Min 22% luas layar (abaikan teman di belakang)
 
-// Filter jarak wajah ML Kit agar wajah teman yang jauh di belakang tidak dianggap joki
-const double kMinFaceWidthRatio = 0.16; // Min 16% dari sisi pendek frame
-const double kSecondaryFaceMinRelativeAreaRatio = 0.50; // Wajah ke-2 harus >= 50% ukuran wajah utama
+// Edge-Aware Detection: khusus objek HP yang terpotong di tepi kiri/kanan/bawah kamera
+// (saat seseorang memotret layar dari samping/bawah sehingga hanya ujung HP yang masuk frame).
+// Area tengah layar tetap memakai batas ketat di atas agar anti false-positive.
+const double kEdgeBorderMargin = 0.045; // Menyentuh <= 4.5% dari tepi kiri/kanan/bawah frame
+const double kEdgeSoftDeviceBlurConfidence = 0.32; // Blur instan (110ms) begitu ujung HP nongol di pinggir
+const double kEdgeDeviceMinBoxArea = 0.005; // Min 0.5% luas layar (ujung HP terpotong lensa)
+const double kEdgeDeviceMinDimension = 0.04; // Min 4% sisi frame
+
+const double kEdgeMinDeviceConfidence = 0.48; // Pelanggaran tepi (wajib konsisten 2 dari 4 frame)
+const double kEdgeHighDeviceConfidence = 0.70; // Pemicu instan 1-frame di tepi jika ujung HP sangat jelas
+const double kEdgeStrictDeviceMinBoxArea = 0.006; // Min 0.6% luas layar untuk pelanggaran tepi
+const double kEdgeStrictDeviceMinDimension = 0.05; // Min 5% sisi frame untuk pelanggaran tepi
+
+/// True jika bounding box menyentuh tepi kiri, kanan, atau bawah frame kamera
+/// (mengabaikan area plafon atas < 18% agar lampu/AC/proyektor di langit-langit tidak ikut sensitif).
+bool isTouchingCameraEdge(double left, double top, double width, double height) {
+  final double right = left + width;
+  final double bottom = top + height;
+  if (bottom < 0.18) return false;
+  return left <= kEdgeBorderMargin || right >= (1.0 - kEdgeBorderMargin) || bottom >= (1.0 - kEdgeBorderMargin);
+}
+
+// Filter jarak wajah ML Kit agar orang kedua di samping/agak belakang tetap terdeteksi,
+// sementara teman yang jauh di baris belakang kelas tetap diabaikan.
+const double kMinFaceWidthRatio = 0.12; // Min 12% dari sisi pendek frame
+const double kSecondaryFaceMinRelativeAreaRatio = 0.28; // Wajah ke-2 harus >= 28% ukuran wajah utama
+const int kMultipleFaceViolationSeconds = 6; // Catat MULTIPLE_FACES setelah 6 detik terus-menerus (layar langsung blur)
 
 const double kMaxHeadYawAngle = 24.0;
 const double kMaxHeadPitchAngle = 22.0;
@@ -207,16 +231,25 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
     return areaIntersection / ((a.width * a.height) + (b.width * b.height) - areaIntersection);
   }
 
-  bool isCloseEnoughToScreen(String label, double width, double height) {
+  bool passesWorkerDetectionFilter(
+    String label,
+    double score,
+    double left,
+    double top,
+    double width,
+    double height,
+  ) {
     final double boxArea = width * height;
     final double maxSide = math.max(width, height);
 
     if (kForbiddenDeviceLabels.contains(label)) {
-      // Gunakan batas Tier-1 (soft blur) di worker agar kandidat HP cepat memicu blur layar;
-      // batas ketat Tier-2 (pelanggaran resmi) tetap diverifikasi di _evaluateViolations.
-      return boxArea >= kSoftDeviceMinBoxArea && maxSide >= kSoftDeviceMinDimension;
+      final bool isEdge = isTouchingCameraEdge(left, top, width, height);
+      final double minConf = isEdge ? kEdgeSoftDeviceBlurConfidence : kSoftDeviceBlurConfidence;
+      final double minArea = isEdge ? kEdgeDeviceMinBoxArea : kSoftDeviceMinBoxArea;
+      final double minDim = isEdge ? kEdgeDeviceMinDimension : kSoftDeviceMinDimension;
+      return score >= minConf && boxArea >= minArea && maxSide >= minDim;
     } else if (label == 'person') {
-      return boxArea >= kMinPersonBoxArea;
+      return score >= kMinPersonConfidence && boxArea >= kMinPersonBoxArea;
     }
     return false;
   }
@@ -509,7 +542,7 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
 
         final List<Tensor> outTensors = interpreter!.getOutputTensors();
         final List<DetectionResult> rawDetections = [];
-        final double lowestThreshold = math.min(kSoftDeviceBlurConfidence, kMinPersonConfidence);
+        final double lowestThreshold = math.min(kEdgeSoftDeviceBlurConfidence, kMinPersonConfidence);
 
         // ===================================================================
         // CABANG 0: YOLO26 NMS-Free End-to-End ([1, 300, 6]: x1, y1, x2, y2, score, class_id)
@@ -526,7 +559,6 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
             final int classIdx = outBuf[base + 5].round();
             String? label;
             if (customPhoneClassId != null) {
-              // Model custom Roboflow {0: '6', 1: 'phone', 2: 'undefined'} -> hanya kelas 1
               if (classIdx == customPhoneClassId) label = 'cell phone';
             } else {
               // Model COCO 80-kelas: 0 = person, 67 = cell phone
@@ -539,8 +571,8 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
             if (label == null) continue;
 
             final bool isDevice = kForbiddenDeviceLabels.contains(label);
-            final double minConfidence = isDevice ? kSoftDeviceBlurConfidence : kMinPersonConfidence;
-            if (score < minConfidence) continue;
+            final double preMinConfidence = isDevice ? kEdgeSoftDeviceBlurConfidence : kMinPersonConfidence;
+            if (score < preMinConfidence) continue;
 
             double x1 = outBuf[base + 0];
             double y1 = outBuf[base + 1];
@@ -565,11 +597,11 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
             final double nHeight = (bottom - top).abs();
             if (nWidth < 1e-3 || nHeight < 1e-3) continue;
 
-            if (!isCloseEnoughToScreen(label, nWidth, nHeight)) continue;
-
             final double nXCenter = rawLeft + (nWidth / 2);
             final double mirroredXCenter = 1.0 - nXCenter;
             final double left = (mirroredXCenter - (nWidth / 2)).clamp(0.0, 1.0);
+
+            if (!passesWorkerDetectionFilter(label, score, left, top, nWidth, nHeight)) continue;
 
             rawDetections.add(
               DetectionResult(
@@ -654,8 +686,8 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
             if (bestLabel == null || bestRaw < minRawScore) continue;
 
             final double score = scoresAreLogits ? (1.0 / (1.0 + math.exp(-bestRaw))) : bestRaw;
-            final double minConfidence = bestIsDevice ? kSoftDeviceBlurConfidence : kMinPersonConfidence;
-            if (score < minConfidence) continue;
+            final double preMinConfidence = bestIsDevice ? kEdgeSoftDeviceBlurConfidence : kMinPersonConfidence;
+            if (score < preMinConfidence) continue;
 
             final List<double> a = anchors[i];
             final double cxA = a[0], cyA = a[1], wA = a[2], hA = a[3];
@@ -680,11 +712,11 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
             final double nHeight = (bottom - top).abs();
             if (nWidth < 1e-3 || nHeight < 1e-3) continue;
 
-            if (!isCloseEnoughToScreen(bestLabel, nWidth, nHeight)) continue;
-
             final double nXCenter = rawLeft + (nWidth / 2);
             final double mirroredXCenter = 1.0 - nXCenter;
             final double left = (mirroredXCenter - (nWidth / 2)).clamp(0.0, 1.0);
+
+            if (!passesWorkerDetectionFilter(bestLabel, score, left, top, nWidth, nHeight)) continue;
 
             rawDetections.add(
               DetectionResult(
@@ -714,8 +746,8 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
             if (label == null) continue;
 
             final bool isDevice = kForbiddenDeviceLabels.contains(label);
-            final double minConfidence = isDevice ? kSoftDeviceBlurConfidence : kMinPersonConfidence;
-            if (score < minConfidence) continue;
+            final double preMinConfidence = isDevice ? kEdgeSoftDeviceBlurConfidence : kMinPersonConfidence;
+            if (score < preMinConfidence) continue;
 
             final int bIdx = i * 4;
             if (bIdx + 3 >= boxes.length) continue;
@@ -728,11 +760,11 @@ void efficientDetProctoringWorkerEntry(SendPort mainSendPort) {
             final double nWidth = (rawRight - rawLeft).abs();
             final double nHeight = (bottom - top).abs();
 
-            if (!isCloseEnoughToScreen(label, nWidth, nHeight)) continue;
-
             final double nXCenter = rawLeft + (nWidth / 2);
             final double mirroredXCenter = 1.0 - nXCenter;
             final double left = (mirroredXCenter - (nWidth / 2)).clamp(0.0, 1.0);
+
+            if (!passesWorkerDetectionFilter(label, score, left, top, nWidth, nHeight)) continue;
 
             rawDetections.add(
               DetectionResult(
@@ -841,9 +873,10 @@ class ProctoringHelper {
 
   int _unfocusedFrameCount = 0;
   bool _currentlyFocused = true;
+  String _currentFocusReason = '';
 
-  /// True saat kandidat HP / tidak fokus sedang aktif -> ExamPlayerController mempercepat interval frame (450ms -> 250ms).
-  bool get isElevatedWatchActive => _isDeviceBlurActive || _unfocusedFrameCount > 0 || _recentStrictDeviceWindow.contains(true);
+  /// True saat kandidat HP / 2 orang / tidak fokus aktif -> ExamPlayerController mempercepat interval frame (300ms -> 150ms).
+  bool get isElevatedWatchActive => _isDeviceBlurActive || _multipleFaceSince != null || _unfocusedFrameCount > 0 || _recentStrictDeviceWindow.contains(true);
 
   final Function(String type, String title, String message, String? photoUrl) onViolationDetected;
   final Future<Uint8List?> Function() capturePhotoCallback;
@@ -998,11 +1031,35 @@ class ProctoringHelper {
     if (_frameCompleter != null && !_frameCompleter!.isCompleted) return;
 
     try {
-      // 1. Deteksi Wajah ML Kit terlebih dahulu (~15ms), lalu saring wajah teman yang jauh di belakang
+      // 1. Kirim frame ke YOLO Background Isolate LEBIH DULU agar jalan PARALEL dengan ML Kit Face Detection
+      final params = {
+        'width': cameraImage.width,
+        'height': cameraImage.height,
+        'planes': cameraImage.planes.map((p) => p.bytes).toList(),
+        'yRowStride': cameraImage.planes[0].bytesPerRow,
+        'uvRowStride': cameraImage.planes.length > 1 ? cameraImage.planes[1].bytesPerRow : 0,
+        'uvPixelStride': cameraImage.planes.length > 1 ? (cameraImage.planes[1].bytesPerPixel ?? 2) : 0,
+        'format': cameraImage.format.group == ImageFormatGroup.yuv420 ? 'yuv420' : 'bgra8888',
+        'isAndroid': UniversalPlatform.isAndroid,
+        'sensorOrientation': sensorOrientation,
+      };
+      _frameCompleter = Completer<List<dynamic>>();
+      _isolateSendPort!.send([_receivePort!.sendPort, params]);
+      final Future<List<dynamic>> yoloFuture = _frameCompleter!.future.timeout(
+        const Duration(milliseconds: 1800),
+        onTimeout: () {
+          if (_frameCompleter != null && !_frameCompleter!.isCompleted) {
+            _frameCompleter!.complete(<dynamic>[]);
+          }
+          return <dynamic>[];
+        },
+      );
+
+      // 2. Deteksi Wajah ML Kit paralel dengan YOLO, lalu saring wajah teman yang jauh di belakang
       final List<Face> rawFaces = await _detectFacesWithMlKit(cameraImage);
       final List<Face> faces = _filterCloseFaces(rawFaces, cameraImage);
 
-      // 2. Jika wajah belum terverifikasi (misal baru masuk atau kembali ke kamera),
+      // 3. Jika wajah belum terverifikasi (misal baru masuk atau kembali ke kamera),
       // jalankan verifikasi identitas SEGERA pada buffer CameraImage yang masih segar.
       if (referenceEmbedding.isNotEmpty && !isPaused && faces.isNotEmpty && !_isVerifyingIdentity) {
         Face primaryFace = faces.first;
@@ -1027,33 +1084,13 @@ class ProctoringHelper {
         }
       }
 
-      if (isPaused) return;
+      if (isPaused) {
+        await yoloFuture;
+        return;
+      }
 
-      // 3. Jalankan Object Detector (EfficientDet-Lite2 / Lite0) di Background Isolate
-      final params = {
-        'width': cameraImage.width,
-        'height': cameraImage.height,
-        'planes': cameraImage.planes.map((p) => p.bytes).toList(),
-        'yRowStride': cameraImage.planes[0].bytesPerRow,
-        'uvRowStride': cameraImage.planes.length > 1 ? cameraImage.planes[1].bytesPerRow : 0,
-        'uvPixelStride': cameraImage.planes.length > 1 ? (cameraImage.planes[1].bytesPerPixel ?? 2) : 0,
-        'format': cameraImage.format.group == ImageFormatGroup.yuv420 ? 'yuv420' : 'bgra8888',
-        'isAndroid': UniversalPlatform.isAndroid,
-        'sensorOrientation': sensorOrientation,
-      };
-
-      _frameCompleter = Completer<List<dynamic>>();
-      _isolateSendPort!.send([_receivePort!.sendPort, params]);
-
-      final List<dynamic> rawResults = await _frameCompleter!.future.timeout(
-        const Duration(milliseconds: 1800),
-        onTimeout: () {
-          if (_frameCompleter != null && !_frameCompleter!.isCompleted) {
-            _frameCompleter!.complete(<dynamic>[]);
-          }
-          return <dynamic>[];
-        },
-      );
+      // 4. Ambil hasil YOLO (umumnya sudah selesai saat ML Kit rampung)
+      final List<dynamic> rawResults = await yoloFuture;
 
       final List<DetectionResult> rawParsedDetections = rawResults.map((e) {
         final Map<String, dynamic> data = e as Map<String, dynamic>;
@@ -1067,13 +1104,15 @@ class ProctoringHelper {
       final Rect? studentBodyZone = _computeStudentBodyZone(faces, cameraImage);
       final ({List<DetectionResult> activeDetections, bool inWarmupHold}) bgFilter = _filterStaticBackgroundDevices(rawParsedDetections, studentBodyZone);
 
-      _evaluateFaceFocus(faces);
       onDetectionsUpdated?.call(bgFilter.activeDetections);
       await _evaluateViolations(
         bgFilter.activeDetections,
         faces,
         suppressStrictDuringWarmup: bgFilter.inWarmupHold,
       );
+      if (!isPaused) {
+        _evaluateFaceFocus(faces);
+      }
     } catch (e) {
       debugPrint("Camera processing error: $e");
     }
@@ -1112,7 +1151,9 @@ class ProctoringHelper {
         // Jika sebelumnya menampilkan Guided Blur Shield untuk verifikasi wajah, langsung buka kunci layar!
         if (_isGuidedVerificationActive) {
           _isGuidedVerificationActive = false;
-          _updateFocusState(true, '');
+          if (!_isDeviceBlurActive && _multipleFaceSince == null) {
+            _updateFocusState(true, '');
+          }
         }
 
         // Hanya unggah bukti wajah saat masuk/resume ujian (maksimal 1x per sesi jika belum ada initialFaceProofUrl),
@@ -1283,67 +1324,93 @@ class ProctoringHelper {
   void _evaluateFaceFocus(List<Face> faces) {
     if (isPaused) return;
 
-    if (faces.isEmpty) {
-      _unfocusedFrameCount++;
-      if (_unfocusedFrameCount >= 2) {
-        _failedMatchCount = 0;
-        _verifiedTrackingId = null;
-        _isGuidedVerificationActive = false;
-        _updateFocusState(
-          false,
-          AppHelper.translate("face_not_detected_in_camera_desc"),
+    if (faces.isNotEmpty) {
+      Face primaryFace = faces.first;
+      if (faces.length > 1) {
+        primaryFace = faces.reduce(
+          (a, b) => (a.boundingBox.width * a.boundingBox.height) >= (b.boundingBox.width * b.boundingBox.height) ? a : b,
         );
       }
+
+      final double yaw = (primaryFace.headEulerAngleY ?? 0.0).abs();
+      final double pitch = (primaryFace.headEulerAngleX ?? 0.0).abs();
+      final double roll = (primaryFace.headEulerAngleZ ?? 0.0).abs();
+      final bool isHeadTurned = yaw > kMaxHeadYawAngle || pitch > kMaxHeadPitchAngle || roll > kMaxHeadRollAngle;
+
+      if (_isDeviceBlurActive) {
+        if (!isHeadTurned) _unfocusedFrameCount = 0;
+        _updateFocusState(
+          false,
+          AppHelper.translate("forbidden_device_detected_desc"),
+        );
+        return;
+      }
+
+      if (_multipleFaceSince != null) {
+        _updateFocusState(
+          false,
+          AppHelper.translate("multiple_people_detected_desc"),
+        );
+        return;
+      }
+
+      if (_isGuidedVerificationActive) {
+        _updateFocusState(
+          false,
+          AppHelper.translate("guided_face_reverification_desc"),
+        );
+        return;
+      }
+
+      if (isHeadTurned) {
+        _unfocusedFrameCount++;
+        if (_unfocusedFrameCount >= 3) {
+          _updateFocusState(
+            false,
+            AppHelper.translate("unfocused_head_turn_desc"),
+          );
+        }
+        return;
+      }
+
+      _unfocusedFrameCount = 0;
+      _updateFocusState(true, '');
       return;
     }
 
-    // Jika sedang dalam mode Guided Re-Verification (menunggu wajah terverifikasi),
-    // pertahankan petunjuk di layar sampai verifikasi wajah berhasil.
-    if (_isGuidedVerificationActive) {
-      _updateFocusState(
-        false,
-        AppHelper.translate("guided_face_reverification_desc"),
-      );
-      return;
-    }
-
-    Face primaryFace = faces.first;
-    if (faces.length > 1) {
-      primaryFace = faces.reduce(
-        (a, b) => (a.boundingBox.width * a.boundingBox.height) >= (b.boundingBox.width * b.boundingBox.height) ? a : b,
-      );
-    }
-
-    final double yaw = (primaryFace.headEulerAngleY ?? 0.0).abs();
-    final double pitch = (primaryFace.headEulerAngleX ?? 0.0).abs();
-    final double roll = (primaryFace.headEulerAngleZ ?? 0.0).abs();
-
-    if (yaw > kMaxHeadYawAngle || pitch > kMaxHeadPitchAngle || roll > kMaxHeadRollAngle) {
-      _unfocusedFrameCount++;
-      if (_unfocusedFrameCount >= 3) {
-        _updateFocusState(
-          false,
-          AppHelper.translate("unfocused_head_turn_desc"),
-        );
-      }
-    } else if (_isDeviceBlurActive) {
-      // Pertahankan blur instan selama kandidat perangkat terlarang (Tier 1) masih terdeteksi
+    if (_isDeviceBlurActive) {
       _updateFocusState(
         false,
         AppHelper.translate("forbidden_device_detected_desc"),
       );
-    } else {
-      _unfocusedFrameCount = 0;
-      _updateFocusState(true, '');
+      return;
+    }
+
+    if (_multipleFaceSince != null) {
+      _updateFocusState(
+        false,
+        AppHelper.translate("multiple_people_detected_desc"),
+      );
+      return;
+    }
+
+    _unfocusedFrameCount++;
+    if (_unfocusedFrameCount >= 2) {
+      _failedMatchCount = 0;
+      _verifiedTrackingId = null;
+      _isGuidedVerificationActive = false;
+      _updateFocusState(
+        false,
+        AppHelper.translate("face_not_detected_in_camera_desc"),
+      );
     }
   }
 
   void _updateFocusState(bool isFocused, String reason) {
-    if (_currentlyFocused != isFocused) {
+    if (_currentlyFocused != isFocused || _currentFocusReason != reason) {
       _currentlyFocused = isFocused;
+      _currentFocusReason = reason;
       onFocusStateChanged?.call(isFocused, reason);
-    } else if (!isFocused) {
-      onFocusStateChanged?.call(false, reason);
     }
   }
 
@@ -1474,24 +1541,41 @@ class ProctoringHelper {
   }) async {
     bool isSoftDeviceInThisFrame = false;
     bool isStrictDeviceInThisFrame = false;
-    double maxStrictDeviceConfidence = 0.0;
+    bool instantHighConfidenceHit = false;
     int personCount = 0;
 
     for (var detection in finalDetections) {
       if (kForbiddenDeviceLabels.contains(detection.label)) {
         final double boxArea = detection.rect.width * detection.rect.height;
         final double maxSide = math.max(detection.rect.width, detection.rect.height);
+        final bool isEdge = isTouchingCameraEdge(
+          detection.rect.left,
+          detection.rect.top,
+          detection.rect.width,
+          detection.rect.height,
+        );
 
-        // Tier 1 (Soft Blur Instan): cukup 1 frame & confidence rendah (>= 0.35) -> buramkan layar tanpa penalti
-        if (detection.confidence >= kSoftDeviceBlurConfidence && boxArea >= kSoftDeviceMinBoxArea && maxSide >= kSoftDeviceMinDimension) {
+        final double softConfReq = isEdge ? kEdgeSoftDeviceBlurConfidence : kSoftDeviceBlurConfidence;
+        final double softAreaReq = isEdge ? kEdgeDeviceMinBoxArea : kSoftDeviceMinBoxArea;
+        final double softDimReq = isEdge ? kEdgeDeviceMinDimension : kSoftDeviceMinDimension;
+
+        // Tier 1 (Soft Blur Instan): langsung buramkan layar dalam 1 frame (110ms) tanpa penalti
+        if (detection.confidence >= softConfReq && boxArea >= softAreaReq && maxSide >= softDimReq) {
           isSoftDeviceInThisFrame = true;
         }
 
-        // Tier 2 (Pelanggaran Resmi): tetap ketat (>= 0.55 & kotak dekat kamera) agar anti false-positive
-        if (!suppressStrictDuringWarmup && detection.confidence >= kMinDeviceConfidence && boxArea >= kMinDeviceBoxArea && maxSide >= kMinDeviceDimension) {
+        final double strictConfReq = isEdge ? kEdgeMinDeviceConfidence : kMinDeviceConfidence;
+        final double strictAreaReq = isEdge ? kEdgeStrictDeviceMinBoxArea : kMinDeviceBoxArea;
+        final double strictDimReq = isEdge ? kEdgeStrictDeviceMinDimension : kMinDeviceDimension;
+        final double highConfReq = isEdge ? kEdgeHighDeviceConfidence : kHighDeviceConfidence;
+
+        // Tier 2 (Pelanggaran Resmi):
+        // - Tengah layar: >= 0.78 langsung frame ke-1, atau >= 0.60 konsisten 2 dari 4 frame.
+        // - Tepi layar (ujung HP dari samping/bawah): >= 0.70 langsung frame ke-1, atau >= 0.48 konsisten 2 dari 4 frame.
+        if (!suppressStrictDuringWarmup && detection.confidence >= strictConfReq && boxArea >= strictAreaReq && maxSide >= strictDimReq) {
           isStrictDeviceInThisFrame = true;
-          if (detection.confidence > maxStrictDeviceConfidence) {
-            maxStrictDeviceConfidence = detection.confidence;
+          if (detection.confidence >= highConfReq) {
+            instantHighConfidenceHit = true;
           }
         }
       } else if (detection.label == 'person') {
@@ -1509,14 +1593,14 @@ class ProctoringHelper {
       );
     } else if (_isDeviceBlurActive) {
       _cleanDeviceFrames++;
-      if (_cleanDeviceFrames >= 2) {
+      if (_cleanDeviceFrames >= 4) {
         _isDeviceBlurActive = false;
         _cleanDeviceFrames = 0;
       }
     }
 
-    // Tier 2 (Sliding Window 2 dari 4 frame): menangkap aksi jepret cepat dari samping (~0.5–0.8 detik)
-    // sekaligus menyimpan foto bukti TEPAT pada momen HP pertama kali terlihat (bukan telat 1.5 detik).
+    // Tier 2: HP jelas langsung jepret & penalti pada frame ke-1;
+    // skor sedang tetap butuh 2 dari 4 frame agar anti false-positive.
     _recentStrictDeviceWindow.add(isStrictDeviceInThisFrame);
     if (_recentStrictDeviceWindow.length > kDeviceSlidingWindowSize) {
       _recentStrictDeviceWindow.removeAt(0);
@@ -1527,7 +1611,7 @@ class ProctoringHelper {
       _pendingDeviceEvidenceBytes ??= await capturePhotoCallback();
 
       final int hitsInWindow = _recentStrictDeviceWindow.where((hit) => hit).length;
-      if (hitsInWindow >= kDeviceHitsRequiredInWindow || maxStrictDeviceConfidence >= kHighDeviceConfidence) {
+      if (hitsInWindow >= kDeviceHitsRequiredInWindow || instantHighConfidenceHit) {
         final Uint8List? capturedAtMoment = _pendingDeviceEvidenceBytes;
         _recentStrictDeviceWindow.clear();
         _pendingDeviceEvidenceBytes = null;
@@ -1564,9 +1648,16 @@ class ProctoringHelper {
     }
 
     if (multiplePeoplePresent) {
+      // Blur instan saat > 1 orang terdeteksi (meski belum mencapai batas 6 detik pelanggaran)
+      if (!_isDeviceBlurActive) {
+        _updateFocusState(
+          false,
+          AppHelper.translate("multiple_people_detected_desc"),
+        );
+      }
       if (_multipleFaceSince == null) {
         _multipleFaceSince = now;
-      } else if (now.difference(_multipleFaceSince!).inSeconds >= 30) {
+      } else if (now.difference(_multipleFaceSince!).inSeconds >= kMultipleFaceViolationSeconds) {
         _multipleFaceSince = null;
         await _triggerViolation(
           "MULTIPLE_FACES",
@@ -1575,7 +1666,7 @@ class ProctoringHelper {
         );
         return;
       }
-    } else {
+    } else if (_multipleFaceSince != null) {
       _multipleFaceSince = null;
     }
   }
@@ -1589,14 +1680,16 @@ class ProctoringHelper {
   }) async {
     isPaused = true;
     _resetCounters();
-    _updateFocusState(true, '');
+    // Pertahankan layar tetap buram selama proses jepret & upload WebP (~0.3s) agar tidak bocor soal.
+    _updateFocusState(false, message);
 
     final Uint8List? rawScreenshotBytes = preferredEvidenceBytes ?? await capturePhotoCallback() ?? fallbackEvidenceBytes;
     final String? photoUrl = await _uploadEvidenceBytes(rawScreenshotBytes).timeout(
-      const Duration(seconds: 6),
+      const Duration(seconds: 3),
       onTimeout: () => null,
     );
 
+    _updateFocusState(true, '');
     onViolationDetected(type, title, message, photoUrl);
   }
 

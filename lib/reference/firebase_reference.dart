@@ -16,8 +16,11 @@ class FirestoreReferences extends GetxController {
 
   // Reactive Variables
   final schoolId = RxnString();
+  final RxBool isPublicMode = false.obs;
   final RxBool isInitialized = false.obs;
   String? _lastUserUid;
+
+  static const String _publicModeKey = 'is_public_mode';
 
   // --- NEW: Saved Schools History List ---
   // Stores: {id, domain, name, code, logo}
@@ -56,11 +59,15 @@ class FirestoreReferences extends GetxController {
         }
       }
     } else {
-      // Mobile/Desktop: Load last active school from SharedPreferences
+      // Mobile/Desktop: Load last active school or public mode from SharedPreferences
       String? storedSchoolId = await getSchoolIdFromPrefs();
-      if (storedSchoolId != null) {
+      if (storedSchoolId != null && storedSchoolId.isNotEmpty) {
         schoolId.value = storedSchoolId;
+        isPublicMode.value = false;
         debugPrint('Using stored schoolId from SharedPreferences: $storedSchoolId');
+      } else {
+        isPublicMode.value = await getPublicModeFromPrefs();
+        debugPrint('Using public mode from SharedPreferences: ${isPublicMode.value}');
       }
     }
 
@@ -175,27 +182,53 @@ class FirestoreReferences extends GetxController {
     update();
   }
 
-  /// "Logs out" of the school (Sets schoolId to null)
+  /// "Logs out" of the school/public workspace (triggers GlobalWrapper selector screen)
   Future<void> clearCurrentSchool() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('schoolDomain');
     await prefs.remove('schoolId');
+    await prefs.setBool(_publicModeKey, false);
 
-    // Setting this to null triggers GlobalWrapper to show the "Set URL" screen
+    // Setting schoolId to null & isPublicMode to false triggers GlobalWrapper to show the workspace selector screen
     schoolId.value = null;
+    isPublicMode.value = false;
     debugPrint('Current school cleared');
+  }
+
+  /// Switches to Public / General User mode (no school selected)
+  Future<void> setPublicMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('schoolDomain');
+    await prefs.remove('schoolId');
+    await prefs.setBool(_publicModeKey, true);
+
+    schoolId.value = null;
+    isPublicMode.value = true;
+    debugPrint('Switched to Public User mode');
   }
 
   /// Sets the active school
   Future<void> setSchoolId(String schoolId, String domain) async {
     this.schoolId.value = schoolId;
+    isPublicMode.value = false;
     await saveDomainToPrefs(domain, schoolId);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_publicModeKey, false);
     debugPrint('School ID set to: $schoolId for domain: $domain');
   }
 
   // ===========================================================================
   // PREFERENCES HELPERS
   // ===========================================================================
+
+  Future<bool> getPublicModeFromPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_publicModeKey) ?? false;
+    } catch (e) {
+      return false;
+    }
+  }
 
   Future<String?> getDomainFromPrefs() async {
     try {
@@ -240,7 +273,9 @@ class FirestoreReferences extends GetxController {
   // FIRESTORE GETTERS (COLLECTION REFERENCES)
   // ===========================================================================
 
-  bool get isAuthenticated => schoolId.value != null;
+  bool get hasSchool => schoolId.value != null && schoolId.value!.isNotEmpty;
+  bool get hasWorkspace => hasSchool || isPublicMode.value;
+  bool get isAuthenticated => hasSchool;
 
   void _checkInitialization() {
     if (!isInitialized.value) debugPrint('FirestoreReferences not yet initialized.');

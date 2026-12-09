@@ -29,14 +29,36 @@ class MultiDb {
   // ------------------------------------------------------------------ waktu server
   static final Map<FirebaseDatabase, int> _offset = <FirebaseDatabase, int>{};
   static final Map<FirebaseDatabase, StreamSubscription<DatabaseEvent>> _offSub = <FirebaseDatabase, StreamSubscription<DatabaseEvent>>{};
+  static final Map<FirebaseDatabase, Completer<void>> _offReady = <FirebaseDatabase, Completer<void>>{};
+
+  /// True bila selisih waktu server untuk ruang [pin] sudah diterima.
+  static bool hasServerOffset(int pin) => _offset.containsKey(forPin(pin));
 
   /// Pantau selisih jam HP vs server (agar hitung mundur sama di semua HP).
   static void watchClock(int pin) {
     final FirebaseDatabase db = forPin(pin);
+    final Completer<void> ready = _offReady.putIfAbsent(db, Completer<void>.new);
     _offSub[db] ??= db.ref('.info/serverTimeOffset').onValue.listen((e) {
       final Object? v = e.snapshot.value;
-      if (v is num) _offset[db] = v.toInt();
+      if (v is num) {
+        _offset[db] = v.toInt();
+        if (!ready.isCompleted) ready.complete();
+      }
     });
+  }
+
+  /// Tunggu offset waktu server siap (maks [timeout]) sebelum memakai [now].
+  static Future<void> ensureClock(int pin, {Duration timeout = const Duration(seconds: 2)}) async {
+    watchClock(pin);
+    final FirebaseDatabase db = forPin(pin);
+    if (_offset.containsKey(db)) return;
+    final Completer<void>? ready = _offReady[db];
+    if (ready == null || ready.isCompleted) return;
+    try {
+      await ready.future.timeout(timeout);
+    } on TimeoutException {
+      // tetap lanjut memakai jam perangkat bila koneksi lambat
+    }
   }
 
   /// Perkiraan waktu server sekarang (ms sejak epoch).

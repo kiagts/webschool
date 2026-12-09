@@ -5,7 +5,7 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>FLTEnableFlutterGPU</key>
-    <true/>
+	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -86,6 +86,19 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
-    <string>App requires location access to secure user sessions and verify the local timezone for academic schedules.</string>
+	<string>App requires location access to secure user sessions and verify the local timezone for academic schedules.</string>
+	<key>GIDClientID</key>
+	<string>912384941457-kde7j885pjkjimervqf45eicga5n9pvf.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.912384941457-kde7j885pjkjimervqf45eicga5n9pvf</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

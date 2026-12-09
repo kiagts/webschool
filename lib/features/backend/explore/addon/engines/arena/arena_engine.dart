@@ -49,6 +49,24 @@ class _ArenaEngineState extends State<ArenaEngine> {
   String get _arenaId => widget.ctx.addon.id ?? _ap.id;
   String get _title => widget.ctx.addon.title ?? _ap.title;
   ArenaSet get _cur => _sets[_set.value.clamp(0, _sets.length - 1)];
+  Future<ArenaRankEntry?>? _rankFuture;
+
+  void _refreshRank() {
+    final MultiMe? me = multiMe();
+    _rankFuture = (_points && me != null) ? ArenaPoints.mine(ArenaPoints.board(arenaId: _arenaId, weekly: true), me.uid) : null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshRank();
+  }
+
+  @override
+  void didUpdateWidget(covariant ArenaEngine oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.ctx.addon.id != widget.ctx.addon.id) _refreshRank();
+  }
 
   @override
   void dispose() {
@@ -122,7 +140,7 @@ class _ArenaEngineState extends State<ArenaEngine> {
             const SizedBox(height: 2),
             if (_points && me != null)
               FutureBuilder<ArenaRankEntry?>(
-                future: ArenaPoints.mine(ArenaPoints.board(arenaId: _arenaId, weekly: true), me.uid),
+                future: _rankFuture,
                 builder: (_, s) => Text('${s.data?.points ?? 0} poin minggu ini · ${s.data?.wins ?? 0} menang', style: ArenaFx.t(12)),
               )
             else
@@ -131,7 +149,14 @@ class _ArenaEngineState extends State<ArenaEngine> {
         ),
         if (_points) ...[
           const SizedBox(width: 8),
-          ArenaIconBtn(Icons.leaderboard_rounded, tooltip: 'Peringkat', onTap: () => ArenaLeaderboardScreen.open(ctx, arenaId: _arenaId, arenaTitle: _title)),
+          ArenaIconBtn(
+            Icons.leaderboard_rounded,
+            tooltip: 'Peringkat',
+            onTap: () async {
+              await ArenaLeaderboardScreen.open(ctx, arenaId: _arenaId, arenaTitle: _title);
+              if (mounted) setState(_refreshRank);
+            },
+          ),
         ],
       ]),
     );
@@ -150,53 +175,66 @@ class _ArenaEngineState extends State<ArenaEngine> {
     final List<ArenaQ> qs = arenaPick(set, s.count);
     final String title = set.id == '_all' ? _title : set.title;
     final String? pointsArena = _points ? _arenaId : null;
+    bool played = false;
     if (mode == ArenaMode.duelLocal) {
       await DuelLocalScreen.open(ctx, title: title, questions: arenaToMulti(qs), count: qs.length, seconds: s.seconds);
-      return;
-    }
-    if (mode == ArenaMode.bot) {
+      played = true;
+    } else if (mode == ArenaMode.bot) {
       await ArenaBotScreen.open(ctx, title: title, questions: qs, seconds: s.seconds, level: s.level, arenaId: pointsArena);
-      return;
-    }
-    if (mode == ArenaMode.duelOnline) {
+      played = true;
+    } else if (mode == ArenaMode.duelOnline) {
       await ArenaDuelLobby.open(ctx, arenaId: _arenaId, setId: set.id, title: title, questions: qs, seconds: s.seconds, botLevel: _ap.settings.bot, points: _points);
-      return;
-    }
-    final MultiMe? me = multiMe();
-    if (me == null) {
-      AddonNotify.warning(ctx, 'Masuk ke akun dulu untuk membuat ruang.');
-      return;
-    }
-    _busy.value = true;
-    try {
-      switch (mode) {
-        case ArenaMode.live:
-        case ArenaMode.survival:
-          final MultiRoom room = await MultiRoom.create(
-            me: me,
-            mode: mode == ArenaMode.survival ? MultiMode.survival : MultiMode.live,
-            title: title,
-            questions: arenaToMulti(qs),
-            qTime: s.seconds,
-            max: _ap.settings.maxPlayers,
-            arena: pointsArena ?? '',
-          );
-          _busy.value = false;
-          if (ctx.mounted) await Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => MultiHostScreen(room: room)));
-        case ArenaMode.race:
-          final RaceRoom room = await RaceRoom.create(me: me, title: title, questions: qs, seconds: s.seconds, max: _ap.settings.maxPlayers, arena: pointsArena ?? '');
-          _busy.value = false;
-          if (ctx.mounted) await Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => RaceHostScreen(room: room)));
-        case ArenaMode.cc:
-          final CcRoom room = await CcRoom.create(me: me, title: title, questions: qs, seconds: s.seconds, teams: s.teams, max: _ap.settings.maxPlayers, arena: pointsArena ?? '');
-          _busy.value = false;
-          if (ctx.mounted) await Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => CcHostScreen(room: room)));
+      played = true;
+    } else {
+      final MultiMe? me = multiMe();
+      if (me == null) {
+        AddonNotify.warning(ctx, 'Masuk ke akun dulu untuk membuat ruang.');
+        return;
       }
-    } catch (e, st) {
-      FlutterError.reportError(FlutterErrorDetails(exception: e, stack: st, library: 'Arena', context: ErrorDescription('Ruang gagal dibuat')));
-      if (ctx.mounted) AddonNotify.error(ctx, multiFriendly(e), title: 'Ruang gagal dibuat');
-    } finally {
-      if (mounted) _busy.value = false;
+      _busy.value = true;
+      try {
+        switch (mode) {
+          case ArenaMode.live:
+          case ArenaMode.survival:
+            final MultiRoom room = await MultiRoom.create(
+              me: me,
+              mode: mode == ArenaMode.survival ? MultiMode.survival : MultiMode.live,
+              title: title,
+              questions: arenaToMulti(qs),
+              qTime: s.seconds,
+              max: _ap.settings.maxPlayers,
+              arena: pointsArena ?? '',
+            );
+            _busy.value = false;
+            if (ctx.mounted) {
+              await Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => MultiHostScreen(room: room)));
+              played = true;
+            }
+          case ArenaMode.race:
+            final RaceRoom room = await RaceRoom.create(me: me, title: title, questions: qs, seconds: s.seconds, max: _ap.settings.maxPlayers, arena: pointsArena ?? '');
+            _busy.value = false;
+            if (ctx.mounted) {
+              await Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => RaceHostScreen(room: room)));
+              played = true;
+            }
+          case ArenaMode.cc:
+            final CcRoom room = await CcRoom.create(me: me, title: title, questions: qs, seconds: s.seconds, teams: s.teams, max: _ap.settings.maxPlayers, arena: pointsArena ?? '');
+            _busy.value = false;
+            if (ctx.mounted) {
+              await Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => CcHostScreen(room: room)));
+              played = true;
+            }
+        }
+      } catch (e, st) {
+        FlutterError.reportError(FlutterErrorDetails(exception: e, stack: st, library: 'Arena', context: ErrorDescription('Ruang gagal dibuat')));
+        if (ctx.mounted) AddonNotify.error(ctx, multiFriendly(e), title: 'Ruang gagal dibuat');
+      } finally {
+        if (mounted) _busy.value = false;
+      }
+    }
+    if (played && mounted) {
+      widget.ctx.onScore(_cur.id, 1, 1);
+      setState(_refreshRank);
     }
   }
 }

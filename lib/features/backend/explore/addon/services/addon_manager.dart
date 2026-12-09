@@ -278,10 +278,14 @@ class AddonManager extends GetxService {
     if (acc != AddonAccess.granted) throw AddonException(accessMessage(acc), access: acc);
     if ((a.packagePath ?? '').isEmpty) throw AddonException('Materi addon ini belum diunggah oleh admin.', access: AddonAccess.unavailable);
 
-    progress[id] = 0;
+    progress[id] = 0.01;
     try {
       final Reference ref = FirebaseStorage.instance.ref(a.packagePath!);
-      final Uint8List bytes = await _storage.download(ref, maxSize: maxPackageBytes, onProgress: (p) => progress[id] = p);
+      final Uint8List bytes = await _storage.download(
+        ref,
+        maxSize: maxPackageBytes,
+        onProgress: (p) => progress[id] = p < 0 ? 0.02 : (0.01 + p.clamp(0.0, 1.0) * 0.87).clamp(0.01, 0.88),
+      );
 
       // 1. integritas
       if ((a.checksum ?? '').isNotEmpty) {
@@ -289,6 +293,7 @@ class AddonManager extends GetxService {
         if (sum.toLowerCase() != a.checksum!.toLowerCase()) throw AddonException('File materi rusak saat diunduh (checksum tidak cocok). Coba lagi.');
       }
       // 2. format & isi
+      progress[id] = 0.90;
       final AddonPack pack = await compute(_parseIsolate, bytes);
       final List<AddonIssue> issues = AddonPackValidator.validate(pack);
       if (AddonPackValidator.hasErrors(issues)) {
@@ -297,6 +302,7 @@ class AddonManager extends GetxService {
         final String first = errs.take(2).map((e) => '• ${e.path}: ${e.message}').join('\n');
         throw AddonException('Materi addon tidak valid (${errs.length} kesalahan). Hubungi admin.\n\n$first');
       }
+      progress[id] = 0.93;
       // 3. aset (gambar, model 3D, peta) ikut diunduh agar bisa dipakai offline.
       //    Aset "lazy" dilewati — diunduh per level saat game dibuka (AddonAssets).
       Uint8List stored = bytes;
@@ -304,7 +310,9 @@ class AddonManager extends GetxService {
         stored = await _bundleAssets(id, pack);
       }
       // 4. simpan
+      progress[id] = 0.97;
       await _storage.write(id, stored);
+      progress[id] = 1.0;
       final bool firstInstall = !installed.containsKey(id);
       installed[id] = InstalledAddon(id: id, version: a.version ?? pack.version, size: stored.length, installedAtMs: DateTime.now().millisecondsSinceEpoch, checksum: a.checksum, title: a.title, engine: a.engine);
       _packCache.remove(id);
@@ -332,13 +340,18 @@ class AddonManager extends GetxService {
     arc.addFile(ArchiveFile('manifest.json', mj.length, mj));
     final List<MapEntry<String, String>> list = pack.assetUrls.entries.where((e) => !pack.isLazy(e.key)).toList();
     for (int i = 0; i < list.length; i++) {
-      progress[id] = (i + 1) / (list.length + 1);
+      void subProg(double sp) {
+        final double frac = ((i + sp.clamp(0.0, 1.0)) / list.length).clamp(0.0, 1.0);
+        progress[id] = (0.20 + frac * 0.75).clamp(0.20, 0.95);
+      }
+
+      subProg(0.0);
       Uint8List? b;
       try {
-        b = await _storage.download(FirebaseStorage.instance.refFromURL(list[i].value), maxSize: maxPackageBytes, onProgress: (_) {});
+        b = await _storage.download(FirebaseStorage.instance.refFromURL(list[i].value), maxSize: maxPackageBytes, onProgress: subProg);
       } catch (_) {
         try {
-          b = await netBytes(list[i].value);
+          b = await netBytes(list[i].value, maxSize: maxPackageBytes, onProgress: subProg);
         } catch (e) {
           debugPrint('aset ${list[i].key} gagal diunduh: $e'); // tetap bisa dimuat online nanti
         }

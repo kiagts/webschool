@@ -158,11 +158,12 @@ class LabExpr {
   }
 
   /// Nilai tetap bila rumus tidak memakai variabel (null bila memakai).
-  static double? constantOf(dynamic v, LabScope scope) {
+  /// [known] = nilai konstanta yang sudah diketahui menurut nomor slotnya.
+  static double? constantOf(dynamic v, LabScope scope, {Map<int, double>? known}) {
     if (v is num) return v.toDouble();
     if (v is! String) return null;
     try {
-      return _Parser(v, scope).parse().k;
+      return _Parser(v, scope, known: known).parse().k;
     } on LabExprError {
       return null;
     }
@@ -188,10 +189,11 @@ class _Tok {
 class _Parser {
   final String src;
   final LabScope scope;
+  final Map<int, double>? known;
   final List<_Tok> toks;
   int i = 0;
 
-  _Parser(this.src, this.scope) : toks = _lex(src);
+  _Parser(this.src, this.scope, {this.known}) : toks = _lex(src);
 
   static List<_Tok> _lex(String s) {
     final List<_Tok> out = <_Tok>[];
@@ -461,7 +463,10 @@ class _Parser {
     // nama milik resep didahulukan (khusus "e", konstanta lain tidak boleh ditimpa)
     if (n == 'e') {
       final int? own = scope[n];
-      if (own != null) return _C((s) => s[own]);
+      if (own != null) {
+        final double? kv = known?[own];
+        return kv != null ? _C.k(kv) : _C((s) => s[own]);
+      }
     }
     switch (n) {
       case 'pi':
@@ -478,7 +483,8 @@ class _Parser {
     }
     final int? slot = scope[n];
     if (slot == null) throw LabExprError('nama "$n" belum didefinisikan', t.pos);
-    return _C((s) => s[slot]);
+    final double? kv = known?[slot];
+    return kv != null ? _C.k(kv) : _C((s) => s[slot]);
   }
 
   _C _call(String name, _Fn fn, List<_C> args) {

@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 
-enum UserType { principal, teacher, student, parent, adminDepartment, staff }
+enum UserType { principal, teacher, student, parent, adminDepartment, staff, public }
 
 enum UserStatus { active, inactive }
 
@@ -143,6 +143,9 @@ class UserModel {
 
   /// 🔹 Helper untuk cek apakah user adalah Kepala Sekolah (Principal)
   bool get isPrincipal => role == 'principal';
+
+  /// 🔹 Helper untuk cek apakah user adalah pengguna umum (tanpa sekolah)
+  bool get isPublic => role == 'public' || role == 'general' || schoolId == null || schoolId!.trim().isEmpty;
 
   static Timestamp? _parseTimestamp(dynamic value) {
     if (value == null) return null;

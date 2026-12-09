@@ -625,18 +625,26 @@ class LabRecipe {
     final Map<String, dynamic> varMap = obj(m['vars']);
     varMap.forEach((k, _) => declare(k, '$path.vars.$k'));
 
-    // ---- 2. susun
+    // ---- 2. susun (konstanta boleh merujuk konstanta lain)
     final Map<int, double> constVals = <int, double>{};
-    consts.forEach((k, v) {
-      final int? slot = sc[k];
-      if (slot == null) return;
-      final double? c = LabExpr.constantOf(v, sc);
-      if (c == null) {
-        out.add(AddonIssue('$path.consts.$k', 'konstanta harus berupa angka atau rumus tanpa variabel'));
-      } else {
-        constVals[slot] = c;
-      }
-    });
+    final List<MapEntry<String, int>> pendingConsts = <MapEntry<String, int>>[
+      for (final String k in consts.keys)
+        if (sc[k] != null) MapEntry<String, int>(k, sc[k]!),
+    ];
+    while (pendingConsts.isNotEmpty) {
+      bool progress = false;
+      pendingConsts.removeWhere((e) {
+        final double? c = LabExpr.constantOf(consts[e.key], sc, known: constVals);
+        if (c == null) return false;
+        constVals[e.value] = c;
+        progress = true;
+        return true;
+      });
+      if (!progress) break;
+    }
+    for (final MapEntry<String, int> e in pendingConsts) {
+      out.add(AddonIssue('$path.consts.${e.key}', 'konstanta harus berupa angka atau rumus tanpa variabel'));
+    }
 
     final List<LabParam> params = <LabParam>[];
     for (int i = 0; i < paramMaps.length; i++) {

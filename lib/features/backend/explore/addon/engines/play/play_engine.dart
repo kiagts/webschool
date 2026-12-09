@@ -72,6 +72,14 @@ class _PlayEngineState extends State<PlayEngine> {
   }
 
   @override
+  void didUpdateWidget(covariant PlayEngine oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.ctx.scores, widget.ctx.scores)) {
+      _scores.value = Map<String, dynamic>.from(widget.ctx.scores);
+    }
+  }
+
+  @override
   void dispose() {
     if (_musicOn) PlayMusic.instance.release();
     EnPictures.bytesOf = null;
@@ -142,17 +150,31 @@ class _PlayEngineState extends State<PlayEngine> {
         if (rg != null) need.addAll(_pp.assetsFor(rg));
       }
     }
+    final bool isFlame = t.kind == PlayKind.flame;
     if (AddonAssets.instance.missingCount(_pack, need) > 0) {
-      _loading.value = (g.title, 0);
-      final List<String> failed = await AddonAssets.instance.prepare(_pack, need, onProgress: (p) => _loading.value = (g.title, p));
-      _loading.value = null;
+      _loading.value = (g.title, 0.02);
+      final List<String> failed = await AddonAssets.instance.prepare(
+        _pack,
+        need,
+        onProgress: (p) {
+          final double hi = isFlame ? 0.88 : 1.0;
+          _loading.value = (g.title, (0.02 + p.clamp(0.0, 1.0) * (hi - 0.02)).clamp(0.02, hi));
+        },
+      );
+      if (!isFlame) _loading.value = null;
       _assetTick.value++;
-      if (!mounted) return;
+      if (!mounted) {
+        _loading.value = null;
+        return;
+      }
       if (failed.isNotEmpty) {
         AddonNotify.warning(context, '${failed.length} gambar/suara belum bisa diunduh. Periksa internet — permainan tetap dibuka.');
       }
     }
-    if (!mounted) return;
+    if (!mounted) {
+      _loading.value = null;
+      return;
+    }
     switch (t.kind) {
       case PlayKind.widget:
         final GameDef? def = EduGames.of(t.id);
@@ -175,9 +197,10 @@ class _PlayEngineState extends State<PlayEngine> {
         ));
         _scores.value = Map<String, dynamic>.from(_scores.value);
       case PlayKind.flame:
-        _loading.value = (g.title, 0);
+        _loading.value = (g.title, _loading.value != null ? 0.90 : 0.25);
         try {
           await arcade.loadLibrary();
+          if (mounted) _loading.value = (g.title, 1.0);
         } catch (_) {
           _loading.value = null;
           if (mounted) AddonNotify.error(context, 'Permainan gagal dimuat. Periksa internet lalu coba lagi.');
@@ -257,7 +280,7 @@ class _PlayEngineState extends State<PlayEngine> {
           height: 128,
           color: _accent.withOpacity(EnFx.dark ? 0.16 : 0.12),
           child: Stack(fit: StackFit.expand, children: [
-            if (hasBg) Opacity(opacity: 0.35, child: GameMedia(bg, _pack, fit: BoxFit.cover)),
+            if (hasBg) Opacity(opacity: 0.35, child: GameMedia(bg, _pack, height: 128, fit: BoxFit.cover)),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -400,6 +423,7 @@ class _PlayEngineState extends State<PlayEngine> {
   static String _size(int b) => b >= 1024 * 1024 ? '${(b / 1024 / 1024).toStringAsFixed(1)} MB' : '${(b / 1024).ceil()} KB';
 
   Widget _loadingOverlay(String title, double p) {
+    final double pct = p < 0 ? 0.02 : p.clamp(0.0, 1.0);
     return Positioned.fill(
       child: ColoredBox(
         color: Colors.black.withOpacity(0.35),
@@ -417,10 +441,10 @@ class _PlayEngineState extends State<PlayEngine> {
               const SizedBox(height: 14),
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(minHeight: 6, value: p <= 0 ? null : p, backgroundColor: EnFx.line, color: _accent),
+                child: LinearProgressIndicator(minHeight: 6, value: pct.clamp(0.02, 1.0), backgroundColor: EnFx.line, color: _accent),
               ),
               const SizedBox(height: 6),
-              Text('${(p * 100).round()}%', style: EnFx.t(11)),
+              Text('${(pct * 100).round()}%', style: EnFx.t(11)),
             ]),
           ),
         ),

@@ -61,7 +61,7 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final globalController = Get.find<GlobalController>();
     final userController = Get.find<UserController>();
-    final notificationController = Get.find<NotificationController>();
+    final NotificationController? notificationController = Get.isRegistered<NotificationController>() ? Get.find<NotificationController>() : null;
     final institutionSetting = Get.find<InstitutionSettingController>();
     final themeController = Get.find<ThemeController>();
     final primaryColor = theme.primaryColor;
@@ -96,12 +96,25 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
             )
           : null,
       title: Obx(() {
+        final bool isPublic = userController.isPublic;
         final logoUrl = institutionSetting.schoolSetting.value?.logo;
         return Row(
           children: [
             if (isDesktop) const SizedBox(width: 4),
             if (!isDesktop) const SizedBox(width: 6),
-            (logoUrl != null && logoUrl.isNotEmpty) ? ImageWidget(imageUrl: logoUrl, height: 34) : Icon(Remix.building_4_line, color: primaryColor, size: 20),
+            if (isPublic) ...[
+              Icon(Remix.global_line, color: primaryColor, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'SkulHub',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+            ] else
+              (logoUrl != null && logoUrl.isNotEmpty) ? ImageWidget(imageUrl: logoUrl, height: 34) : Icon(Remix.building_4_line, color: primaryColor, size: 20),
           ],
         );
       }),
@@ -126,61 +139,64 @@ class BackendAppBar extends StatelessWidget implements PreferredSizeWidget {
         }),
         const SizedBox(width: 4),
 
-        // 2. Minimal Notification Bell
-        MenuAnchor(
-          alignmentOffset: const Offset(-260, 8),
-          style: MenuStyle(
-            padding: WidgetStateProperty.all(EdgeInsets.zero),
-            backgroundColor: WidgetStateProperty.all(theme.cardColor),
-            surfaceTintColor: WidgetStateProperty.all(Colors.transparent),
-            elevation: WidgetStateProperty.all(10),
-            side: WidgetStateProperty.all(BorderSide(color: borderColor)),
-            shape: WidgetStateProperty.all(
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        // 2. Minimal Notification Bell (Khusus user sekolah yang punya NotificationController)
+        if (!userController.isPublic && notificationController != null) ...[
+          MenuAnchor(
+            alignmentOffset: const Offset(-260, 8),
+            style: MenuStyle(
+              padding: WidgetStateProperty.all(EdgeInsets.zero),
+              backgroundColor: WidgetStateProperty.all(theme.cardColor),
+              surfaceTintColor: WidgetStateProperty.all(Colors.transparent),
+              elevation: WidgetStateProperty.all(10),
+              side: WidgetStateProperty.all(BorderSide(color: borderColor)),
+              shape: WidgetStateProperty.all(
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
             ),
-          ),
-          menuChildren: [
-            _buildNotificationMenu(context, notificationController, userController),
-          ],
-          builder: (context, controller, child) {
-            return Obx(() {
-              final unreadCount = notificationController.unreadCount.value;
-              Widget? badge;
-              if (unreadCount > 0) {
-                badge = Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                  constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.error,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: theme.cardColor, width: 1.5),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    unreadCount > 99 ? '99+' : "$unreadCount",
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 8,
-                      fontWeight: FontWeight.w600,
-                      height: 1,
+            menuChildren: [
+              _buildNotificationMenu(context, notificationController, userController),
+            ],
+            builder: (context, controller, child) {
+              return Obx(() {
+                final unreadCount = notificationController.unreadCount.value;
+                Widget? badge;
+                if (unreadCount > 0) {
+                  badge = Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.error,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: theme.cardColor, width: 1.5),
                     ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      unreadCount > 99 ? '99+' : "$unreadCount",
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w600,
+                        height: 1,
+                      ),
+                    ),
+                  );
+                }
+                return _buildMinimalIconButton(
+                  context,
+                  badge: badge,
+                  icon: Icon(
+                    Remix.notification_3_line,
+                    size: 19,
+                    color: theme.colorScheme.onSurface,
                   ),
+                  onTap: () => controller.isOpen ? controller.close() : controller.open(),
                 );
-              }
-              return _buildMinimalIconButton(
-                context,
-                badge: badge,
-                icon: Icon(
-                  Remix.notification_3_line,
-                  size: 19,
-                  color: theme.colorScheme.onSurface,
-                ),
-                onTap: () => controller.isOpen ? controller.close() : controller.open(),
-              );
-            });
-          },
-        ),
-        const SizedBox(width: 8),
+              });
+            },
+          ),
+          const SizedBox(width: 8),
+        ] else
+          const SizedBox(width: 4),
 
         // 3. Minimal Profile Avatar Trigger
         Padding(

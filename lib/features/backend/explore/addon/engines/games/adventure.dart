@@ -373,8 +373,17 @@ class _AdventurePageState extends State<AdventurePage> with SingleTickerProvider
                               child: Opacity(opacity: 0.35, child: Text(const ['☁️', '🌳', '⛰️', '🌸', '🏝️', '🌙'][i % 6], style: const TextStyle(fontSize: 38))),
                             ),
                         Positioned.fill(
-                          child: CustomPaint(
-                            painter: _PathPainter(levels: levels, pts: pts, byIndex: {for (int i = 0; i < levels.length; i++) levels[i].id: i}, allNext: allNext, isOpen: (i) => unlocked(levels[i]), color: col),
+                          child: RepaintBoundary(
+                            child: CustomPaint(
+                              painter: _PathPainter(
+                                levels: levels,
+                                pts: pts,
+                                byIndex: {for (int i = 0; i < levels.length; i++) levels[i].id: i},
+                                allNext: allNext,
+                                openStates: [for (final AdvLevel l in levels) unlocked(l)],
+                                color: col,
+                              ),
+                            ),
                           ),
                         ),
                         for (int i = 0; i < levels.length; i++) _node(i, pts[i], col),
@@ -494,9 +503,9 @@ class _PathPainter extends CustomPainter {
   final List<Offset> pts;
   final Map<String, int> byIndex;
   final List<String> Function(AdvLevel) allNext;
-  final bool Function(int i) isOpen;
+  final List<bool> openStates;
   final Color color;
-  _PathPainter({required this.levels, required this.pts, required this.byIndex, required this.allNext, required this.isOpen, required this.color});
+  _PathPainter({required this.levels, required this.pts, required this.byIndex, required this.allNext, required this.openStates, required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -504,7 +513,7 @@ class _PathPainter extends CustomPainter {
       for (final String n in allNext(levels[i])) {
         final int? j = byIndex[n];
         if (j == null) continue;
-        final bool lit = isOpen(i) && isOpen(j);
+        final bool lit = openStates[i] && openStates[j];
         final Offset a = pts[i], b = pts[j];
         final Offset mid = Offset((a.dx + b.dx) / 2 + (b.dy - a.dy) * 0.18, (a.dy + b.dy) / 2);
         final Path path = Path()
@@ -536,7 +545,16 @@ class _PathPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PathPainter o) => true;
+  bool shouldRepaint(covariant _PathPainter o) {
+    if (o.color != color || o.levels.length != levels.length || o.pts.length != pts.length || o.openStates.length != openStates.length) return true;
+    for (int i = 0; i < openStates.length; i++) {
+      if (o.openStates[i] != openStates[i]) return true;
+    }
+    for (int i = 0; i < pts.length; i++) {
+      if (o.pts[i] != pts[i]) return true;
+    }
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------- dialog cerita

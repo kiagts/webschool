@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -141,6 +143,11 @@ class UserController extends GetxController {
   bool get isStudent => currentRole == 'student';
   bool get isParent => currentRole == 'parent';
   bool get isStaff => currentRole == 'staff';
+  bool get isPublic {
+    final user = userData.value;
+    if (user == null) return false;
+    return currentRole == 'public' || currentRole == 'general' || user.schoolId == null || user.schoolId!.trim().isEmpty;
+  }
 
   /// 🔹 Hak akses ke modul Laporan & Analitik:
   /// Admin, Kepala Sekolah, atau Guru/Staff yang memiliki `canAccessReport == true`
@@ -170,7 +177,7 @@ class UserController extends GetxController {
       return;
     }
     // Hanya berubah jika ID user berubah atau Role (beserta izin route) berubah
-    authRouteKey.value = '${u.id ?? ''}:${currentRole}:${u.canManageTeacherAttendance}:${u.canShowTeacherAttendaceReport}:${u.canAccessReport}:${u.canManageFacilities}';
+    authRouteKey.value = '${u.id ?? ''}:${currentRole}:${isPublic}:${u.canManageTeacherAttendance}:${u.canShowTeacherAttendaceReport}:${u.canAccessReport}:${u.canManageFacilities}';
   }
 
   /// 🔹 Memastikan `AppRoutes.syncDynamicRoutes` hanya dipanggil sekali untuk setiap perubahan key
@@ -191,7 +198,17 @@ class UserController extends GetxController {
     final user = userData.value;
     if (user == null) return <String>{};
 
-    // Route dasar yang bisa diakses semua role yang sudah login
+    // User umum (tanpa sekolah) hanya bisa mengakses Dashboard Umum & fitur global
+    if (isPublic) {
+      return {
+        AppUrl.home,
+        AppUrl.dashboard,
+        AppUrl.explore,
+        AppUrl.forum,
+      };
+    }
+
+    // Route dasar yang bisa diakses semua role sekolah yang sudah login
     final Set<String> routes = {
       AppUrl.home,
       AppUrl.dashboard,
@@ -520,11 +537,30 @@ class UserController extends GetxController {
 
       final user = UserModel.fromFirestore(doc);
 
-      if (user.schoolId != dbRefs.schoolId.value) {
-        await auth.signOut();
-        _showErrorNotification(context, 'Email does not exist in this school');
-        isLoading.value = false;
-        return;
+      if (kIsWeb) {
+        if (user.schoolId != dbRefs.schoolId.value) {
+          await auth.signOut();
+          _showErrorNotification(context, 'Email does not exist in this school');
+          isLoading.value = false;
+          return;
+        }
+      } else {
+        final bool userHasSchool = user.schoolId != null && user.schoolId!.trim().isNotEmpty;
+        if (dbRefs.isPublicMode.value) {
+          if (userHasSchool) {
+            await auth.signOut();
+            _showErrorNotification(context, 'This account belongs to a school. Please switch to your school workspace first.');
+            isLoading.value = false;
+            return;
+          }
+        } else {
+          if (user.schoolId != dbRefs.schoolId.value) {
+            await auth.signOut();
+            _showErrorNotification(context, 'Email does not exist in this school');
+            isLoading.value = false;
+            return;
+          }
+        }
       }
 
       userData.value = user;
@@ -591,6 +627,339 @@ class UserController extends GetxController {
     }
   }
 
+  /// 🔹 Register Public User (Khusus Mobile / Non-Web Public Mode)
+  Future<void> registerPublicUser({
+    required BuildContext context,
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    if (kIsWeb) return;
+    isLoading.value = true;
+
+    try {
+      final String cleanName = name.trim();
+      final String cleanEmail = email.trim().toLowerCase();
+
+      final userCredential = await auth.createUserWithEmailAndPassword(
+        email: cleanEmail,
+        password: password,
+      );
+
+      final firebaseUser = userCredential.user;
+      if (firebaseUser == null) {
+        throw "Failed to create account.";
+      }
+
+      await firebaseUser.updateDisplayName(cleanName);
+
+      final List<String> searchTokens = _buildSearchIndex(cleanName);
+      final Timestamp now = Timestamp.now();
+
+      final newUser = UserModel(
+        id: firebaseUser.uid,
+        name: cleanName,
+        email: cleanEmail,
+        role: 'public',
+        schoolId: null,
+        status: UserStatus.active,
+        online: true,
+        createdAt: now,
+        lastActivity: now,
+        subscriptionTier: 'free',
+        searchIndex: searchTokens,
+      );
+
+      await dbRefs.userRef.doc(firebaseUser.uid).set(newUser.toFirestore());
+
+      if (!dbRefs.isPublicMode.value) {
+        await dbRefs.setPublicMode();
+      }
+
+      userData.value = newUser;
+      await _cacheUser(newUser);
+
+      isLoading.value = false;
+
+      _syncAuthRouteKey();
+      _syncRoutesIfNeeded();
+
+      _subscribeToUserUpdates(newUser.id!);
+      _subscribeToOfficerUpdates(newUser.id!);
+
+      if (UniversalPlatform.isMobile) {
+        await FcmService.saveUserFcmToken(user: newUser, updateData: true);
+        FcmService.listenForTokenRefresh(newUser.id!);
+        _subscribeUserToTopics(newUser);
+      }
+
+      navigationService.replaceTo(defaultRouteByRole);
+    } on FirebaseAuthException catch (e) {
+      String errorMessage = "Registration failed.";
+      switch (e.code) {
+        case 'email-already-in-use':
+          errorMessage = "An account already exists for that email.";
+          break;
+        case 'invalid-email':
+          errorMessage = "The email address is invalid.";
+          break;
+        case 'weak-password':
+          errorMessage = "Password is too weak. Please use at least 6 characters.";
+          break;
+        case 'network-request-failed':
+          errorMessage = "No internet connection. Please try again.";
+          break;
+        default:
+          errorMessage = e.message ?? "Registration error.";
+      }
+      _showErrorNotification(context, errorMessage);
+    } catch (error, st) {
+      debugPrint("❌ Register error: $error\n$st");
+      _showErrorNotification(context, "Registration failed. Please try again.");
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// 🔹 Reset Password via Firebase Auth email
+  Future<bool> resetPassword({
+    required BuildContext context,
+    required String email,
+  }) async {
+    final String cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail.isEmpty) {
+      _showErrorNotification(context, "Please enter your email address.");
+      return false;
+    }
+
+    try {
+      await auth.sendPasswordResetEmail(email: cleanEmail);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Password reset link has been sent to $cleanEmail"),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: const Color(0xFF10B981),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
+      return true;
+    } on FirebaseAuthException catch (e) {
+      String errorMessage = "Failed to send password reset email.";
+      switch (e.code) {
+        case 'user-not-found':
+          errorMessage = "No user found for that email.";
+          break;
+        case 'invalid-email':
+          errorMessage = "The email address is invalid.";
+          break;
+        case 'too-many-requests':
+          errorMessage = "Too many requests. Please try again later.";
+          break;
+        case 'network-request-failed':
+          errorMessage = "No internet connection. Please try again.";
+          break;
+        default:
+          errorMessage = e.message ?? errorMessage;
+      }
+      _showErrorNotification(context, errorMessage);
+      return false;
+    } catch (e) {
+      debugPrint("❌ Reset password error: $e");
+      _showErrorNotification(context, "Failed to send password reset email.");
+      return false;
+    }
+  }
+
+  List<String> _buildSearchIndex(String name) {
+    final Set<String> index = {};
+    final String lower = name.toLowerCase().trim();
+    if (lower.isEmpty) return [];
+    final List<String> parts = lower.split(RegExp(r'\s+'));
+    for (final word in parts) {
+      String acc = '';
+      for (int i = 0; i < word.length; i++) {
+        acc += word[i];
+        index.add(acc);
+      }
+    }
+    return index.toList();
+  }
+
+  bool _isGoogleSignInInitialized = false;
+
+  Future<void> _ensureGoogleSignInInitialized() async {
+    if (_isGoogleSignInInitialized) return;
+    await GoogleSignIn.instance.initialize();
+    _isGoogleSignInInitialized = true;
+  }
+
+  /// 🔹 Login / Auto-Register Public User dengan Google Sign-In (google_sign_in ^7.2.0)
+  Future<void> loginWithGoogle({required BuildContext context}) async {
+    if (kIsWeb) return;
+    isLoading.value = true;
+
+    try {
+      await _ensureGoogleSignInInitialized();
+
+      final GoogleSignInAccount googleUser = await GoogleSignIn.instance.authenticate();
+      final String? idToken = googleUser.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        throw "Failed to retrieve Google ID token.";
+      }
+
+      final OAuthCredential credential = GoogleAuthProvider.credential(idToken: idToken);
+      final UserCredential userCredential = await auth.signInWithCredential(credential);
+      final User? firebaseUser = userCredential.user;
+      if (firebaseUser == null) {
+        throw "Google authentication failed.";
+      }
+
+      await _completePublicSocialLogin(
+        context: context,
+        firebaseUser: firebaseUser,
+        fallbackName: googleUser.displayName,
+        fallbackEmail: googleUser.email,
+        fallbackPhotoUrl: googleUser.photoUrl,
+        onRejectSchoolAccount: () async {
+          try {
+            await GoogleSignIn.instance.signOut();
+          } catch (_) {}
+        },
+      );
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        // User menutup popup Google Sign-In secara manual; tidak perlu tampilkan error
+        debugPrint("ℹ️ Google Sign-In canceled by user.");
+      } else {
+        debugPrint("❌ GoogleSignInException: ${e.code} - ${e.description}");
+        _showErrorNotification(context, e.description ?? "Google sign-in failed.");
+      }
+    } on FirebaseAuthException catch (e) {
+      debugPrint("❌ FirebaseAuth Google Sign-In error: ${e.code} - ${e.message}");
+      _showErrorNotification(context, e.message ?? "Google authentication error.");
+    } catch (error, st) {
+      debugPrint("❌ Google Sign-In error: $error\n$st");
+      _showErrorNotification(context, "Google sign-in failed. Please try again.");
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// 🔹 Login / Auto-Register Public User dengan Sign in with Apple (via FirebaseAuth AppleAuthProvider)
+  Future<void> loginWithApple({required BuildContext context}) async {
+    if (kIsWeb) return;
+    isLoading.value = true;
+
+    try {
+      final appleProvider = AppleAuthProvider()
+        ..addScope('email')
+        ..addScope('name');
+
+      final UserCredential userCredential = await auth.signInWithProvider(appleProvider);
+      final User? firebaseUser = userCredential.user;
+      if (firebaseUser == null) {
+        throw "Apple authentication failed.";
+      }
+
+      await _completePublicSocialLogin(
+        context: context,
+        firebaseUser: firebaseUser,
+        fallbackName: firebaseUser.displayName,
+        fallbackEmail: firebaseUser.email,
+        fallbackPhotoUrl: firebaseUser.photoURL,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'canceled' || e.code == 'user-canceled' || e.code == 'web-context-canceled') {
+        debugPrint("ℹ️ Apple Sign-In canceled by user.");
+      } else {
+        debugPrint("❌ FirebaseAuth Apple Sign-In error: ${e.code} - ${e.message}");
+        _showErrorNotification(context, e.message ?? "Apple sign-in failed.");
+      }
+    } catch (error, st) {
+      debugPrint("❌ Apple Sign-In error: $error\n$st");
+      _showErrorNotification(context, "Apple sign-in failed. Please try again.");
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// 🔹 Shared post-auth handler untuk Google & Apple Sign-In di Public Mode
+  Future<void> _completePublicSocialLogin({
+    required BuildContext context,
+    required User firebaseUser,
+    String? fallbackName,
+    String? fallbackEmail,
+    String? fallbackPhotoUrl,
+    Future<void> Function()? onRejectSchoolAccount,
+  }) async {
+    final doc = await dbRefs.userRef.doc(firebaseUser.uid).get();
+    late final UserModel user;
+
+    if (doc.exists) {
+      final existingUser = UserModel.fromFirestore(doc);
+      final bool userHasSchool = existingUser.schoolId != null && existingUser.schoolId!.trim().isNotEmpty;
+      if (userHasSchool) {
+        await auth.signOut();
+        if (onRejectSchoolAccount != null) {
+          await onRejectSchoolAccount();
+        }
+        _showErrorNotification(
+          context,
+          'This account belongs to a school. Please switch to your school workspace first.',
+        );
+        return;
+      }
+      user = existingUser;
+    } else {
+      final String cleanEmail = (firebaseUser.email ?? fallbackEmail ?? '').trim().toLowerCase();
+      final String defaultName = cleanEmail.contains('@') ? cleanEmail.split('@').first : 'Public User';
+      final String cleanName = (firebaseUser.displayName ?? fallbackName ?? defaultName).trim();
+      final Timestamp now = Timestamp.now();
+
+      user = UserModel(
+        id: firebaseUser.uid,
+        name: cleanName.isNotEmpty ? cleanName : defaultName,
+        email: cleanEmail,
+        image: firebaseUser.photoURL ?? fallbackPhotoUrl,
+        role: 'public',
+        schoolId: null,
+        status: UserStatus.active,
+        online: true,
+        createdAt: now,
+        lastActivity: now,
+        subscriptionTier: 'free',
+        searchIndex: _buildSearchIndex(cleanName),
+      );
+
+      await dbRefs.userRef.doc(firebaseUser.uid).set(user.toFirestore());
+    }
+
+    if (!dbRefs.isPublicMode.value) {
+      await dbRefs.setPublicMode();
+    }
+
+    userData.value = user;
+    await _cacheUser(user);
+
+    isLoading.value = false;
+
+    _syncAuthRouteKey();
+    _syncRoutesIfNeeded();
+
+    _subscribeToUserUpdates(user.id!);
+    _subscribeToOfficerUpdates(user.id!);
+
+    if (UniversalPlatform.isMobile) {
+      await FcmService.saveUserFcmToken(user: user, updateData: true);
+      FcmService.listenForTokenRefresh(user.id!);
+      _subscribeUserToTopics(user);
+    }
+
+    navigationService.replaceTo(defaultRouteByRole);
+  }
+
   /// 🔹 Logout
   Future<void> logOut() async {
     isLoading.value = true;
@@ -600,6 +969,12 @@ class UserController extends GetxController {
       }
 
       await auth.signOut();
+      if (!kIsWeb) {
+        try {
+          await _ensureGoogleSignInInitialized();
+          await GoogleSignIn.instance.signOut();
+        } catch (_) {}
+      }
 
       _authSubscription?.cancel();
       _userSubscription?.cancel();
@@ -652,6 +1027,10 @@ class UserController extends GetxController {
   /// 🔹 Firestore listener (real-time updates) untuk Petugas Absensi
   void _subscribeToOfficerUpdates(String uid) {
     _officerSubscription?.cancel();
+    if (!dbRefs.hasSchool || isPublic) {
+      officerData.value = null;
+      return;
+    }
     _officerSubscription = dbRefs.attendanceOfficerRef
         .doc(uid)
         .snapshots()

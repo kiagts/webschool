@@ -355,7 +355,7 @@ abstract class Arcade3DGame extends ArcadeGame {
   }
 
   /// Bangun isi adegan (dipanggil setelah [Arcade3D.ensureReady] berhasil).
-  Future<void> build3D(AddonPack pack);
+  Future<void> build3D(AddonPack pack, {void Function(String step, double p)? onProgress});
 
   /// Perbarui posisi node visual (tiap frame render).
   void sync3D(double dt);

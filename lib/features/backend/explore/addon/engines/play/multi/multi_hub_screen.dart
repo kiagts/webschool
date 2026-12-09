@@ -14,9 +14,9 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/marketplace/addon/play_format.dart';
 
 import '../../../widgets/addon_notify.dart';
-import '../../arena/arena_cc.dart';
-import '../../arena/arena_duel.dart';
-import '../../arena/arena_race.dart';
+import '../../arena/arena_cc.dart' deferred as arena_cc;
+import '../../arena/arena_duel.dart' deferred as arena_duel;
+import '../../arena/arena_race.dart' deferred as arena_race;
 import '../../arena/arena_fx.dart';
 import 'duel_local_screen.dart';
 import 'multi_live_screens.dart';
@@ -266,22 +266,38 @@ class _MultiJoinScreenState extends State<MultiJoinScreen> {
         return;
       }
       if (mode == 'duel' || mode == 'race' || mode == 'cc') {
-        final (Object? room, String? err) = switch (mode) {
-          'duel' => await ArenaDuelRoom.join(me: me, pin: pin),
-          'race' => await RaceRoom.join(me: me, pin: pin),
-          _ => await CcRoom.join(me: me, pin: pin),
-        };
-        if (!mounted) return;
-        if (room == null) {
-          _err.value = err;
-          return;
+        final Widget screen;
+        if (mode == 'duel') {
+          await arena_duel.loadLibrary();
+          final r = await arena_duel.ArenaDuelRoom.join(me: me, pin: pin);
+          if (!mounted) return;
+          final room = r.$1;
+          if (room == null) {
+            _err.value = r.$2;
+            return;
+          }
+          screen = arena_duel.ArenaDuelScreen(room: room);
+        } else if (mode == 'race') {
+          await arena_race.loadLibrary();
+          final r = await arena_race.RaceRoom.join(me: me, pin: pin);
+          if (!mounted) return;
+          final room = r.$1;
+          if (room == null) {
+            _err.value = r.$2;
+            return;
+          }
+          screen = room.isHost ? arena_race.RaceHostScreen(room: room) : arena_race.RacePlayerScreen(room: room);
+        } else {
+          await arena_cc.loadLibrary();
+          final r = await arena_cc.CcRoom.join(me: me, pin: pin);
+          if (!mounted) return;
+          final room = r.$1;
+          if (room == null) {
+            _err.value = r.$2;
+            return;
+          }
+          screen = room.isHost ? arena_cc.CcHostScreen(room: room) : arena_cc.CcPlayerScreen(room: room);
         }
-        final Widget screen = switch (room) {
-          ArenaDuelRoom d => ArenaDuelScreen(room: d),
-          RaceRoom rr => rr.isHost ? RaceHostScreen(room: rr) : RacePlayerScreen(room: rr),
-          CcRoom c => c.isHost ? CcHostScreen(room: c) : CcPlayerScreen(room: c),
-          _ => const SizedBox.shrink(),
-        };
         await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => screen));
         return;
       }

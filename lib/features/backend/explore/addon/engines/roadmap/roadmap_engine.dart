@@ -87,6 +87,14 @@ class _RoadmapEngineState extends State<RoadmapEngine> {
   bool get _single => _rp.chapters.length <= 1;
 
   @override
+  void didUpdateWidget(covariant RoadmapEngine oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.ctx.scores, widget.ctx.scores)) {
+      _scores.value = Map<String, dynamic>.from(widget.ctx.scores);
+    }
+  }
+
+  @override
   void dispose() {
     _scores.dispose();
     _busy.dispose();
@@ -135,17 +143,23 @@ class _RoadmapEngineState extends State<RoadmapEngine> {
     final RoadmapChapter? ch = _rp.chapterOf(s);
     final bool chWasDone = ch?.done(_scores.value) ?? false;
     final bool allWasDone = _allDone(_scores.value);
-    _busy.value = (s.title, -1);
+    _busy.value = (s.title, 0.04);
     try {
       await info.load();
       final Set<String> need = _rp.assetsFor(s);
       final AddonPack pack = widget.ctx.pack;
       if (AddonAssets.instance.missingCount(pack, need) > 0) {
-        _busy.value = (s.title, 0);
-        final List<String> failed = await AddonAssets.instance.prepare(pack, need, onProgress: (p) => _busy.value = (s.title, p));
+        _busy.value = (s.title, 0.12);
+        final List<String> failed = await AddonAssets.instance.prepare(
+          pack,
+          need,
+          onProgress: (p) => _busy.value = (s.title, (0.12 + p.clamp(0.0, 1.0) * 0.88).clamp(0.12, 1.0)),
+        );
         if (failed.isNotEmpty && context.mounted) {
           AddonNotify.warning(context, '${failed.length} gambar/suara belum bisa diunduh. Periksa internet — materi tetap dibuka.');
         }
+      } else {
+        _busy.value = (s.title, 1.0);
       }
     } catch (_) {
       _busy.value = null;
@@ -562,7 +576,7 @@ class _RoadmapEngineState extends State<RoadmapEngine> {
   }
 
   Widget _busyOverlay(BuildContext ctx, AddonUi ui, (String, double) b) {
-    final double p = b.$2;
+    final double pct = b.$2 < 0 ? 0.04 : b.$2.clamp(0.0, 1.0);
     return Positioned.fill(
       child: ColoredBox(
         color: Colors.black.withOpacity(0.35),
@@ -573,16 +587,14 @@ class _RoadmapEngineState extends State<RoadmapEngine> {
             constraints: const BoxConstraints(maxWidth: 360),
             decoration: ui.card(radius: 22),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(p < 0 ? Icons.hourglass_top_rounded : Icons.cloud_download_rounded, size: 30, color: Theme.of(ctx).colorScheme.primary),
+              Icon(pct < 0.1 ? Icons.hourglass_top_rounded : Icons.cloud_download_rounded, size: 30, color: Theme.of(ctx).colorScheme.primary),
               const SizedBox(height: 10),
               Text('Menyiapkan "${b.$1}"', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ui.text)),
-              if (p >= 0) ...[
-                const SizedBox(height: 4),
-                Text('Gambar & suara diunduh sekali, berikutnya bisa tanpa internet.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: ui.sub)),
-              ],
+              const SizedBox(height: 4),
+              Text('Gambar & suara diunduh sekali, berikutnya bisa tanpa internet.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: ui.sub)),
               const SizedBox(height: 14),
-              ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: p <= 0 ? null : p, minHeight: 6)),
-              if (p >= 0) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${(p * 100).round()}%', style: TextStyle(fontSize: 12, color: ui.sub))),
+              ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: pct.clamp(0.02, 1.0), minHeight: 6)),
+              Padding(padding: const EdgeInsets.only(top: 6), child: Text('${(pct * 100).round()}%', style: TextStyle(fontSize: 12, color: ui.sub))),
             ]),
           ),
         ),

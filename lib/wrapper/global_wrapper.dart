@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -181,6 +182,55 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(child: Divider(color: colorScheme.onSurface.withOpacity(0.12))),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        "or",
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurface.withOpacity(0.5),
+                        ),
+                      ),
+                    ),
+                    Expanded(child: Divider(color: colorScheme.onSurface.withOpacity(0.12))),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 45,
+                  child: OutlinedButton.icon(
+                    onPressed: _isConnecting
+                        ? null
+                        : () async {
+                            await _dbRefs.setPublicMode();
+                          },
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: theme.primaryColor.withOpacity(0.35)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    icon: Icon(Remix.global_line, size: 18, color: theme.primaryColor),
+                    label: Text(
+                      "Continue as Public User",
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: theme.primaryColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  "Access Explore, Courses, Competitions, and Community Forum without a school.",
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 11.5,
+                    color: colorScheme.onSurface.withOpacity(0.55),
+                  ),
+                ),
               ],
             ),
           ),
@@ -203,12 +253,18 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
   @override
   Widget build(BuildContext context) {
     return Obx(
-      () => !_dbRefs.isInitialized.value
-          ? Scaffold(
-              body: const LoadingAnimationWidget(),
-              backgroundColor: Theme.of(context).cardColor,
-            )
-          : (_dbRefs.schoolId.value == null ? noSchoolIdWidget() : widget.child),
+      () {
+        if (!_dbRefs.isInitialized.value) {
+          return Scaffold(
+            body: const LoadingAnimationWidget(),
+            backgroundColor: Theme.of(context).cardColor,
+          );
+        }
+
+        // Web tetap wajib punya schoolId; Mobile/Desktop boleh schoolId ATAU isPublicMode
+        final bool hasAccess = kIsWeb ? _dbRefs.hasSchool : _dbRefs.hasWorkspace;
+        return hasAccess ? widget.child : noSchoolIdWidget();
+      },
     );
   }
 }

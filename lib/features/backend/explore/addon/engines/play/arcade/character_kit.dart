@@ -109,6 +109,7 @@ class CharacterLibrary {
   static final CharacterLibrary instance = CharacterLibrary._();
 
   final Map<String, Future<CharacterKit?>> _kits = <String, Future<CharacterKit?>>{};
+  final Map<String, CharacterKit> _ready = <String, CharacterKit>{};
 
   /// Id karakter yang sah: huruf kecil, angka, garis bawah (3–40).
   static bool validId(String id) => RegExp(r'^[a-z0-9_]{3,40}$').hasMatch(id);
@@ -117,19 +118,46 @@ class CharacterLibrary {
       AddonLibraryZip.fetch(collection: 'addon_characters', id: id, cacheKey: 'character_kit_$id', manifest: 'character.json', onProgress: onProgress);
 
   /// Muat karakter (sekali per sesi; null = tidak ada / gagal).
-  Future<CharacterKit?> load(String id) => _kits[id] ??= _load(id);
+  Future<CharacterKit?> load(String id, {void Function(double p)? onProgress}) {
+    final CharacterKit? cached = _ready[id];
+    if (cached != null) {
+      onProgress?.call(1.0);
+      return Future<CharacterKit?>.value(cached);
+    }
+    final Future<CharacterKit?>? existing = _kits[id];
+    if (existing != null) {
+      if (onProgress == null) return existing;
+      onProgress(0.15);
+      return existing.then((k) {
+        onProgress(1.0);
+        return k;
+      });
+    }
+    return _kits[id] = _load(id, onProgress: onProgress);
+  }
 
-  Future<CharacterKit?> _load(String id) async {
-    if (!validId(id)) return null;
-    final Uint8List? z = await zipOf(id);
+  Future<CharacterKit?> _load(String id, {void Function(double p)? onProgress}) async {
+    if (!validId(id)) {
+      onProgress?.call(1.0);
+      return null;
+    }
+    final Uint8List? z = await zipOf(
+      id,
+      onProgress: onProgress == null ? null : (p) => onProgress((p.clamp(0.0, 1.0) * 0.90).clamp(0.01, 0.90)),
+    );
     if (z == null) {
       _kits.remove(id); // boleh dicoba lagi (mis. setelah online)
+      onProgress?.call(1.0);
       return null;
     }
     try {
-      return CharacterKit.fromZip(id, z);
+      final CharacterKit kit = CharacterKit.fromZip(id, z);
+      _ready[id] = kit;
+      onProgress?.call(1.0);
+      return kit;
     } catch (e) {
       debugPrint('[CharacterLibrary] karakter "$id" rusak: $e');
+      onProgress?.call(1.0);
       return null;
     }
   }

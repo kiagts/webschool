@@ -371,8 +371,8 @@ abstract class ArcadeGame with Game {
   }
 
   /// Jawaban / tangkapan benar.
-  void hit() {
-    AddonSfx.instance.play('good');
+  void hit({bool sfx = true}) {
+    if (sfx) AddonSfx.instance.play('good');
     state.score.value++;
     state.combo.value++;
     state.bestCombo = math.max(state.bestCombo, state.combo.value);

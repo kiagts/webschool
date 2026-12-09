@@ -17,6 +17,7 @@ import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:universal_platform/universal_platform.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -31,12 +32,18 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   final FirestoreReferences _dbRefs = Get.find<FirestoreReferences>();
 
   final _formKey = GlobalKey<FormBuilderState>();
+  final FocusNode _nameFocus = FocusNode();
   final FocusNode _emailFocus = FocusNode();
   final FocusNode _passwordFocus = FocusNode();
+  final FocusNode _confirmPasswordFocus = FocusNode();
 
+  bool _isRegisterMode = false;
   bool _obscure = true;
+  bool _obscureConfirm = true;
+  bool _isNameFocused = false;
   bool _isEmailFocused = false;
   bool _isPasswordFocused = false;
+  bool _isConfirmPasswordFocused = false;
 
   /// Mengatur perpindahan 6 tahap objek 3D secara halus & tenang
   late final AnimationController _stageController;
@@ -57,15 +64,21 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   @override
   void initState() {
     super.initState();
-    if (institutionSettingController.schoolSetting.value == null) {
+    if (!_dbRefs.isPublicMode.value && institutionSettingController.schoolSetting.value == null) {
       institutionSettingController.schoolSetting();
     }
 
+    _nameFocus.addListener(() {
+      if (mounted) setState(() => _isNameFocused = _nameFocus.hasFocus);
+    });
     _emailFocus.addListener(() {
       if (mounted) setState(() => _isEmailFocused = _emailFocus.hasFocus);
     });
     _passwordFocus.addListener(() {
       if (mounted) setState(() => _isPasswordFocused = _passwordFocus.hasFocus);
+    });
+    _confirmPasswordFocus.addListener(() {
+      if (mounted) setState(() => _isConfirmPasswordFocused = _confirmPasswordFocus.hasFocus);
     });
 
     // 1. Siklus perpindahan 6 bentuk 3D (24 detik penuh -> 4 detik per tahap)
@@ -111,8 +124,10 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
 
   @override
   void dispose() {
+    _nameFocus.dispose();
     _emailFocus.dispose();
     _passwordFocus.dispose();
+    _confirmPasswordFocus.dispose();
     _stageController.dispose();
     _motionController.dispose();
     _revealController.dispose();
@@ -124,16 +139,114 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     if (_formKey.currentState?.saveAndValidate() ?? false) {
       FocusScope.of(context).unfocus();
       final values = _formKey.currentState!.value;
-      await userController.login(
-        context: context,
-        email: values['email'],
-        password: values['password'],
-      );
+      if (_isRegisterMode && !kIsWeb && _dbRefs.isPublicMode.value) {
+        await userController.registerPublicUser(
+          context: context,
+          name: values['name'],
+          email: values['email'],
+          password: values['password'],
+        );
+      } else {
+        await userController.login(
+          context: context,
+          email: values['email'],
+          password: values['password'],
+        );
+      }
     }
   }
 
+  Future<void> _submitGoogleLogin() async {
+    if (userController.isLoading.value) return;
+    FocusScope.of(context).unfocus();
+    await userController.loginWithGoogle(context: context);
+  }
+
+  Future<void> _submitAppleLogin() async {
+    if (userController.isLoading.value) return;
+    FocusScope.of(context).unfocus();
+    await userController.loginWithApple(context: context);
+  }
+
+  void _showResetPasswordDialog(BuildContext context) {
+    final theme = Theme.of(context);
+    final prefilledEmail = (_formKey.currentState?.fields['email']?.value as String?) ?? '';
+    final TextEditingController resetEmailCtrl = TextEditingController(text: prefilledEmail);
+    bool isSending = false;
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: theme.cardColor,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Text(
+            "Reset Password",
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Enter your registered email address and we'll send you a link to reset your password.",
+                style: TextStyle(fontSize: 12.5, color: theme.hintColor, height: 1.4),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: resetEmailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                style: AppDecoration.inputTextStyle(context),
+                decoration: _inputDecoration(
+                  context,
+                  hint: "name@email.com",
+                  icon: Remix.mail_line,
+                  isFocused: false,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: isSending ? null : () => Navigator.pop(dialogContext),
+              child: Text(AppHelper.translate("cancel")),
+            ),
+            TextButton(
+              onPressed: isSending
+                  ? null
+                  : () async {
+                      setDialogState(() => isSending = true);
+                      final sent = await userController.resetPassword(
+                        context: this.context,
+                        email: resetEmailCtrl.text,
+                      );
+                      if (dialogContext.mounted) {
+                        setDialogState(() => isSending = false);
+                        if (sent) Navigator.pop(dialogContext);
+                      }
+                    },
+              child: isSending
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      "Send Link",
+                      style: TextStyle(
+                        color: theme.primaryColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ===========================================================================
-  // 1. MINIMALIST TOP-RIGHT ACTIVE SCHOOL SWITCHER PILL
+  // 1. MINIMALIST TOP-RIGHT ACTIVE SCHOOL / PUBLIC SWITCHER PILL
   // ===========================================================================
   Widget _buildSchoolSwitcherButton(BuildContext context, bool isDark) {
     if (kIsWeb) return const SizedBox.shrink();
@@ -146,6 +259,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
       child: Padding(
         padding: const EdgeInsets.only(top: 10, right: 16),
         child: Obx(() {
+          final bool isPublicMode = _dbRefs.isPublicMode.value;
           final currentId = _dbRefs.schoolId.value;
           final currentSchool = _dbRefs.savedSchools.firstWhere(
             (element) => element['id'] == currentId,
@@ -154,10 +268,10 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
 
           final String code = currentSchool['code'] ?? '';
           final String schoolName = institutionSettingController.schoolSetting.value?.name ?? currentSchool['name'] ?? '';
-          final String? logoUrl = institutionSettingController.schoolSetting.value?.logo ?? currentSchool['logo'];
+          final String? logoUrl = isPublicMode ? null : (institutionSettingController.schoolSetting.value?.logo ?? currentSchool['logo']);
           final bool hasLogo = logoUrl != null && logoUrl.isNotEmpty;
 
-          final String displayLabel = code.isNotEmpty ? code : (schoolName.isNotEmpty ? schoolName : "Switch");
+          final String displayLabel = isPublicMode ? "Public User" : (code.isNotEmpty ? code : (schoolName.isNotEmpty ? schoolName : "Switch"));
 
           return Material(
             color: Colors.transparent,
@@ -189,7 +303,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                           child: hasLogo
                               ? ImageWidget(imageUrl: logoUrl)
                               : Icon(
-                                  Remix.building_4_line,
+                                  isPublicMode ? Remix.global_line : Remix.building_4_line,
                                   size: 11,
                                   color: primaryColor,
                                 ),
@@ -324,13 +438,115 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
               child: Obx(() {
                 final saved = _dbRefs.savedSchools;
                 final currentId = _dbRefs.schoolId.value;
+                final bool isPublicMode = _dbRefs.isPublicMode.value;
 
                 return ListView.separated(
                   shrinkWrap: true,
-                  itemCount: saved.length + 1,
+                  itemCount: saved.length + 2,
                   separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
-                    if (index == saved.length) {
+                    // Index 0: Public User Mode option
+                    if (index == 0) {
+                      return Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () async {
+                            if (!isPublicMode) {
+                              Navigator.pop(context);
+                              await _dbRefs.setPublicMode();
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isPublicMode ? primaryColor.withOpacity(isDark ? 0.10 : 0.05) : (isDark ? Colors.white.withOpacity(0.02) : const Color(0xFFF8FAFC)),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isPublicMode ? primaryColor.withOpacity(0.40) : borderColor,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: primaryColor.withOpacity(0.10),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: borderColor),
+                                  ),
+                                  child: Icon(
+                                    Remix.global_line,
+                                    color: primaryColor,
+                                    size: 18,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              "Public User",
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 13,
+                                                color: theme.colorScheme.onSurface,
+                                              ),
+                                            ),
+                                          ),
+                                          if (isPublicMode) ...[
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 6,
+                                                vertical: 1.5,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF10B981).withOpacity(0.12),
+                                                borderRadius: BorderRadius.circular(12),
+                                              ),
+                                              child: const Text(
+                                                "Active",
+                                                style: TextStyle(
+                                                  fontSize: 9.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF10B981),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        "Explore & Forum without school",
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: theme.hintColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    // Last index: Connect Another School
+                    if (index == saved.length + 1) {
                       return Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Material(
@@ -338,6 +554,9 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                           child: InkWell(
                             onTap: () async {
                               Navigator.pop(context);
+                              if (_isRegisterMode && mounted) {
+                                setState(() => _isRegisterMode = false);
+                              }
                               await _dbRefs.clearCurrentSchool();
                             },
                             borderRadius: BorderRadius.circular(14),
@@ -378,8 +597,8 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                       );
                     }
 
-                    final school = saved[index];
-                    final bool isSelected = school['id'] == currentId;
+                    final school = saved[index - 1];
+                    final bool isSelected = !isPublicMode && school['id'] == currentId;
                     final String? logoUrl = school['logo'];
                     final bool hasLogo = logoUrl != null && logoUrl.isNotEmpty;
                     final String schoolCode = school['code'] ?? '';
@@ -390,6 +609,9 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                         onTap: () async {
                           if (!isSelected) {
                             Navigator.pop(context);
+                            if (_isRegisterMode && mounted) {
+                              setState(() => _isRegisterMode = false);
+                            }
                             await _dbRefs.setSchoolId(school['id']!, school['domain'] ?? '');
                             institutionSettingController.schoolSetting();
                           }
@@ -863,156 +1085,388 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   }
 
   // ===========================================================================
-  // 8. MINIMALIST LOGIN FORM
+  // 8. MINIMALIST LOGIN & PUBLIC REGISTER FORM
   // ===========================================================================
   Widget _buildLoginForm(BuildContext context, bool isDark) {
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // 1. Centered Title & Subtitle
-        Text(
-          AppHelper.translate("welcome_back"),
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 23,
-            color: theme.colorScheme.onSurface,
-            letterSpacing: -0.4,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          AppHelper.translate("please_sign_in_access_dashboard"),
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: theme.hintColor,
-            fontSize: 13,
-            fontWeight: FontWeight.w400,
-            height: 1.45,
-          ),
-        ),
-        const SizedBox(height: 26),
+    return Obx(() {
+      final bool publicModeFlag = _dbRefs.isPublicMode.value;
+      final bool isPublicMode = !kIsWeb && publicModeFlag;
+      final bool showRegister = isPublicMode && _isRegisterMode;
 
-        // 2. Left-Aligned Email & Password Fields
-        FormBuilder(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildFieldLabel(context, "Email", _isEmailFocused),
-              const SizedBox(height: 6),
-              FormBuilderTextField(
-                name: 'email',
-                focusNode: _emailFocus,
-                textAlign: TextAlign.start,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                validator: FormBuilderValidators.compose([
-                  FormBuilderValidators.required(),
-                  FormBuilderValidators.email(),
-                ]),
-                style: AppDecoration.inputTextStyle(context),
-                decoration: _inputDecoration(
-                  context,
-                  hint: "name@school.sch.id",
-                  icon: Remix.mail_line,
-                  isFocused: _isEmailFocused,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildFieldLabel(context, "Password", _isPasswordFocused),
-              const SizedBox(height: 6),
-              FormBuilderTextField(
-                name: 'password',
-                focusNode: _passwordFocus,
-                obscureText: _obscure,
-                textAlign: TextAlign.start,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submitLogin(),
-                style: AppDecoration.inputTextStyle(context),
-                validator: FormBuilderValidators.required(),
-                decoration:
-                    _inputDecoration(
-                      context,
-                      hint: "Enter your password",
-                      icon: Remix.lock_password_line,
-                      isFocused: _isPasswordFocused,
-                    ).copyWith(
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscure ? Remix.eye_line : Remix.eye_off_line,
-                          color: _isPasswordFocused ? primaryColor : theme.hintColor,
-                          size: 18,
-                        ),
-                        onPressed: () => setState(() => _obscure = !_obscure),
-                      ),
-                    ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
-
-        // 3. Full-Width Sign In Button
-        SizedBox(
-          width: double.infinity,
-          child: Obx(
-            () => DynamicButton(
-              isLoading: userController.isLoading.value,
-              onTap: _submitLogin,
-              builder: (isHovered) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 9,
-                    horizontal: 16,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        AppHelper.translate('sign_in').toTitleCase(),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      AnimatedSlide(
-                        offset: Offset(isHovered ? 0.16 : 0.0, 0),
-                        duration: const Duration(milliseconds: 180),
-                        child: const Icon(
-                          Remix.arrow_right_line,
-                          size: 16,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // 1. Centered Title & Subtitle
+          Text(
+            showRegister ? "Create Public Account" : AppHelper.translate("welcome_back"),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 23,
+              color: theme.colorScheme.onSurface,
+              letterSpacing: -0.4,
             ),
           ),
-        ),
-      ],
-    );
+          const SizedBox(height: 6),
+          Text(
+            showRegister
+                ? "Sign up to explore courses, competitions, and community forum"
+                : (isPublicMode ? "Sign in to access Explore and Community Forum" : AppHelper.translate("please_sign_in_access_dashboard")),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: theme.hintColor,
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 26),
+
+          // 2. Left-Aligned Form Fields
+          FormBuilder(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (showRegister) ...[
+                  _buildFieldLabel(context, "Full Name", _isNameFocused),
+                  const SizedBox(height: 6),
+                  FormBuilderTextField(
+                    name: 'name',
+                    focusNode: _nameFocus,
+                    textAlign: TextAlign.start,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    validator: FormBuilderValidators.compose([
+                      FormBuilderValidators.required(),
+                      FormBuilderValidators.minLength(2),
+                    ]),
+                    style: AppDecoration.inputTextStyle(context),
+                    decoration: _inputDecoration(
+                      context,
+                      hint: "Enter your full name",
+                      icon: Remix.user_line,
+                      isFocused: _isNameFocused,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                _buildFieldLabel(context, "Email", _isEmailFocused),
+                const SizedBox(height: 6),
+                FormBuilderTextField(
+                  name: 'email',
+                  focusNode: _emailFocus,
+                  textAlign: TextAlign.start,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  validator: FormBuilderValidators.compose([
+                    FormBuilderValidators.required(),
+                    FormBuilderValidators.email(),
+                  ]),
+                  style: AppDecoration.inputTextStyle(context),
+                  decoration: _inputDecoration(
+                    context,
+                    hint: isPublicMode ? "name@email.com" : "name@school.sch.id",
+                    icon: Remix.mail_line,
+                    isFocused: _isEmailFocused,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _buildFieldLabel(context, "Password", _isPasswordFocused),
+                const SizedBox(height: 6),
+                FormBuilderTextField(
+                  name: 'password',
+                  focusNode: _passwordFocus,
+                  obscureText: _obscure,
+                  textAlign: TextAlign.start,
+                  textInputAction: showRegister ? TextInputAction.next : TextInputAction.done,
+                  onSubmitted: showRegister ? null : (_) => _submitLogin(),
+                  style: AppDecoration.inputTextStyle(context),
+                  validator: showRegister
+                      ? FormBuilderValidators.compose([
+                          FormBuilderValidators.required(),
+                          FormBuilderValidators.minLength(6),
+                        ])
+                      : FormBuilderValidators.required(),
+                  decoration:
+                      _inputDecoration(
+                        context,
+                        hint: showRegister ? "Create a password (min. 6 chars)" : "Enter your password",
+                        icon: Remix.lock_password_line,
+                        isFocused: _isPasswordFocused,
+                      ).copyWith(
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscure ? Remix.eye_line : Remix.eye_off_line,
+                            color: _isPasswordFocused ? primaryColor : theme.hintColor,
+                            size: 18,
+                          ),
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                        ),
+                      ),
+                ),
+                if (showRegister) ...[
+                  const SizedBox(height: 16),
+                  _buildFieldLabel(context, "Confirm Password", _isConfirmPasswordFocused),
+                  const SizedBox(height: 6),
+                  FormBuilderTextField(
+                    name: 'confirm_password',
+                    focusNode: _confirmPasswordFocus,
+                    obscureText: _obscureConfirm,
+                    textAlign: TextAlign.start,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _submitLogin(),
+                    style: AppDecoration.inputTextStyle(context),
+                    validator: (val) {
+                      final pwd = _formKey.currentState?.fields['password']?.value as String?;
+                      if (val == null || val.isEmpty) return 'Please confirm your password';
+                      if (val != pwd) return 'Passwords do not match';
+                      return null;
+                    },
+                    decoration:
+                        _inputDecoration(
+                          context,
+                          hint: "Re-enter your password",
+                          icon: Remix.lock_password_line,
+                          isFocused: _isConfirmPasswordFocused,
+                        ).copyWith(
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscureConfirm ? Remix.eye_line : Remix.eye_off_line,
+                              color: _isConfirmPasswordFocused ? primaryColor : theme.hintColor,
+                              size: 18,
+                            ),
+                            onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                          ),
+                        ),
+                  ),
+                ],
+                if (!showRegister && !kIsWeb) ...[
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => _showResetPasswordDialog(context),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        "Forgot Password?",
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: primaryColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+
+          // 3. Full-Width Sign In / Sign Up Button
+          SizedBox(
+            width: double.infinity,
+            child: Obx(
+              () => DynamicButton(
+                isLoading: userController.isLoading.value,
+                onTap: _submitLogin,
+                builder: (isHovered) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 9,
+                      horizontal: 16,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          showRegister ? "Sign Up" : AppHelper.translate('sign_in').toTitleCase(),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        AnimatedSlide(
+                          offset: Offset(isHovered ? 0.16 : 0.0, 0),
+                          duration: const Duration(milliseconds: 180),
+                          child: const Icon(
+                            Remix.arrow_right_line,
+                            size: 16,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+
+          // 4. Public Mode Google Sign-In & Register / Login Toggle
+          if (isPublicMode) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(child: Divider(color: theme.dividerColor.withOpacity(0.18))),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    "or",
+                    style: TextStyle(fontSize: 12, color: theme.hintColor),
+                  ),
+                ),
+                Expanded(child: Divider(color: theme.dividerColor.withOpacity(0.18))),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: Obx(
+                () => OutlinedButton.icon(
+                  onPressed: userController.isLoading.value ? null : _submitGoogleLogin,
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: isDark ? Colors.white.withOpacity(0.03) : Colors.white,
+                    side: BorderSide(
+                      color: isDark ? Colors.white.withOpacity(0.12) : const Color(0xFFE2E8F0),
+                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  icon: Icon(
+                    Remix.google_fill,
+                    size: 18,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                  label: Text(
+                    "Continue with Google",
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (UniversalPlatform.isIOS) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: Obx(
+                  () => ElevatedButton.icon(
+                    onPressed: userController.isLoading.value ? null : _submitAppleLogin,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isDark ? Colors.white : Colors.black,
+                      foregroundColor: isDark ? Colors.black : Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    icon: Icon(
+                      Remix.apple_fill,
+                      size: 18,
+                      color: isDark ? Colors.black : Colors.white,
+                    ),
+                    label: Text(
+                      "Continue with Apple",
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.black : Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  showRegister ? "Already have an account?" : "Don't have an account?",
+                  style: TextStyle(fontSize: 12.5, color: theme.hintColor),
+                ),
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      _isRegisterMode = !_isRegisterMode;
+                      _formKey.currentState?.reset();
+                    });
+                  },
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    showRegister ? "Sign In" : "Sign Up",
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: primaryColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      );
+    });
   }
 
   // ===========================================================================
-  // 9. CLEAN FLAT INSTITUTION IDENTITY FOOTER (LOGO IN FRONT OF SCHOOL NAME)
+  // 9. CLEAN FLAT INSTITUTION / PUBLIC IDENTITY FOOTER
   // ===========================================================================
   Widget _buildSchoolIdentityFooter(BuildContext context, bool isDark) {
     final theme = Theme.of(context);
     final primaryColor = theme.primaryColor;
 
     return Obx(() {
+      if (!kIsWeb && _dbRefs.isPublicMode.value) {
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Remix.global_line,
+              size: 15,
+              color: primaryColor,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                "Public Access • Explore & Forum",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: theme.hintColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        );
+      }
+
       final setting = institutionSettingController.schoolSetting.value;
       final String schoolName = setting?.name ?? '';
       final String? logo = setting?.logo;

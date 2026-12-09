@@ -28,14 +28,17 @@ class AddonSfx {
   /// Suara → (volume relatif, jumlah pemutar paralel).
   static const Map<String, (double, int)> _spec = {
     'step': (0.32, 3),
-    'jump': (0.5, 1),
-    'land': (0.5, 1),
+    'jump': (0.52, 2),
+    'land': (0.48, 2),
     'swish': (0.45, 2),
     'coin': (0.42, 3),
-    'pick': (0.55, 1),
-    'good': (0.6, 1),
-    'bad': (0.55, 1),
+    'pick': (0.55, 2),
+    'good': (0.6, 2),
+    'bad': (0.55, 2),
     'hit': (0.65, 1),
+    'stomp': (0.58, 2),
+    'bump': (0.5, 2),
+    'shoot': (0.42, 3),
     'chest': (0.6, 1),
     'open': (0.55, 1),
     'click': (0.35, 2),
@@ -81,15 +84,28 @@ class AddonSfx {
     final DateTime? prev = _last[name];
     if (prev != null && now.difference(prev).inMilliseconds < minGapMs) return;
     _last[name] = now;
-    if (_ready == null) unawaited(warmUp());
     final List<AudioPlayer>? list = _players[name];
-    if (list == null || list.isEmpty) return;
+    if (list == null || list.isEmpty) {
+      final Future<void> r = warmUp();
+      unawaited(r.then((_) {
+        final List<AudioPlayer>? loaded = _players[name];
+        if (loaded != null && loaded.isNotEmpty && a.sfxOn) {
+          _trigger(loaded, name, gain, a);
+        }
+      }));
+      return;
+    }
+    _trigger(list, name, gain, a);
+  }
+
+  void _trigger(List<AudioPlayer> list, String name, double gain, AddonAudio a) {
     final int i = (_next[name] ?? 0) % list.length;
     _next[name] = i + 1;
     final AudioPlayer p = list[i];
     final double vol = ((_spec[name]?.$1 ?? 0.5) * gain * a.sfxVolume.value).clamp(0.0, 1.0);
     unawaited(() async {
       try {
+        if (p.playing) await p.pause();
         await p.setVolume(vol);
         await p.seek(Duration.zero);
         await p.play();
@@ -210,6 +226,41 @@ class AddonSfx {
             lp += (noise() - lp) * 0.05;
             final double f = 140 + 90 * t;
             b[i] = (math.sin(2 * math.pi * f * t) * 0.35 + lp * 0.9) * _env(t, 0.05, 4.5);
+          }
+          return b;
+        }
+      case 'stomp':
+        {
+          final Float64List b = _buf(0.16);
+          double lp = 0, ph = 0;
+          for (int i = 0; i < b.length; i++) {
+            final double t = i / _sr;
+            lp += (noise() - lp) * 0.25;
+            final double f = t < 0.055 ? (420 - 270 * (t / 0.055)) : (230 + 380 * ((t - 0.055) / 0.105));
+            ph += 2 * math.pi * f / _sr;
+            b[i] = (math.sin(ph) * 0.8 + (t < 0.055 ? lp * 0.35 : 0)) * _env(t, 0.003, 18);
+          }
+          return b;
+        }
+      case 'bump':
+        {
+          final Float64List b = _buf(0.11);
+          double ph = 0;
+          for (int i = 0; i < b.length; i++) {
+            final double t = i / _sr;
+            ph += 2 * math.pi * (185 - 95 * (t / 0.11)) / _sr;
+            b[i] = (math.sin(ph) * 0.85 + math.sin(ph * 2.0) * 0.25) * _env(t, 0.002, 28);
+          }
+          return b;
+        }
+      case 'shoot':
+        {
+          final Float64List b = _buf(0.10);
+          double ph = 0;
+          for (int i = 0; i < b.length; i++) {
+            final double t = i / _sr;
+            ph += 2 * math.pi * (880 - 560 * (t / 0.10)) / _sr;
+            b[i] = math.sin(ph) * 0.7 * _env(t, 0.002, 26);
           }
           return b;
         }

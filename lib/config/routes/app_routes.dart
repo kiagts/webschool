@@ -116,10 +116,11 @@ class AppRoutes {
       return;
     }
 
+    final String defaultRoute = Get.find<UserController>().defaultRouteByRole;
     if (target != null && target.isNotEmpty && target != AppUrl.splash && target != AppUrl.home && target != AppUrl.login) {
       context.go(target);
     } else {
-      context.go(AppUrl.dashboard);
+      context.go(defaultRoute);
     }
   }
 
@@ -186,7 +187,8 @@ class AppRoutes {
         if (UniversalPlatform.isMobile && !_isSplashCompleted) {
           if (state.matchedLocation != AppUrl.splash) {
             final String incomingUri = state.uri.toString();
-            final String targetUri = (incomingUri.isEmpty || incomingUri == AppUrl.home || incomingUri == AppUrl.splash || incomingUri == AppUrl.login) ? AppUrl.dashboard : incomingUri;
+            final String defaultTarget = ctrl?.defaultRouteByRole ?? AppUrl.dashboard;
+            final String targetUri = (incomingUri.isEmpty || incomingUri == AppUrl.home || incomingUri == AppUrl.splash || incomingUri == AppUrl.login) ? defaultTarget : incomingUri;
             _pendingDeepLinkLocation ??= targetUri;
             final String encodedTarget = Uri.encodeComponent(_pendingDeepLinkLocation!);
             return '${AppUrl.splash}?redirect=$encodedTarget';
@@ -204,7 +206,7 @@ class AppRoutes {
           if (redirectTarget != null && redirectTarget.isNotEmpty && redirectTarget != AppUrl.splash && redirectTarget != AppUrl.login) {
             return redirectTarget;
           }
-          return AppUrl.dashboard;
+          return ctrl.defaultRouteByRole;
         }
 
         return null;
@@ -246,16 +248,17 @@ class AppRoutes {
                 ),
               ),
 
-            // Dashboard (Tersedia untuk semua role yang login)
-            GoRoute(
-              path: AppUrl.dashboard,
-              pageBuilder: (context, state) => buildPageWithTransition(
-                const DashboardWrapper(),
-                state,
-                type: TransitionType.fade,
-                duration: const Duration(milliseconds: 600),
+            // Dashboard (Tersedia untuk semua role; DashboardWrapper menampilkan PublicDashboardScreen untuk user umum)
+            if (allow(AppUrl.dashboard))
+              GoRoute(
+                path: AppUrl.dashboard,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const DashboardWrapper(),
+                  state,
+                  type: TransitionType.fade,
+                  duration: const Duration(milliseconds: 600),
+                ),
               ),
-            ),
 
             // --- ROUTE LAPORAN TERPADU (REPORTS & ANALYTICS) ---
             if (allow(AppUrl.attendanceReport))

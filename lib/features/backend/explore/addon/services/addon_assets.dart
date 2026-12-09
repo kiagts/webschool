@@ -30,6 +30,8 @@ class AddonAssets {
 
   final AddonStorage _storage = AddonStorage.create();
   final Map<String, Future<Uint8List?>> _inflight = <String, Future<Uint8List?>>{};
+  final Map<String, List<void Function(double)>> _inflightListeners = <String, List<void Function(double)>>{};
+  final Map<String, double> _inflightProg = <String, double>{};
 
   static String _key(String packId, String path) => '${packId}__a_${sha1.convert(utf8.encode(path)).toString().substring(0, 20)}';
   static String _indexKey(String packId) => '${packId}__aidx';
@@ -44,43 +46,87 @@ class AddonAssets {
     }
     final List<String> failed = <String>[];
     final List<String> fresh = <String>[];
-    int done = 0;
+    final Map<String, double> part = <String, double>{for (final String p in need) p: 0.0};
+    void emitTotal() {
+      if (onProgress == null) return;
+      double sum = 0;
+      for (final double v in part.values) {
+        sum += v;
+      }
+      onProgress((sum / need.length).clamp(0.01, 1.0));
+    }
+
+    onProgress?.call(0.01);
     // 3 unduhan sekaligus: cukup cepat tanpa membebani jaringan HP
     final List<String> queue = List<String>.from(need);
     Future<void> worker() async {
       while (queue.isNotEmpty) {
         final String p = queue.removeAt(0);
-        final (Uint8List?, bool) r = await _get(pack, p);
+        final (Uint8List?, bool) r = await _get(
+          pack,
+          p,
+          onProgress: (fp) {
+            final double next = fp.clamp(0.0, 1.0);
+            if (next > (part[p] ?? 0)) {
+              part[p] = next;
+              emitTotal();
+            }
+          },
+        );
         if (r.$1 == null) {
           failed.add(p);
         } else {
           pack.attach(p, r.$1!);
           if (r.$2) fresh.add(p);
         }
-        done++;
-        onProgress?.call(done / need.length);
+        part[p] = 1.0;
+        emitTotal();
       }
     }
 
     await Future.wait([for (int i = 0; i < 3; i++) worker()]);
+    onProgress?.call(1.0);
     if (fresh.isNotEmpty) unawaited(_remember(pack.id, fresh));
     return failed;
   }
 
   /// Satu aset: cache perangkat → unduh. (byte, baru diunduh?)
-  Future<(Uint8List?, bool)> _get(AddonPack pack, String path) async {
+  Future<(Uint8List?, bool)> _get(AddonPack pack, String path, {void Function(double p)? onProgress}) async {
     final String k = _key(pack.id, path);
     try {
       final Uint8List? local = await _storage.read(k).timeout(const Duration(seconds: 6));
-      if (local != null && local.isNotEmpty) return (local, false);
+      if (local != null && local.isNotEmpty) {
+        onProgress?.call(1.0);
+        return (local, false);
+      }
     } catch (_) {}
+    if (onProgress != null) {
+      (_inflightListeners[k] ??= <void Function(double)>[]).add(onProgress);
+      final double? cur = _inflightProg[k];
+      if (cur != null) onProgress(cur);
+    }
     // PENTING: callback whenComplete memakai blok { } — bila berupa panah
     // "() => _inflight.remove(k)", ia mengembalikan future ini sendiri sehingga
     // whenComplete menunggu dirinya sendiri dan unduhan macet di 0% selamanya.
-    final Future<Uint8List?> f = _inflight[k] ??= _download(pack.assetUrl(path)!).whenComplete(() {
+    final Future<Uint8List?> f = _inflight[k] ??= _download(
+      pack.assetUrl(path)!,
+      onProgress: (p) {
+        final double np = p < 0 ? 0.02 : p.clamp(0.0, 1.0);
+        _inflightProg[k] = np;
+        final List<void Function(double)>? ls = _inflightListeners[k];
+        if (ls != null) {
+          for (final void Function(double) cb in List<void Function(double)>.from(ls)) {
+            cb(np);
+          }
+        }
+      },
+    ).whenComplete(() {
       _inflight.remove(k);
+      _inflightListeners.remove(k);
+      _inflightProg.remove(k);
     });
     final Uint8List? b = await f;
+    onProgress?.call(1.0);
     if (b != null) {
       try {
         await _storage.write(k, b).timeout(const Duration(seconds: 15));
@@ -91,14 +137,14 @@ class AddonAssets {
     return (b, true);
   }
 
-  Future<Uint8List?> _download(String url) async {
+  Future<Uint8List?> _download(String url, {void Function(double p)? onProgress}) async {
     try {
       // batas waktu: SDK Storage bisa mencoba ulang lama sekali saat jaringan buruk
-      return await _storage.download(FirebaseStorage.instance.refFromURL(url), maxSize: maxAssetBytes).timeout(const Duration(seconds: 45));
+      return await _storage.download(FirebaseStorage.instance.refFromURL(url), maxSize: maxAssetBytes, onProgress: onProgress).timeout(const Duration(seconds: 45));
     } catch (e) {
       debugPrint('aset gagal lewat Storage ($e), mencoba langsung…');
       try {
-        return await netBytes(url, timeout: const Duration(seconds: 30));
+        return await netBytes(url, timeout: const Duration(seconds: 30), maxSize: maxAssetBytes, onProgress: onProgress);
       } catch (e) {
         debugPrint('aset gagal diunduh: $e');
         return null;

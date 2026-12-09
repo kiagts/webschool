@@ -239,6 +239,9 @@ class AddonLibraryZip {
   static final AddonStorage _store = AddonStorage.create();
   static final Map<String, Uint8List> _mem = <String, Uint8List>{};
   static final Set<String> _refreshing = <String>{};
+  static final Map<String, Future<Uint8List?>> _inflight = <String, Future<Uint8List?>>{};
+  static final Map<String, List<void Function(double)>> _listeners = <String, List<void Function(double)>>{};
+  static final Map<String, double> _lastProg = <String, double>{};
 
   static int _versionOf(Uint8List zip, String manifest) {
     try {
@@ -274,23 +277,56 @@ class AddonLibraryZip {
     final Uint8List? cached = _mem[cacheKey] ?? await _store.read(cacheKey);
     if (cached != null) {
       _mem[cacheKey] = cached;
+      onProgress?.call(1.0);
       unawaited(_refresh(collection, id, cacheKey, manifest, cached));
       return cached;
     }
-    try {
-      final DocumentSnapshot<Map<String, dynamic>> doc = await FirebaseFirestore.instance.collection(collection).doc(id).get().timeout(const Duration(seconds: 6));
-      final Map<String, dynamic>? m = doc.data();
-      if (m == null || m['active'] == false) return null;
-      final String path = '${m['path'] ?? ''}';
-      if (path.isEmpty) return null;
-      final Uint8List b = await _store.download(FirebaseStorage.instance.ref(path), maxSize: 40 * 1024 * 1024, onProgress: onProgress);
-      await _store.write(cacheKey, b);
-      _mem[cacheKey] = b;
-      return b;
-    } catch (e) {
-      debugPrint('[AddonLibrary] $collection/$id tidak bisa diambil dari server: $e');
-      return null;
+    if (onProgress != null) {
+      (_listeners[cacheKey] ??= <void Function(double)>[]).add(onProgress);
+      final double? cur = _lastProg[cacheKey];
+      onProgress(cur ?? 0.01);
     }
+    final Future<Uint8List?> f = _inflight[cacheKey] ??= () async {
+      void emit(double p) {
+        final double np = p < 0 ? 0.02 : p.clamp(0.0, 1.0);
+        _lastProg[cacheKey] = np;
+        final List<void Function(double)>? ls = _listeners[cacheKey];
+        if (ls != null) {
+          for (final void Function(double) cb in List<void Function(double)>.from(ls)) {
+            cb(np);
+          }
+        }
+      }
+
+      try {
+        emit(0.02);
+        final DocumentSnapshot<Map<String, dynamic>> doc = await FirebaseFirestore.instance.collection(collection).doc(id).get().timeout(const Duration(seconds: 6));
+        final Map<String, dynamic>? m = doc.data();
+        if (m == null || m['active'] == false) return null;
+        final String path = '${m['path'] ?? ''}';
+        if (path.isEmpty) return null;
+        emit(0.05);
+        final Uint8List b = await _store.download(
+          FirebaseStorage.instance.ref(path),
+          maxSize: 40 * 1024 * 1024,
+          onProgress: (p) => emit((0.05 + p.clamp(0.0, 1.0) * 0.95).clamp(0.05, 1.0)),
+        );
+        await _store.write(cacheKey, b);
+        _mem[cacheKey] = b;
+        emit(1.0);
+        return b;
+      } catch (e) {
+        debugPrint('[AddonLibrary] $collection/$id tidak bisa diambil dari server: $e');
+        return null;
+      }
+    }().whenComplete(() {
+      _inflight.remove(cacheKey);
+      _listeners.remove(cacheKey);
+      _lastProg.remove(cacheKey);
+    });
+    final Uint8List? res = await f;
+    onProgress?.call(1.0);
+    return res;
   }
 }
 
@@ -306,13 +342,24 @@ class WorldLibrary {
       _bytes[id] ??= AddonLibraryZip.fetch(collection: 'addon_worlds', id: id, cacheKey: 'world_kit_$id', manifest: 'world.json', onProgress: onProgress);
 
   /// Muat kit siap pakai (null = tidak ada / gagal → pakai tema bawaan).
-  Future<WorldKit?> load(String id, {int maxTexture = 1024}) async {
-    final Uint8List? z = await zipOf(id);
-    if (z == null) return null;
+  Future<WorldKit?> load(String id, {int maxTexture = 1024, void Function(double p)? onProgress}) async {
+    final Future<Uint8List?> f = zipOf(
+      id,
+      onProgress: onProgress == null ? null : (p) => onProgress((p.clamp(0.0, 1.0) * 0.88).clamp(0.01, 0.88)),
+    );
+    final Uint8List? z = await f;
+    if (z == null) {
+      onProgress?.call(1.0);
+      return null;
+    }
     try {
-      return await WorldKit.fromZip(id, z, maxTexture: maxTexture);
+      onProgress?.call(0.92);
+      final WorldKit kit = await WorldKit.fromZip(id, z, maxTexture: maxTexture);
+      onProgress?.call(1.0);
+      return kit;
     } catch (e) {
       debugPrint('[WorldLibrary] kit "$id" rusak: $e');
+      onProgress?.call(1.0);
       return null;
     }
   }

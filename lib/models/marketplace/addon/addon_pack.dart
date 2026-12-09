@@ -132,7 +132,10 @@ class AddonPack {
     return b == null ? null : utf8.decode(b, allowMalformed: true);
   }
 
-  static String _norm(String p) => p.replaceAll('\\', '/').replaceFirst(RegExp(r'^\./'), '').replaceFirst(RegExp(r'^/'), '');
+  static final RegExp _reDotSlash = RegExp(r'^\./');
+  static final RegExp _reLeadSlash = RegExp(r'^/');
+
+  static String _norm(String p) => p.replaceAll('\\', '/').replaceFirst(_reDotSlash, '').replaceFirst(_reLeadSlash, '');
 
   /// True bila byte adalah zip (diawali "PK").
   static bool isZip(Uint8List b) => b.length > 3 && b[0] == 0x50 && b[1] == 0x4B;
@@ -307,15 +310,22 @@ class AddonPackValidator {
 
     final Set<String> ids = <String>{};
     final AddonModuleValidator? ev = engines[pack.engine];
+    const Set<String> noIdTypes = {'play_content', 'play_skin', 'roadmap_info', 'arena_settings'};
+    const Set<String> noTitleTypes = {'play_content', 'play_skin', 'roadmap_info', 'arena_settings', 'lab_item', 'play_game'};
     for (int i = 0; i < pack.modules.length; i++) {
       final Map<String, dynamic> mod = pack.modules[i];
       final String p = 'modules[$i]';
-      if ('${mod['id'] ?? ''}'.isEmpty) out.add(AddonIssue('$p.id', 'wajib diisi'));
-      if ('${mod['title'] ?? ''}'.isEmpty) out.add(AddonIssue('$p.title', 'wajib diisi'));
-      if (!ids.add('${mod['id']}')) out.add(AddonIssue('$p.id', 'id "${mod['id']}" dipakai lebih dari sekali'));
+      final String mt = '${mod['type'] ?? ''}';
+      final String mid = '${mod['id'] ?? ''}';
+      if (mid.isEmpty) {
+        if (!noIdTypes.contains(mt)) out.add(AddonIssue('$p.id', 'wajib diisi'));
+      } else if (!ids.add(mid)) {
+        out.add(AddonIssue('$p.id', 'id "$mid" dipakai lebih dari sekali'));
+      }
+      if (!noTitleTypes.contains(mt) && '${mod['title'] ?? ''}'.isEmpty) out.add(AddonIssue('$p.title', 'wajib diisi'));
       (pack.engine == 'roadmap' ? engines['${mod['engine'] ?? ''}'] : ev)?.call(mod, p, out);
       // percobaan dinamis boleh ada di lab mana pun (dan di Paket Materi)
-      if ('${mod['type'] ?? ''}' == 'lab_scene') LabRecipe.check(mod, p, out); // aset dicek _checkAssets
+      if (mt == 'lab_scene') LabRecipe.check(mod, p, out, pack: pack);
       _checkAssets(pack, mod, p, out);
     }
     return out;
@@ -327,8 +337,11 @@ class AddonPackValidator {
     // setiap string yang diawali "assets/" harus ada di zip.
     // Path folder (diakhiri "/", mis. "assets/platformer/") = daftar unduhan per level, bukan satu file.
     void walk(dynamic v, String path) {
-      if (v is String && v.startsWith('assets/') && !v.endsWith('/') && !pack.hasAsset(v)) {
-        out.add(AddonIssue(path, 'aset "$v" tidak ada di dalam paket'));
+      if (v is String) {
+        final String nv = AddonPack.norm(v);
+        if (nv.startsWith('assets/') && !nv.endsWith('/') && !pack.hasAsset(nv)) {
+          out.add(AddonIssue(path, 'aset "$v" tidak ada di dalam paket'));
+        }
       } else if (v is Map) {
         v.forEach((k, x) => walk(x, '$path.$k'));
       } else if (v is List) {

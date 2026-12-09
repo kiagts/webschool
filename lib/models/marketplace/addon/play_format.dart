@@ -790,9 +790,15 @@ class PlayPack {
   }
 
   // ------------------------------------------------------------------ aset per game
+  static final Expando<Map<PlayGame, List<String>>> _assetsCache = Expando<Map<PlayGame, List<String>>>('play_assets');
+
   /// Semua aset yang dipakai [g]: daftar "assets" game (folder diakhiri "/"),
   /// kelompok aset bernama id/grup game, dan setiap "assets/…" di data hasil resolve.
   List<String> assetsFor(PlayGame g) {
+    final Map<PlayGame, List<String>> cache = _assetsCache[this] ??= Map<PlayGame, List<String>>.identity();
+    final List<String>? hit = cache[g];
+    if (hit != null) return hit;
+
     final Set<String> out = <String>{};
     final Iterable<String> all = <String>{...pack.assetUrls.keys, ...pack.files.keys};
     for (final String a in g.assets) {
@@ -816,8 +822,17 @@ class PlayPack {
     }
 
     walk(resolve(g));
+    if (g.source is Map) {
+      final Map<String, dynamic> sm = (g.source as Map).cast<String, dynamic>();
+      if (sm['shuffle'] == true && sm['limit'] is num) {
+        final Map<String, dynamic> full = Map<String, dynamic>.from(sm)..remove('limit');
+        walk(select(full, g.def?.bank ?? 'words'));
+      }
+    }
     if (g.cover != null) walk(g.cover);
-    return out.toList();
+    final List<String> res = List<String>.unmodifiable(out);
+    cache[g] = res;
+    return res;
   }
 
   /// Aset kulit (latar, musik, sampul) — dimuat saat hub dibuka.

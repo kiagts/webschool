@@ -288,21 +288,24 @@ class Explorer3DGame extends Arcade3DGame {
 
   // ================================================================== BANGUN
   @override
-  Future<void> build3D(AddonPack pack) async {
+  Future<void> build3D(AddonPack pack, {void Function(String step, double p)? onProgress}) async {
     _pack = pack;
     q = quality;
     applyQuality(q);
-    await _loadKits();
+    await _loadKits(onProgress: onProgress);
     if (_disposed) return;
+    onProgress?.call('Menyusun area jelajah…', 0.66);
     _parseAreas();
     double z = 0;
     for (int i = 0; i < areas.length; i++) {
       if (i > 0) await Future<void>.delayed(Duration.zero);
       if (_disposed) return;
+      onProgress?.call('Menyusun area ${i + 1}/${areas.length}…', (0.66 + (i / math.max(1, areas.length)) * 0.26).clamp(0.66, 0.92));
       await _buildArea(i);
       z += areas[i].l;
     }
     if (_disposed) return;
+    onProgress?.call('Menyiapkan pemain…', 0.94);
     await _buildPlayer(pack);
     ringMat = Arcade3D.mat(const Color(0xFFAAB6FF), rough: 0.5, glow: 0.6)
       ..baseColorFactor = vm.Vector4(0.55, 0.6, 1.0, 0.55)
@@ -318,6 +321,7 @@ class Explorer3DGame extends Arcade3DGame {
     built = true;
     debugPrint('[Explorer3D] ${areas.length} area, panjang ${z.toStringAsFixed(0)} m');
     sync3D(0);
+    onProgress?.call('Siap bermain!', 1.0);
     unawaited(_paintAllSigns());
   }
 
@@ -338,12 +342,30 @@ class Explorer3DGame extends Arcade3DGame {
     return w.isEmpty || ExWorld.all.containsKey(w) ? gStr(data['kit']) : w;
   }
 
-  Future<void> _loadKits() async {
+  Future<void> _loadKits({void Function(String step, double p)? onProgress}) async {
     final Set<String> ids = {for (final Map<String, dynamic> r in gMaps(data['rooms'])) _kitIdOf(r)}..remove('');
     if (gStr(data['kit']).isNotEmpty) ids.add(gStr(data['kit']));
-    for (final String id in ids) {
+    final List<String> worldIds = ids.toList();
+    // estimasi awal sebelum kit terunduh: hitung karakter eksplisit dari data paket
+    final Set<String> baseChars = <String>{
+      gStr(data['character']),
+      for (final Map<String, dynamic> r in gMaps(data['rooms'])) gStr(r['enemy']),
+      for (final dynamic p in (data['pets'] is List ? data['pets'] as List : const [])) '$p',
+    }..removeWhere((c) => c.isEmpty || _builtinEnemies.contains(c) || !CharacterLibrary.validId(c));
+    final int worldSteps = worldIds.length;
+    for (int wi = 0; wi < worldIds.length; wi++) {
+      final String id = worldIds[wi];
+      final double baseP = 0.04 + (wi / math.max(1, worldSteps)) * 0.42;
+      final double spanP = 0.42 / math.max(1, worldSteps);
+      onProgress?.call('Mengunduh dunia 3D…', baseP);
       try {
-        final WorldKit? k = await WorldLibrary.instance.load(id, maxTexture: q == Quality3D.high ? 2048 : 1024).timeout(const Duration(seconds: 90));
+        final WorldKit? k = await WorldLibrary.instance
+            .load(
+              id,
+              maxTexture: q == Quality3D.high ? 2048 : 1024,
+              onProgress: onProgress == null ? null : (p) => onProgress('Mengunduh dunia 3D…', (baseP + p.clamp(0.0, 1.0) * spanP).clamp(0.04, 0.46)),
+            )
+            .timeout(const Duration(seconds: 90));
         if (k != null) _kitById[id] = k;
       } catch (e) {
         debugPrint('[Explorer3D] kit "$id" dilewati: $e');
@@ -351,14 +373,24 @@ class Explorer3DGame extends Arcade3DGame {
     }
     // karakter: pemain, penjaga (id bukan bentuk dasar), hewan
     final Set<String> chars = <String>{
-      gStr(data['character']),
-      for (final Map<String, dynamic> r in gMaps(data['rooms'])) gStr(r['enemy']),
+      ...baseChars,
       for (final WorldKit k in _kitById.values) ...[k.enemy ?? '', ...k.pets],
-      for (final dynamic p in (data['pets'] is List ? data['pets'] as List : const [])) '$p',
     }..removeWhere((c) => c.isEmpty || _builtinEnemies.contains(c) || !CharacterLibrary.validId(c));
-    for (final String id in chars) {
+    final List<String> charIds = chars.toList();
+    final double charStart = worldIds.isEmpty ? 0.04 : 0.46;
+    final double charSpan = 0.64 - charStart;
+    for (int ci = 0; ci < charIds.length; ci++) {
+      final String id = charIds[ci];
+      final double baseP = charStart + (ci / math.max(1, charIds.length)) * charSpan;
+      final double spanP = charSpan / math.max(1, charIds.length);
+      onProgress?.call('Mengunduh karakter 3D…', baseP);
       try {
-        final CharacterKit? c = await CharacterLibrary.instance.load(id).timeout(const Duration(seconds: 60));
+        final CharacterKit? c = await CharacterLibrary.instance
+            .load(
+              id,
+              onProgress: onProgress == null ? null : (p) => onProgress('Mengunduh karakter 3D…', (baseP + p.clamp(0.0, 1.0) * spanP).clamp(charStart, 0.64)),
+            )
+            .timeout(const Duration(seconds: 60));
         if (c != null) _charById[id] = c;
       } catch (e) {
         debugPrint('[Explorer3D] karakter "$id" dilewati: $e');

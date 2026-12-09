@@ -59,6 +59,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
   final ArcadeState _st = ArcadeState();
   final ValueNotifier<Widget?> _view = ValueNotifier<Widget?>(null);
   final ValueNotifier<String?> _loadError = ValueNotifier<String?>(null);
+  final ValueNotifier<(String, double)> _loadProg = ValueNotifier<(String, double)>(('Menyiapkan permainan…', 0.02));
   final FocusNode _focus = FocusNode(debugLabel: 'arcade');
   bool get _isPlat => widget.template == 'platformer';
   bool get _hasCoins => _isPlat || widget.template == 'runner3d' || widget.template == 'explorer3d';
@@ -91,6 +92,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
     _st.round.removeListener(_onRound);
     _view.dispose();
     _loadError.dispose();
+    _loadProg.dispose();
     _focus.dispose();
     _st.dispose();
     super.dispose();
@@ -106,22 +108,33 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
     }
   }
 
+  void _setLoad(String step, double p) {
+    if (mounted) _loadProg.value = (step, p.clamp(0.02, 1.0));
+  }
+
   Future<void> _load() async {
+    _setLoad('Menyiapkan aset permainan…', 0.04);
     final Map<String, ui.Image> sprites = <String, ui.Image>{};
     final Map<String, dynamic> data = Map<String, dynamic>.from(widget.data);
     final dynamic sp = widget.data['sprites'];
-    if (sp is Map) {
+    if (sp is Map && sp.isNotEmpty) {
+      int idx = 0;
+      final int totalSp = sp.length;
       for (final MapEntry<dynamic, dynamic> e in sp.entries) {
+        idx++;
         final Uint8List? b = widget.pack.asset('${e.value}');
-        if (b == null) continue;
-        final String k = '${e.key}';
-        // tileset & strip animasi dibaca ukuran asli (potongan per frame harus tepat)
-        final ui.Image? img = await _decode(b, width: k == 'background' ? 720 : (k == 'tiles' || k == 'player' || k == 'enemy' || k == 'coin' ? null : 256));
-        if (img != null) sprites[k] = img;
+        if (b != null) {
+          final String k = '${e.key}';
+          // tileset & strip animasi dibaca ukuran asli (potongan per frame harus tepat)
+          final ui.Image? img = await _decode(b, width: k == 'background' ? 720 : (k == 'tiles' || k == 'player' || k == 'enemy' || k == 'coin' ? null : 256));
+          if (img != null) sprites[k] = img;
+        }
+        _setLoad('Menyiapkan gambar…', 0.04 + (idx / totalSp) * 0.12);
       }
     }
     // platformer: peta Tiled (.tmj) + gambar tileset dari paket
     if (_isPlat && '${widget.data['tiled'] ?? ''}'.isNotEmpty) {
+      _setLoad('Memuat peta level…', 0.16);
       final String path = '${widget.data['tiled']}';
       try {
         final Uint8List? b = widget.pack.asset(path);
@@ -133,7 +146,13 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
         data['tiled_base'] = base;
         final String? img = PlatformLevel.tilesetImageOf(doc, base);
         if (img != null && sprites['tiles'] == null) {
-          if (!widget.pack.isReady(img)) await AddonAssets.instance.prepare(widget.pack, [img]);
+          if (!widget.pack.isReady(img)) {
+            await AddonAssets.instance.prepare(
+              widget.pack,
+              [img],
+              onProgress: (p) => _setLoad('Mengunduh gambar peta…', 0.16 + p.clamp(0.0, 1.0) * 0.12),
+            );
+          }
           final Uint8List? tb = widget.pack.asset(img);
           final ui.Image? ti = tb == null ? null : await _decode(tb);
           if (ti != null) sprites['tiles'] = ti;
@@ -153,6 +172,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
     // kali ini pakai 2D dulu; pembukaan berikutnya mencoba 3D lagi.
     bool crashed = false;
     if (Arcade3D.is3D(template)) {
+      _setLoad('Menyiapkan tampilan 3D…', 0.18);
       try {
         final SharedPreferences prefs = await SharedPreferences.getInstance();
         crashed = prefs.getBool(_crashKey) ?? false;
@@ -176,14 +196,20 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
     final ArcadeGame g = make(allRounds: _rounds, rules: _rules, state: _st, accent: widget.accent, sprites: sprites, data: data);
     g.flashByHud = true; // kilatan benar/salah digambar HUD
     if (g is Arcade3DGame) {
+      _setLoad('Memuat dunia & karakter 3D…', 0.20);
       try {
-        await g.build3D(widget.pack);
+        await g.build3D(
+          widget.pack,
+          onProgress: (step, p) => _setLoad(step, (0.20 + p.clamp(0.0, 1.0) * 0.80).clamp(0.20, 1.0)),
+        );
       } catch (e) {
         debugPrint('[Arcade3D] adegan gagal dibuat: $e');
         _loadError.value = 'Tampilan 3D gagal disiapkan. Coba buka lagi.';
         return;
       }
       if (!mounted) return;
+    } else {
+      _setLoad('Siap bermain!', 1.0);
     }
     _game = g;
     if (g is Arcade3DGame) _mark3D(true);
@@ -325,7 +351,17 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
   }
 
   Widget _buildFull() {
-    final Widget hud = ValueListenableBuilder<Widget?>(valueListenable: _view, builder: (_, __, ___) => _hud());
+    final Widget hud = ValueListenableBuilder<Widget?>(
+      valueListenable: _view,
+      builder: (_, v, __) => v == null
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: Align(alignment: Alignment.topLeft, child: FxIconButton(Icons.arrow_back_rounded, tooltip: 'Kembali', onTap: _leave)),
+              ),
+            )
+          : _hud(),
+    );
     final Widget stage;
     if (_rounds.isEmpty && widget.template != 'explorer3d') {
       stage = SafeArea(child: _empty());
@@ -409,7 +445,31 @@ class _ArcadeScreenState extends State<ArcadeScreen> with WidgetsBindingObserver
               builder: (_, v, __) =>
                   v ??
                   Center(
-                    child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3, color: widget.accent)),
+                    child: ValueListenableBuilder<(String, double)>(
+                      valueListenable: _loadProg,
+                      builder: (_, st, __) {
+                        final double pct = st.$2.clamp(0.02, 1.0);
+                        return Container(
+                          width: 280,
+                          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                          decoration: BoxDecoration(color: EnFx.sheet, borderRadius: BorderRadius.circular(20), boxShadow: Fx.shadow),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(_is3D ? Icons.view_in_ar_rounded : Icons.sports_esports_rounded, size: 30, color: widget.accent),
+                            const SizedBox(height: 10),
+                            Text('Menyiapkan "${widget.title}"', textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: EnFx.h(14)),
+                            const SizedBox(height: 4),
+                            Text(st.$1, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: EnFx.t(11.5)),
+                            const SizedBox(height: 14),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(minHeight: 6, value: pct, backgroundColor: EnFx.line, color: widget.accent),
+                            ),
+                            const SizedBox(height: 6),
+                            Text('${(pct * 100).round()}%', style: EnFx.t(11)),
+                          ]),
+                        );
+                      },
+                    ),
                   ),
             ),
     );
@@ -635,6 +695,7 @@ class _BlockQuestionState extends State<_BlockQuestion> {
     if (_picked.value != null) return;
     _picked.value = i;
     final bool ok = widget.round.options[i].correct;
+    AddonSfx.instance.play(ok ? 'good' : 'bad');
     ok ? HapticFeedback.lightImpact() : HapticFeedback.mediumImpact();
     Future<void>.delayed(const Duration(milliseconds: 850), () {
       if (mounted) widget.onDone(ok);

@@ -777,6 +777,7 @@ class _MemoryGameState extends State<MemoryGame> {
   final Set<int> _done = <int>{};
   int _moves = 0;
   bool _busy = false;
+  Timer? _hideTimer;
   late final GameClock _clock = GameClock(widget.args.timeLimit, _end);
 
   @override
@@ -787,6 +788,7 @@ class _MemoryGameState extends State<MemoryGame> {
 
   @override
   void dispose() {
+    _hideTimer?.cancel();
     _clock.dispose();
     super.dispose();
   }
@@ -804,10 +806,16 @@ class _MemoryGameState extends State<MemoryGame> {
         _done.add(cards[o[0]].$1);
         _open.clear();
       });
-      if (_done.length == pairs.length) Future<void>.delayed(const Duration(milliseconds: 500), _end);
+      if (_done.length == pairs.length) {
+        _clock.stop();
+        Future<void>.delayed(const Duration(milliseconds: 500), () {
+          if (mounted) _end();
+        });
+      }
     } else {
       _busy = true;
-      Timer(const Duration(milliseconds: 850), () {
+      _hideTimer?.cancel();
+      _hideTimer = Timer(const Duration(milliseconds: 850), () {
         if (!mounted) return;
         setState(() {
           _open.clear();
@@ -1111,7 +1119,12 @@ class _LabelImageGameState extends State<LabelImageGame> {
         _sel = null;
         _wrongDot = null;
       });
-      if (_placed.length == labels.length) Future<void>.delayed(const Duration(milliseconds: 600), _end);
+      if (_placed.length == labels.length) {
+        _clock.stop();
+        Future<void>.delayed(const Duration(milliseconds: 600), () {
+          if (mounted) _end();
+        });
+      }
     } else {
       GameFx.bad();
       setState(() {

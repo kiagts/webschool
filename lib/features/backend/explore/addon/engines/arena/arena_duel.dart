@@ -108,7 +108,7 @@ class ArenaDuelRoom {
       if (r.committed) pin = p;
     }
     if (pin == 0) throw StateError('Gagal membuat PIN, coba lagi.');
-    MultiDb.watchClock(pin);
+    await MultiDb.ensureClock(pin);
     await MultiDb.room(pin).update({
       'meta/mode': 'duel',
       'meta/hostName': me.name,
@@ -128,7 +128,7 @@ class ArenaDuelRoom {
 
   /// Gabung lewat PIN. Mengembalikan (ruang, pesan galat).
   static Future<(ArenaDuelRoom?, String?)> join({required MultiMe me, required int pin}) async {
-    MultiDb.watchClock(pin);
+    await MultiDb.ensureClock(pin);
     final DatabaseReference ref = MultiDb.room(pin);
     final Object? m = (await ref.child('meta').get()).value;
     if (m is! Map || m['mode'] != 'duel') return (null, 'Duel dengan PIN itu tidak ditemukan.');
@@ -303,7 +303,8 @@ class ArenaQueue {
 
   /// Mulai mencari. [onMatch] dipanggil sekali dengan (PIN, saya pembuat ruang?).
   Future<void> start({required Future<int> Function() createRoom, required void Function(int pin, bool creator) onMatch}) async {
-    _myAt = DateTime.now().millisecondsSinceEpoch;
+    await MultiDb.ensureClock(0);
+    _myAt = MultiDb.now(0);
     await _q.child(me.uid).set({'name': me.name, if (me.photo != null) 'photo': me.photo, 'at': ServerValue.timestamp, 'room': null});
     await _q.child(me.uid).onDisconnect().remove();
     final Object? at = (await _q.child('${me.uid}/at').get()).value;
@@ -325,7 +326,7 @@ class ArenaQueue {
         if (uid == null || uid == me.uid || v is! Map || v['room'] != null) continue;
         final int theirAt = _i(v['at']);
         if (theirAt >= _myAt) continue; // hanya klaim yang menunggu lebih lama
-        if (DateTime.now().millisecondsSinceEpoch - theirAt > 90000) continue; // antrean basi
+        if (MultiDb.now(0) - theirAt > 90000) continue; // antrean basi
         // kunci diri sendiri dulu agar tidak sekaligus diklaim orang lain
         final TransactionResult self = await _q.child('${me.uid}/room').runTransaction((Object? cur) => cur == null ? Transaction.success('busy') : Transaction.abort());
         if (!self.committed) return; // sudah diklaim → pendengar di atas yang menangani

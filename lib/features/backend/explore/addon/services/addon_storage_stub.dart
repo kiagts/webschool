@@ -17,9 +17,10 @@ class _MemoryStorage implements AddonStorage {
   Future<void> delete(String id) async => _m.remove(id);
   @override
   Future<Uint8List> download(Reference ref, {required int maxSize, void Function(double p)? onProgress}) async {
-    onProgress?.call(-1);
+    onProgress?.call(0.01);
     final Uint8List? b = await ref.getData(maxSize);
     if (b == null) throw Exception('File paket kosong');
+    onProgress?.call(1.0);
     return b;
   }
 }

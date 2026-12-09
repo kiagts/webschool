@@ -13,7 +13,12 @@
           "package_name": "com.edukaryanusaprima.mediasekolah"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "912384941457-dtokubuinlufh9s3b2p759g93qplvsga.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBMAPz7cvoZAVSKS_AOGNw_4LEVTgkeN5w"
@@ -21,7 +26,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "912384941457-dtokubuinlufh9s3b2p759g93qplvsga.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "912384941457-262d7kchpn83dh3vj6rs61t2pt3huoek.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.teranos.skulhub"
+              }
+            }
+          ]
         }
       }
     }

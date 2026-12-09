@@ -188,6 +188,7 @@ class _SidebarState extends State<Sidebar> {
                   final isStudent = userController.isStudent;
                   final isParent = userController.isParent;
                   final isStaff = userController.isStaff;
+                  final isPublic = userController.isPublic;
 
                   final bool canShowReportsGroup =
                       userController.canAccessRoute(AppUrl.attendanceReport) ||
@@ -200,6 +201,7 @@ class _SidebarState extends State<Sidebar> {
                       !isPrincipal &&
                       !isStudent &&
                       !isParent &&
+                      !isPublic &&
                       (userController.canAccessRoute(AppUrl.institutionAttendanceReport) ||
                           userController.canAccessRoute(AppUrl.customAttendanceReport) ||
                           userController.canAccessRoute(AppUrl.teacherAttendance) ||
@@ -207,9 +209,11 @@ class _SidebarState extends State<Sidebar> {
                           userController.canAccessRoute(AppUrl.subjectAttendanceTeacherReport) ||
                           userController.canAccessRoute(AppUrl.subjectAttendanceStudentReport));
 
-                  final bool canShowStudentAffairsDropdown = userController.canAccessRoute(AppUrl.studentPermission) || userController.canAccessRoute(AppUrl.studentPoint) || userController.canAccessRoute(AppUrl.institutionAttendanceReport);
+                  final bool canShowStudentAffairsDropdown = !isPublic && (userController.canAccessRoute(AppUrl.studentPermission) || userController.canAccessRoute(AppUrl.studentPoint) || userController.canAccessRoute(AppUrl.institutionAttendanceReport));
 
-                  final bool canShowStudentMarksAdminDropdown = !isPrincipal && userController.canAccessRoute(AppUrl.studentMarksManagement);
+                  final bool canShowStudentMarksAdminDropdown = !isPrincipal && !isPublic && userController.canAccessRoute(AppUrl.studentMarksManagement);
+
+                  final bool canShowSystemGroup = userController.canAccessRoute(AppUrl.schoolFacilities) || isAdmin || userController.canAccessRoute(AppUrl.support);
 
                   int notifCount = 0;
                   if (Get.isRegistered<LearningCenterController>()) {
@@ -224,19 +228,20 @@ class _SidebarState extends State<Sidebar> {
 
                       // OVERVIEW
                       _buildSectionLabel(AppHelper.translate("overview"), textInactive),
-                      _SidebarNavItem(
-                        data: const _NavItemData(
-                          icon: Remix.home_5_line,
-                          activeIcon: Remix.home_5_fill,
-                          label: "dashboard",
-                          route: AppUrl.dashboard,
+                      if (userController.canAccessRoute(AppUrl.dashboard))
+                        _SidebarNavItem(
+                          data: const _NavItemData(
+                            icon: Remix.home_5_line,
+                            activeIcon: Remix.home_5_fill,
+                            label: "dashboard",
+                            route: AppUrl.dashboard,
+                          ),
+                          isSelected: widget.currentLocation.startsWith(AppUrl.dashboard),
+                          primaryColor: primaryColor,
+                          primarySoft: primarySoft,
+                          textInactive: textInactive,
+                          onTap: () => _navigate(context, AppUrl.dashboard),
                         ),
-                        isSelected: widget.currentLocation.startsWith(AppUrl.dashboard),
-                        primaryColor: primaryColor,
-                        primarySoft: primarySoft,
-                        textInactive: textInactive,
-                        onTap: () => _navigate(context, AppUrl.dashboard),
-                      ),
                       _SidebarNavItem(
                         data: const _NavItemData(
                           icon: Remix.global_line,
@@ -252,7 +257,7 @@ class _SidebarState extends State<Sidebar> {
                       ),
 
                       // ACADEMICS & LEARNING
-                      if (!isParent && !isStaff) ...[
+                      if (!isParent && !isStaff && !isPublic) ...[
                         const SizedBox(height: 12),
                         _buildSectionLabel(
                           AppHelper.translate("academics_and_learning"),
@@ -351,7 +356,7 @@ class _SidebarState extends State<Sidebar> {
                         ),
 
                       // INTERACTIONS
-                      if (isAdmin || isPrincipal || isTeacher || isStudent || isParent) ...[
+                      if (isAdmin || isPrincipal || isTeacher || isStudent || isParent || isPublic) ...[
                         const SizedBox(height: 12),
                         _buildSectionLabel(AppHelper.translate("interactions"), textInactive),
                       ],
@@ -398,8 +403,10 @@ class _SidebarState extends State<Sidebar> {
                       ],
 
                       // ADMINISTRATION
-                      const SizedBox(height: 12),
-                      _buildSectionLabel(AppHelper.translate("administration"), textInactive),
+                      if (!isPublic) ...[
+                        const SizedBox(height: 12),
+                        _buildSectionLabel(AppHelper.translate("administration"), textInactive),
+                      ],
 
                       if (isParent && userController.canAccessRoute(AppUrl.institutionAttendanceReport))
                         _SidebarNavItem(
@@ -480,36 +487,39 @@ class _SidebarState extends State<Sidebar> {
                         ),
 
                       // SYSTEM
-                      const SizedBox(height: 12),
-                      _buildSectionLabel(AppHelper.translate("system"), textInactive),
-                      if (userController.canAccessRoute(AppUrl.schoolFacilities))
-                        _SidebarNavItem(
-                          data: const _NavItemData(
-                            icon: Remix.archive_drawer_line,
-                            activeIcon: Remix.archive_drawer_fill,
-                            label: "school_facilities",
-                            route: AppUrl.schoolFacilities,
+                      if (canShowSystemGroup) ...[
+                        const SizedBox(height: 12),
+                        _buildSectionLabel(AppHelper.translate("system"), textInactive),
+                        if (userController.canAccessRoute(AppUrl.schoolFacilities))
+                          _SidebarNavItem(
+                            data: const _NavItemData(
+                              icon: Remix.archive_drawer_line,
+                              activeIcon: Remix.archive_drawer_fill,
+                              label: "school_facilities",
+                              route: AppUrl.schoolFacilities,
+                            ),
+                            isSelected: widget.currentLocation.startsWith(AppUrl.schoolFacilities),
+                            primaryColor: primaryColor,
+                            primarySoft: primarySoft,
+                            textInactive: textInactive,
+                            onTap: () => _navigate(context, AppUrl.schoolFacilities),
                           ),
-                          isSelected: widget.currentLocation.startsWith(AppUrl.schoolFacilities),
-                          primaryColor: primaryColor,
-                          primarySoft: primarySoft,
-                          textInactive: textInactive,
-                          onTap: () => _navigate(context, AppUrl.schoolFacilities),
-                        ),
-                      if (isAdmin) _buildAdminDropdown(context, primaryColor, primarySoft, textInactive),
-                      _SidebarNavItem(
-                        data: const _NavItemData(
-                          icon: Remix.question_line,
-                          activeIcon: Remix.question_fill,
-                          label: "support",
-                          route: AppUrl.support,
-                        ),
-                        isSelected: widget.currentLocation.startsWith(AppUrl.support),
-                        primaryColor: primaryColor,
-                        primarySoft: primarySoft,
-                        textInactive: textInactive,
-                        onTap: () => _navigate(context, AppUrl.support),
-                      ),
+                        if (isAdmin) _buildAdminDropdown(context, primaryColor, primarySoft, textInactive),
+                        if (userController.canAccessRoute(AppUrl.support))
+                          _SidebarNavItem(
+                            data: const _NavItemData(
+                              icon: Remix.question_line,
+                              activeIcon: Remix.question_fill,
+                              label: "support",
+                              route: AppUrl.support,
+                            ),
+                            isSelected: widget.currentLocation.startsWith(AppUrl.support),
+                            primaryColor: primaryColor,
+                            primarySoft: primarySoft,
+                            textInactive: textInactive,
+                            onTap: () => _navigate(context, AppUrl.support),
+                          ),
+                      ],
 
                       const SizedBox(height: 16),
                     ],

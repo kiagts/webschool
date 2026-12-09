@@ -150,7 +150,7 @@ class RoadmapStep {
   int stars(Map<String, dynamic> scores) {
     final int p = percent(scores);
     if (p < 0) return -1;
-    return p >= 90 ? 3 : (p >= 70 ? 2 : (p >= 40 ? 1 : 0));
+    return p >= 90 ? 3 : (p >= 60 ? 2 : (p >= 30 ? 1 : 0));
   }
 
   /// Kunci skor yang dipakai tombol "Tandai selesai".
@@ -354,13 +354,29 @@ class RoadmapPack {
     return [...own, ...all];
   }
 
+  /// Game tersembunyi (`"step": false`) yang dirujuk level petualangan di bab [s] atau seluruh paket.
+  List<Map<String, dynamic>> _hiddenGamesFor(RoadmapStep s) {
+    final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
+    for (final Map<String, dynamic> m in pack.modules) {
+      if (_s(m['engine']) != 'play' || _s(m['type']) != 'play_game' || m['step'] != false) continue;
+      final String ch = _s(m['chapter']);
+      if (ch.isEmpty || ch == s.chapter) {
+        out.add({...m, 'hidden': true}..remove('requires'));
+      }
+    }
+    return out;
+  }
+
   /// Paket kecil untuk satu langkah: materi langkah itu (tanpa "requires") + materi pendukung babnya.
   AddonPack subsetFor(RoadmapStep s) {
     final List<Map<String, dynamic>> mods = <Map<String, dynamic>>[];
     if (!(s.kind == RoadmapKind.lab && s.type == 'lab_item')) {
       mods.add(Map<String, dynamic>.from(s.module)..remove('requires'));
     }
-    if (RoadmapEngines.games.contains(s.engine)) mods.addAll(sharedFor(s));
+    if (RoadmapEngines.games.contains(s.engine)) {
+      mods.addAll(_hiddenGamesFor(s));
+      mods.addAll(sharedFor(s));
+    }
     return pack.subset(s.engine, mods);
   }
 
@@ -426,6 +442,7 @@ class RoadmapPack {
       if (games.isEmpty) continue;
       final List<Map<String, dynamic>> play = [
         for (final RoadmapStep g in games) Map<String, dynamic>.from(g.module)..remove('requires'),
+        ...rp._hiddenGamesFor(games.first),
         ...rp.sharedFor(games.first),
       ];
       final List<AddonIssue> sub = <AddonIssue>[];

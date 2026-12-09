@@ -511,15 +511,22 @@ class _PictureRevealGameState extends State<PictureRevealGame> {
   void _guess(String v) {
     if (_over) return;
     final bool ok = _accept.contains(v.toLowerCase().trim());
+    final int solveBonus = math.max(2, (qs.length + 1) ~/ 2);
+    final int total = qs.length + solveBonus;
     if (ok) {
       GameFx.good();
       final int hidden = side * side - _open.length;
+      final int unasked = math.max(0, qs.length - _q);
+      final int guessPts = _guesses >= 2 ? solveBonus : math.max(1, solveBonus - 1);
+      final int score = (_correct + unasked + guessPts).clamp(0, total);
       setState(() {
         _over = true;
         _open.addAll(List<int>.generate(side * side, (i) => i));
         _msg = 'Benar! Ini adalah ${widget.args.data['answer']} 🎉';
       });
-      Future<void>.delayed(const Duration(milliseconds: 1300), () => widget.args.finish(GameOutcome(_correct + hidden + 1, qs.length + side * side + 1, note: '$hidden kotak masih tertutup saat menebak')));
+      Future<void>.delayed(const Duration(milliseconds: 1300), () {
+        if (mounted) widget.args.finish(GameOutcome(score, total, note: '$hidden kotak masih tertutup saat menebak'));
+      });
     } else {
       GameFx.bad();
       setState(() {
@@ -530,7 +537,11 @@ class _PictureRevealGameState extends State<PictureRevealGame> {
           _open.addAll(List<int>.generate(side * side, (i) => i));
         }
       });
-      if (_guesses <= 0) Future<void>.delayed(const Duration(milliseconds: 1600), () => widget.args.finish(GameOutcome(_correct, qs.length + side * side + 1)));
+      if (_guesses <= 0) {
+        Future<void>.delayed(const Duration(milliseconds: 1600), () {
+          if (mounted) widget.args.finish(GameOutcome(_correct, total));
+        });
+      }
     }
   }
 
@@ -745,10 +756,11 @@ class _SpinWheelGameState extends State<SpinWheelGame> with SingleTickerProvider
         children: [
           AnimatedBuilder(
             animation: _ac,
-            builder: (_, __) => Transform.rotate(
+            builder: (_, child) => Transform.rotate(
               angle: _from + (_to - _from) * Curves.easeOutCubic.transform(_ac.value),
-              child: CustomPaint(size: Size.infinite, painter: _WheelPainter(seg)),
+              child: child,
             ),
+            child: RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _WheelPainter(seg))),
           ),
           const Align(
             alignment: Alignment.topCenter,
@@ -854,6 +866,7 @@ class _WheelPainter extends CustomPainter {
       canvas.rotate(math.pi / 2);
       tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
       canvas.restore();
+      tp.dispose();
     }
     canvas.drawCircle(
       c,

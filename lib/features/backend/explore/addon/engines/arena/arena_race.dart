@@ -86,7 +86,7 @@ class RaceRoom {
       if (r.committed) pin = p;
     }
     if (pin == 0) throw StateError('Gagal membuat PIN, coba lagi.');
-    MultiDb.watchClock(pin);
+    await MultiDb.ensureClock(pin);
     await MultiDb.room(pin).update({
       'meta/mode': 'race',
       'meta/hostName': me.name,
@@ -107,7 +107,7 @@ class RaceRoom {
   }
 
   static Future<(RaceRoom?, String?)> join({required MultiMe me, required int pin}) async {
-    MultiDb.watchClock(pin);
+    await MultiDb.ensureClock(pin);
     final DatabaseReference ref = MultiDb.room(pin);
     final Object? m = (await ref.child('meta').get()).value;
     if (m is! Map || m['mode'] != 'race') return (null, 'Balapan dengan PIN itu tidak ditemukan.');
@@ -408,28 +408,60 @@ class RacePlayerScreen extends StatefulWidget {
   State<RacePlayerScreen> createState() => _RacePlayerScreenState();
 }
 
-class _RacePlayerScreenState extends State<RacePlayerScreen> with TickerProviderStateMixin {
+class _RacePlayerScreenState extends State<RacePlayerScreen> with SingleTickerProviderStateMixin {
   RaceRoom get r => widget.room;
   late final AnimationController _freeze = AnimationController(vsync: this, duration: const Duration(seconds: 2));
-  late final AnimationController _tick = AnimationController(vsync: this, duration: const Duration(seconds: 1))..repeat();
   final ValueNotifier<bool?> _flash = ValueNotifier<bool?>(null); // hasil jawaban terakhir
-  late final Listenable _all = Listenable.merge([r.meta, r.state, r.status, r.players, r.gone, _flash]);
+  final ValueNotifier<bool> _frozen = ValueNotifier<bool>(false);
+  late final Listenable _all = Listenable.merge([r.meta, r.state, r.status, r.players, r.gone, _flash, _frozen]);
+  Timer? _preTimer;
   bool _awarded = false, _sending = false;
 
   @override
   void initState() {
     super.initState();
     r.status.addListener(_onStatus);
+    r.state.addListener(_syncPreTimer);
+    r.status.addListener(_syncPreTimer);
+    _freeze.addStatusListener(_onFreezeStatus);
+    _syncPreTimer();
   }
 
   @override
   void dispose() {
     r.status.removeListener(_onStatus);
+    r.state.removeListener(_syncPreTimer);
+    r.status.removeListener(_syncPreTimer);
+    _freeze.removeStatusListener(_onFreezeStatus);
+    _preTimer?.cancel();
     _freeze.dispose();
-    _tick.dispose();
     _flash.dispose();
+    _frozen.dispose();
     r.leave();
     super.dispose();
+  }
+
+  void _onFreezeStatus(AnimationStatus status) {
+    final bool f = status == AnimationStatus.forward || status == AnimationStatus.reverse;
+    if (_frozen.value != f) _frozen.value = f;
+  }
+
+  void _syncPreTimer() {
+    final String st = r.status.value;
+    final bool waitStart = st != 'lobby' && st != 'end' && r.startAt > 0 && MultiDb.now(r.pin) < r.startAt;
+    if (waitStart) {
+      _preTimer ??= Timer.periodic(const Duration(milliseconds: 200), (_) {
+        if (!mounted) return;
+        if (MultiDb.now(r.pin) >= r.startAt || r.status.value == 'lobby' || r.status.value == 'end') {
+          _preTimer?.cancel();
+          _preTimer = null;
+        }
+        setState(() {});
+      });
+    } else {
+      _preTimer?.cancel();
+      _preTimer = null;
+    }
   }
 
   void _onStatus() {
@@ -446,7 +478,7 @@ class _RacePlayerScreenState extends State<RacePlayerScreen> with TickerProvider
   }
 
   Future<void> _pick(int i) async {
-    if (_sending || _freeze.isAnimating) return;
+    if (_sending || _frozen.value) return;
     _sending = true;
     final bool ok = await r.answer(i);
     _sending = false;
@@ -455,6 +487,7 @@ class _RacePlayerScreenState extends State<RacePlayerScreen> with TickerProvider
       HapticFeedback.lightImpact();
     } else {
       HapticFeedback.heavyImpact();
+      _frozen.value = true;
       _freeze.forward(from: 0); // beku 2 detik
     }
   }
@@ -508,60 +541,61 @@ class _RacePlayerScreenState extends State<RacePlayerScreen> with TickerProvider
       );
 
   Widget _run(RacePlayer? me) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([_tick, _freeze]),
-      builder: (_, __) {
-        final int now = MultiDb.now(r.pin);
-        if (now < r.startAt) {
-          return _center(Icons.timer_rounded, 'Bersiap… ${((r.startAt - now) / 1000).ceil()}', sub: 'Jawab secepat dan setepat mungkin');
-        }
-        if (me == null) return const Center(child: CircularProgressIndicator());
-        if (me.done >= r.qCount) {
-          final int rank = r.players.value.indexWhere((p) => p.uid == me.uid) + 1;
-          return ListView(padding: const EdgeInsets.fromLTRB(14, 8, 14, 20), children: [
-            Text('Selesai. Peringkat sementara $rank', textAlign: TextAlign.center, style: ArenaFx.h(16)),
-            const SizedBox(height: 4),
-            Text('${me.correct} benar dari ${r.qCount} · menunggu yang lain…', textAlign: TextAlign.center, style: ArenaFx.t(13)),
-            const SizedBox(height: 14),
-            _Track(players: r.players.value, total: r.qCount, meUid: me.uid, limit: 10),
-          ]);
-        }
-        final DuelQ q = r.questions[me.done];
-        final bool frozen = _freeze.isAnimating;
-        return Stack(children: [
-          ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 20), children: [
-            Row(children: [
-              ArenaTag('Soal ${me.done + 1} / ${r.qCount}'),
-              const Spacer(),
-              MultiCountdown(pin: r.pin, endsAt: r.endsAt, durMs: r.endsAt - r.startAt, size: 46),
-            ]),
-            const SizedBox(height: 8),
-            ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(minHeight: 6, value: me.done / r.qCount, backgroundColor: ArenaFx.line, color: ArenaFx.good)),
-            const SizedBox(height: 14),
-            MultiFitText(q.q, style: ArenaFx.h(16), maxLines: 5),
-            const SizedBox(height: 14),
-            MultiOptionGrid(options: q.o, item: (i) => MultiOptionButton(index: i, text: q.o[i], minHeight: 62, onTap: frozen ? null : () => _pick(i))),
-            const SizedBox(height: 10),
-            if (_flash.value == true && !frozen) Text('Benar', textAlign: TextAlign.center, style: ArenaFx.t(13, color: ArenaFx.good, w: FontWeight.w700)),
-          ]),
-          if (frozen)
-            Positioned.fill(
-              child: ColoredBox(
-                color: const Color(0xAA0B1220),
-                child: Center(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.ac_unit_rounded, size: 56, color: Color(0xFF7DD3FC)),
-                    const SizedBox(height: 8),
-                    const Text('Salah. Tunggu sebentar…', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Colors.white)),
-                    const SizedBox(height: 10),
-                    SizedBox(width: 160, child: LinearProgressIndicator(value: 1 - _freeze.value, minHeight: 6, color: const Color(0xFF7DD3FC), backgroundColor: Colors.white24)),
-                  ]),
+    final int now = MultiDb.now(r.pin);
+    if (now < r.startAt) {
+      return _center(Icons.timer_rounded, 'Bersiap… ${((r.startAt - now) / 1000).ceil()}', sub: 'Jawab secepat dan setepat mungkin');
+    }
+    if (me == null) return const Center(child: CircularProgressIndicator());
+    if (me.done >= r.qCount) {
+      final int rank = r.players.value.indexWhere((p) => p.uid == me.uid) + 1;
+      return ListView(padding: const EdgeInsets.fromLTRB(14, 8, 14, 20), children: [
+        Text('Selesai. Peringkat sementara $rank', textAlign: TextAlign.center, style: ArenaFx.h(16)),
+        const SizedBox(height: 4),
+        Text('${me.correct} benar dari ${r.qCount} · menunggu yang lain…', textAlign: TextAlign.center, style: ArenaFx.t(13)),
+        const SizedBox(height: 14),
+        _Track(players: r.players.value, total: r.qCount, meUid: me.uid, limit: 10),
+      ]);
+    }
+    final DuelQ q = r.questions[me.done];
+    final bool frozen = _frozen.value;
+    return Stack(children: [
+      ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 20), children: [
+        Row(children: [
+          ArenaTag('Soal ${me.done + 1} / ${r.qCount}'),
+          const Spacer(),
+          MultiCountdown(pin: r.pin, endsAt: r.endsAt, durMs: r.endsAt - r.startAt, size: 46),
+        ]),
+        const SizedBox(height: 8),
+        ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(minHeight: 6, value: me.done / r.qCount, backgroundColor: ArenaFx.line, color: ArenaFx.good)),
+        const SizedBox(height: 14),
+        MultiFitText(q.q, style: ArenaFx.h(16), maxLines: 5),
+        const SizedBox(height: 14),
+        MultiOptionGrid(options: q.o, item: (i) => MultiOptionButton(index: i, text: q.o[i], minHeight: 62, onTap: frozen ? null : () => _pick(i))),
+        const SizedBox(height: 10),
+        if (_flash.value == true && !frozen) Text('Benar', textAlign: TextAlign.center, style: ArenaFx.t(13, color: ArenaFx.good, w: FontWeight.w700)),
+      ]),
+      if (frozen)
+        Positioned.fill(
+          child: ColoredBox(
+            color: const Color(0xAA0B1220),
+            child: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.ac_unit_rounded, size: 56, color: Color(0xFF7DD3FC)),
+                const SizedBox(height: 8),
+                const Text('Salah. Tunggu sebentar…', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Colors.white)),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: 160,
+                  child: AnimatedBuilder(
+                    animation: _freeze,
+                    builder: (_, __) => LinearProgressIndicator(value: 1 - _freeze.value, minHeight: 6, color: const Color(0xFF7DD3FC), backgroundColor: Colors.white24),
+                  ),
                 ),
-              ),
+              ]),
             ),
-        ]);
-      },
-    );
+          ),
+        ),
+    ]);
   }
 
   Widget _end(RacePlayer? me) {

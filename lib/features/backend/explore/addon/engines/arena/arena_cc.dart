@@ -53,10 +53,10 @@ class CcPlayer {
 
 class CcState {
   final String status;
-  final int q, startAt, dur, team, until;
+  final int q, startAt, dur, rem, team, until;
   final String buzzer;
   final List<int> tried;
-  const CcState({this.status = 'lobby', this.q = -1, this.startAt = 0, this.dur = 20000, this.buzzer = '', this.team = -1, this.until = 0, this.tried = const []});
+  const CcState({this.status = 'lobby', this.q = -1, this.startAt = 0, this.dur = 20000, this.rem = -1, this.buzzer = '', this.team = -1, this.until = 0, this.tried = const []});
   static CcState of(Object? v) {
     if (v is! Map) return const CcState();
     final Object? t = v['tried'];
@@ -65,6 +65,7 @@ class CcState {
       q: _i(v['q'], -1),
       startAt: _i(v['startAt']),
       dur: _i(v['dur'], 20000),
+      rem: _i(v['rem'], -1),
       buzzer: '${v['buzzer'] ?? ''}',
       team: _i(v['team'], -1),
       until: _i(v['until']),
@@ -72,10 +73,10 @@ class CcState {
     );
   }
 
-  Map<String, Object?> toMap() => {'status': status, 'q': q, 'startAt': startAt, 'dur': dur, 'buzzer': buzzer.isEmpty ? null : buzzer, 'team': team, 'until': until, 'tried': tried};
-  CcState copy({String? status, int? q, int? startAt, String? buzzer, int? team, int? until, List<int>? tried}) =>
-      CcState(status: status ?? this.status, q: q ?? this.q, startAt: startAt ?? this.startAt, dur: dur, buzzer: buzzer ?? this.buzzer, team: team ?? this.team, until: until ?? this.until, tried: tried ?? this.tried);
-  int get endsAt => startAt + dur;
+  Map<String, Object?> toMap() => {'status': status, 'q': q, 'startAt': startAt, 'dur': dur, 'rem': rem, 'buzzer': buzzer.isEmpty ? null : buzzer, 'team': team, 'until': until, 'tried': tried};
+  CcState copy({String? status, int? q, int? startAt, int? rem, String? buzzer, int? team, int? until, List<int>? tried}) =>
+      CcState(status: status ?? this.status, q: q ?? this.q, startAt: startAt ?? this.startAt, dur: dur, rem: rem ?? this.rem, buzzer: buzzer ?? this.buzzer, team: team ?? this.team, until: until ?? this.until, tried: tried ?? this.tried);
+  int get endsAt => startAt + (rem >= 0 ? rem : dur);
 }
 
 class CcRoom {
@@ -123,7 +124,7 @@ class CcRoom {
       if (r.committed) pin = p;
     }
     if (pin == 0) throw StateError('Gagal membuat PIN, coba lagi.');
-    MultiDb.watchClock(pin);
+    await MultiDb.ensureClock(pin);
     final int nt = teams.clamp(2, 4);
     await MultiDb.room(pin).update({
       'meta/mode': 'cc',
@@ -148,7 +149,7 @@ class CcRoom {
   }
 
   static Future<(CcRoom?, String?)> join({required MultiMe me, required int pin}) async {
-    MultiDb.watchClock(pin);
+    await MultiDb.ensureClock(pin);
     final DatabaseReference ref = MultiDb.room(pin);
     final Object? m = (await ref.child('meta').get()).value;
     if (m is! Map || m['mode'] != 'cc') return (null, 'Cerdas Cermat dengan PIN itu tidak ditemukan.');
@@ -263,7 +264,7 @@ class CcRoom {
 
   Future<void> _ask(int i) async {
     final int dur = _i(meta.value['qTime'], 20) * 1000;
-    await _ref.update({'state': CcState(status: 'question', q: i, startAt: MultiDb.now(pin) + 400, dur: dur).toMap(), 'pick/$i': null});
+    await _ref.update({'state': CcState(status: 'question', q: i, startAt: MultiDb.now(pin) + 400, dur: dur, rem: dur).toMap(), 'pick/$i': null});
   }
 
   /// Nilai jawaban penekan bel (hanya tuan rumah).
@@ -284,7 +285,8 @@ class CcRoom {
         final List<int> tried = [...s.tried, t];
         final int nTeams = teams.value.length;
         final bool allTried = tried.toSet().length >= nTeams;
-        final bool timeUp = MultiDb.now(pin) >= s.endsAt;
+        final int rem = s.rem >= 0 ? s.rem : s.dur;
+        final bool timeUp = rem <= 0;
         await _ref.update({
           'teams/$t/score': ServerValue.increment(wrong),
           'pick/${s.q}': null,
@@ -293,7 +295,7 @@ class CcRoom {
             'state/status': 'reveal',
             'state/tried': tried,
           } else
-            'state': s.copy(status: 'question', buzzer: '', team: -1, until: 0, tried: tried).toMap(),
+            'state': s.copy(status: 'question', startAt: MultiDb.now(pin), buzzer: '', team: -1, until: 0, tried: tried).toMap(),
         });
       }
     } finally {
@@ -344,8 +346,10 @@ class CcRoom {
     if (p == null) return false;
     final TransactionResult r = await _ref.child('state').runTransaction((Object? cur) {
       final CcState s = CcState.of(cur);
-      if (s.status != 'question' || s.buzzer.isNotEmpty || s.tried.contains(p.team) || MultiDb.now(pin) < s.startAt) return Transaction.abort();
-      return Transaction.success(s.copy(status: 'answer', buzzer: me.uid, team: p.team, until: MultiDb.now(pin) + answerMs).toMap());
+      final int now = MultiDb.now(pin);
+      if (s.status != 'question' || s.buzzer.isNotEmpty || s.tried.contains(p.team) || now < s.startAt) return Transaction.abort();
+      final int rem = math.max(0, s.endsAt - now);
+      return Transaction.success(s.copy(status: 'answer', buzzer: me.uid, team: p.team, until: now + answerMs, rem: rem).toMap());
     });
     return r.committed;
   }
@@ -573,10 +577,13 @@ class _CcHostScreenState extends State<CcHostScreen> {
 
   Widget _end() {
     final List<CcTeam> ts = [...r.teams.value]..sort((a, b) => b.score.compareTo(a.score));
+    final int top = ts.isEmpty ? 0 : ts.first.score;
+    final List<CcTeam> winners = top <= 0 ? const [] : ts.where((t) => t.score == top).toList();
+    final String headline = winners.isEmpty ? 'Selesai' : (winners.length > 1 ? 'Seri: ${winners.map((t) => t.name).join(' & ')}' : '${winners.first.name} juara!');
     return Column(children: [
-      const Icon(Icons.emoji_events_rounded, size: 56, color: Color(0xFFF59E0B)),
+      Icon(winners.isEmpty ? Icons.flag_rounded : Icons.emoji_events_rounded, size: 56, color: winners.isEmpty ? ArenaFx.orange : const Color(0xFFF59E0B)),
       const SizedBox(height: 6),
-      Text(ts.isEmpty ? 'Selesai' : '${ts.first.name} juara!', style: ArenaFx.h(18)),
+      Text(headline, textAlign: TextAlign.center, style: ArenaFx.h(18)),
       const SizedBox(height: 10),
       for (int i = 0; i < ts.length; i++) Text('${i + 1}. ${ts[i].name} — ${ts[i].score}', style: ArenaFx.h(14)),
     ]);
@@ -595,7 +602,8 @@ class CcPlayerScreen extends StatefulWidget {
 
 class _CcPlayerScreenState extends State<CcPlayerScreen> {
   CcRoom get r => widget.room;
-  late final Listenable _all = Listenable.merge([r.meta, r.state, r.teams, r.players, r.reveal, r.gone]);
+  final ValueNotifier<bool> _busy = ValueNotifier<bool>(false);
+  late final Listenable _all = Listenable.merge([r.meta, r.state, r.teams, r.players, r.reveal, r.gone, _busy]);
   bool _awarded = false;
 
   @override
@@ -607,6 +615,7 @@ class _CcPlayerScreenState extends State<CcPlayerScreen> {
   @override
   void dispose() {
     r.state.removeListener(_onState);
+    _busy.dispose();
     r.leave();
     super.dispose();
   }
@@ -651,7 +660,16 @@ class _CcPlayerScreenState extends State<CcPlayerScreen> {
             onBack: _exit,
             actions: [if (me != null) ArenaPill(r.teamName(me.team), icon: Icons.groups_rounded, color: CcTeam.colors[me.team % 4])],
             body: r.gone.value != null
-                ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(r.gone.value!, textAlign: TextAlign.center, style: ArenaFx.h(15))))
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(r.gone.value!, textAlign: TextAlign.center, style: ArenaFx.h(15)),
+                        const SizedBox(height: 16),
+                        ArenaButton('Kembali', primary: true, onTap: () => Navigator.of(context).pop()),
+                      ]),
+                    ),
+                  )
                 : ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 20), children: [
                     _TeamBoard(room: r),
                     const SizedBox(height: 14),
@@ -699,18 +717,40 @@ class _CcPlayerScreenState extends State<CcPlayerScreen> {
       ] else if (myTurn && q != null) ...[
         Text('Giliranmu. Pilih jawaban:', textAlign: TextAlign.center, style: ArenaFx.h(14)),
         const SizedBox(height: 10),
-        MultiOptionGrid(options: q.options, item: (i) => MultiOptionButton(index: i, text: q.options[i], minHeight: 62, onTap: () => r.answer(i))),
+        MultiOptionGrid(
+          options: q.options,
+          item: (i) => MultiOptionButton(
+            index: i,
+            text: q.options[i],
+            minHeight: 62,
+            onTap: _busy.value
+                ? null
+                : () async {
+                    _busy.value = true;
+                    try {
+                      await r.answer(i);
+                    } finally {
+                      if (mounted) _busy.value = false;
+                    }
+                  },
+          ),
+        ),
       ] else if (s.status == 'answer')
         Text('${r.playerName(s.buzzer)} (${r.teamName(s.team)}) sedang menjawab…', textAlign: TextAlign.center, style: ArenaFx.h(15))
       else
         Center(
           child: GestureDetector(
-            onTap: myTeamTried
+            onTap: (myTeamTried || _busy.value)
                 ? null
                 : () async {
-                    HapticFeedback.heavyImpact();
-                    final bool ok = await r.buzz();
-                    if (!ok && mounted) AddonNotify.info(context, 'Regu lain lebih cepat');
+                    _busy.value = true;
+                    try {
+                      HapticFeedback.heavyImpact();
+                      final bool ok = await r.buzz();
+                      if (!ok && mounted) AddonNotify.info(context, 'Regu lain lebih cepat');
+                    } finally {
+                      if (mounted) _busy.value = false;
+                    }
                   },
             child: Container(
               width: 190,
@@ -718,8 +758,8 @@ class _CcPlayerScreenState extends State<CcPlayerScreen> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: myTeamTried ? ArenaFx.line : const Color(0xFFF472B6),
-                boxShadow: myTeamTried ? null : [BoxShadow(color: const Color(0xFFF472B6).withOpacity(0.35), blurRadius: 24, spreadRadius: 4)],
+                color: (myTeamTried || _busy.value) ? ArenaFx.line : const Color(0xFFF472B6),
+                boxShadow: (myTeamTried || _busy.value) ? null : [BoxShadow(color: const Color(0xFFF472B6).withOpacity(0.35), blurRadius: 24, spreadRadius: 4)],
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.notifications_active_rounded, size: 56, color: myTeamTried ? ArenaFx.sub : Colors.white),
@@ -733,11 +773,18 @@ class _CcPlayerScreenState extends State<CcPlayerScreen> {
 
   List<Widget> _end(CcPlayer? me) {
     final List<CcTeam> ts = [...r.teams.value]..sort((a, b) => b.score.compareTo(a.score));
-    final bool won = me != null && ts.isNotEmpty && ts.first.index == me.team;
+    final int top = ts.isEmpty ? 0 : ts.first.score;
+    final List<CcTeam> winners = top <= 0 ? const [] : ts.where((t) => t.score == top).toList();
+    final bool won = me != null && winners.any((t) => t.index == me.team);
+    final String headline = winners.isEmpty
+        ? 'Selesai'
+        : winners.length > 1
+            ? (won ? 'Seri di peringkat 1!' : 'Seri: ${winners.map((t) => t.name).join(' & ')}')
+            : (won ? 'Regumu juara' : '${winners.first.name} juara');
     return [
-      Icon(Icons.emoji_events_rounded, size: 56, color: won ? const Color(0xFFF59E0B) : ArenaFx.orange),
+      Icon(winners.isEmpty ? Icons.flag_rounded : Icons.emoji_events_rounded, size: 56, color: won ? const Color(0xFFF59E0B) : ArenaFx.orange),
       const SizedBox(height: 6),
-      Text(won ? 'Regumu juara' : (ts.isEmpty ? 'Selesai' : '${ts.first.name} juara'), textAlign: TextAlign.center, style: ArenaFx.h(17)),
+      Text(headline, textAlign: TextAlign.center, style: ArenaFx.h(17)),
       const SizedBox(height: 10),
       for (int i = 0; i < ts.length; i++) Text('${i + 1}. ${ts[i].name} — ${ts[i].score}', textAlign: TextAlign.center, style: ArenaFx.h(14)),
       const SizedBox(height: 14),

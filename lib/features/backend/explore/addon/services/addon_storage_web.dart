@@ -5,6 +5,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:idb_shim/idb_browser.dart';
 
 import 'addon_storage.dart';
+import 'net_bytes.dart';
 
 AddonStorage createAddonStorage() => _WebStorage();
 
@@ -51,9 +52,20 @@ class _WebStorage implements AddonStorage {
 
   @override
   Future<Uint8List> download(Reference ref, {required int maxSize, void Function(double p)? onProgress}) async {
-    onProgress?.call(-1); // web: progres tidak tersedia lewat getData
-    final Uint8List? b = await ref.getData(maxSize);
-    if (b == null) throw Exception('File paket kosong');
-    return b;
+    onProgress?.call(0.01);
+    try {
+      final String url = await ref.getDownloadURL();
+      return await netBytes(
+        url,
+        timeout: const Duration(minutes: 4),
+        maxSize: maxSize,
+        onProgress: onProgress == null ? null : (p) => onProgress(p.clamp(0.01, 1.0)),
+      );
+    } catch (_) {
+      final Uint8List? b = await ref.getData(maxSize);
+      if (b == null) throw Exception('File paket kosong');
+      onProgress?.call(1.0);
+      return b;
+    }
   }
 }

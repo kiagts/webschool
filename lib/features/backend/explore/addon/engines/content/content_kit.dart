@@ -21,11 +21,15 @@ class MdText extends StatelessWidget {
   final Color? color;
   const MdText(this.md, {super.key, this.size = 15, this.color});
 
+  static final RegExp _reInline = RegExp(r'(\*\*[^*]+\*\*|__[^_]+__|\*[^*\s][^*]*\*|_[^_\s][^_]*_|`[^`]+`)');
+  static final RegExp _reHeading = RegExp(r'^(#{1,3})\s+(.*)$');
+  static final RegExp _reBullet = RegExp(r'^\s*[-*•]\s+(.*)$');
+  static final RegExp _reNumber = RegExp(r'^\s*(\d+)[.)]\s+(.*)$');
+
   static List<InlineSpan> inline(String s, TextStyle base) {
     final List<InlineSpan> out = <InlineSpan>[];
-    final RegExp re = RegExp(r'(\*\*[^*]+\*\*|__[^_]+__|\*[^*\s][^*]*\*|_[^_\s][^_]*_|`[^`]+`)');
     int last = 0;
-    for (final RegExpMatch m in re.allMatches(s)) {
+    for (final RegExpMatch m in _reInline.allMatches(s)) {
       if (m.start > last) out.add(TextSpan(text: s.substring(last, m.start), style: base));
       final String t = m.group(0)!;
       if (t.startsWith('**') || t.startsWith('__')) {
@@ -51,9 +55,9 @@ class MdText extends StatelessWidget {
         rows.add(const SizedBox(height: 8));
         continue;
       }
-      final RegExpMatch? h = RegExp(r'^(#{1,3})\s+(.*)$').firstMatch(line);
-      final RegExpMatch? b = RegExp(r'^\s*[-*•]\s+(.*)$').firstMatch(line);
-      final RegExpMatch? n = RegExp(r'^\s*(\d+)[.)]\s+(.*)$').firstMatch(line);
+      final RegExpMatch? h = _reHeading.firstMatch(line);
+      final RegExpMatch? b = _reBullet.firstMatch(line);
+      final RegExpMatch? n = _reNumber.firstMatch(line);
       if (h != null) {
         final double fs = size + (4 - h.group(1)!.length) * 3;
         rows.add(Padding(padding: const EdgeInsets.only(top: 6, bottom: 2), child: Text.rich(TextSpan(children: inline(h.group(2)!, base.copyWith(fontSize: fs, fontWeight: FontWeight.w700))))));

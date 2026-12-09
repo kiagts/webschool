@@ -14,6 +14,8 @@ import 'package:flutter/services.dart';
 import 'package:skulhub/features/backend/explore/addon/widgets/addon_ui.dart';
 import 'package:skulhub/models/marketplace/addon/addon_pack.dart';
 
+import '../../services/addon_sfx.dart';
+
 // ----------------------------------------------------------------------------
 // PEMBACA JSON AMAN
 // ----------------------------------------------------------------------------
@@ -132,9 +134,20 @@ class GameColors {
 }
 
 class GameFx {
-  static void good() => HapticFeedback.lightImpact();
-  static void bad() => HapticFeedback.mediumImpact();
-  static void tap() => HapticFeedback.selectionClick();
+  static void good() {
+    HapticFeedback.lightImpact();
+    AddonSfx.instance.play('good');
+  }
+
+  static void bad() {
+    HapticFeedback.mediumImpact();
+    AddonSfx.instance.play('bad');
+  }
+
+  static void tap() {
+    HapticFeedback.selectionClick();
+    AddonSfx.instance.play('click', gain: 0.75);
+  }
 }
 
 List<T> shuffled<T>(Iterable<T> l, math.Random r) => List<T>.from(l)..shuffle(r);
@@ -157,16 +170,24 @@ class GameMedia extends StatelessWidget {
   Widget build(BuildContext context) {
     final String s = src ?? '';
     if (s.isEmpty) return SizedBox(width: width, height: height);
+    final double dpr = (MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0).clamp(1.0, 3.0);
+    int? cw, ch;
+    if (width != null && width!.isFinite && width! > 0) {
+      final double maxSide = height != null && height!.isFinite && height! > 0 ? math.max(width!, height!) : width!;
+      cw = (maxSide * dpr).round().clamp(24, 1600);
+    } else if (height != null && height!.isFinite && height! > 0) {
+      ch = (height! * dpr).round().clamp(24, 1600);
+    }
     Widget? img;
     if (s.startsWith('http')) {
-      img = Image.network(s, width: width, height: height, fit: fit, errorBuilder: (_, __, ___) => _broken());
+      img = Image.network(s, width: width, height: height, fit: fit, cacheWidth: cw, cacheHeight: ch, errorBuilder: (_, __, ___) => _broken());
     } else if (s.startsWith('assets/')) {
       final Uint8List? b = pack.asset(s);
       final String? url = pack.assetUrl(s);
       if (b != null) {
-        img = Image.memory(b, width: width, height: height, fit: fit, gaplessPlayback: true);
+        img = Image.memory(b, width: width, height: height, fit: fit, cacheWidth: cw, cacheHeight: ch, gaplessPlayback: true);
       } else if (url != null) {
-        img = Image.network(url, width: width, height: height, fit: fit, errorBuilder: (_, __, ___) => _broken());
+        img = Image.network(url, width: width, height: height, fit: fit, cacheWidth: cw, cacheHeight: ch, errorBuilder: (_, __, ___) => _broken());
       } else {
         img = _broken();
       }
@@ -541,8 +562,19 @@ class _GamePlayPageState extends State<GamePlayPage> {
   int _round = 0;
   GameOutcome? _result;
 
+  @override
+  void initState() {
+    super.initState();
+    unawaited(AddonSfx.instance.warmUp());
+  }
+
   void _finish(GameOutcome o) {
     if (_result != null || !mounted) return;
+    if (o.stars == 3) {
+      AddonSfx.instance.play('chest', gain: 0.85);
+    } else if (o.stars == 2) {
+      AddonSfx.instance.play('sparkle', gain: 0.85);
+    }
     setState(() => _result = o);
     widget.onOutcome?.call(o);
   }

@@ -253,7 +253,10 @@ class _CrosswordGameState extends State<CrosswordGame> {
 
   void _afterInput() {
     if (_in.length >= lay.cellCount && lay.placed.every(_wordCorrect)) {
-      Future<void>.delayed(const Duration(milliseconds: 500), () => _end());
+      _clock.stop();
+      Future<void>.delayed(const Duration(milliseconds: 500), () {
+        if (mounted) _end();
+      });
     } else if (_in.length >= lay.cellCount) {
       setState(() => _showWrong = true);
     }
@@ -638,7 +641,12 @@ class _WordSearchGameState extends State<WordSearchGame> {
       if (fwd || rev) {
         GameFx.good();
         setState(() => w.found = list.where((x) => x.found >= 0).length % GameColors.palette.length);
-        if (list.every((x) => x.found >= 0)) Future<void>.delayed(const Duration(milliseconds: 500), _end);
+        if (list.every((x) => x.found >= 0)) {
+          _clock.stop();
+          Future<void>.delayed(const Duration(milliseconds: 500), () {
+            if (mounted) _end();
+          });
+        }
         break;
       }
     }

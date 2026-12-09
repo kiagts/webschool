@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:firebase_storage/firebase_storage.dart';
@@ -49,13 +50,19 @@ class _IoStorage implements AddonStorage {
     final Directory tmpDir = await getTemporaryDirectory();
     final File tmp = File('${tmpDir.path}${Platform.pathSeparator}addon_${DateTime.now().microsecondsSinceEpoch}.tmp');
     final DownloadTask task = ref.writeToFile(tmp);
+    onProgress?.call(0.01);
     final StreamSubscription<TaskSnapshot> sub = task.snapshotEvents.listen((TaskSnapshot s) {
-      if (s.totalBytes > 0) onProgress?.call(s.bytesTransferred / s.totalBytes);
+      if (s.totalBytes > 0) {
+        onProgress?.call((s.bytesTransferred / s.totalBytes).clamp(0.01, 0.99));
+      } else if (s.bytesTransferred > 0) {
+        onProgress?.call((1 - math.exp(-s.bytesTransferred / (2 * 1024 * 1024))).clamp(0.01, 0.92));
+      }
     });
     try {
       await task;
       final Uint8List b = await tmp.readAsBytes();
       if (b.length > maxSize) throw Exception('Ukuran paket melebihi batas');
+      onProgress?.call(1.0);
       return b;
     } finally {
       await sub.cancel();

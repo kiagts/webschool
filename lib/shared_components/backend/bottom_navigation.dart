@@ -27,8 +27,11 @@ class BottomNavigation extends StatelessWidget {
     final Color inactiveColor = isDark ? Colors.grey.shade500 : Colors.grey.shade400;
 
     String? role;
+    bool isPublic = false;
     if (Get.isRegistered<UserController>()) {
-      role = Get.find<UserController>().userData.value?.role;
+      final userCtrl = Get.find<UserController>();
+      role = userCtrl.userData.value?.role;
+      isPublic = userCtrl.isPublic;
     }
 
     final List<Map<String, dynamic>> allNavItems = [
@@ -65,6 +68,9 @@ class BottomNavigation extends StatelessWidget {
     ];
 
     final displayItems = allNavItems.where((item) {
+      if (isPublic) {
+        return item['label'] == 'dashboard' || item['label'] == 'explore' || item['label'] == 'forum';
+      }
       if (item['label'] == 'community' && (role == 'parent' || role == 'staff')) {
         return false;
       }

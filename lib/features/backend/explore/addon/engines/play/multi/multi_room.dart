@@ -181,7 +181,7 @@ class MultiRoom {
       if (r.committed) pin = p;
     }
     if (pin == 0) throw StateError('Gagal membuat PIN, coba lagi.');
-    MultiDb.watchClock(pin);
+    await MultiDb.ensureClock(pin);
     final List<MultiQuestion> qs = questions.take(100).toList();
     await MultiDb.room(pin).update({
       'meta/hostName': me.name,
@@ -206,6 +206,7 @@ class MultiRoom {
 
   /// Hapus ruang kedaluwarsa (maks 20 sekali jalan) — ringan, tanpa server.
   static Future<void> _sweep(int pin) async {
+    if (!MultiDb.hasServerOffset(pin)) return;
     try {
       final FirebaseDatabase db = MultiDb.forPin(pin);
       // startAt(1): ruang yang baru dipesan (expiresAt belum terisi) tidak ikut terhapus
@@ -231,7 +232,7 @@ class MultiRoom {
   // ------------------------------------------------------------------ gabung
   static Future<MultiJoin> join({required MultiMe me, required int pin}) async {
     if (pin < 100000 || pin > 999999) return const MultiJoin(null, 'PIN terdiri dari 6 angka.');
-    MultiDb.watchClock(pin);
+    await MultiDb.ensureClock(pin);
     final DatabaseReference ref = MultiDb.room(pin);
     final DataSnapshot metaSnap = await ref.child('meta').get();
     final MultiMeta? m = MultiMeta.of(metaSnap.value);

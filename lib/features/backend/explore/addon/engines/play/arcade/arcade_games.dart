@@ -14,6 +14,7 @@ import 'dart:ui' as ui;
 import 'package:flame/game.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../services/addon_sfx.dart';
 import '../../labs/wb/modules/whiteboard/widgets/english_fx.dart';
 import 'arcade_core.dart';
 import 'platformer_game.dart';
@@ -118,12 +119,20 @@ class RunnerGame extends ArcadeGame {
 
   @override
   void onSwipe(AxisDirection d) {
+    final int prev = _lane;
     if (d == AxisDirection.left) _lane = math.max(0, _lane - 1);
     if (d == AxisDirection.right) _lane = math.min(2, _lane + 1);
+    if (_lane != prev) AddonSfx.instance.play('swish', gain: 0.65);
   }
 
   @override
-  void onTapAt(Offset p) => _lane = (p.dx / _laneW).floor().clamp(0, 2);
+  void onTapAt(Offset p) {
+    final int next = (p.dx / _laneW).floor().clamp(0, 2);
+    if (next != _lane) {
+      _lane = next;
+      AddonSfx.instance.play('swish', gain: 0.65);
+    }
+  }
 
   @override
   void onDragTo(Offset p) {}
@@ -297,6 +306,7 @@ class ShooterGame extends ArcadeGame {
         _shipX = k.r.center.dx.clamp(24, gw - 24).toDouble();
         _target = k;
         _bullet = Offset(_shipX, _shipY - 20);
+        AddonSfx.instance.play('shoot', gain: 0.7);
         return;
       }
     }
@@ -643,6 +653,8 @@ class MazeGame extends ArcadeGame {
         _doors.remove(_pos);
         miss();
       }
+    } else {
+      AddonSfx.instance.play('step', gain: 0.45, minGapMs: 85);
     }
   }
 
@@ -764,6 +776,7 @@ class BalloonGame extends ArcadeGame {
       final Offset c = Offset(b.x + math.sin(t * 1.6 + b.phase) * 8, b.y);
       if ((p - c).distance <= _r * 1.15) {
         b.pop = 0.001;
+        AddonSfx.instance.play('shoot', gain: 0.45);
         if (b.o.correct) {
           hit();
           _cool = 0.5;

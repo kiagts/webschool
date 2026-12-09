@@ -75,6 +75,8 @@ class _ECourseEngineState extends State<ECourseEngine> {
   void initState() {
     super.initState();
     openInitialItem(this, widget.ctx, (id) {
+      final int exact = lessons.indexWhere((l) => l.key == id || gStr(l.data['id']) == id);
+      if (exact >= 0) return _open(exact);
       final List<int> mine = [for (int i = 0; i < lessons.length; i++) if (gStr(lessons[i].chapter['id']) == id) i];
       if (mine.isEmpty) return null;
       final int i = mine.firstWhere((i) => !scoreDone(_scores, lessons[i].key), orElse: () => mine.first);
@@ -140,9 +142,11 @@ class _LessonPage extends StatefulWidget {
 
 class _LessonPageState extends State<_LessonPage> {
   late int _i = widget.index;
-  int _right = 0, _asked = 0;
+  final Map<int, bool> _quizAns = <int, bool>{};
 
   _ECourseEngineState get s => widget.state;
+  int get _asked => _quizAns.length;
+  int get _right => _quizAns.values.where((v) => v).length;
 
   void _finish({bool next = false}) {
     final _Lesson l = s.lessons[_i];
@@ -151,8 +155,7 @@ class _LessonPageState extends State<_LessonPage> {
     if (next && _i + 1 < s.lessons.length) {
       setState(() {
         _i++;
-        _right = 0;
-        _asked = 0;
+        _quizAns.clear();
       });
     } else {
       Navigator.of(context).pop();
@@ -176,16 +179,25 @@ class _LessonPageState extends State<_LessonPage> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(key: ValueKey<int>(_i), padding: const EdgeInsets.fromLTRB(18, 16, 18, 24), children: [
-            for (final Map<String, dynamic> b in blocks)
-              buildBlock(context, b, s.widget.ctx, _ECourseEngineState.color, onQuiz: (ok) {
-                setState(() {
-                  _asked++;
-                  if (ok) _right++;
-                });
+            for (int bi = 0; bi < blocks.length; bi++)
+              buildBlock(context, blocks[bi], s.widget.ctx, _ECourseEngineState.color, onQuiz: (ok) {
+                setState(() => _quizAns[bi] = ok);
               }),
             const SizedBox(height: 24),
             Row(children: [
-              if (_i > 0) Expanded(child: GameButton('Sebelumnya', icon: Icons.arrow_back_rounded, color: _ECourseEngineState.color, outline: true, onTap: () => setState(() => _i--))),
+              if (_i > 0)
+                Expanded(
+                  child: GameButton(
+                    'Sebelumnya',
+                    icon: Icons.arrow_back_rounded,
+                    color: _ECourseEngineState.color,
+                    outline: true,
+                    onTap: () => setState(() {
+                      _i--;
+                      _quizAns.clear();
+                    }),
+                  ),
+                ),
               if (_i > 0) const SizedBox(width: 10),
               Expanded(
                 child: GameButton(_i + 1 < s.lessons.length ? 'Selesai & lanjut' : 'Selesai', icon: Icons.check_rounded, color: _ECourseEngineState.color, onTap: () => _finish(next: true)),
@@ -284,7 +296,7 @@ class _GuidePageState extends State<_GuidePage> {
   final PageController _pc = PageController();
   int _page = 0; // 0 = pengantar, 1..n = langkah, n+1 = selesai
   final Map<int, Set<int>> _checked = <int, Set<int>>{};
-  int _right = 0;
+  final Map<int, bool> _outroAns = <int, bool>{};
 
   int get _last => steps.length + 1;
 
@@ -311,7 +323,12 @@ class _GuidePageState extends State<_GuidePage> {
           child: PageView.builder(
             controller: _pc,
             itemCount: _last + 1,
-            onPageChanged: (p) => setState(() => _page = p),
+            onPageChanged: (p) {
+              setState(() => _page = p);
+              if (p == _last && GameQuestion.list(g['quiz']).isEmpty && !scoreDone(widget.scores, gStr(g['id']))) {
+                recordScore(widget.scores, widget.ctx, gStr(g['id']), 1, 1);
+              }
+            },
             itemBuilder: (_, p) => Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 760),
@@ -396,21 +413,17 @@ class _GuidePageState extends State<_GuidePage> {
       const Center(child: Text('Tutorial selesai!', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700))),
       const SizedBox(height: 12),
       if (gStr(g['outro_md']).isNotEmpty) MdText(gStr(g['outro_md'])),
-      for (final GameQuestion q in qs)
+      for (int qi = 0; qi < qs.length; qi++)
         InlineQuiz(
-          q: q,
+          q: qs[qi],
           pack: widget.ctx.pack,
           color: color,
           onAnswered: (ok) {
-            if (ok) _right++;
-            recordScore(widget.scores, widget.ctx, gStr(g['id']), _right, qs.length);
+            _outroAns[qi] = ok;
+            final int right = _outroAns.values.where((v) => v).length;
+            recordScore(widget.scores, widget.ctx, gStr(g['id']), right, qs.length);
           },
         ),
-      if (qs.isEmpty)
-        Builder(builder: (_) {
-          if (!scoreDone(widget.scores, gStr(g['id']))) recordScore(widget.scores, widget.ctx, gStr(g['id']), 1, 1);
-          return const SizedBox.shrink();
-        }),
     ];
   }
 }

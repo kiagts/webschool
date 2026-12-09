@@ -50,6 +50,12 @@ class AddonEngineRegistry {
     'arena': AddonEngineInfo(id: 'arena', title: 'Arena', version: 1, load: () => arena.loadLibrary(), build: (ctx) => arena.ArenaEngine(ctx: ctx)),
   };
 
+  /// Id engine lama yang dialihkan ke engine baru.
+  static const Map<String, String> aliases = <String, String>{
+    'english_vocab': 'play',
+    'edu_games': 'play',
+  };
+
   static AddonEngineInfo _soon(String id, String title) => AddonEngineInfo(
         id: id,
         title: title,
@@ -59,7 +65,7 @@ class AddonEngineRegistry {
         build: (_) => const Center(child: Text('Engine ini akan tersedia di pembaruan aplikasi berikutnya.')),
       );
 
-  static AddonEngineInfo? of(String? id) => id == null ? null : engines[id];
+  static AddonEngineInfo? of(String? id) => id == null ? null : engines[aliases[id] ?? id];
 
   /// Versi engine yang terpasang di aplikasi (0 = belum ada).
   static int versionOf(String? id) {

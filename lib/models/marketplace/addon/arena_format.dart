@@ -93,7 +93,17 @@ class ArenaPack {
           final dynamic a = q['answer'];
           final int ai = a is num ? a.toInt() : o.indexOf(_s(a));
           if (ai < 0 || ai >= o.length) continue;
-          qs.add(ArenaQ(_s(q['q']), o.take(4).toList(), ai, _s(q['explanation'])));
+          final List<String> kept;
+          final int newAi;
+          if (o.length <= 4) {
+            kept = o;
+            newAi = ai;
+          } else {
+            final List<int> idx = <int>[0, 1, 2, ai >= 3 ? ai : 3]..sort();
+            kept = [for (final int i in idx) o[i]];
+            newAi = idx.indexOf(ai);
+          }
+          qs.add(ArenaQ(_s(q['q']), kept, newAi, _s(q['explanation'])));
         }
         if (qs.isNotEmpty) sets.add(ArenaSet(_s(m['id']), _s(m['title'], 'Set soal'), qs));
       }

@@ -14,6 +14,7 @@ import 'dart:ui' as ui;
 import 'package:flame/game.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../services/addon_sfx.dart';
 import '../../labs/wb/modules/whiteboard/widgets/english_fx.dart';
 import 'arcade_core.dart';
 import 'platformer_level.dart';
@@ -30,7 +31,7 @@ class PlatformerGame extends ArcadeGame {
   bool _onGround = false, _faceLeft = false;
   int _move = 0;
   bool _jumpHeld = false;
-  double _jumpBuf = 0, _coyote = 0, _invuln = 0, _camX = 0, _camY = 0, _jumpT = 0;
+  double _jumpBuf = 0, _coyote = 0, _invuln = 0, _camX = 0, _camY = 0, _jumpT = 0, _stepPh = 0;
   double _respawnX = 0;
   bool _won = false;
 
@@ -94,6 +95,7 @@ class PlatformerGame extends ArcadeGame {
     _askingCell = null;
     _pops.clear();
     _won = false;
+    _stepPh = 0;
     _respawnX = _lv.startX;
     _spawnAt(_lv.startX, _lv.startY);
     _camX = math.max(0, _x * _t - gw * 0.4);
@@ -153,6 +155,7 @@ class PlatformerGame extends ArcadeGame {
     _askingCell = cell;
     _move = 0;
     _jumpHeld = false;
+    AddonSfx.instance.play('pick', gain: 0.9);
     state.question.value = rounds[qi];
   }
 
@@ -165,11 +168,13 @@ class PlatformerGame extends ArcadeGame {
     _lv.tiles[cell] = correct ? PTile.usedGood : PTile.usedBad;
     final double cx = cell % _lv.w + 0.5, cy = (cell ~/ _lv.w).toDouble();
     if (correct) {
-      hit();
+      hit(sfx: false);
+      AddonSfx.instance.play('coin', gain: 0.9);
       state.coins.value += 3;
       _pops.add(_Pop(cx, cy - 0.6, true));
     } else {
       // salah: tanpa bonus, nyawa tidak berkurang (kesepakatan desain)
+      AddonSfx.instance.play('bump', gain: 0.75);
       _pops.add(_Pop(cx, cy - 0.6, false));
     }
   }
@@ -199,6 +204,7 @@ class PlatformerGame extends ArcadeGame {
       _jumpBuf = 0;
       _coyote = 0;
       _jumpT = 0;
+      AddonSfx.instance.play('jump', gain: 0.85);
     }
     _jumpT += dt;
     // lepas tombol = lompatan lebih rendah, tapi minimal 0,12 dtk (ketukan singkat di HP tetap menjangkau blok "?")
@@ -206,7 +212,19 @@ class PlatformerGame extends ArcadeGame {
     _vy = math.min(_maxFall, _vy + _gravity * dt);
 
     _moveX(_vx * dt);
+    final bool wasOnGround = _onGround;
+    final double prevVy = _vy;
     _moveY(_vy * dt);
+    if (_onGround && !wasOnGround && prevVy > 5.5) {
+      AddonSfx.instance.play('land', gain: (prevVy / _maxFall).clamp(0.45, 0.85));
+    }
+    if (_onGround && _vx.abs() > 1.2) {
+      final double prevPh = _stepPh;
+      _stepPh += _vx.abs() * dt * 0.62;
+      if (_stepPh.floor() != prevPh.floor()) {
+        AddonSfx.instance.play('step', gain: 0.45, minGapMs: 120);
+      }
+    }
     if (!running || asking) return;
 
     // jatuh ke jurang
@@ -230,6 +248,7 @@ class PlatformerGame extends ArcadeGame {
       if (!c.taken && (c.x - (_x + _pw / 2)).abs() < 0.6 && (c.y - (_y + _ph / 2)).abs() < 0.7) {
         c.taken = true;
         state.coins.value++;
+        AddonSfx.instance.play('coin', gain: 0.85);
       }
     }
     // musuh
@@ -243,6 +262,7 @@ class PlatformerGame extends ArcadeGame {
         _vy = -10;
         state.coins.value++;
         _pops.add(_Pop(e.x + 0.4, e.y, true));
+        AddonSfx.instance.play('stomp', gain: 0.95);
       } else {
         _hurt();
         return;
@@ -250,11 +270,15 @@ class PlatformerGame extends ArcadeGame {
     }
     // titik cek & finis
     for (final double c in _lv.checkpoints) {
-      if (_x >= c && c > _respawnX) _respawnX = c;
+      if (_x >= c && c > _respawnX) {
+        _respawnX = c;
+        AddonSfx.instance.play('sparkle', gain: 0.85);
+      }
     }
     if (_x + _pw / 2 >= _lv.goalX) {
       _won = true;
-      if (_qOf.isEmpty) hit();
+      if (_qOf.isEmpty) hit(sfx: false);
+      AddonSfx.instance.play('chest', gain: 0.95);
       end();
       return;
     }
@@ -268,6 +292,7 @@ class PlatformerGame extends ArcadeGame {
 
   void _hurt() {
     if (_invuln > 0 && _y <= _lv.h + 1) return;
+    AddonSfx.instance.play('hit', gain: 0.85);
     miss();
     if (running) _respawn();
   }
@@ -320,7 +345,11 @@ class PlatformerGame extends ArcadeGame {
           _y = row + 1.0;
           _vy = 0;
           final int cell = row * _lv.w + tx;
-          if (tx >= 0 && tx < _lv.w && _lv.tiles[cell] == PTile.question) _ask(cell);
+          if (tx >= 0 && tx < _lv.w && _lv.tiles[cell] == PTile.question) {
+            _ask(cell);
+          } else {
+            AddonSfx.instance.play('bump', gain: 0.75, minGapMs: 90);
+          }
           return;
         }
       }

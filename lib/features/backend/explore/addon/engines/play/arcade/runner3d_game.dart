@@ -276,27 +276,42 @@ class Runner3DGame extends Arcade3DGame {
 
   // ================================================================== BANGUN
   @override
-  Future<void> build3D(AddonPack pack) async {
+  Future<void> build3D(AddonPack pack, {void Function(String step, double p)? onProgress}) async {
     q = quality;
     applyQuality(q);
     final String kid = _kitId;
     if (kid.isNotEmpty) {
+      onProgress?.call('Mengunduh dunia 3D…', 0.05);
       try {
-        _kit = await WorldLibrary.instance.load(kid, maxTexture: q == Quality3D.high ? 2048 : 1024).timeout(const Duration(seconds: 90));
+        _kit = await WorldLibrary.instance
+            .load(
+              kid,
+              maxTexture: q == Quality3D.high ? 2048 : 1024,
+              onProgress: onProgress == null ? null : (p) => onProgress('Mengunduh dunia 3D…', (0.05 + p.clamp(0.0, 1.0) * 0.50).clamp(0.05, 0.55)),
+            )
+            .timeout(const Duration(seconds: 90));
       } catch (e) {
         debugPrint('[Runner3D] kit "$kid" dilewati: $e');
       }
     }
     final String cid = '${data['character'] ?? ''}';
     if (cid.isNotEmpty) {
+      onProgress?.call('Mengunduh karakter 3D…', 0.55);
       try {
-        _char = await CharacterLibrary.instance.load(cid).timeout(const Duration(seconds: 60));
+        _char = await CharacterLibrary.instance
+            .load(
+              cid,
+              onProgress: onProgress == null ? null : (p) => onProgress('Mengunduh karakter 3D…', (0.55 + p.clamp(0.0, 1.0) * 0.22).clamp(0.55, 0.77)),
+            )
+            .timeout(const Duration(seconds: 60));
       } catch (e) {
         debugPrint('[Runner3D] karakter "$cid" dilewati: $e');
       }
     }
+    onProgress?.call('Menyusun lintasan 3D…', 0.80);
     _sky();
     _textures();
+    onProgress?.call('Menyusun lintasan 3D…', 0.85);
     final WorldKit? k = _kit;
     final fs.Texture2D? kg = k?.ground;
     if (k != null && kg != null) {
@@ -311,12 +326,15 @@ class Runner3DGame extends Arcade3DGame {
       scene.add(c);
       chunks.add(c);
     }
+    onProgress?.call('Menyiapkan pemain & gerbang…', 0.92);
     await _player(pack);
+    onProgress?.call('Menyiapkan pemain & gerbang…', 0.95);
     _gates();
     _pickups();
     burst = Burst3D(scene, const [Color(0xFFF6C77A), Color(0xFFAAB6FF), Color(0xFFF5A8C8), Color(0xFF9FDDB8)]);
     built = true;
     sync3D(0);
+    onProgress?.call('Siap bermain!', 1.0);
   }
 
   // ------------------------------------------------------------------ langit, cahaya, efek

@@ -332,6 +332,7 @@ class _BlockPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, Offset(l + (r - l - tp.width) / 2, top + 10));
+    tp.dispose();
   }
 
   @override

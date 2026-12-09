@@ -232,13 +232,15 @@ class _SnakesLaddersGameState extends State<SnakesLaddersGame> {
     });
     if (_winner != null) {
       await Future<void>.delayed(const Duration(milliseconds: 900));
-      widget.args.finish(GameOutcome(_right, math.max(1, _asked), note: names.length > 1 ? 'Pemenang: ${names[_winner!]}' : 'Sampai garis akhir'));
+      if (!mounted) return;
+      widget.args.finish(GameOutcome(_asked == 0 ? 1 : _right, math.max(1, _asked), note: names.length > 1 ? 'Pemenang: ${names[_winner!]}' : 'Sampai garis akhir'));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final Color col = widget.args.color;
+    final Color cellTextColor = Theme.of(context).colorScheme.onSurface.withOpacity(0.68);
     final Widget board = AspectRatio(
       aspectRatio: cols / rows,
       child: LayoutBuilder(
@@ -262,7 +264,7 @@ class _SnakesLaddersGameState extends State<SnakesLaddersGame> {
                     alignment: Alignment.topLeft,
                     child: Text(
                       n == size ? '🏁' : '$n',
-                      style: TextStyle(fontSize: math.max(8.0, cw * 0.22), fontWeight: FontWeight.w700, color: Colors.black54),
+                      style: TextStyle(fontSize: math.max(8.0, cw * 0.22), fontWeight: FontWeight.w700, color: cellTextColor),
                     ),
                   ),
                 ),

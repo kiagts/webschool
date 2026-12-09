@@ -34,8 +34,6 @@ class BackendWrapper extends StatefulWidget {
 }
 
 class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
-  late final LearningCenterController learningCenterController;
-  late final NotificationController notificationController;
   final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
 
   final GlobalController globalController = Get.find<GlobalController>();
@@ -60,15 +58,22 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
   static const double _minScrollableExtent = 48.0;
 
   void _initBackendControllers() {
-    learningCenterController = Get.isRegistered<LearningCenterController>() ? Get.find<LearningCenterController>() : Get.put<LearningCenterController>(LearningCenterController());
-
-    notificationController = Get.isRegistered<NotificationController>() ? Get.find<NotificationController>() : Get.put<NotificationController>(NotificationController());
-
+    // Controller global (Forum) selalu tersedia untuk semua user termasuk Public User
     if (!Get.isRegistered<ForumController>()) {
       Get.lazyPut<ForumController>(() => ForumController(), fenix: true);
     }
-    if (!Get.isRegistered<ClassroomController>()) {
-      Get.lazyPut<ClassroomController>(() => ClassroomController(), fenix: true);
+
+    // Controller khusus sekolah hanya diinisialisasi jika user terhubung ke sekolah
+    if (firestoreRefs.hasSchool && !userController.isPublic) {
+      if (!Get.isRegistered<LearningCenterController>()) {
+        Get.put<LearningCenterController>(LearningCenterController());
+      }
+      if (!Get.isRegistered<NotificationController>()) {
+        Get.put<NotificationController>(NotificationController());
+      }
+      if (!Get.isRegistered<ClassroomController>()) {
+        Get.lazyPut<ClassroomController>(() => ClassroomController(), fenix: true);
+      }
     }
   }
 
